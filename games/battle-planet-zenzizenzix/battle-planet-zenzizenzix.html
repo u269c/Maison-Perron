@@ -5558,16 +5558,18 @@ function buildZombiIntro(st) { const lines = st.intro;
         if (li === bagAt) { const u = Math.min(1, lt / 1.2); gearShape(F, bx, by - 30 + u * 34, 8, t, '#ffd86a', .6 * (1 - u)); } } }
     const n4 = lines.findIndex(l => l.ins === 4); if (li >= n4 && n4 >= 0) gearShape(F, 330, 470 - 120, 6, t, '#ffd86a', .6); }, on(l, i, S) { if (i === lines.length - 1) S.leave = S.T + 1.2; } }]; }
 function buildPretreEnd(st) { const shots = [];
-  shots.push({ style: 3, floor: 400, lines: st.down, cam: [null, null, { on: ['A', 'B'], z: 1.5 }], draw(B, F, t, li, lt, S) { stageChurch(B, t); const cur = st.down[li] || {}; drawRig(F, 590, 470, -1, CS * 1.15, PRETRE, POSES.kneel(t), t, { shout: cur.who === 'PRE' }); S.anchor.PRE = [590, 470 - 180];
+  shots.push({ dim: .78, style: 3, floor: 400, lines: st.down, cam: [null, null, { on: ['A', 'B'], z: 1.5 }], draw(B, F, t, li, lt, S) { stageChurch(B, t); const cur = st.down[li] || {}; drawRig(F, 590, 470, -1, CS * 1.15, PRETRE, POSES.kneel(t), t, { shout: cur.who === 'PRE' }); S.anchor.PRE = [590, 470 - 180];
     if (li >= 2) pairSitting(F, S, cur, t); else { S.anchor.A = hero(F, 'A', 320, 470, 1, POSES.guard(t, 1), t); S.anchor.B = hero(F, 'B', 180, 482, 1, POSES.guard(t, 2), t); } } });
   shots.push({ style: 3, floor: -999, lines: [st.film[0]], film: true, cardOnly: true, minDur: 0, draw(B) { B.fillStyle = '#0c0a08'; B.fillRect(0, 0, 960, 540); } });
   shots.push({ style: 3, floor: -999, lines: [st.film[1]], film: true, minDur: 2.6, draw(B, F, t, li, lt, S) { B.fillStyle = '#050505'; B.fillRect(0, 0, 960, 540);   // the film is pitch black: two little eyes blink in it
     if (Math.sin(t * 1.7) < .85) { F.fillStyle = '#f4f4ee'; F.beginPath(); F.ellipse(450, 280, 9, 13, 0, 0, 7); F.ellipse(500, 280, 9, 13, 0, 0, 7); F.fill(); F.fillStyle = '#050505'; F.beginPath(); F.arc(452 + Math.sin(t) * 3, 284, 4, 0, 7); F.arc(502 + Math.sin(t) * 3, 284, 4, 0, 7); F.fill(); } } });
   shots.push({ style: 3, floor: 400, lines: st.light, cam: [{ on: 'B', z: 2.3 }], draw(B, F, t, li, lt, S) { stageChurch(B, t); B.fillStyle = 'rgba(0,0,0,.55)'; B.fillRect(0, 0, 960, 540); drawRig(F, 590, 470, -1, CS * 1.15, PRETRE, POSES.kneel(t), t, {}); S.anchor.PRE = [590, 290];
     pairSitting(F, S, st.light[li] || {}, t); } });
-  shots.push({ style: 3, floor: 400, lines: st.after, draw(B, F, t, li, lt, S) { stageChurch(B, t); const cur = st.after[li] || {}; drawRig(F, 590, 470, -1, CS * 1.15, PRETRE, POSES.kneel(t), t, { shout: cur.who === 'PRE', cross: li === 3 ? .6 + Math.sin(t * 6) * .3 : 0 }); S.anchor.PRE = [590, 470 - 180];
+  st.after.forEach(l => { if (/crucifix/i.test(l.en || '')) l.flash = true; });   // the crucifix: a white flash
+  shots.push({ style: 3, floor: 400, lines: st.after, spot: [450, 400, 340], draw(B, F, t, li, lt, S) { stageChurch(B, t); const cur = st.after[li] || {};
+    lr(F, 444, 432, 12, 38, '#f4ecd8'); lr(F, 436, 466, 28, 6, '#c8a040'); F.fillStyle = '#ffd86a'; F.beginPath(); F.ellipse(450 + Math.sin(t * 11) * 1.5, 422, 5, 10, 0, 0, 7); F.fill(); F.fillStyle = '#fff6d8'; F.beginPath(); F.ellipse(450, 425, 2, 5, 0, 0, 7); F.fill();   // the candle he lit drawRig(F, 590, 470, -1, CS * 1.15, PRETRE, POSES.kneel(t), t, { shout: cur.who === 'PRE', cross: li === 3 ? .6 + Math.sin(t * 6) * .3 : 0 }); S.anchor.PRE = [590, 470 - 180];
     if (li < 4) pairSitting(F, S, cur, t); else { S.anchor.A = hero(F, 'A', 300, 470, 1, talkPose(t, cur.who, 'A', POSES.idle(t, 1)), t); S.anchor.B = hero(F, 'B', 180, 482, 1, talkPose(t, cur.who, 'B', POSES.idle(t, 2)), t); } } });
-  shots.push({ style: 3, floor: 400, lines: st.police, draw(B, F, t, li, lt, S) { stageChurch(B, t); const cur = st.police[li] || {}, walk = Math.min(1, S.T / 1.6), px = 1060 - walk * 300;
+  shots.push({ light: 'police', style: 3, floor: 400, lines: st.police, draw(B, F, t, li, lt, S) { stageChurch(B, t); const cur = st.police[li] || {}, walk = Math.min(1, S.T / 1.6), px = 1060 - walk * 300;
     drawRig(F, px, 470, -1, CS, POLICE[0], walk < 1 ? POSES.walk(t, 1) : cur.who === 'POL' ? POSES.chat(t) : POSES.idle(t, 3), t, { shout: cur.who === 'POL' }); drawRig(F, px + 80, 476, -1, CS, POLICE[1], walk < 1 ? POSES.walk(t + .3, 1) : POSES.salute(t), t, {}); S.anchor.POL = [px, 470 - 150];
     drawRig(F, 590, 470, -1, CS * 1.15, PRETRE, li >= 1 ? (cur.who === 'PRE' ? POSES.chat(t) : POSES.idle(t, 2)) : POSES.kneel(t), t, { shout: cur.who === 'PRE' }); S.anchor.PRE = [590, 470 - (li >= 1 ? 250 : 180)];
     if (li >= 1) gearShape(F, 214, 400, 9, t, '#ffd86a', .8);
@@ -6096,6 +6098,8 @@ const PANIC_STORY = {
     ['PAN', 'Hein ?! Des visiteurs sur mon toit ? SANS RENDEZ-VOUS ?!', 'Huh?! Visitors on my roof? WITHOUT AN APPOINTMENT?!'],
     ['PAN', 'VOUS N’ATTEINDREZ JAMAIS MON LABO SECRET !!! AMUSEZ-VOUS BIEN À MOURIR ENTRE LES PATTES DE MES BÉBÉS !', 'YOU’LL NEVER REACH MY SECRET LAB!!! ENJOY DYING AT THE HANDS OF MY BABIES!'],
     ['PAN', 'Les oiseaux ! ATTAQUEZ ! … S’il vous plaît !', 'Birds! ATTACK! … Please!']],
+  pan: [['NAR', 'Pendant ce temps, dans l’escalier de service…', 'Meanwhile, on the service stairs…'],
+    ['PAN', 'Personne… ne m’a vu… courir. Parfait. Le génie, ça se mérite.', 'Nobody… saw me… run. Perfect. Genius is earned.']],
   panic: [['PAN', 'Six étages ! À PIED ! Je suis… impressionné. Non. TERRIFIÉ. Non. Impressionné.', 'Six floors! ON FOOT! I’m… impressed. No. TERRIFIED. No. Impressed.'],
     ['PAN', 'Leçon numéro un : le nickel, ça fait mal. Leçon numéro deux : la canne aussi.', 'Lesson one: nickel hurts. Lesson two: so does the cane.']],
   down: [['PAN', 'Temps mort ! Temps mort ! J’abandonne ! Ma blouse est toute froissée.', 'Time out! Time out! I give up! My lab coat is all creased.']],
@@ -6123,7 +6127,7 @@ function buildPanic(aId, bId, seed) {
   const panic = [...W(PANIC_STORY.panic), retortLine(first, idOf(first), ['Doc', 'Doc'])];
   const intro5 = tagIns(W(PANIC_STORY.intro), /Here is gear no\. 5/, 5, '#1a1a1a');
   const police5 = null; void police5;
-  return { intro: intro5, roof: W(PANIC_STORY.roof), arrive: [pickV(first, 'arrive'), pickV(second, 'arrive')], lab: [pickV(second, 'lab'), pickV(first, 'lab')], panic,
+  return { intro: intro5, roof: W(PANIC_STORY.roof), pan: W(PANIC_STORY.pan), arrive: [pickV(first, 'arrive'), pickV(second, 'arrive')], lab: [pickV(second, 'lab'), pickV(first, 'lab')], panic,
     down: [...W(PANIC_STORY.down), ...W(PANIC_STORY.ask)], after: [...W(PANIC_STORY.after), pickV(first, 'mercy'), pickV(second, 'mercy')],
     police: tagIns([...W(PANIC_STORY.police), talker({ who: second, fr: 'On viendra te voir. Avec un kit de chimie. Celui pour enfants.', en: 'We’ll come and visit. With a chemistry set. The kids’ one.' }, aId, bId)], /^Here\. Gear no\. 5/, 5, '#f0d8c0'),
     end: [{ who: 'NAR', fr: PANIC_STORY.end[0][0], en: PANIC_STORY.end[0][1] }, ...W(PANIC_STORY.why), { who: 'NAR', fr: PANIC_STORY.meanwhile[0], en: PANIC_STORY.meanwhile[1] }], lair: W(PANIC_STORY.lair) };
@@ -6144,6 +6148,43 @@ function stageRoof(B, t) { sky(B, '#2a98f0', '#6ac4fc', '#ace4ff', 400); for (le
 function dropShip(F, x, y, t) { F.save(); F.translate(x, y); F.fillStyle = '#d8dce8'; F.beginPath(); F.ellipse(0, 0, 150, 34, 0, 0, 7); F.fill(); F.strokeStyle = '#1a140e'; F.lineWidth = 3; F.stroke();
   F.fillStyle = '#8ad8ff'; F.beginPath(); F.ellipse(0, -24, 60, 30, 0, Math.PI, 0); F.fill(); F.stroke(); for (let k = -3; k <= 3; k++) { F.fillStyle = Math.sin(t * 8 + k) > 0 ? '#ffd23f' : '#8a8270'; F.beginPath(); F.arc(k * 38, 6, 6, 0, 7); F.fill(); }
   F.fillStyle = 'rgba(255,240,180,.25)'; F.beginPath(); F.moveTo(-50, 30); F.lineTo(50, 30); F.lineTo(120, 380); F.lineTo(-120, 380); F.closePath(); F.fill(); F.restore(); }
+// the World 5 pan: a cross-section of PaNIC Labs, roof to level −6, the camera sliding down with him on the stairs
+const LABFLOORS = [{ fr: '−1 · FOURMIS', en: '−1 · ANTS', c: '#f8fcff' }, { fr: '−2 · SERPENTS', en: '−2 · SNAKES', c: '#f4fff0' }, { fr: '−3 · SOURIS', en: '−3 · MICE', c: '#fff4f8' },
+  { fr: '−4 · VAMPIRES', en: '−4 · VAMPIRES', c: '#6a3a8a' }, { fr: '−5 · EXPLOSIFS', en: '−5 · EXPLOSIVES', c: '#fff0a0' }, { fr: '−6 · LABO SECRET', en: '−6 · SECRET LAB', c: '#3a3a7a' }];
+const LABFH = 450, LABPAN = 6 * LABFH;   // floor height in the section; total travel
+function labCreatures(F, k, y0, t, look) {   // one gag per floor; look: the creatures turn to watch him pass
+  const fy = y0 + LABFH - 40, dir = look ? 1 : -1;
+  switch (k) {
+    case 0: for (let j = 0; j < 4; j++) { const x = 120 + j * 150 + Math.sin(t * 2 + j) * 10; F.fillStyle = '#c83a2a'; for (const [dx, r] of [[-26, 14], [0, 18], [30, 15]]) { F.beginPath(); F.arc(x + dx * dir, fy - 30, r, 0, 7); F.fill(); }   // giant ants carrying a sugar cube
+      F.strokeStyle = '#141020'; F.lineWidth = 3; for (let l = 0; l < 3; l++) { F.beginPath(); F.moveTo(x - 10 + l * 12, fy - 22); F.lineTo(x - 18 + l * 12 + Math.sin(t * 9 + l) * 5, fy); F.stroke(); } F.fillStyle = '#ffffff'; F.fillRect(x - 14, fy - 76, 28, 24); } break;
+    case 1: F.strokeStyle = '#3ac850'; F.lineWidth = 16; F.lineCap = 'round'; for (let j = 0; j < 3; j++) { F.beginPath(); for (let u = 0; u <= 20; u++) { const x = 110 + j * 210 + u * 7, y = fy - 12 - Math.sin(u * .6 + t * 4 + j) * 14; u ? F.lineTo(x, y) : F.moveTo(x, y); } F.stroke(); }   // snakes doing the wave
+      F.lineCap = 'butt'; break;
+    case 2: for (let j = 0; j < 5; j++) { const x = 110 + j * 120, bow = look ? .5 : 0; F.save(); F.translate(x, fy); F.rotate(bow * dir * .5); F.fillStyle = '#a8a8b8'; F.beginPath(); F.ellipse(0, -30, 20, 30, 0, 0, 7); F.fill(); F.beginPath(); F.arc(0, -70, 16, 0, 7); F.fill();   // samurai mice, bowing as he runs past
+      F.beginPath(); F.arc(-12, -84, 8, 0, 7); F.arc(12, -84, 8, 0, 7); F.fill(); F.fillStyle = '#ff3a6a'; F.fillRect(-16, -78, 32, 5); F.strokeStyle = '#d8d8e8'; F.lineWidth = 3; F.beginPath(); F.moveTo(18, -40); F.lineTo(40, -90); F.stroke(); F.restore(); } break;
+    case 3: for (let j = 0; j < 3; j++) { const x = 150 + j * 200; F.fillStyle = '#141020'; F.beginPath(); F.moveTo(x, fy - 120); F.lineTo(x - 50, fy); F.lineTo(x + 50, fy); F.fill(); F.fillStyle = '#f0e8f8'; F.beginPath(); F.arc(x, fy - 120, 18, 0, 7); F.fill();   // vampires, waving hello
+      F.strokeStyle = '#141020'; F.lineWidth = 6; F.beginPath(); F.moveTo(x + 20, fy - 90); F.lineTo(x + 46, fy - 130 + Math.sin(t * 10 + j) * 10); F.stroke(); F.fillStyle = '#ff3aa8'; F.fillRect(x - 8, fy - 118, 4, 3); F.fillRect(x + 4, fy - 118, 4, 3); } break;
+    case 4: for (let j = 0; j < 6; j++) { const x = 100 + j * 105, sh = Math.sin(t * 14 + j * 2) * (look ? 4 : 1); F.fillStyle = ['#ff3a6a', '#3ad0ff', '#9aff3a'][j % 3]; F.beginPath(); F.moveTo(x - 24 + sh, fy); F.lineTo(x + 24 + sh, fy); F.lineTo(x + 8 + sh, fy - 50); F.lineTo(x - 8 + sh, fy - 50); F.fill();   // flasks, nervous
+      F.fillStyle = '#141020'; F.fillRect(x - 9 + sh, fy - 66, 18, 16); } F.fillStyle = '#141020'; F.font = 'bold 30px Impact, sans-serif'; F.fillText('NE PAS SECOUER', 230, y0 + 150); break;
+    case 5: F.fillStyle = '#c8c8e8'; F.fillRect(150, fy - 180, 260, 180); F.fillStyle = '#9aff3a'; for (let j = 0; j < 4; j++) F.fillRect(170 + j * 60, fy - 160, 40, 40 + Math.sin(t * 3 + j) * 10);   // the machine, blinking
+      F.fillStyle = Math.sin(t * 6) > 0 ? '#ff3a6a' : '#ffd23f'; F.beginPath(); F.arc(280, fy - 200, 14, 0, 7); F.fill(); break;
+  }
+}
+function labPanShot(L) { return { style: 17, floor: -999, lines: L, minDur: 7.6, cam: 'W', draw(B, F, t, li, lt, S) {
+  const u = Math.max(0, Math.min(1, (S.T - .6) / 6)), sc = (u < .5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2) * LABPAN;   // ease in-out
+  for (const c of [B, F]) { c.save(); c.translate(0, -sc); }
+  stageRoof(B, t); B.fillStyle = '#d8d8f0'; B.fillRect(0, 540, 960, LABPAN); B.fillStyle = '#141020'; B.fillRect(0, 534, 960, 8);
+  for (let k = 0; k < 6; k++) { const y0 = 540 + k * LABFH, f = LABFLOORS[k]; B.fillStyle = f.c; B.fillRect(20, y0 + 10, 780, LABFH - 30); B.fillStyle = '#141020'; B.fillRect(0, y0 + LABFH - 22, 960, 22);   // the slab
+    B.fillStyle = '#b8b8d8'; B.fillRect(800, y0, 160, LABFH - 22); B.strokeStyle = '#141020'; B.lineWidth = 6; B.beginPath(); for (let s = 0; s <= 8; s++) { const x = k % 2 ? 940 - s * 15 : 820 + s * 15, y = y0 + 20 + s * ((LABFH - 42) / 8); s ? B.lineTo(x, y) : B.moveTo(x, y); } B.stroke();   // the stairwell, zigzag
+    B.fillStyle = '#ffd23f'; B.fillRect(40, y0 + 30, 300, 46); B.fillStyle = '#141020'; B.font = 'bold 28px Impact, sans-serif'; B.fillText(f[LANG] || f.en, 52, y0 + 64); }
+  const py = sc + 440, k = Math.max(-1, Math.floor((py - 540) / LABFH)), down = u > 0 && u < 1;   // where he is now
+  for (let j = 0; j < 6; j++) labCreatures(F, j, 540 + j * LABFH, t, j === k);
+  const fr = ((py - 540) / LABFH) % 1, px = py < 540 ? 770 : (k % 2 ? 940 - fr * 120 : 820 + fr * 120);
+  const end = 540 + 5 * LABFH + LABFH - 22;   // he lands on −6 and stops by his machine
+  const hx = u >= 1 ? 560 : px, hy = u >= 1 ? end : Math.min(end, py + 50);
+  if (py > 600) drawRig(F, hx, hy, u >= 1 ? -1 : (k % 2 ? -1 : 1), CS * 1.1, PANIC, down ? POSES.run(t * 1.6) : (L[li] || {}).who === 'PAN' ? POSES.chat(t) : POSES.idle(t, 2), t, { shout: false });
+  S.anchor.PAN = [hx, hy - 240 - sc];
+  if (sc < 300) { S.anchor.A = hero(F, 'A', 640, 380, 1, POSES.bang(t), t); S.anchor.B = hero(F, 'B', 560, 384, 1, POSES.idle(t, 2), t); }   // up top: knocking on the stair door
+  for (const c of [B, F]) c.restore(); } }; }
 function buildPanicIntro(st) { const shots = [], L1 = st.intro, L2 = st.roof;
   shots.push({ style: 17, floor: 400, lines: L1, tr: 'fade', draw(B, F, t, li, lt, S) { stageLab(B, t); const cur = L1[li] || {}, leave = S.leave !== undefined ? S.T - S.leave : -1;   // Madame comes alone: "My Lord is busy"
     drawRig(F, 620, 470, -1, CS * 1.1, PANIC, cur.who === 'PAN' ? POSES.chat(t) : POSES.idle(t, 2), t, { shout: cur.who === 'PAN', vx: 0 }); S.anchor.PAN = [620, 470 - 240];
@@ -6159,13 +6200,14 @@ function buildPanicIntro(st) { const shots = [], L1 = st.intro, L2 = st.roof;
     S.anchor.PAN = [Math.min(px, 760), 470 - 240];
     if (run > .7) { B.fillStyle = '#ffc840'; B.fillRect(700, 250, 140, 130); F.fillStyle = '#5a3a1a'; F.fillRect(745, 290, 50, 90); F.fillStyle = '#141020'; F.fillRect(785, 330, 6, 6); } },   // the door slams
     on(l, i, S) { if (i === L2.length - 1) S.flee = S.T + .9; } });
+  if (st.pan) shots.push(labPanShot(st.pan));
   return shots; }
 function buildPanicEnd(st) { const shots = [];
-  shots.push({ style: 17, floor: 400, lines: st.down, draw(B, F, t, li, lt, S) { stageLab(B, t); const cur = st.down[li] || {}; drawRig(F, 590, 470, -1, CS * 1.1, PANIC, POSES.kneel(t), t, { shout: cur.who === 'PAN' }); S.anchor.PAN = [590, 470 - 170];
+  shots.push({ dim: .78, style: 17, floor: 400, lines: st.down, draw(B, F, t, li, lt, S) { stageLab(B, t); const cur = st.down[li] || {}; drawRig(F, 590, 470, -1, CS * 1.1, PANIC, POSES.kneel(t), t, { shout: cur.who === 'PAN' }); S.anchor.PAN = [590, 470 - 170];
     if (li >= 1) pairSitting(F, S, cur, t, '#c8803a'); else { S.anchor.A = hero(F, 'A', 320, 470, 1, POSES.guard(t, 1), t); S.anchor.B = hero(F, 'B', 180, 482, 1, POSES.guard(t, 2), t); } } });
   shots.push({ style: 17, floor: 400, lines: st.after, draw(B, F, t, li, lt, S) { stageLab(B, t); const cur = st.after[li] || {}; drawRig(F, 590, 470, -1, CS * 1.1, PANIC, li === 0 ? POSES.chat(t) : POSES.kneel(t), t, { shout: cur.who === 'PAN' }); S.anchor.PAN = [590, 470 - (li === 0 ? 240 : 170)];
     pairSitting(F, S, cur, t, '#c8803a'); } });
-  shots.push({ style: 17, floor: 400, lines: st.police, draw(B, F, t, li, lt, S) { stageLab(B, t); const cur = st.police[li] || {}, walk = Math.min(1, S.T / 1.6), px = 890 - walk * 130;   // out of the stairs door, out of breath
+  shots.push({ light: 'police', style: 17, floor: 400, lines: st.police, draw(B, F, t, li, lt, S) { stageLab(B, t); const cur = st.police[li] || {}, walk = Math.min(1, S.T / 1.6), px = 890 - walk * 130;   // out of the stairs door, out of breath
     drawRig(F, px, 470, -1, CS, POLICE[0], walk < 1 ? POSES.walk(t, 1) : cur.who === 'POL' ? POSES.chat(t) : POSES.idle(t, 3), t, { shout: cur.who === 'POL' }); drawRig(F, px + 80, 476, -1, CS, POLICE[1], walk < 1 ? POSES.walk(t + .3, 1) : POSES.salute(t), t, {}); S.anchor.POL = [px, 470 - 150];
     drawRig(F, 590, 470, -1, CS * 1.1, PANIC, li >= 1 ? (cur.who === 'PAN' ? POSES.chat(t) : POSES.idle(t, 2)) : POSES.kneel(t), t, { shout: cur.who === 'PAN' }); S.anchor.PAN = [590, 470 - (li >= 1 ? 240 : 170)];
     if (li >= 1) gearShape(F, 214, 400, 9, t, '#ffd86a', .8);
@@ -6272,13 +6314,22 @@ const ORDER_ACK = {
 // things it says on its own; {n} is player 1's name
 const BUDDY_SAY = {
   cheer: [['Joli, {n} !', 'Ça, c’est un final !', 'Rappel ! Rappel !', 'Je n’aurais pas fait mieux. Enfin, si.', 'Il a vu des étoiles. Moi aussi, un peu.'], ['Nice one, {n}!', 'Now THAT’s a finale!', 'Encore! Encore!', 'Couldn’t have done better. Well, I could.', 'He saw stars. So did I, a bit.']],
-  low: [['Tiens bon, {n} !', 'Mange quelque chose, {n}, tu es tout pâle !', 'Ne meurs pas, j’ai pas les clés du vaisseau !'], ['Hang in there, {n}!', 'Eat something, {n}, you look pale!', 'Don’t die, I don’t have the ship keys!']],
-  down: [['Je… fais une petite pause…', 'Relève-moi, {n} !', 'Aïe. Dis à mon chat que je l’aimais.'], ['I’m… taking a little break…', 'Help me up, {n}!', 'Ouch. Tell my cat I loved her.']],
+  low: [['Tiens bon, {n} !', 'Mange quelque chose, {n}, tu es tout pâle !', 'Tombe pas, j’ai pas les clés du vaisseau !'], ['Hang in there, {n}!', 'Eat something, {n}, you look pale!', 'Don’t fall over, I don’t have the ship keys!']],
+  down: [['Je… fais une petite pause…', 'Relève-moi, {n} !', 'Aïe. Je fais une sieste. Réveille-moi après.'], ['I’m… taking a little break…', 'Help me up, {n}!', 'Ouch. Taking a nap. Wake me after.']],
   up: [['Merci, {n} ! Je te dois un verre.', 'Me revoilà !', 'Bon, où en étions-nous ?'], ['Thanks, {n}! I owe you a drink.', 'I’m back!', 'Right, where were we?']],
   spare: [['À toi l’honneur, {n} !', 'Le dernier coup est pour toi, {n} !', 'Je te le garde au chaud !'], ['All yours, {n}!', 'The last hit is yours, {n}!', 'Kept him warm for you!']],
   food: [['Je prends juste une bouchée.', 'Miam. Pardon. Miam.'], ['Just one bite.', 'Yum. Sorry. Yum.']]
 };
-function buddySay(kind, dur = 2.2) { const p = players[1]; if (!p || p.ko > 0 && kind !== 'down') return; const L = LANG === 'en' ? 1 : 0; quip(p, pickA(BUDDY_SAY[kind][L]).replace('{n}', VOICE[players[0].w.id].voc[L]), dur); BUDDY.talkCD = 5; }
+// each warrior's own voice for the computer partner: used half the time, the generic table the other half
+const BUDDY_OWN = {
+  raccoon: { cheer: ['Joli ! Je prends ses bottes.', 'Nice! Dibs on his boots.'], up: ['Merci, {n} ! Je te dois un truc. Un truc trouvé.', 'Thanks, {n}! I owe you something. Something I found.'] },
+  soldier: { cheer: ['Bien reçu, {n} ! Cible neutralisée !', 'Copy that, {n}! Target down!'], up: ['Debout ! Je n’étais pas tombé. J’inspectais le sol.', 'Up! I wasn’t down. I was inspecting the floor.'] },
+  marge: { cheer: ['OUAIS ! RAPPEL ! … QUOI ?', 'YEAH! ENCORE! … WHAT?'] },
+  bernache: { low: ['HONK ? (Traduction : mange quelque chose, {n}.)', 'HONK? (Translation: eat something, {n}.)'], down: ['honk… (Elle fait la morte. Mal.)', 'honk… (She plays dead. Badly.)'], cheer: ['HONK HONK !', 'HONK HONK!'] },
+  cyborg: { cheer: ['Bien.', 'Good.'], down: ['… Pause.', '… Break.'] },
+  spora: { down: ['Trois cents d’entre nous font une sieste.', 'Three hundred of us are taking a nap.'] }
+};
+function buddySay(kind, dur = 2.2) { const p = players[1]; if (!p || p.ko > 0 && kind !== 'down') return; const L = LANG === 'en' ? 1 : 0; const mine = (BUDDY_OWN[p.w.id] || {})[kind]; quip(p, (mine && Math.random() < .5 ? mine[L] : pickA(BUDDY_SAY[kind][L])).replace('{n}', VOICE[players[0].w.id].voc[L]), dur); BUDDY.talkCD = 5; }
 function buddyReset() { Object.assign(BUDDY, { myDmg: 0, plDmg: 1, plIdle: 0, mode: 'free', hold: null, think: .4, plan: null, hum: 9, taps: [], atkCD: .5, chain: 0, chainMax: 3, talkCD: 3, lowCD: 8, spared: null, prevKO: false, stuck: 0 }); }
 function buddyOn() { return CPU && BUDDY.hum >= 3; }
 function buddyOrder(n) {
@@ -7208,7 +7259,7 @@ function nextLine() { DLG.cur = DLG.q.shift() || null; DLG.t = 0; if (!DLG.cur) 
 function skipDialog() { DLG.q = []; nextLine(); }
 function updateDialog(dt, inputs) { if (!DLG.cur) return; DLG.t += dt; let adv = false;
   if (DLG.blocking) for (const i of inputs) { if ((i.a || i.j) && DLG.t > .35) adv = true; i.a = false; i.s = false; }
-  if (DLG.t > lineDur(DLG.cur) + (DLG.blocking ? 0 : .4) || adv) nextLine(); }
+  if (adv && DLG.t < lineHalfAt(DLG.cur)) DLG.t = lineHalfAt(DLG.cur); else if (DLG.t > lineDur(DLG.cur) + (DLG.blocking ? 0 : .4) || adv) nextLine(); }
 function anchorOf(who) {
   if (who === 'A' || who === 'B') { const p = players[who === 'A' ? 0 : 1]; if (!p) return null; const [x, y] = toInk(p.x, p.z, p.y + heroHeight(p.w.id, RIG_S) + 2); return [x, y]; }
   if (who === 'OSC' || who === 'CAL') { const o = WORLD.oscar; if (!o) return [700, 160]; const [x, y] = toInk(o.x, o.z, o.y + (who === 'CAL' ? 140 : 116)); return [x, Math.max(70, y)]; }
@@ -7230,7 +7281,7 @@ function updateQuips(dt) { for (const q of QUIPS) q.t += dt; for (let i = QUIPS.
 function drawDialogue() {
   for (const q of QUIPS) { const o = q.obj, isP = !!o.w, h = isP ? heroHeight(o.w.id, RIG_S) + 2 : (o.type === 'brute' ? 92 : 78); const [x, y] = toInk(o.x, o.z, o.y + h), sc = q.vip ? 1 : QSTYLE.scale; out.save(); out.translate(x, y); out.scale(sc, sc); out.translate(-x, -y); balloon(out, 4, q.text, x, y, x < 480 ? 1 : -1, /!!/.test(q.text), 140, Math.min(1, (q.dur - q.t) * 3) * (q.vip ? 1 : QSTYLE.alpha)); out.restore(); }
   const l = DLG.cur; if (!l) return;
-  sayLine(out, 4, l, l.who === 'NAR' || l.note || isAct(l) ? null : anchorOf(l.who), { capX: 14, capY: 470 });   /* notes as cards, stage directions as captions (cam.js) */
+  sayLine(out, 4, linePart(l, DLG.t), l.who === 'NAR' || l.note || isAct(l) ? null : anchorOf(l.who), { capX: 14, capY: 470 });   /* notes as cards, stage directions as captions (cam.js) */
   if (DLG.blocking) { out.font = '600 12px Georgia, serif'; out.textAlign = 'right'; out.lineWidth = 3; out.strokeStyle = 'rgba(0,0,0,.7)'; out.fillStyle = '#fff'; const h = LANG === 'fr' ? 'Frapper ou sauter : suivant · Entrée / Start : passer' : 'Attack or jump: next · Enter / Start: skip'; out.strokeText(h, 948, 530); out.fillText(h, 948, 530); out.textAlign = 'left'; }
 }
 
@@ -7367,7 +7418,7 @@ function sayLine(c, si, l, anchor, opts = {}) { const txt = l[LANG] || '';
   if (!anchor) return; let [x, y] = anchor;
   if (opts.cam) [x, y] = camProj(x, y);
   const off = x < 40 || x > 920 || y < 40; x = Math.max(70, Math.min(890, x)); y = Math.max(off ? 120 : 90, Math.min(470, y));   // off the frame: a balloon at its edge, pointing out
-  balloon(c, si, txt, x, y, x < 480 ? 1 : -1, isShout(txt), 230); }
+  balloon(c, si, txt, x, y, opts.bs || (x < 480 ? 1 : -1), isShout(txt), opts.bw || 230); }
 
 // the last shot of a world: the pair, B holding the gear, A reading the page Madame left behind
 function pageShot(style, floor, stage, lines, gear = true) { return { style, floor, lines, minDur: 3, draw(B, F, t, li, lt, S) { stage(B, t); const cur = lines[li] || {};
@@ -7470,6 +7521,41 @@ function stageWorld(B, t, w) {
   }
   groundBand(B, 400, w.id === 'brasier' ? '#2a1410' : w.id === 'inconnue' ? '#14141e' : shadeC(c2, .1), shadeC(c2, -.2));
 }
+// ---- the hiding places: one gag per panel (panel space 960×540, ground at 470). kn: seconds since the panel opened ----
+function HIDEGAG(F, t, id, who, kn, cur) { const said = (w) => cur && cur.who === w, an = {};
+  const pair = (poseA, poseB, xa = 290, xb = 640, o = { s: 1.6 }) => { if (poseA) an.A = hero(F, 'A', xa, 470, 1, said('A') ? POSES.chat(t) : poseA, t, o); if (poseB) an.B = hero(F, 'B', xb, 470, -1, said('B') ? POSES.chat(t) : poseB, t, o); };
+  const kneel = kn < 1.6, dig = (w) => kneel && who === w ? POSES.kneel(t) : null, sink = Math.min(1, Math.max(0, (kn - .6) / 1.2));
+  const gearAt = (x, y, a = 1) => gearShape(F, x, y, 12, t * 2, '#ffd86a', a);
+  switch (id) {
+    case 'havre': { const bx = 480 + Math.sin(t * 1.1) * 330, hit = Math.abs(bx - (who === 'A' ? 290 : 640)) < 90;   // the lighthouse beam sweeps the beach: whoever it finds, freezes
+      F.save(); F.globalCompositeOperation = 'lighter'; F.fillStyle = 'rgba(255,240,170,.28)'; F.beginPath(); F.moveTo(904, 144); F.lineTo(bx - 70, 480); F.lineTo(bx + 70, 480); F.fill(); F.restore();
+      pair(dig('A') || (hit && who === 'A' ? POSES.cower(t) : POSES.look(t)), dig('B') || (hit && who === 'B' ? POSES.cower(t) : POSES.idle(t, 2)));
+      if (sink < 1) gearAt(who === 'A' ? 330 : 600, 470 + sink * 20, 1 - sink); break; }
+    case 'embrume': { F.fillStyle = '#5a3424'; F.fillRect(380, 380, 300, 90); F.fillStyle = '#7a4a30'; F.fillRect(370, 372, 320, 12);   // the counter; the barman, back turned, polishing a glass
+      F.fillStyle = '#2a2232'; F.beginPath(); F.ellipse(800, 330, 46, 70, 0, 0, 7); F.fill(); F.beginPath(); F.arc(800, 240, 30, 0, 7); F.fill(); F.fillStyle = '#efe6d2'; F.fillRect(770, 330, 60, 6);
+      F.fillStyle = 'rgba(220,240,255,.8)'; F.fillRect(842 + Math.sin(t * 8) * 4, 300, 14, 22); pair(dig('A') || POSES.look(t), dig('B') || POSES.idle(t, 2), 290, 520);
+      if (sink < 1) gearAt(470, 360 + sink * 30, 1 - sink); break; }
+    case 'bouldaire': { const lid = Math.max(0, Math.sin(t * 5)) * 26;   // the hatbox lid keeps popping up: the gear peeks out
+      F.fillStyle = '#e86aa0'; F.beginPath(); F.ellipse(470, 450, 70, 18, 0, 0, 7); F.fill(); F.fillRect(400, 400, 140, 50); F.fillStyle = '#ffd23f'; F.fillRect(400, 418, 140, 8);
+      if (lid > 6) gearAt(470, 400 - lid * .5); F.fillStyle = '#f4a8c8'; F.beginPath(); F.ellipse(470, 398 - lid, 76, 20, -.05, 0, 7); F.fill(); F.strokeStyle = OUT; F.lineWidth = 3; F.stroke();
+      pair(dig('A') || POSES.look(t), dig('B') || POSES.idle(t, 2)); break; }
+    case 'zombimare': { const w = Math.sin(t * 3) * .05;   // B under the bell: only the feet show
+      F.save(); F.translate(600, 470); F.rotate(w); F.fillStyle = '#c8a040'; F.beginPath(); F.moveTo(-80, 0); F.quadraticCurveTo(-70, -150, 0, -160); F.quadraticCurveTo(70, -150, 80, 0); F.fill(); F.strokeStyle = OUT; F.lineWidth = 4; F.stroke();
+      F.fillStyle = '#2a2232'; F.fillRect(-36, -4, 24, 10); F.fillRect(12, -4, 24, 10); F.restore(); an.B = [600, 300];
+      pair(POSES.look(t), null); break; }
+    case 'eprouvette': { const y = 150 + Math.min(1, kn / 1.2) * 170;   // the test tube gulps the gear down
+      if (kn < 1.4) gearAt(480, y); if (kn > 1.1 && kn < 2.4) { F.fillStyle = OUT; F.font = 'bold 44px Impact, sans-serif'; F.fillText('GLOUP', 530, 260); }
+      pair(POSES.look(t), POSES.idle(t, 2), 290, 680); break; }
+    case 'fumerolle': { const hh = Math.max(0, Math.sin(t * 1.7)) * 260;   // the geyser spits the gear UP. Nobody looks up.
+      gearAt(472, 380 - hh); pair(POSES.look(t), POSES.look(t), 260, 700); break; }
+    case 'crepuscule': { F.fillStyle = '#e8d070'; F.fillRect(300, 456, 360, 16); F.fillStyle = OUT; for (let k = 0; k <= 18; k++) F.fillRect(300 + k * 20, 456, 2, k % 5 ? 6 : 12);   // A with a ruler, exactly on the line
+      gearAt(480, 446); pair(said('A') ? POSES.chat(t) : POSES.kneel(t), POSES.idle(t, 2), 380, 720); break; }
+    case 'inconnue': { pair(POSES.look(t), POSES.look(t), 320, 640); F.fillStyle = 'rgba(8,8,14,.9)'; F.fillRect(0, 0, 960, 540);   // a black panel: only their eyes, and one question mark
+      for (const x of [an.A[0], an.B[0]]) { const blink = Math.sin(t * 3 + x) > .95; F.fillStyle = '#f4f4ee'; for (const d of [-9, 9]) F.fillRect(x + d * 1.6 - 6, an.A[1] + 60, 12, blink ? 2 : 11); }
+      F.fillStyle = '#f4ead8'; F.font = 'bold 150px Georgia, serif'; F.fillText('?', 440, 300); break; }
+  }
+  return an;
+}
 function stageRetire(B, F, t, prop, ox, me, who, li, lt, S) { // one half of the split screen
   const x0 = ox, cx = ox + 240; B.save(); B.beginPath(); B.rect(ox, 0, 480, 540); B.clip(); F.save(); F.beginPath(); F.rect(ox, 0, 480, 540); F.clip();
   const talk = who === me, base = POSES.idle(t, me === 'A' ? 1 : 4); let pose = talk ? POSES.chat(t) : base, hx = cx, o = {}, fl = 400;
@@ -7500,7 +7586,17 @@ function stageLair(B, t) {
 
 // ---- the shots ---------------------------------------------------------
 const CUT = { shots: [], i: 0, t: 0, li: -1, lt: 0, fade: 0, S: null, a: '', b: '', done: null };
-function lineDur(l) { if (!l) return 0; const s = l[LANG] || ''; return Math.min(6.5, Math.max(l.who === 'NAR' ? 2.6 : 1.9, 1.1 + s.length * .052)); }
+function lineDur1(who, s) { return Math.min(6.5, Math.max(who === 'NAR' ? 2.6 : 1.9, 1.1 + s.length * .052)); }
+// a balloon holds 90 characters at most: a longer line is shown in two halves, cut at the sentence nearest the middle (same line, same index)
+const SPLIT_AT = 90;
+function cutHalf(s) { if (!s || s.length <= SPLIT_AT) return null; const mid = s.length / 2; let best = -1, bs = 1e9;
+  for (const [re, w] of [[/[.!?…»)] +/g, 1], [/[:;—] +/g, 1.25], [/, +/g, 1.5]]) { let m; re.lastIndex = 0; while ((m = re.exec(s))) { const at = m.index + m[0].length, sc = Math.abs(at - mid) * w + (Math.max(at, s.length - at) > SPLIT_AT ? 200 : 0);   // a sentence end beats a comma, unless the comma keeps both halves short
+    if (at > 12 && at < s.length - 8 && sc < bs) { bs = sc; best = at; } } }
+  return best > 0 ? [s.slice(0, best).trim(), s.slice(best).trim()] : null; }
+function splitLine(l) { if (!l || l.who === 'NAR' || l.note || l.card || isAct(l)) return null; if (l._sp === undefined) l._sp = { fr: cutHalf(l.fr), en: cutHalf(l.en) }; return l._sp[LANG] || null; }
+function lineDur(l) { if (!l) return 0; const sp = splitLine(l); return sp ? lineDur1(l.who, sp[0]) + lineDur1(l.who, sp[1]) : lineDur1(l.who, l[LANG] || ''); }
+function lineHalfAt(l) { const sp = splitLine(l); return sp ? lineDur1(l.who, sp[0]) : 0; }   // when the second half starts (0: not split)
+function linePart(l, lt) { const sp = splitLine(l); if (!sp) return l; return { ...l, [LANG]: lt < lineHalfAt(l) ? sp[0] : sp[1] }; }
 function buildShots(st) {
   const shots = [];
   // 1. the past: the last battle, the Clock breaks, he runs, we count the pieces
@@ -7547,14 +7643,24 @@ function buildShots(st) {
     const cur = asideL[li] || {}; S.anchor.A = hero(F, 'A', 340, 452, 1, talkPose(t, cur.who, 'A', POSES.salute(t)), t); S.anchor.B = hero(F, 'B', 230, 462, 1, talkPose(t, cur.who, 'B', POSES.idle(t, 3)), t);
     drawRig(F, 520, 450, -1, CS, COMMANDER, cur.who === 'CMD' ? POSES.chat(t) : POSES.idle(t), t, { shout: false }); S.anchor.CMD = [520, 450 - 140];
     for (let k = 0; k < 6; k++) { F.fillStyle = 'rgba(40,30,20,.5)'; F.beginPath(); F.arc(760 + k * 40, 520 - (k % 2) * 10, 22, 0, 7); F.fill(); } } });   // the crowd, far off behind the column
-  // 3. the hiding montage: one quick panel per world
-  st.hide.forEach((h, k) => { const lines = [{ who: 'NAR', ...h.cap }, ...(h.line ? [h.line] : []), ...(h.line && h.line.reply ? [h.line.reply] : [])]; const who = h.line ? h.line.who : (k % 2 ? 'B' : 'A');
-    shots.push({ style: 6, floor: 400, lines, minDur: 2.2, fast: true, cam: 'W', tr: k === 0 ? 'fade' : 'cut', draw(B, F, t, li, lt, S) {
-      stageWorld(B, t, h.world); const cur = lines[li] || {}, other = who === 'A' ? 'B' : 'A';
-      S.anchor[other] = hero(F, other, 300, 460, 1, talkPose(t, cur.who, other, POSES.look(t)), t);
-      const kneel = S.T < 1.6; S.anchor[who] = hero(F, who, 480, 470, -1, kneel ? POSES.kneel(t) : talkPose(t, cur.who, who, POSES.idle(t, 2)), t);
-      const sink = Math.min(1, Math.max(0, (S.T - .6) / 1.2)); if (sink < 1) gearShape(F, 456, 470 + sink * 20, 8 * (1 - sink * .6), t * 2, '#ffd86a', 1 - sink);
-    } }); });
+  // 3. the hiding places: two comic pages of four panels, one gag per panel, A always on the left
+  const HP = { m: 12, w: 462, h: 252 }, hpXY = (k) => [HP.m + (k % 2) * (HP.w + HP.m), HP.m + ((k / 2) | 0) * (HP.h + HP.m)];
+  for (let pg = 0; pg < 2; pg++) { const panels = st.hide.slice(pg * 4, pg * 4 + 4), lines = [];
+    panels.forEach((h, k) => { const [x0, y0] = hpXY(k), tag = { pan: k, capX: x0 + 8, capY: y0 + 8, capW: HP.w - 70, bw: 170 };
+      lines.push({ who: 'NAR', ...h.cap, ...tag }); const bs = (l) => ({ bs: l.who === 'A' ? 1 : -1 }); if (h.line) lines.push({ ...h.line, ...tag, ...bs(h.line) }); if (h.line && h.line.reply) lines.push({ ...h.line.reply, ...tag, ...bs(h.line.reply) }); });
+    shots.push({ style: 4, floor: -999, lines, minDur: 2, fast: true, cam: 'W', tr: pg === 0 ? 'fade' : 'cut', draw(B, F, t, li, lt, S) {
+      B.fillStyle = '#f4ead8'; B.fillRect(0, 0, 960, 540); const cur = lines[li] || lines[lines.length - 1], on = cur.pan; S.anchor = {};
+      panels.forEach((h, k) => { const [x0, y0] = hpXY(k), sx = HP.w / 960, sy = HP.h / 540;
+        if (k > on) { B.strokeStyle = 'rgba(42,34,50,.25)'; B.lineWidth = 2; B.setLineDash([8, 6]); B.strokeRect(x0, y0, HP.w, HP.h); B.setLineDash([]); return; }   // the next panels, still pencil
+        const live = k === on, kn = live ? (li === lines.findIndex(l => l.pan === k) ? lt : 9) : 9, who = h.line ? h.line.who : (k % 2 ? 'B' : 'A');
+        B.save(); B.beginPath(); B.rect(x0, y0, HP.w, HP.h); B.clip(); B.translate(x0, y0); B.scale(sx, sy); stageWorld(B, t + k, h.world);
+        B.globalCompositeOperation = 'multiply'; B.fillStyle = h.world.col[0]; B.globalAlpha = .22; B.fillRect(0, 0, 960, 540); B.restore();   // one spot colour per panel
+        F.save(); F.beginPath(); F.rect(x0, y0, HP.w, HP.h); F.clip(); F.translate(x0, y0); F.scale(sx, sy);
+        const an = HIDEGAG(F, t, h.world.id, who, kn, live ? lines[li] : null);
+        F.fillStyle = '#f4ead8'; F.beginPath(); F.arc(905, 52, 38, 0, 7); F.fill(); F.strokeStyle = OUT; F.lineWidth = 5; F.stroke(); F.fillStyle = OUT; F.font = 'bold 54px Impact, sans-serif'; F.textAlign = 'center'; F.fillText(String(h.world.n), 905, 72); F.textAlign = 'left'; F.restore();
+        if (live) for (const w in an) S.anchor[w] = [x0 + an[w][0] * sx, y0 + an[w][1] * sy];
+        B.strokeStyle = OUT; B.lineWidth = 4; B.strokeRect(x0, y0, HP.w, HP.h); });
+    } }); }
   // 4. thirty years of peace: the split screen
   const ret = st.ret, rlines = [ret.cap, { who: 'NAR', side: 'L', ...ret.A.cap }, ret.A.line, { who: 'NAR', side: 'R', ...ret.B.cap }, ret.B.line, ...ret.pair];
   shots.push({ style: 4, floor: 440, lines: rlines, split: true, draw(B, F, t, li, lt, S) { const cur = rlines[li] || {};
@@ -7606,7 +7712,8 @@ function updateCut(dt, inputs) {
   const sh = CUT.shots[CUT.i]; if (!sh) return; CUT.t += dt; CUT.lt += dt; CUT.S.T += dt; CUT.fade = Math.max(0, CUT.fade - dt * 3); SHAKE_CUT = Math.max(0, SHAKE_CUT - dt); WORLD.noir = Math.max(0, (WORLD.noir || 0) - dt * 3);
   if (inputs.some(i => i.start) || pressed.has('Enter') || pressed.has('Escape')) { CUT.i = CUT.shots.length - 1; const d = CUT.done; CUT.done = null; d && d(); return; }
   const l = sh.lines[CUT.li], adv = inputs.some(i => i.a || i.j) && CUT.lt > .3;
-  if (l && (CUT.lt > lineDur(l) || adv)) advanceLine();
+  if (l && adv && CUT.lt < lineHalfAt(l)) CUT.lt = lineHalfAt(l);   // a press on the first half shows the second
+  else if (l && (CUT.lt > lineDur(l) || adv)) advanceLine();
   else if (!l && CUT.S.T >= (sh.minDur || 0)) nextShot();
 }
 function renderCut() {
@@ -7619,14 +7726,15 @@ function renderCut() {
   const j = SHAKE_CUT > 0 ? (Math.random() - .5) * SHAKE_CUT * 20 : 0;
   fgX.setTransform(2 * z, 0, 0, 2 * z, 2 * (480 - cx * z) + j, 2 * (270 - cy * z) + j); bgX.setTransform(2 * zb, 0, 0, 2 * zb, 2 * (480 - cx * zb) + j * .6, 2 * (270 - cy * zb) + j * .6);
   if (ins !== null) { fgX.setTransform(2, 0, 0, 2, 0, 0); bgX.setTransform(2, 0, 0, 2, 0, 0); insertGear(bgX, fgX, t, ins, l.glove); sh.draw(mkDummy(), mkDummy(), t, CUT.li, CUT.lt, CUT.S); CUT.S._drawn = true; }   /* the scene still runs (anchors, timers), off screen */
-  else { SET_AFTER = !!sh.after; sh.draw(bgX, fgX, t, CUT.li, CUT.lt, CUT.S); SET_AFTER = false; }
+  else { SET_AFTER = !!sh.after; sh.draw(bgX, fgX, t, CUT.li, CUT.lt, CUT.S); SET_AFTER = false; mirrorFX(sh, cx, cy, zb, z); }
   CUT.S._drawn = true;
   const floorY = sh.floor < -900 ? sh.floor * 2 : ((sh.floor - cy) * zb + 270) * 2;
   if (GL) GL.draw(bgH, fgH, sh.style, t, 2, sh.dim ?? Math.max(.92, DIM), WORLD.noir || 0, floorY); else { const c = cv.getContext('2d'); c.drawImage(bgH, 0, 0); c.drawImage(fgH, 0, 0); }
   out.setTransform(1, 0, 0, 1, 0, 0); out.clearRect(0, 0, RW, RH); out.setTransform(2, 0, 0, 2, 0, 0);
   drawInk();
+  lightFX(out, sh, l, t, CUT.S);
   const fl = sh.style === 6 ? 4 : sh.style === 2 ? 2 : 4;
-  if (l && l.card) titleCard(out, l[LANG]); else if (l) sayLine(out, fl, l, ins !== null ? [480, 120] : l.note ? CUT.S.anchor.MMF : CUT.S.anchor[l.who], { cam: ins === null, capX: l.side === 'R' ? 494 : 14, capY: sh.split ? 470 : 14, capW: sh.split ? 440 : 700 });
+  if (l && l.card) titleCard(out, l[LANG]); else if (l) sayLine(out, fl, linePart(l, CUT.lt), ins !== null ? [480, 120] : l.note ? CUT.S.anchor.MMF : CUT.S.anchor[l.who], { cam: ins === null, capX: l.capX ?? (l.side === 'R' ? 494 : 14), capY: l.capY ?? (sh.split ? 470 : 14), capW: l.capW ?? (sh.split ? 440 : 700), bw: l.bw, bs: l.bs });
   if (sh.film) filmOverlay(out, t);
   if (sh.split) { out.fillStyle = '#f4ead8'; out.fillRect(476, 0, 8, 540); out.strokeStyle = OUT; out.lineWidth = 3; out.strokeRect(2, 2, 474, 536); out.strokeRect(484, 2, 474, 536); }
   out.strokeStyle = OUT; out.lineWidth = 5; out.strokeRect(2.5, 2.5, 955, 535);
@@ -7634,6 +7742,22 @@ function renderCut() {
   if (CUT.fade > 0) { out.fillStyle = `rgba(0,0,0,${CUT.fade})`; out.fillRect(0, 0, 960, 540); }
   out.setTransform(1, 0, 0, 1, 0, 0);
 }
+// ---- lighting moods, drawn over the inked frame: police lights, a candle's pool of light, the crucifix flash; and the salon's mirrors ----
+function lightFX(c, sh, l, t, S) {
+  if (sh.light === 'police') { const a = Math.max(0, Math.min(1, 3.4 - S.T)); if (a > 0) { const col = Math.floor(t * 4) % 2 ? '40,90,255' : '255,40,60', g = c.createLinearGradient(960, 0, 260, 0);   // red, blue, red: they come in from the right
+    g.addColorStop(0, `rgba(${col},${.25 * a})`); g.addColorStop(1, `rgba(${col},0)`); c.fillStyle = g; c.fillRect(0, 0, 960, 540); } }
+  if (sh.spot) { const [x, y] = camProj(sh.spot[0], sh.spot[1]), r = sh.spot[2] * CAMC.z * (1 + Math.sin(t * 13) * .03 + Math.sin(t * 7.3) * .03), g = c.createRadialGradient(x, y, r * .12, x, y, r);   // the candle: 55% light outside its pool
+    g.addColorStop(0, 'rgba(255,190,90,.14)'); g.addColorStop(.55, 'rgba(20,10,30,.12)'); g.addColorStop(1, 'rgba(12,6,24,.55)'); c.fillStyle = g; c.fillRect(0, 0, 960, 540); }
+  if (sh.dim !== undefined && sh.dim < .9) { c.fillStyle = `rgba(24,12,40,${(.92 - sh.dim) * 1.3})`; c.fillRect(0, 0, 960, 540); }   // a defeat: the lights go down a notch
+  if (l && l.flash && CUT.lt < .15) { c.fillStyle = `rgba(255,255,250,${1 - CUT.lt / .15})`; c.fillRect(0, 0, 960, 540); }
+}
+const SALON_MIRRORS = [[68, 98, 134, 164], [288, 98, 134, 164], [508, 98, 134, 164], [728, 98, 134, 164]];   // stageSalonCut's glass
+function mirrorFX(sh, cx, cy, zb, z) { if (!sh.mirrors) return;   // the actors, flipped, at 60% and a little pink, inside each glass
+  bgX.save(); bgX.setTransform(1, 0, 0, 1, 0, 0);
+  for (const [x, y, w, h] of sh.mirrors) { const sx = 2 * ((x - cx) * zb + 480), sy = 2 * ((y - cy) * zb + 270), sw = 2 * w * zb, shh = 2 * h * zb, mx = sx + sw / 2;
+    bgX.save(); bgX.beginPath(); bgX.rect(sx, sy, sw, shh); bgX.clip(); bgX.globalAlpha = .6; const by = sy + shh; bgX.translate(mx, by); bgX.scale(-.8, .8); bgX.translate(-mx, -by - 2 * 150 * zb); bgX.drawImage(fgH, 0, 0); bgX.restore();   // a little smaller and lifted: their top halves fill the glass
+    bgX.fillStyle = 'rgba(255,150,190,.22)'; bgX.fillRect(sx, sy, sw, shh); bgX.strokeStyle = 'rgba(255,255,255,.55)'; bgX.lineWidth = 4 * zb; bgX.beginPath(); bgX.moveTo(sx + sw * .2, sy + shh * .15); bgX.lineTo(sx + sw * .45, sy + shh * .05); bgX.stroke(); }   // and a glint
+  bgX.restore(); }
 // an off-screen canvas for a scene that runs while an insert is on screen
 let DUMMYC = null; function mkDummy() { if (!DUMMYC) DUMMYC = document.createElement('canvas').getContext('2d'); DUMMYC.setTransform(1, 0, 0, 1, 0, 0); return DUMMYC; }
 const STYLE_INK = { 2: 1.6, 4: .7, 6: .8, 17: 1.25 };
@@ -7688,7 +7812,7 @@ function buildSoifIntro(st) {
 }
 function buildOscarEnd(st) {
   const shots = [];
-  shots.push({ style: 0, floor: 400, lines: st.down, draw(B, F, t, li, lt, S) { stageSaloon(B, t); drawRig(F, 590, 470, -1, CS * 1.25, OSCAR, POSES.kneel(t), t, { shout: true }); S.anchor.OSC = [590, 470 - 150];
+  shots.push({ dim: .78, style: 0, floor: 400, lines: st.down, draw(B, F, t, li, lt, S) { stageSaloon(B, t); drawRig(F, 590, 470, -1, CS * 1.25, OSCAR, POSES.kneel(t), t, { shout: true }); S.anchor.OSC = [590, 470 - 150];
     S.anchor.A = hero(F, 'A', 320, 470, 1, POSES.guard(t, 1), t); S.anchor.B = hero(F, 'B', 180, 482, 1, POSES.guard(t, 2), t); } });
   // the film: a card, then its little scene
   const scenes = [
@@ -7706,7 +7830,7 @@ function buildOscarEnd(st) {
   });
   shots.push({ style: 0, floor: 400, lines: st.after, draw(B, F, t, li, lt, S) { stageSaloon(B, t); const cur = st.after[li] || {}; drawRig(F, 590, 470, -1, CS * 1.25, OSCAR, cur.who === 'OSC' ? POSES.kneel(t) : POSES.kneel(t), t, { shout: cur.who === 'OSC' }); S.anchor.OSC = [590, 470 - 150];
     S.anchor.A = hero(F, 'A', 300, 470, 1, talkPose(t, cur.who, 'A', POSES.idle(t, 1)), t); S.anchor.B = hero(F, 'B', 180, 482, 1, talkPose(t, cur.who, 'B', POSES.idle(t, 2)), t); } });
-  shots.push({ style: 0, floor: 400, lines: st.police, draw(B, F, t, li, lt, S) { stageSaloon(B, t); const cur = st.police[li] || {}, walk = Math.min(1, S.T / 1.6);
+  shots.push({ light: 'police', style: 0, floor: 400, lines: st.police, draw(B, F, t, li, lt, S) { stageSaloon(B, t); const cur = st.police[li] || {}, walk = Math.min(1, S.T / 1.6);
     const px = 1060 - walk * 300; drawRig(F, px, 470, -1, CS, POLICE[0], walk < 1 ? POSES.walk(t, 1) : cur.who === 'POL' ? POSES.chat(t) : POSES.idle(t, 3), t, { shout: cur.who === 'POL' }); drawRig(F, px + 80, 476, -1, CS, POLICE[1], walk < 1 ? POSES.walk(t + .3, 1) : POSES.salute(t), t, {}); S.anchor.POL = [px, 470 - 150];
     const stand = li >= 1; drawRig(F, 590, 470, -1, CS * 1.25, OSCAR, stand ? (cur.who === 'OSC' ? POSES.chat(t) : POSES.idle(t, 2)) : POSES.kneel(t), t, { shout: cur.who === 'OSC' }); S.anchor.OSC = [590, 470 - (stand ? 200 : 150)];
     if (li >= 1) gearShape(F, li >= 2 ? 214 : 560, li >= 2 ? 400 : 380, 9, t, '#ffd86a', .8);   /* the gear goes to B, who keeps them all */
@@ -7758,9 +7882,9 @@ function pushFilm(shots, st, k, scenes) {
 function filmStage(B) { B.fillStyle = '#d8d0c0'; B.fillRect(0, 0, 960, 400); B.fillStyle = '#a89a88'; B.fillRect(0, 400, 960, 140); for (let x = 0; x < 960; x += 80) { B.fillStyle = 'rgba(80,70,60,.4)'; B.fillRect(x, 120, 50, 280); } }
 // part one: he kneels, the police come for the gear, the film starts… and she walks into it
 function buildCalveEnd(st) { const shots = [], scenes = calveScenes();
-  shots.push({ style: 1, floor: 400, lines: st.down, draw(B, F, t, li, lt, S) { stageSalonCut(B, t); drawRig(F, 590, 470, -1, CS * 1.15, CALVE, POSES.kneel(t), t, { flat: true }); S.anchor.CAL = [590, 470 - 170];
+  shots.push({ mirrors: SALON_MIRRORS, dim: .78, style: 1, floor: 400, lines: st.down, draw(B, F, t, li, lt, S) { stageSalonCut(B, t); drawRig(F, 590, 470, -1, CS * 1.15, CALVE, POSES.kneel(t), t, { flat: true }); S.anchor.CAL = [590, 470 - 170];
     S.anchor.A = hero(F, 'A', 320, 470, 1, POSES.guard(t, 1), t); S.anchor.B = hero(F, 'B', 180, 482, 1, POSES.guard(t, 2), t); } });
-  shots.push({ style: 1, floor: 400, lines: st.handover, draw(B, F, t, li, lt, S) { stageSalonCut(B, t); const cur = st.handover[li] || {}, walk = Math.min(1, S.T / 1.6), px = 1060 - walk * 300;
+  shots.push({ mirrors: SALON_MIRRORS, light: 'police', style: 1, floor: 400, lines: st.handover, draw(B, F, t, li, lt, S) { stageSalonCut(B, t); const cur = st.handover[li] || {}, walk = Math.min(1, S.T / 1.6), px = 1060 - walk * 300;
     drawRig(F, px, 470, -1, CS, POLICE[0], walk < 1 ? POSES.walk(t, 1) : cur.who === 'POL' ? POSES.chat(t) : POSES.idle(t, 3), t, { shout: cur.who === 'POL' }); drawRig(F, px + 80, 476, -1, CS, POLICE[1], walk < 1 ? POSES.walk(t + .3, 1) : POSES.salute(t), t, {}); S.anchor.POL = [px, 470 - 170];
     drawRig(F, 590, 470, -1, CS * 1.15, CALVE, li >= 1 && li < 2 ? PZ({ ry: 9, sp: .45, nk: .3, aF: [1.6, .3], aB: [-.2, .6], lF: [1.4, -1.6], lB: [-.6, -2.3] }) : POSES.kneel(t), t, { flat: true, shout: cur.who === 'CAL' }); S.anchor.CAL = [590, 470 - 170];
     if (li >= 1) gearShape(F, li >= 2 ? px - 24 : 540, li >= 2 ? 360 : 340, 8, t, '#ffd86a', .8);
@@ -7773,7 +7897,7 @@ function buildCalveEnd(st) { const shots = [], scenes = calveScenes();
   shots.forEach(s => { s.after = true; }); return shots; }
 // she steps out of the film into colour, takes the gear with a form in triplicate, and runs for the cranes
 function buildTheft(st) { const shots = [], scenes = calveScenes();
-  shots.push({ style: 1, floor: 400, lines: st.theft, draw(B, F, t, li, lt, S) { stageSalonCut(B, t); const cur = st.theft[li] || {};
+  shots.push({ mirrors: SALON_MIRRORS, style: 1, floor: 400, lines: st.theft, draw(B, F, t, li, lt, S) { stageSalonCut(B, t); const cur = st.theft[li] || {};
     lr(B, 300, 100, 360, 230, '#3a3430'); B.save(); B.beginPath(); B.rect(306, 106, 348, 218); B.clip(); B.filter = 'grayscale(1) sepia(.35)'; B.translate(306, 106); B.scale(348 / 960, 218 / 540); filmStage(B); scenes[3](B, t); B.restore(); B.filter = 'none';   // the film, still running on the wall
     B.fillStyle = 'rgba(255,250,230,.12)'; B.beginPath(); B.moveTo(306, 106); B.lineTo(654, 106); B.lineTo(960, 0); B.lineTo(0, 0); B.fill();
     const u = Math.min(1, S.T / 1.4), run = li >= 6 ? (li > 6 ? 1 : Math.min(1, lt / .9)) : 0, mx = 480 + u * 120 + run * 520, my = 300 + u * 170, ms = CS * (.6 + u * .45);
@@ -7794,14 +7918,14 @@ function buildTheft(st) { const shots = [], scenes = calveScenes();
   shots.forEach(s => { s.after = true; }); return shots; }
 // part two, after level 3½: back down in the salon, the film picks up where it stopped; the gear is gone
 function buildTourEnd(st) { const shots = [], scenes = calveScenes();
-  shots.push({ style: 1, floor: 400, lines: st.back, draw(B, F, t, li, lt, S) { stageSalonCut(B, t); const cur = st.back[li] || {};
+  shots.push({ mirrors: SALON_MIRRORS, style: 1, floor: 400, lines: st.back, draw(B, F, t, li, lt, S) { stageSalonCut(B, t); const cur = st.back[li] || {};
     drawRig(F, 590, 470, -1, CS * 1.15, CALVE, POSES.kneel(t), t, { flat: true, shout: cur.who === 'CAL' }); S.anchor.CAL = [590, 470 - 170];
     drawRig(F, 720, 470, -1, CS, POLICE[0], cur.who === 'POL' ? POSES.chat(t) : POSES.idle(t, 3), t, { shout: cur.who === 'POL' }); S.anchor.POL = [720, 470 - 170]; lr(F, 690, 360, 18, 24, '#f4f0e8');
     S.anchor.A = hero(F, 'A', 280, 470, 1, talkPose(t, cur.who, 'A', POSES.idle(t * 2.5, 1)), t); S.anchor.B = hero(F, 'B', 180, 480, 1, talkPose(t, cur.who, 'B', POSES.idle(t * 2.5, 2)), t); } });
   for (let k = 3; k < 6; k++) pushFilm(shots, st, k, scenes);
-  shots.push({ style: 1, floor: 400, lines: st.after, draw(B, F, t, li, lt, S) { stageSalonCut(B, t); const cur = st.after[li] || {}; drawRig(F, 590, 470, -1, CS * 1.15, CALVE, POSES.kneel(t), t, { flat: li === 0, shout: cur.who === 'CAL' }); S.anchor.CAL = [590, 470 - 170];
+  shots.push({ mirrors: SALON_MIRRORS, style: 1, floor: 400, lines: st.after, draw(B, F, t, li, lt, S) { stageSalonCut(B, t); const cur = st.after[li] || {}; drawRig(F, 590, 470, -1, CS * 1.15, CALVE, POSES.kneel(t), t, { flat: li === 0, shout: cur.who === 'CAL' }); S.anchor.CAL = [590, 470 - 170];
     S.anchor.A = hero(F, 'A', 300, 470, 1, talkPose(t, cur.who, 'A', POSES.idle(t, 1)), t); S.anchor.B = hero(F, 'B', 180, 482, 1, talkPose(t, cur.who, 'B', POSES.idle(t, 2)), t); } });
-  shots.push({ style: 1, floor: 400, lines: st.police2, draw(B, F, t, li, lt, S) { stageSalonCut(B, t); const cur = st.police2[li] || {};
+  shots.push({ mirrors: SALON_MIRRORS, light: 'police', style: 1, floor: 400, lines: st.police2, draw(B, F, t, li, lt, S) { stageSalonCut(B, t); const cur = st.police2[li] || {};
     drawRig(F, 620, 470, -1, CS, POLICE[0], cur.who === 'POL' ? POSES.chat(t) : POSES.idle(t, 3), t, { shout: cur.who === 'POL' }); drawRig(F, 700, 476, -1, CS, POLICE[1], POSES.salute(t), t, {}); S.anchor.POL = [620, 470 - 170];
     drawRig(F, 590, 470, -1, CS * 1.15, CALVE, cur.who === 'CAL' ? POSES.chat(t) : POSES.idle(t, 2), t, { shout: cur.who === 'CAL' }); S.anchor.CAL = [590, 470 - 240];
     S.anchor.A = hero(F, 'A', 300, 470, 1, talkPose(t, cur.who, 'A', POSES.idle(t, 1)), t); S.anchor.B = hero(F, 'B', 200, 480, 1, talkPose(t, cur.who, 'B', POSES.idle(t, 2)), t); } });

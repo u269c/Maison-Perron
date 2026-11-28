@@ -48,7 +48,7 @@ function buildSoifIntro(st) {
 }
 function buildOscarEnd(st) {
   const shots = [];
-  shots.push({ style: 0, floor: 400, lines: st.down, draw(B, F, t, li, lt, S) { stageSaloon(B, t); drawRig(F, 590, 470, -1, CS * 1.25, OSCAR, POSES.kneel(t), t, { shout: true }); S.anchor.OSC = [590, 470 - 150];
+  shots.push({ dim: .78, style: 0, floor: 400, lines: st.down, draw(B, F, t, li, lt, S) { stageSaloon(B, t); drawRig(F, 590, 470, -1, CS * 1.25, OSCAR, POSES.kneel(t), t, { shout: true }); S.anchor.OSC = [590, 470 - 150];
     S.anchor.A = hero(F, 'A', 320, 470, 1, POSES.guard(t, 1), t); S.anchor.B = hero(F, 'B', 180, 482, 1, POSES.guard(t, 2), t); } });
   // the film: a card, then its little scene
   const scenes = [
@@ -66,7 +66,7 @@ function buildOscarEnd(st) {
   });
   shots.push({ style: 0, floor: 400, lines: st.after, draw(B, F, t, li, lt, S) { stageSaloon(B, t); const cur = st.after[li] || {}; drawRig(F, 590, 470, -1, CS * 1.25, OSCAR, cur.who === 'OSC' ? POSES.kneel(t) : POSES.kneel(t), t, { shout: cur.who === 'OSC' }); S.anchor.OSC = [590, 470 - 150];
     S.anchor.A = hero(F, 'A', 300, 470, 1, talkPose(t, cur.who, 'A', POSES.idle(t, 1)), t); S.anchor.B = hero(F, 'B', 180, 482, 1, talkPose(t, cur.who, 'B', POSES.idle(t, 2)), t); } });
-  shots.push({ style: 0, floor: 400, lines: st.police, draw(B, F, t, li, lt, S) { stageSaloon(B, t); const cur = st.police[li] || {}, walk = Math.min(1, S.T / 1.6);
+  shots.push({ light: 'police', style: 0, floor: 400, lines: st.police, draw(B, F, t, li, lt, S) { stageSaloon(B, t); const cur = st.police[li] || {}, walk = Math.min(1, S.T / 1.6);
     const px = 1060 - walk * 300; drawRig(F, px, 470, -1, CS, POLICE[0], walk < 1 ? POSES.walk(t, 1) : cur.who === 'POL' ? POSES.chat(t) : POSES.idle(t, 3), t, { shout: cur.who === 'POL' }); drawRig(F, px + 80, 476, -1, CS, POLICE[1], walk < 1 ? POSES.walk(t + .3, 1) : POSES.salute(t), t, {}); S.anchor.POL = [px, 470 - 150];
     const stand = li >= 1; drawRig(F, 590, 470, -1, CS * 1.25, OSCAR, stand ? (cur.who === 'OSC' ? POSES.chat(t) : POSES.idle(t, 2)) : POSES.kneel(t), t, { shout: cur.who === 'OSC' }); S.anchor.OSC = [590, 470 - (stand ? 200 : 150)];
     if (li >= 1) gearShape(F, li >= 2 ? 214 : 560, li >= 2 ? 400 : 380, 9, t, '#ffd86a', .8);   /* the gear goes to B, who keeps them all */

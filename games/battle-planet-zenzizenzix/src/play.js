@@ -27,7 +27,7 @@ function nextLine() { DLG.cur = DLG.q.shift() || null; DLG.t = 0; if (!DLG.cur) 
 function skipDialog() { DLG.q = []; nextLine(); }
 function updateDialog(dt, inputs) { if (!DLG.cur) return; DLG.t += dt; let adv = false;
   if (DLG.blocking) for (const i of inputs) { if ((i.a || i.j) && DLG.t > .35) adv = true; i.a = false; i.s = false; }
-  if (DLG.t > lineDur(DLG.cur) + (DLG.blocking ? 0 : .4) || adv) nextLine(); }
+  if (adv && DLG.t < lineHalfAt(DLG.cur)) DLG.t = lineHalfAt(DLG.cur); else if (DLG.t > lineDur(DLG.cur) + (DLG.blocking ? 0 : .4) || adv) nextLine(); }
 function anchorOf(who) {
   if (who === 'A' || who === 'B') { const p = players[who === 'A' ? 0 : 1]; if (!p) return null; const [x, y] = toInk(p.x, p.z, p.y + heroHeight(p.w.id, RIG_S) + 2); return [x, y]; }
   if (who === 'OSC' || who === 'CAL') { const o = WORLD.oscar; if (!o) return [700, 160]; const [x, y] = toInk(o.x, o.z, o.y + (who === 'CAL' ? 140 : 116)); return [x, Math.max(70, y)]; }
@@ -49,7 +49,7 @@ function updateQuips(dt) { for (const q of QUIPS) q.t += dt; for (let i = QUIPS.
 function drawDialogue() {
   for (const q of QUIPS) { const o = q.obj, isP = !!o.w, h = isP ? heroHeight(o.w.id, RIG_S) + 2 : (o.type === 'brute' ? 92 : 78); const [x, y] = toInk(o.x, o.z, o.y + h), sc = q.vip ? 1 : QSTYLE.scale; out.save(); out.translate(x, y); out.scale(sc, sc); out.translate(-x, -y); balloon(out, 4, q.text, x, y, x < 480 ? 1 : -1, /!!/.test(q.text), 140, Math.min(1, (q.dur - q.t) * 3) * (q.vip ? 1 : QSTYLE.alpha)); out.restore(); }
   const l = DLG.cur; if (!l) return;
-  sayLine(out, 4, l, l.who === 'NAR' || l.note || isAct(l) ? null : anchorOf(l.who), { capX: 14, capY: 470 });   /* notes as cards, stage directions as captions (cam.js) */
+  sayLine(out, 4, linePart(l, DLG.t), l.who === 'NAR' || l.note || isAct(l) ? null : anchorOf(l.who), { capX: 14, capY: 470 });   /* notes as cards, stage directions as captions (cam.js) */
   if (DLG.blocking) { out.font = '600 12px Georgia, serif'; out.textAlign = 'right'; out.lineWidth = 3; out.strokeStyle = 'rgba(0,0,0,.7)'; out.fillStyle = '#fff'; const h = LANG === 'fr' ? 'Frapper ou sauter : suivant · Entrée / Start : passer' : 'Attack or jump: next · Enter / Start: skip'; out.strokeText(h, 948, 530); out.fillText(h, 948, 530); out.textAlign = 'left'; }
 }
 

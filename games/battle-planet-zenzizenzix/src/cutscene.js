@@ -70,6 +70,41 @@ function stageWorld(B, t, w) {
   }
   groundBand(B, 400, w.id === 'brasier' ? '#2a1410' : w.id === 'inconnue' ? '#14141e' : shadeC(c2, .1), shadeC(c2, -.2));
 }
+// ---- the hiding places: one gag per panel (panel space 960×540, ground at 470). kn: seconds since the panel opened ----
+function HIDEGAG(F, t, id, who, kn, cur) { const said = (w) => cur && cur.who === w, an = {};
+  const pair = (poseA, poseB, xa = 290, xb = 640, o = { s: 1.6 }) => { if (poseA) an.A = hero(F, 'A', xa, 470, 1, said('A') ? POSES.chat(t) : poseA, t, o); if (poseB) an.B = hero(F, 'B', xb, 470, -1, said('B') ? POSES.chat(t) : poseB, t, o); };
+  const kneel = kn < 1.6, dig = (w) => kneel && who === w ? POSES.kneel(t) : null, sink = Math.min(1, Math.max(0, (kn - .6) / 1.2));
+  const gearAt = (x, y, a = 1) => gearShape(F, x, y, 12, t * 2, '#ffd86a', a);
+  switch (id) {
+    case 'havre': { const bx = 480 + Math.sin(t * 1.1) * 330, hit = Math.abs(bx - (who === 'A' ? 290 : 640)) < 90;   // the lighthouse beam sweeps the beach: whoever it finds, freezes
+      F.save(); F.globalCompositeOperation = 'lighter'; F.fillStyle = 'rgba(255,240,170,.28)'; F.beginPath(); F.moveTo(904, 144); F.lineTo(bx - 70, 480); F.lineTo(bx + 70, 480); F.fill(); F.restore();
+      pair(dig('A') || (hit && who === 'A' ? POSES.cower(t) : POSES.look(t)), dig('B') || (hit && who === 'B' ? POSES.cower(t) : POSES.idle(t, 2)));
+      if (sink < 1) gearAt(who === 'A' ? 330 : 600, 470 + sink * 20, 1 - sink); break; }
+    case 'embrume': { F.fillStyle = '#5a3424'; F.fillRect(380, 380, 300, 90); F.fillStyle = '#7a4a30'; F.fillRect(370, 372, 320, 12);   // the counter; the barman, back turned, polishing a glass
+      F.fillStyle = '#2a2232'; F.beginPath(); F.ellipse(800, 330, 46, 70, 0, 0, 7); F.fill(); F.beginPath(); F.arc(800, 240, 30, 0, 7); F.fill(); F.fillStyle = '#efe6d2'; F.fillRect(770, 330, 60, 6);
+      F.fillStyle = 'rgba(220,240,255,.8)'; F.fillRect(842 + Math.sin(t * 8) * 4, 300, 14, 22); pair(dig('A') || POSES.look(t), dig('B') || POSES.idle(t, 2), 290, 520);
+      if (sink < 1) gearAt(470, 360 + sink * 30, 1 - sink); break; }
+    case 'bouldaire': { const lid = Math.max(0, Math.sin(t * 5)) * 26;   // the hatbox lid keeps popping up: the gear peeks out
+      F.fillStyle = '#e86aa0'; F.beginPath(); F.ellipse(470, 450, 70, 18, 0, 0, 7); F.fill(); F.fillRect(400, 400, 140, 50); F.fillStyle = '#ffd23f'; F.fillRect(400, 418, 140, 8);
+      if (lid > 6) gearAt(470, 400 - lid * .5); F.fillStyle = '#f4a8c8'; F.beginPath(); F.ellipse(470, 398 - lid, 76, 20, -.05, 0, 7); F.fill(); F.strokeStyle = OUT; F.lineWidth = 3; F.stroke();
+      pair(dig('A') || POSES.look(t), dig('B') || POSES.idle(t, 2)); break; }
+    case 'zombimare': { const w = Math.sin(t * 3) * .05;   // B under the bell: only the feet show
+      F.save(); F.translate(600, 470); F.rotate(w); F.fillStyle = '#c8a040'; F.beginPath(); F.moveTo(-80, 0); F.quadraticCurveTo(-70, -150, 0, -160); F.quadraticCurveTo(70, -150, 80, 0); F.fill(); F.strokeStyle = OUT; F.lineWidth = 4; F.stroke();
+      F.fillStyle = '#2a2232'; F.fillRect(-36, -4, 24, 10); F.fillRect(12, -4, 24, 10); F.restore(); an.B = [600, 300];
+      pair(POSES.look(t), null); break; }
+    case 'eprouvette': { const y = 150 + Math.min(1, kn / 1.2) * 170;   // the test tube gulps the gear down
+      if (kn < 1.4) gearAt(480, y); if (kn > 1.1 && kn < 2.4) { F.fillStyle = OUT; F.font = 'bold 44px Impact, sans-serif'; F.fillText('GLOUP', 530, 260); }
+      pair(POSES.look(t), POSES.idle(t, 2), 290, 680); break; }
+    case 'fumerolle': { const hh = Math.max(0, Math.sin(t * 1.7)) * 260;   // the geyser spits the gear UP. Nobody looks up.
+      gearAt(472, 380 - hh); pair(POSES.look(t), POSES.look(t), 260, 700); break; }
+    case 'crepuscule': { F.fillStyle = '#e8d070'; F.fillRect(300, 456, 360, 16); F.fillStyle = OUT; for (let k = 0; k <= 18; k++) F.fillRect(300 + k * 20, 456, 2, k % 5 ? 6 : 12);   // A with a ruler, exactly on the line
+      gearAt(480, 446); pair(said('A') ? POSES.chat(t) : POSES.kneel(t), POSES.idle(t, 2), 380, 720); break; }
+    case 'inconnue': { pair(POSES.look(t), POSES.look(t), 320, 640); F.fillStyle = 'rgba(8,8,14,.9)'; F.fillRect(0, 0, 960, 540);   // a black panel: only their eyes, and one question mark
+      for (const x of [an.A[0], an.B[0]]) { const blink = Math.sin(t * 3 + x) > .95; F.fillStyle = '#f4f4ee'; for (const d of [-9, 9]) F.fillRect(x + d * 1.6 - 6, an.A[1] + 60, 12, blink ? 2 : 11); }
+      F.fillStyle = '#f4ead8'; F.font = 'bold 150px Georgia, serif'; F.fillText('?', 440, 300); break; }
+  }
+  return an;
+}
 function stageRetire(B, F, t, prop, ox, me, who, li, lt, S) { // one half of the split screen
   const x0 = ox, cx = ox + 240; B.save(); B.beginPath(); B.rect(ox, 0, 480, 540); B.clip(); F.save(); F.beginPath(); F.rect(ox, 0, 480, 540); F.clip();
   const talk = who === me, base = POSES.idle(t, me === 'A' ? 1 : 4); let pose = talk ? POSES.chat(t) : base, hx = cx, o = {}, fl = 400;
@@ -100,7 +135,17 @@ function stageLair(B, t) {
 
 // ---- the shots ---------------------------------------------------------
 const CUT = { shots: [], i: 0, t: 0, li: -1, lt: 0, fade: 0, S: null, a: '', b: '', done: null };
-function lineDur(l) { if (!l) return 0; const s = l[LANG] || ''; return Math.min(6.5, Math.max(l.who === 'NAR' ? 2.6 : 1.9, 1.1 + s.length * .052)); }
+function lineDur1(who, s) { return Math.min(6.5, Math.max(who === 'NAR' ? 2.6 : 1.9, 1.1 + s.length * .052)); }
+// a balloon holds 90 characters at most: a longer line is shown in two halves, cut at the sentence nearest the middle (same line, same index)
+const SPLIT_AT = 90;
+function cutHalf(s) { if (!s || s.length <= SPLIT_AT) return null; const mid = s.length / 2; let best = -1, bs = 1e9;
+  for (const [re, w] of [[/[.!?…»)] +/g, 1], [/[:;—] +/g, 1.25], [/, +/g, 1.5]]) { let m; re.lastIndex = 0; while ((m = re.exec(s))) { const at = m.index + m[0].length, sc = Math.abs(at - mid) * w + (Math.max(at, s.length - at) > SPLIT_AT ? 200 : 0);   // a sentence end beats a comma, unless the comma keeps both halves short
+    if (at > 12 && at < s.length - 8 && sc < bs) { bs = sc; best = at; } } }
+  return best > 0 ? [s.slice(0, best).trim(), s.slice(best).trim()] : null; }
+function splitLine(l) { if (!l || l.who === 'NAR' || l.note || l.card || isAct(l)) return null; if (l._sp === undefined) l._sp = { fr: cutHalf(l.fr), en: cutHalf(l.en) }; return l._sp[LANG] || null; }
+function lineDur(l) { if (!l) return 0; const sp = splitLine(l); return sp ? lineDur1(l.who, sp[0]) + lineDur1(l.who, sp[1]) : lineDur1(l.who, l[LANG] || ''); }
+function lineHalfAt(l) { const sp = splitLine(l); return sp ? lineDur1(l.who, sp[0]) : 0; }   // when the second half starts (0: not split)
+function linePart(l, lt) { const sp = splitLine(l); if (!sp) return l; return { ...l, [LANG]: lt < lineHalfAt(l) ? sp[0] : sp[1] }; }
 function buildShots(st) {
   const shots = [];
   // 1. the past: the last battle, the Clock breaks, he runs, we count the pieces
@@ -147,14 +192,24 @@ function buildShots(st) {
     const cur = asideL[li] || {}; S.anchor.A = hero(F, 'A', 340, 452, 1, talkPose(t, cur.who, 'A', POSES.salute(t)), t); S.anchor.B = hero(F, 'B', 230, 462, 1, talkPose(t, cur.who, 'B', POSES.idle(t, 3)), t);
     drawRig(F, 520, 450, -1, CS, COMMANDER, cur.who === 'CMD' ? POSES.chat(t) : POSES.idle(t), t, { shout: false }); S.anchor.CMD = [520, 450 - 140];
     for (let k = 0; k < 6; k++) { F.fillStyle = 'rgba(40,30,20,.5)'; F.beginPath(); F.arc(760 + k * 40, 520 - (k % 2) * 10, 22, 0, 7); F.fill(); } } });   // the crowd, far off behind the column
-  // 3. the hiding montage: one quick panel per world
-  st.hide.forEach((h, k) => { const lines = [{ who: 'NAR', ...h.cap }, ...(h.line ? [h.line] : []), ...(h.line && h.line.reply ? [h.line.reply] : [])]; const who = h.line ? h.line.who : (k % 2 ? 'B' : 'A');
-    shots.push({ style: 6, floor: 400, lines, minDur: 2.2, fast: true, cam: 'W', tr: k === 0 ? 'fade' : 'cut', draw(B, F, t, li, lt, S) {
-      stageWorld(B, t, h.world); const cur = lines[li] || {}, other = who === 'A' ? 'B' : 'A';
-      S.anchor[other] = hero(F, other, 300, 460, 1, talkPose(t, cur.who, other, POSES.look(t)), t);
-      const kneel = S.T < 1.6; S.anchor[who] = hero(F, who, 480, 470, -1, kneel ? POSES.kneel(t) : talkPose(t, cur.who, who, POSES.idle(t, 2)), t);
-      const sink = Math.min(1, Math.max(0, (S.T - .6) / 1.2)); if (sink < 1) gearShape(F, 456, 470 + sink * 20, 8 * (1 - sink * .6), t * 2, '#ffd86a', 1 - sink);
-    } }); });
+  // 3. the hiding places: two comic pages of four panels, one gag per panel, A always on the left
+  const HP = { m: 12, w: 462, h: 252 }, hpXY = (k) => [HP.m + (k % 2) * (HP.w + HP.m), HP.m + ((k / 2) | 0) * (HP.h + HP.m)];
+  for (let pg = 0; pg < 2; pg++) { const panels = st.hide.slice(pg * 4, pg * 4 + 4), lines = [];
+    panels.forEach((h, k) => { const [x0, y0] = hpXY(k), tag = { pan: k, capX: x0 + 8, capY: y0 + 8, capW: HP.w - 70, bw: 170 };
+      lines.push({ who: 'NAR', ...h.cap, ...tag }); const bs = (l) => ({ bs: l.who === 'A' ? 1 : -1 }); if (h.line) lines.push({ ...h.line, ...tag, ...bs(h.line) }); if (h.line && h.line.reply) lines.push({ ...h.line.reply, ...tag, ...bs(h.line.reply) }); });
+    shots.push({ style: 4, floor: -999, lines, minDur: 2, fast: true, cam: 'W', tr: pg === 0 ? 'fade' : 'cut', draw(B, F, t, li, lt, S) {
+      B.fillStyle = '#f4ead8'; B.fillRect(0, 0, 960, 540); const cur = lines[li] || lines[lines.length - 1], on = cur.pan; S.anchor = {};
+      panels.forEach((h, k) => { const [x0, y0] = hpXY(k), sx = HP.w / 960, sy = HP.h / 540;
+        if (k > on) { B.strokeStyle = 'rgba(42,34,50,.25)'; B.lineWidth = 2; B.setLineDash([8, 6]); B.strokeRect(x0, y0, HP.w, HP.h); B.setLineDash([]); return; }   // the next panels, still pencil
+        const live = k === on, kn = live ? (li === lines.findIndex(l => l.pan === k) ? lt : 9) : 9, who = h.line ? h.line.who : (k % 2 ? 'B' : 'A');
+        B.save(); B.beginPath(); B.rect(x0, y0, HP.w, HP.h); B.clip(); B.translate(x0, y0); B.scale(sx, sy); stageWorld(B, t + k, h.world);
+        B.globalCompositeOperation = 'multiply'; B.fillStyle = h.world.col[0]; B.globalAlpha = .22; B.fillRect(0, 0, 960, 540); B.restore();   // one spot colour per panel
+        F.save(); F.beginPath(); F.rect(x0, y0, HP.w, HP.h); F.clip(); F.translate(x0, y0); F.scale(sx, sy);
+        const an = HIDEGAG(F, t, h.world.id, who, kn, live ? lines[li] : null);
+        F.fillStyle = '#f4ead8'; F.beginPath(); F.arc(905, 52, 38, 0, 7); F.fill(); F.strokeStyle = OUT; F.lineWidth = 5; F.stroke(); F.fillStyle = OUT; F.font = 'bold 54px Impact, sans-serif'; F.textAlign = 'center'; F.fillText(String(h.world.n), 905, 72); F.textAlign = 'left'; F.restore();
+        if (live) for (const w in an) S.anchor[w] = [x0 + an[w][0] * sx, y0 + an[w][1] * sy];
+        B.strokeStyle = OUT; B.lineWidth = 4; B.strokeRect(x0, y0, HP.w, HP.h); });
+    } }); }
   // 4. thirty years of peace: the split screen
   const ret = st.ret, rlines = [ret.cap, { who: 'NAR', side: 'L', ...ret.A.cap }, ret.A.line, { who: 'NAR', side: 'R', ...ret.B.cap }, ret.B.line, ...ret.pair];
   shots.push({ style: 4, floor: 440, lines: rlines, split: true, draw(B, F, t, li, lt, S) { const cur = rlines[li] || {};
@@ -206,7 +261,8 @@ function updateCut(dt, inputs) {
   const sh = CUT.shots[CUT.i]; if (!sh) return; CUT.t += dt; CUT.lt += dt; CUT.S.T += dt; CUT.fade = Math.max(0, CUT.fade - dt * 3); SHAKE_CUT = Math.max(0, SHAKE_CUT - dt); WORLD.noir = Math.max(0, (WORLD.noir || 0) - dt * 3);
   if (inputs.some(i => i.start) || pressed.has('Enter') || pressed.has('Escape')) { CUT.i = CUT.shots.length - 1; const d = CUT.done; CUT.done = null; d && d(); return; }
   const l = sh.lines[CUT.li], adv = inputs.some(i => i.a || i.j) && CUT.lt > .3;
-  if (l && (CUT.lt > lineDur(l) || adv)) advanceLine();
+  if (l && adv && CUT.lt < lineHalfAt(l)) CUT.lt = lineHalfAt(l);   // a press on the first half shows the second
+  else if (l && (CUT.lt > lineDur(l) || adv)) advanceLine();
   else if (!l && CUT.S.T >= (sh.minDur || 0)) nextShot();
 }
 function renderCut() {
@@ -219,14 +275,15 @@ function renderCut() {
   const j = SHAKE_CUT > 0 ? (Math.random() - .5) * SHAKE_CUT * 20 : 0;
   fgX.setTransform(2 * z, 0, 0, 2 * z, 2 * (480 - cx * z) + j, 2 * (270 - cy * z) + j); bgX.setTransform(2 * zb, 0, 0, 2 * zb, 2 * (480 - cx * zb) + j * .6, 2 * (270 - cy * zb) + j * .6);
   if (ins !== null) { fgX.setTransform(2, 0, 0, 2, 0, 0); bgX.setTransform(2, 0, 0, 2, 0, 0); insertGear(bgX, fgX, t, ins, l.glove); sh.draw(mkDummy(), mkDummy(), t, CUT.li, CUT.lt, CUT.S); CUT.S._drawn = true; }   /* the scene still runs (anchors, timers), off screen */
-  else { SET_AFTER = !!sh.after; sh.draw(bgX, fgX, t, CUT.li, CUT.lt, CUT.S); SET_AFTER = false; }
+  else { SET_AFTER = !!sh.after; sh.draw(bgX, fgX, t, CUT.li, CUT.lt, CUT.S); SET_AFTER = false; mirrorFX(sh, cx, cy, zb, z); }
   CUT.S._drawn = true;
   const floorY = sh.floor < -900 ? sh.floor * 2 : ((sh.floor - cy) * zb + 270) * 2;
   if (GL) GL.draw(bgH, fgH, sh.style, t, 2, sh.dim ?? Math.max(.92, DIM), WORLD.noir || 0, floorY); else { const c = cv.getContext('2d'); c.drawImage(bgH, 0, 0); c.drawImage(fgH, 0, 0); }
   out.setTransform(1, 0, 0, 1, 0, 0); out.clearRect(0, 0, RW, RH); out.setTransform(2, 0, 0, 2, 0, 0);
   drawInk();
+  lightFX(out, sh, l, t, CUT.S);
   const fl = sh.style === 6 ? 4 : sh.style === 2 ? 2 : 4;
-  if (l && l.card) titleCard(out, l[LANG]); else if (l) sayLine(out, fl, l, ins !== null ? [480, 120] : l.note ? CUT.S.anchor.MMF : CUT.S.anchor[l.who], { cam: ins === null, capX: l.side === 'R' ? 494 : 14, capY: sh.split ? 470 : 14, capW: sh.split ? 440 : 700 });
+  if (l && l.card) titleCard(out, l[LANG]); else if (l) sayLine(out, fl, linePart(l, CUT.lt), ins !== null ? [480, 120] : l.note ? CUT.S.anchor.MMF : CUT.S.anchor[l.who], { cam: ins === null, capX: l.capX ?? (l.side === 'R' ? 494 : 14), capY: l.capY ?? (sh.split ? 470 : 14), capW: l.capW ?? (sh.split ? 440 : 700), bw: l.bw, bs: l.bs });
   if (sh.film) filmOverlay(out, t);
   if (sh.split) { out.fillStyle = '#f4ead8'; out.fillRect(476, 0, 8, 540); out.strokeStyle = OUT; out.lineWidth = 3; out.strokeRect(2, 2, 474, 536); out.strokeRect(484, 2, 474, 536); }
   out.strokeStyle = OUT; out.lineWidth = 5; out.strokeRect(2.5, 2.5, 955, 535);
@@ -234,6 +291,22 @@ function renderCut() {
   if (CUT.fade > 0) { out.fillStyle = `rgba(0,0,0,${CUT.fade})`; out.fillRect(0, 0, 960, 540); }
   out.setTransform(1, 0, 0, 1, 0, 0);
 }
+// ---- lighting moods, drawn over the inked frame: police lights, a candle's pool of light, the crucifix flash; and the salon's mirrors ----
+function lightFX(c, sh, l, t, S) {
+  if (sh.light === 'police') { const a = Math.max(0, Math.min(1, 3.4 - S.T)); if (a > 0) { const col = Math.floor(t * 4) % 2 ? '40,90,255' : '255,40,60', g = c.createLinearGradient(960, 0, 260, 0);   // red, blue, red: they come in from the right
+    g.addColorStop(0, `rgba(${col},${.25 * a})`); g.addColorStop(1, `rgba(${col},0)`); c.fillStyle = g; c.fillRect(0, 0, 960, 540); } }
+  if (sh.spot) { const [x, y] = camProj(sh.spot[0], sh.spot[1]), r = sh.spot[2] * CAMC.z * (1 + Math.sin(t * 13) * .03 + Math.sin(t * 7.3) * .03), g = c.createRadialGradient(x, y, r * .12, x, y, r);   // the candle: 55% light outside its pool
+    g.addColorStop(0, 'rgba(255,190,90,.14)'); g.addColorStop(.55, 'rgba(20,10,30,.12)'); g.addColorStop(1, 'rgba(12,6,24,.55)'); c.fillStyle = g; c.fillRect(0, 0, 960, 540); }
+  if (sh.dim !== undefined && sh.dim < .9) { c.fillStyle = `rgba(24,12,40,${(.92 - sh.dim) * 1.3})`; c.fillRect(0, 0, 960, 540); }   // a defeat: the lights go down a notch
+  if (l && l.flash && CUT.lt < .15) { c.fillStyle = `rgba(255,255,250,${1 - CUT.lt / .15})`; c.fillRect(0, 0, 960, 540); }
+}
+const SALON_MIRRORS = [[68, 98, 134, 164], [288, 98, 134, 164], [508, 98, 134, 164], [728, 98, 134, 164]];   // stageSalonCut's glass
+function mirrorFX(sh, cx, cy, zb, z) { if (!sh.mirrors) return;   // the actors, flipped, at 60% and a little pink, inside each glass
+  bgX.save(); bgX.setTransform(1, 0, 0, 1, 0, 0);
+  for (const [x, y, w, h] of sh.mirrors) { const sx = 2 * ((x - cx) * zb + 480), sy = 2 * ((y - cy) * zb + 270), sw = 2 * w * zb, shh = 2 * h * zb, mx = sx + sw / 2;
+    bgX.save(); bgX.beginPath(); bgX.rect(sx, sy, sw, shh); bgX.clip(); bgX.globalAlpha = .6; const by = sy + shh; bgX.translate(mx, by); bgX.scale(-.8, .8); bgX.translate(-mx, -by - 2 * 150 * zb); bgX.drawImage(fgH, 0, 0); bgX.restore();   // a little smaller and lifted: their top halves fill the glass
+    bgX.fillStyle = 'rgba(255,150,190,.22)'; bgX.fillRect(sx, sy, sw, shh); bgX.strokeStyle = 'rgba(255,255,255,.55)'; bgX.lineWidth = 4 * zb; bgX.beginPath(); bgX.moveTo(sx + sw * .2, sy + shh * .15); bgX.lineTo(sx + sw * .45, sy + shh * .05); bgX.stroke(); }   // and a glint
+  bgX.restore(); }
 // an off-screen canvas for a scene that runs while an insert is on screen
 let DUMMYC = null; function mkDummy() { if (!DUMMYC) DUMMYC = document.createElement('canvas').getContext('2d'); DUMMYC.setTransform(1, 0, 0, 1, 0, 0); return DUMMYC; }
 const STYLE_INK = { 2: 1.6, 4: .7, 6: .8, 17: 1.25 };

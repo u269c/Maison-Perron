@@ -75,7 +75,7 @@ function sayLine(c, si, l, anchor, opts = {}) { const txt = l[LANG] || '';
   if (!anchor) return; let [x, y] = anchor;
   if (opts.cam) [x, y] = camProj(x, y);
   const off = x < 40 || x > 920 || y < 40; x = Math.max(70, Math.min(890, x)); y = Math.max(off ? 120 : 90, Math.min(470, y));   // off the frame: a balloon at its edge, pointing out
-  balloon(c, si, txt, x, y, x < 480 ? 1 : -1, isShout(txt), 230); }
+  balloon(c, si, txt, x, y, opts.bs || (x < 480 ? 1 : -1), isShout(txt), opts.bw || 230); }
 
 // the last shot of a world: the pair, B holding the gear, A reading the page Madame left behind
 function pageShot(style, floor, stage, lines, gear = true) { return { style, floor, lines, minDur: 3, draw(B, F, t, li, lt, S) { stage(B, t); const cur = lines[li] || {};

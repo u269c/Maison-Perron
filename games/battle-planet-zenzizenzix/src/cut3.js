@@ -41,9 +41,9 @@ function pushFilm(shots, st, k, scenes) {
 function filmStage(B) { B.fillStyle = '#d8d0c0'; B.fillRect(0, 0, 960, 400); B.fillStyle = '#a89a88'; B.fillRect(0, 400, 960, 140); for (let x = 0; x < 960; x += 80) { B.fillStyle = 'rgba(80,70,60,.4)'; B.fillRect(x, 120, 50, 280); } }
 // part one: he kneels, the police come for the gear, the film starts… and she walks into it
 function buildCalveEnd(st) { const shots = [], scenes = calveScenes();
-  shots.push({ style: 1, floor: 400, lines: st.down, draw(B, F, t, li, lt, S) { stageSalonCut(B, t); drawRig(F, 590, 470, -1, CS * 1.15, CALVE, POSES.kneel(t), t, { flat: true }); S.anchor.CAL = [590, 470 - 170];
+  shots.push({ mirrors: SALON_MIRRORS, dim: .78, style: 1, floor: 400, lines: st.down, draw(B, F, t, li, lt, S) { stageSalonCut(B, t); drawRig(F, 590, 470, -1, CS * 1.15, CALVE, POSES.kneel(t), t, { flat: true }); S.anchor.CAL = [590, 470 - 170];
     S.anchor.A = hero(F, 'A', 320, 470, 1, POSES.guard(t, 1), t); S.anchor.B = hero(F, 'B', 180, 482, 1, POSES.guard(t, 2), t); } });
-  shots.push({ style: 1, floor: 400, lines: st.handover, draw(B, F, t, li, lt, S) { stageSalonCut(B, t); const cur = st.handover[li] || {}, walk = Math.min(1, S.T / 1.6), px = 1060 - walk * 300;
+  shots.push({ mirrors: SALON_MIRRORS, light: 'police', style: 1, floor: 400, lines: st.handover, draw(B, F, t, li, lt, S) { stageSalonCut(B, t); const cur = st.handover[li] || {}, walk = Math.min(1, S.T / 1.6), px = 1060 - walk * 300;
     drawRig(F, px, 470, -1, CS, POLICE[0], walk < 1 ? POSES.walk(t, 1) : cur.who === 'POL' ? POSES.chat(t) : POSES.idle(t, 3), t, { shout: cur.who === 'POL' }); drawRig(F, px + 80, 476, -1, CS, POLICE[1], walk < 1 ? POSES.walk(t + .3, 1) : POSES.salute(t), t, {}); S.anchor.POL = [px, 470 - 170];
     drawRig(F, 590, 470, -1, CS * 1.15, CALVE, li >= 1 && li < 2 ? PZ({ ry: 9, sp: .45, nk: .3, aF: [1.6, .3], aB: [-.2, .6], lF: [1.4, -1.6], lB: [-.6, -2.3] }) : POSES.kneel(t), t, { flat: true, shout: cur.who === 'CAL' }); S.anchor.CAL = [590, 470 - 170];
     if (li >= 1) gearShape(F, li >= 2 ? px - 24 : 540, li >= 2 ? 360 : 340, 8, t, '#ffd86a', .8);
@@ -56,7 +56,7 @@ function buildCalveEnd(st) { const shots = [], scenes = calveScenes();
   shots.forEach(s => { s.after = true; }); return shots; }
 // she steps out of the film into colour, takes the gear with a form in triplicate, and runs for the cranes
 function buildTheft(st) { const shots = [], scenes = calveScenes();
-  shots.push({ style: 1, floor: 400, lines: st.theft, draw(B, F, t, li, lt, S) { stageSalonCut(B, t); const cur = st.theft[li] || {};
+  shots.push({ mirrors: SALON_MIRRORS, style: 1, floor: 400, lines: st.theft, draw(B, F, t, li, lt, S) { stageSalonCut(B, t); const cur = st.theft[li] || {};
     lr(B, 300, 100, 360, 230, '#3a3430'); B.save(); B.beginPath(); B.rect(306, 106, 348, 218); B.clip(); B.filter = 'grayscale(1) sepia(.35)'; B.translate(306, 106); B.scale(348 / 960, 218 / 540); filmStage(B); scenes[3](B, t); B.restore(); B.filter = 'none';   // the film, still running on the wall
     B.fillStyle = 'rgba(255,250,230,.12)'; B.beginPath(); B.moveTo(306, 106); B.lineTo(654, 106); B.lineTo(960, 0); B.lineTo(0, 0); B.fill();
     const u = Math.min(1, S.T / 1.4), run = li >= 6 ? (li > 6 ? 1 : Math.min(1, lt / .9)) : 0, mx = 480 + u * 120 + run * 520, my = 300 + u * 170, ms = CS * (.6 + u * .45);
@@ -77,14 +77,14 @@ function buildTheft(st) { const shots = [], scenes = calveScenes();
   shots.forEach(s => { s.after = true; }); return shots; }
 // part two, after level 3½: back down in the salon, the film picks up where it stopped; the gear is gone
 function buildTourEnd(st) { const shots = [], scenes = calveScenes();
-  shots.push({ style: 1, floor: 400, lines: st.back, draw(B, F, t, li, lt, S) { stageSalonCut(B, t); const cur = st.back[li] || {};
+  shots.push({ mirrors: SALON_MIRRORS, style: 1, floor: 400, lines: st.back, draw(B, F, t, li, lt, S) { stageSalonCut(B, t); const cur = st.back[li] || {};
     drawRig(F, 590, 470, -1, CS * 1.15, CALVE, POSES.kneel(t), t, { flat: true, shout: cur.who === 'CAL' }); S.anchor.CAL = [590, 470 - 170];
     drawRig(F, 720, 470, -1, CS, POLICE[0], cur.who === 'POL' ? POSES.chat(t) : POSES.idle(t, 3), t, { shout: cur.who === 'POL' }); S.anchor.POL = [720, 470 - 170]; lr(F, 690, 360, 18, 24, '#f4f0e8');
     S.anchor.A = hero(F, 'A', 280, 470, 1, talkPose(t, cur.who, 'A', POSES.idle(t * 2.5, 1)), t); S.anchor.B = hero(F, 'B', 180, 480, 1, talkPose(t, cur.who, 'B', POSES.idle(t * 2.5, 2)), t); } });
   for (let k = 3; k < 6; k++) pushFilm(shots, st, k, scenes);
-  shots.push({ style: 1, floor: 400, lines: st.after, draw(B, F, t, li, lt, S) { stageSalonCut(B, t); const cur = st.after[li] || {}; drawRig(F, 590, 470, -1, CS * 1.15, CALVE, POSES.kneel(t), t, { flat: li === 0, shout: cur.who === 'CAL' }); S.anchor.CAL = [590, 470 - 170];
+  shots.push({ mirrors: SALON_MIRRORS, style: 1, floor: 400, lines: st.after, draw(B, F, t, li, lt, S) { stageSalonCut(B, t); const cur = st.after[li] || {}; drawRig(F, 590, 470, -1, CS * 1.15, CALVE, POSES.kneel(t), t, { flat: li === 0, shout: cur.who === 'CAL' }); S.anchor.CAL = [590, 470 - 170];
     S.anchor.A = hero(F, 'A', 300, 470, 1, talkPose(t, cur.who, 'A', POSES.idle(t, 1)), t); S.anchor.B = hero(F, 'B', 180, 482, 1, talkPose(t, cur.who, 'B', POSES.idle(t, 2)), t); } });
-  shots.push({ style: 1, floor: 400, lines: st.police2, draw(B, F, t, li, lt, S) { stageSalonCut(B, t); const cur = st.police2[li] || {};
+  shots.push({ mirrors: SALON_MIRRORS, light: 'police', style: 1, floor: 400, lines: st.police2, draw(B, F, t, li, lt, S) { stageSalonCut(B, t); const cur = st.police2[li] || {};
     drawRig(F, 620, 470, -1, CS, POLICE[0], cur.who === 'POL' ? POSES.chat(t) : POSES.idle(t, 3), t, { shout: cur.who === 'POL' }); drawRig(F, 700, 476, -1, CS, POLICE[1], POSES.salute(t), t, {}); S.anchor.POL = [620, 470 - 170];
     drawRig(F, 590, 470, -1, CS * 1.15, CALVE, cur.who === 'CAL' ? POSES.chat(t) : POSES.idle(t, 2), t, { shout: cur.who === 'CAL' }); S.anchor.CAL = [590, 470 - 240];
     S.anchor.A = hero(F, 'A', 300, 470, 1, talkPose(t, cur.who, 'A', POSES.idle(t, 1)), t); S.anchor.B = hero(F, 'B', 200, 480, 1, talkPose(t, cur.who, 'B', POSES.idle(t, 2)), t); } });

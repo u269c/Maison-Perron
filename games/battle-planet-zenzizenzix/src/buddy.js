@@ -27,13 +27,22 @@ const ORDER_ACK = {
 // things it says on its own; {n} is player 1's name
 const BUDDY_SAY = {
   cheer: [['Joli, {n} !', 'Ça, c’est un final !', 'Rappel ! Rappel !', 'Je n’aurais pas fait mieux. Enfin, si.', 'Il a vu des étoiles. Moi aussi, un peu.'], ['Nice one, {n}!', 'Now THAT’s a finale!', 'Encore! Encore!', 'Couldn’t have done better. Well, I could.', 'He saw stars. So did I, a bit.']],
-  low: [['Tiens bon, {n} !', 'Mange quelque chose, {n}, tu es tout pâle !', 'Ne meurs pas, j’ai pas les clés du vaisseau !'], ['Hang in there, {n}!', 'Eat something, {n}, you look pale!', 'Don’t die, I don’t have the ship keys!']],
-  down: [['Je… fais une petite pause…', 'Relève-moi, {n} !', 'Aïe. Dis à mon chat que je l’aimais.'], ['I’m… taking a little break…', 'Help me up, {n}!', 'Ouch. Tell my cat I loved her.']],
+  low: [['Tiens bon, {n} !', 'Mange quelque chose, {n}, tu es tout pâle !', 'Tombe pas, j’ai pas les clés du vaisseau !'], ['Hang in there, {n}!', 'Eat something, {n}, you look pale!', 'Don’t fall over, I don’t have the ship keys!']],
+  down: [['Je… fais une petite pause…', 'Relève-moi, {n} !', 'Aïe. Je fais une sieste. Réveille-moi après.'], ['I’m… taking a little break…', 'Help me up, {n}!', 'Ouch. Taking a nap. Wake me after.']],
   up: [['Merci, {n} ! Je te dois un verre.', 'Me revoilà !', 'Bon, où en étions-nous ?'], ['Thanks, {n}! I owe you a drink.', 'I’m back!', 'Right, where were we?']],
   spare: [['À toi l’honneur, {n} !', 'Le dernier coup est pour toi, {n} !', 'Je te le garde au chaud !'], ['All yours, {n}!', 'The last hit is yours, {n}!', 'Kept him warm for you!']],
   food: [['Je prends juste une bouchée.', 'Miam. Pardon. Miam.'], ['Just one bite.', 'Yum. Sorry. Yum.']]
 };
-function buddySay(kind, dur = 2.2) { const p = players[1]; if (!p || p.ko > 0 && kind !== 'down') return; const L = LANG === 'en' ? 1 : 0; quip(p, pickA(BUDDY_SAY[kind][L]).replace('{n}', VOICE[players[0].w.id].voc[L]), dur); BUDDY.talkCD = 5; }
+// each warrior's own voice for the computer partner: used half the time, the generic table the other half
+const BUDDY_OWN = {
+  raccoon: { cheer: ['Joli ! Je prends ses bottes.', 'Nice! Dibs on his boots.'], up: ['Merci, {n} ! Je te dois un truc. Un truc trouvé.', 'Thanks, {n}! I owe you something. Something I found.'] },
+  soldier: { cheer: ['Bien reçu, {n} ! Cible neutralisée !', 'Copy that, {n}! Target down!'], up: ['Debout ! Je n’étais pas tombé. J’inspectais le sol.', 'Up! I wasn’t down. I was inspecting the floor.'] },
+  marge: { cheer: ['OUAIS ! RAPPEL ! … QUOI ?', 'YEAH! ENCORE! … WHAT?'] },
+  bernache: { low: ['HONK ? (Traduction : mange quelque chose, {n}.)', 'HONK? (Translation: eat something, {n}.)'], down: ['honk… (Elle fait la morte. Mal.)', 'honk… (She plays dead. Badly.)'], cheer: ['HONK HONK !', 'HONK HONK!'] },
+  cyborg: { cheer: ['Bien.', 'Good.'], down: ['… Pause.', '… Break.'] },
+  spora: { down: ['Trois cents d’entre nous font une sieste.', 'Three hundred of us are taking a nap.'] }
+};
+function buddySay(kind, dur = 2.2) { const p = players[1]; if (!p || p.ko > 0 && kind !== 'down') return; const L = LANG === 'en' ? 1 : 0; const mine = (BUDDY_OWN[p.w.id] || {})[kind]; quip(p, (mine && Math.random() < .5 ? mine[L] : pickA(BUDDY_SAY[kind][L])).replace('{n}', VOICE[players[0].w.id].voc[L]), dur); BUDDY.talkCD = 5; }
 function buddyReset() { Object.assign(BUDDY, { myDmg: 0, plDmg: 1, plIdle: 0, mode: 'free', hold: null, think: .4, plan: null, hum: 9, taps: [], atkCD: .5, chain: 0, chainMax: 3, talkCD: 3, lowCD: 8, spared: null, prevKO: false, stuck: 0 }); }
 function buddyOn() { return CPU && BUDDY.hum >= 3; }
 function buddyOrder(n) {

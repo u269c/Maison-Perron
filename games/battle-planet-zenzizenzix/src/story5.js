@@ -30,6 +30,8 @@ const PANIC_STORY = {
     ['PAN', 'Hein ?! Des visiteurs sur mon toit ? SANS RENDEZ-VOUS ?!', 'Huh?! Visitors on my roof? WITHOUT AN APPOINTMENT?!'],
     ['PAN', 'VOUS N’ATTEINDREZ JAMAIS MON LABO SECRET !!! AMUSEZ-VOUS BIEN À MOURIR ENTRE LES PATTES DE MES BÉBÉS !', 'YOU’LL NEVER REACH MY SECRET LAB!!! ENJOY DYING AT THE HANDS OF MY BABIES!'],
     ['PAN', 'Les oiseaux ! ATTAQUEZ ! … S’il vous plaît !', 'Birds! ATTACK! … Please!']],
+  pan: [['NAR', 'Pendant ce temps, dans l’escalier de service…', 'Meanwhile, on the service stairs…'],
+    ['PAN', 'Personne… ne m’a vu… courir. Parfait. Le génie, ça se mérite.', 'Nobody… saw me… run. Perfect. Genius is earned.']],
   panic: [['PAN', 'Six étages ! À PIED ! Je suis… impressionné. Non. TERRIFIÉ. Non. Impressionné.', 'Six floors! ON FOOT! I’m… impressed. No. TERRIFIED. No. Impressed.'],
     ['PAN', 'Leçon numéro un : le nickel, ça fait mal. Leçon numéro deux : la canne aussi.', 'Lesson one: nickel hurts. Lesson two: so does the cane.']],
   down: [['PAN', 'Temps mort ! Temps mort ! J’abandonne ! Ma blouse est toute froissée.', 'Time out! Time out! I give up! My lab coat is all creased.']],
@@ -57,7 +59,7 @@ function buildPanic(aId, bId, seed) {
   const panic = [...W(PANIC_STORY.panic), retortLine(first, idOf(first), ['Doc', 'Doc'])];
   const intro5 = tagIns(W(PANIC_STORY.intro), /Here is gear no\. 5/, 5, '#1a1a1a');
   const police5 = null; void police5;
-  return { intro: intro5, roof: W(PANIC_STORY.roof), arrive: [pickV(first, 'arrive'), pickV(second, 'arrive')], lab: [pickV(second, 'lab'), pickV(first, 'lab')], panic,
+  return { intro: intro5, roof: W(PANIC_STORY.roof), pan: W(PANIC_STORY.pan), arrive: [pickV(first, 'arrive'), pickV(second, 'arrive')], lab: [pickV(second, 'lab'), pickV(first, 'lab')], panic,
     down: [...W(PANIC_STORY.down), ...W(PANIC_STORY.ask)], after: [...W(PANIC_STORY.after), pickV(first, 'mercy'), pickV(second, 'mercy')],
     police: tagIns([...W(PANIC_STORY.police), talker({ who: second, fr: 'On viendra te voir. Avec un kit de chimie. Celui pour enfants.', en: 'We’ll come and visit. With a chemistry set. The kids’ one.' }, aId, bId)], /^Here\. Gear no\. 5/, 5, '#f0d8c0'),
     end: [{ who: 'NAR', fr: PANIC_STORY.end[0][0], en: PANIC_STORY.end[0][1] }, ...W(PANIC_STORY.why), { who: 'NAR', fr: PANIC_STORY.meanwhile[0], en: PANIC_STORY.meanwhile[1] }], lair: W(PANIC_STORY.lair) };
@@ -78,6 +80,43 @@ function stageRoof(B, t) { sky(B, '#2a98f0', '#6ac4fc', '#ace4ff', 400); for (le
 function dropShip(F, x, y, t) { F.save(); F.translate(x, y); F.fillStyle = '#d8dce8'; F.beginPath(); F.ellipse(0, 0, 150, 34, 0, 0, 7); F.fill(); F.strokeStyle = '#1a140e'; F.lineWidth = 3; F.stroke();
   F.fillStyle = '#8ad8ff'; F.beginPath(); F.ellipse(0, -24, 60, 30, 0, Math.PI, 0); F.fill(); F.stroke(); for (let k = -3; k <= 3; k++) { F.fillStyle = Math.sin(t * 8 + k) > 0 ? '#ffd23f' : '#8a8270'; F.beginPath(); F.arc(k * 38, 6, 6, 0, 7); F.fill(); }
   F.fillStyle = 'rgba(255,240,180,.25)'; F.beginPath(); F.moveTo(-50, 30); F.lineTo(50, 30); F.lineTo(120, 380); F.lineTo(-120, 380); F.closePath(); F.fill(); F.restore(); }
+// the World 5 pan: a cross-section of PaNIC Labs, roof to level −6, the camera sliding down with him on the stairs
+const LABFLOORS = [{ fr: '−1 · FOURMIS', en: '−1 · ANTS', c: '#f8fcff' }, { fr: '−2 · SERPENTS', en: '−2 · SNAKES', c: '#f4fff0' }, { fr: '−3 · SOURIS', en: '−3 · MICE', c: '#fff4f8' },
+  { fr: '−4 · VAMPIRES', en: '−4 · VAMPIRES', c: '#6a3a8a' }, { fr: '−5 · EXPLOSIFS', en: '−5 · EXPLOSIVES', c: '#fff0a0' }, { fr: '−6 · LABO SECRET', en: '−6 · SECRET LAB', c: '#3a3a7a' }];
+const LABFH = 450, LABPAN = 6 * LABFH;   // floor height in the section; total travel
+function labCreatures(F, k, y0, t, look) {   // one gag per floor; look: the creatures turn to watch him pass
+  const fy = y0 + LABFH - 40, dir = look ? 1 : -1;
+  switch (k) {
+    case 0: for (let j = 0; j < 4; j++) { const x = 120 + j * 150 + Math.sin(t * 2 + j) * 10; F.fillStyle = '#c83a2a'; for (const [dx, r] of [[-26, 14], [0, 18], [30, 15]]) { F.beginPath(); F.arc(x + dx * dir, fy - 30, r, 0, 7); F.fill(); }   // giant ants carrying a sugar cube
+      F.strokeStyle = '#141020'; F.lineWidth = 3; for (let l = 0; l < 3; l++) { F.beginPath(); F.moveTo(x - 10 + l * 12, fy - 22); F.lineTo(x - 18 + l * 12 + Math.sin(t * 9 + l) * 5, fy); F.stroke(); } F.fillStyle = '#ffffff'; F.fillRect(x - 14, fy - 76, 28, 24); } break;
+    case 1: F.strokeStyle = '#3ac850'; F.lineWidth = 16; F.lineCap = 'round'; for (let j = 0; j < 3; j++) { F.beginPath(); for (let u = 0; u <= 20; u++) { const x = 110 + j * 210 + u * 7, y = fy - 12 - Math.sin(u * .6 + t * 4 + j) * 14; u ? F.lineTo(x, y) : F.moveTo(x, y); } F.stroke(); }   // snakes doing the wave
+      F.lineCap = 'butt'; break;
+    case 2: for (let j = 0; j < 5; j++) { const x = 110 + j * 120, bow = look ? .5 : 0; F.save(); F.translate(x, fy); F.rotate(bow * dir * .5); F.fillStyle = '#a8a8b8'; F.beginPath(); F.ellipse(0, -30, 20, 30, 0, 0, 7); F.fill(); F.beginPath(); F.arc(0, -70, 16, 0, 7); F.fill();   // samurai mice, bowing as he runs past
+      F.beginPath(); F.arc(-12, -84, 8, 0, 7); F.arc(12, -84, 8, 0, 7); F.fill(); F.fillStyle = '#ff3a6a'; F.fillRect(-16, -78, 32, 5); F.strokeStyle = '#d8d8e8'; F.lineWidth = 3; F.beginPath(); F.moveTo(18, -40); F.lineTo(40, -90); F.stroke(); F.restore(); } break;
+    case 3: for (let j = 0; j < 3; j++) { const x = 150 + j * 200; F.fillStyle = '#141020'; F.beginPath(); F.moveTo(x, fy - 120); F.lineTo(x - 50, fy); F.lineTo(x + 50, fy); F.fill(); F.fillStyle = '#f0e8f8'; F.beginPath(); F.arc(x, fy - 120, 18, 0, 7); F.fill();   // vampires, waving hello
+      F.strokeStyle = '#141020'; F.lineWidth = 6; F.beginPath(); F.moveTo(x + 20, fy - 90); F.lineTo(x + 46, fy - 130 + Math.sin(t * 10 + j) * 10); F.stroke(); F.fillStyle = '#ff3aa8'; F.fillRect(x - 8, fy - 118, 4, 3); F.fillRect(x + 4, fy - 118, 4, 3); } break;
+    case 4: for (let j = 0; j < 6; j++) { const x = 100 + j * 105, sh = Math.sin(t * 14 + j * 2) * (look ? 4 : 1); F.fillStyle = ['#ff3a6a', '#3ad0ff', '#9aff3a'][j % 3]; F.beginPath(); F.moveTo(x - 24 + sh, fy); F.lineTo(x + 24 + sh, fy); F.lineTo(x + 8 + sh, fy - 50); F.lineTo(x - 8 + sh, fy - 50); F.fill();   // flasks, nervous
+      F.fillStyle = '#141020'; F.fillRect(x - 9 + sh, fy - 66, 18, 16); } F.fillStyle = '#141020'; F.font = 'bold 30px Impact, sans-serif'; F.fillText('NE PAS SECOUER', 230, y0 + 150); break;
+    case 5: F.fillStyle = '#c8c8e8'; F.fillRect(150, fy - 180, 260, 180); F.fillStyle = '#9aff3a'; for (let j = 0; j < 4; j++) F.fillRect(170 + j * 60, fy - 160, 40, 40 + Math.sin(t * 3 + j) * 10);   // the machine, blinking
+      F.fillStyle = Math.sin(t * 6) > 0 ? '#ff3a6a' : '#ffd23f'; F.beginPath(); F.arc(280, fy - 200, 14, 0, 7); F.fill(); break;
+  }
+}
+function labPanShot(L) { return { style: 17, floor: -999, lines: L, minDur: 7.6, cam: 'W', draw(B, F, t, li, lt, S) {
+  const u = Math.max(0, Math.min(1, (S.T - .6) / 6)), sc = (u < .5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2) * LABPAN;   // ease in-out
+  for (const c of [B, F]) { c.save(); c.translate(0, -sc); }
+  stageRoof(B, t); B.fillStyle = '#d8d8f0'; B.fillRect(0, 540, 960, LABPAN); B.fillStyle = '#141020'; B.fillRect(0, 534, 960, 8);
+  for (let k = 0; k < 6; k++) { const y0 = 540 + k * LABFH, f = LABFLOORS[k]; B.fillStyle = f.c; B.fillRect(20, y0 + 10, 780, LABFH - 30); B.fillStyle = '#141020'; B.fillRect(0, y0 + LABFH - 22, 960, 22);   // the slab
+    B.fillStyle = '#b8b8d8'; B.fillRect(800, y0, 160, LABFH - 22); B.strokeStyle = '#141020'; B.lineWidth = 6; B.beginPath(); for (let s = 0; s <= 8; s++) { const x = k % 2 ? 940 - s * 15 : 820 + s * 15, y = y0 + 20 + s * ((LABFH - 42) / 8); s ? B.lineTo(x, y) : B.moveTo(x, y); } B.stroke();   // the stairwell, zigzag
+    B.fillStyle = '#ffd23f'; B.fillRect(40, y0 + 30, 300, 46); B.fillStyle = '#141020'; B.font = 'bold 28px Impact, sans-serif'; B.fillText(f[LANG] || f.en, 52, y0 + 64); }
+  const py = sc + 440, k = Math.max(-1, Math.floor((py - 540) / LABFH)), down = u > 0 && u < 1;   // where he is now
+  for (let j = 0; j < 6; j++) labCreatures(F, j, 540 + j * LABFH, t, j === k);
+  const fr = ((py - 540) / LABFH) % 1, px = py < 540 ? 770 : (k % 2 ? 940 - fr * 120 : 820 + fr * 120);
+  const end = 540 + 5 * LABFH + LABFH - 22;   // he lands on −6 and stops by his machine
+  const hx = u >= 1 ? 560 : px, hy = u >= 1 ? end : Math.min(end, py + 50);
+  if (py > 600) drawRig(F, hx, hy, u >= 1 ? -1 : (k % 2 ? -1 : 1), CS * 1.1, PANIC, down ? POSES.run(t * 1.6) : (L[li] || {}).who === 'PAN' ? POSES.chat(t) : POSES.idle(t, 2), t, { shout: false });
+  S.anchor.PAN = [hx, hy - 240 - sc];
+  if (sc < 300) { S.anchor.A = hero(F, 'A', 640, 380, 1, POSES.bang(t), t); S.anchor.B = hero(F, 'B', 560, 384, 1, POSES.idle(t, 2), t); }   // up top: knocking on the stair door
+  for (const c of [B, F]) c.restore(); } }; }
 function buildPanicIntro(st) { const shots = [], L1 = st.intro, L2 = st.roof;
   shots.push({ style: 17, floor: 400, lines: L1, tr: 'fade', draw(B, F, t, li, lt, S) { stageLab(B, t); const cur = L1[li] || {}, leave = S.leave !== undefined ? S.T - S.leave : -1;   // Madame comes alone: "My Lord is busy"
     drawRig(F, 620, 470, -1, CS * 1.1, PANIC, cur.who === 'PAN' ? POSES.chat(t) : POSES.idle(t, 2), t, { shout: cur.who === 'PAN', vx: 0 }); S.anchor.PAN = [620, 470 - 240];
@@ -93,13 +132,14 @@ function buildPanicIntro(st) { const shots = [], L1 = st.intro, L2 = st.roof;
     S.anchor.PAN = [Math.min(px, 760), 470 - 240];
     if (run > .7) { B.fillStyle = '#ffc840'; B.fillRect(700, 250, 140, 130); F.fillStyle = '#5a3a1a'; F.fillRect(745, 290, 50, 90); F.fillStyle = '#141020'; F.fillRect(785, 330, 6, 6); } },   // the door slams
     on(l, i, S) { if (i === L2.length - 1) S.flee = S.T + .9; } });
+  if (st.pan) shots.push(labPanShot(st.pan));
   return shots; }
 function buildPanicEnd(st) { const shots = [];
-  shots.push({ style: 17, floor: 400, lines: st.down, draw(B, F, t, li, lt, S) { stageLab(B, t); const cur = st.down[li] || {}; drawRig(F, 590, 470, -1, CS * 1.1, PANIC, POSES.kneel(t), t, { shout: cur.who === 'PAN' }); S.anchor.PAN = [590, 470 - 170];
+  shots.push({ dim: .78, style: 17, floor: 400, lines: st.down, draw(B, F, t, li, lt, S) { stageLab(B, t); const cur = st.down[li] || {}; drawRig(F, 590, 470, -1, CS * 1.1, PANIC, POSES.kneel(t), t, { shout: cur.who === 'PAN' }); S.anchor.PAN = [590, 470 - 170];
     if (li >= 1) pairSitting(F, S, cur, t, '#c8803a'); else { S.anchor.A = hero(F, 'A', 320, 470, 1, POSES.guard(t, 1), t); S.anchor.B = hero(F, 'B', 180, 482, 1, POSES.guard(t, 2), t); } } });
   shots.push({ style: 17, floor: 400, lines: st.after, draw(B, F, t, li, lt, S) { stageLab(B, t); const cur = st.after[li] || {}; drawRig(F, 590, 470, -1, CS * 1.1, PANIC, li === 0 ? POSES.chat(t) : POSES.kneel(t), t, { shout: cur.who === 'PAN' }); S.anchor.PAN = [590, 470 - (li === 0 ? 240 : 170)];
     pairSitting(F, S, cur, t, '#c8803a'); } });
-  shots.push({ style: 17, floor: 400, lines: st.police, draw(B, F, t, li, lt, S) { stageLab(B, t); const cur = st.police[li] || {}, walk = Math.min(1, S.T / 1.6), px = 890 - walk * 130;   // out of the stairs door, out of breath
+  shots.push({ light: 'police', style: 17, floor: 400, lines: st.police, draw(B, F, t, li, lt, S) { stageLab(B, t); const cur = st.police[li] || {}, walk = Math.min(1, S.T / 1.6), px = 890 - walk * 130;   // out of the stairs door, out of breath
     drawRig(F, px, 470, -1, CS, POLICE[0], walk < 1 ? POSES.walk(t, 1) : cur.who === 'POL' ? POSES.chat(t) : POSES.idle(t, 3), t, { shout: cur.who === 'POL' }); drawRig(F, px + 80, 476, -1, CS, POLICE[1], walk < 1 ? POSES.walk(t + .3, 1) : POSES.salute(t), t, {}); S.anchor.POL = [px, 470 - 150];
     drawRig(F, 590, 470, -1, CS * 1.1, PANIC, li >= 1 ? (cur.who === 'PAN' ? POSES.chat(t) : POSES.idle(t, 2)) : POSES.kneel(t), t, { shout: cur.who === 'PAN' }); S.anchor.PAN = [590, 470 - (li >= 1 ? 240 : 170)];
     if (li >= 1) gearShape(F, 214, 400, 9, t, '#ffd86a', .8);
