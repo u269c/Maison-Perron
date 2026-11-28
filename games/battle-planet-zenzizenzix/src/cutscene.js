@@ -256,15 +256,19 @@ let SHAKE_CUT = 0;
 function startPrologue(a, b, story, done) { startCut(a, b, buildShots(story), done); }
 function startCut(a, b, shots, done) { camReset(); CUT.a = a; CUT.b = b; CUT.shots = shots; CUT.i = -1; CUT.done = done; nextShot(); }
 function nextShot() { CUT.i++; CUT.li = -1; CUT.t = 0; CUT.lt = 0; CUT.S = { T: 0, anchor: {} }; const sh = CUT.shots[CUT.i]; if (!sh) { const d = CUT.done; CUT.done = null; d && d(); return; } sh.init && sh.init(CUT.S); CUT.fade = CUT.i === 0 || sh.tr === 'fade' ? 1 : 0; INKFX = []; advanceLine(); }   /* a cut by default; a fade only into a new place or time */
-function advanceLine() { const sh = CUT.shots[CUT.i]; CUT.li++; CUT.lt = 0; const l = sh.lines[CUT.li]; if (l && sh.on) sh.on(l, CUT.li, CUT.S); }
+function advanceLine() { const sh = CUT.shots[CUT.i]; CUT.li++; CUT.lt = 0; CUT.halfOK = false; const l = sh.lines[CUT.li]; if (l && sh.on) sh.on(l, CUT.li, CUT.S); }
 function updateCut(dt, inputs) {
   const sh = CUT.shots[CUT.i]; if (!sh) return; CUT.t += dt; CUT.lt += dt; CUT.S.T += dt; CUT.fade = Math.max(0, CUT.fade - dt * 3); SHAKE_CUT = Math.max(0, SHAKE_CUT - dt); WORLD.noir = Math.max(0, (WORLD.noir || 0) - dt * 3);
   if (inputs.some(i => i.start) || pressed.has('Enter') || pressed.has('Escape')) { CUT.i = CUT.shots.length - 1; const d = CUT.done; CUT.done = null; d && d(); return; }
   const l = sh.lines[CUT.li], adv = inputs.some(i => i.a || i.j) && CUT.lt > .3;
-  if (l && adv && CUT.lt < lineHalfAt(l)) CUT.lt = lineHalfAt(l);   // a press on the first half shows the second
-  else if (l && (CUT.lt > lineDur(l) || adv)) advanceLine();
+  const hf = l ? lineHalfAt(l) : 0; if (hf && DLG_WAIT && !adv && !CUT.halfOK && CUT.lt > hf - .02) CUT.lt = hf - .02;   // a long line waits at its half too
+  if (l && adv && CUT.lt < hf) { CUT.lt = hf; CUT.halfOK = true; }   // a press on the first half shows the second
+  else if (l && (CUT.lt > lineDur(l) && !DLG_WAIT || adv)) advanceLine();   // with DLG_WAIT the line stays up until ✕ or □
   else if (!l && CUT.S.T >= (sh.minDur || 0)) nextShot();
 }
+// the "press to go on" mark, bottom right: a blinking ✕ □ once the line has had time to be read
+function nextPrompt(c, lt) { if (Math.floor(lt * 2.5) % 2) return; c.save(); c.font = '800 26px system-ui, sans-serif'; c.textAlign = 'right'; c.textBaseline = 'bottom'; c.lineWidth = 6; c.strokeStyle = 'rgba(0,0,0,.75)';
+  const t = '✕ / □  ▶'; c.strokeText(t, 944, 532); c.fillStyle = '#ffd23f'; c.fillText(t, 944, 532); c.restore(); }
 function renderCut() {
   const sh = CUT.shots[CUT.i]; if (!sh) return; const t = time;
   INKW = STYLE_INK[sh.style] || 1;
@@ -283,6 +287,7 @@ function renderCut() {
   drawInk();
   lightFX(out, sh, l, t, CUT.S);
   const fl = sh.style === 6 ? 4 : sh.style === 2 ? 2 : 4;
+  if (l && DLG_WAIT && CUT.lt > Math.min(lineDur(l), 1.2)) nextPrompt(out, CUT.lt);
   if (l && l.card) titleCard(out, l[LANG]); else if (l) sayLine(out, fl, linePart(l, CUT.lt), ins !== null ? [480, 120] : l.note ? CUT.S.anchor.MMF : CUT.S.anchor[l.who], { cam: ins === null, capX: l.capX ?? (l.side === 'R' ? 494 : 14), capY: l.capY ?? (sh.split ? 470 : 14), capW: l.capW ?? (sh.split ? 440 : 700), bw: l.bw, bs: l.bs });
   if (sh.film) filmOverlay(out, t);
   if (sh.split) { out.fillStyle = '#f4ead8'; out.fillRect(476, 0, 8, 540); out.strokeStyle = OUT; out.lineWidth = 3; out.strokeRect(2, 2, 474, 536); out.strokeRect(484, 2, 474, 536); }

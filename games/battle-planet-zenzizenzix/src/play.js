@@ -23,11 +23,13 @@ function dustAt(x, z) { fx.push({ k: 'ring', x, z, max: 26, t: .35, col: '#e8d8b
 // ---- dialogue in play ------------------------------------------------------
 const DLG = { q: [], cur: null, t: 0, blocking: false, onDone: null };
 function playLines(lines, blocking, onDone) { DLG.q = lines.slice(); DLG.blocking = blocking; DLG.onDone = onDone || null; nextLine(); }
-function nextLine() { DLG.cur = DLG.q.shift() || null; DLG.t = 0; if (!DLG.cur) { DLG.blocking = false; const f = DLG.onDone; DLG.onDone = null; f && f(); } }
+function nextLine() { DLG.cur = DLG.q.shift() || null; DLG.t = 0; DLG.halfOK = false; if (!DLG.cur) { DLG.blocking = false; const f = DLG.onDone; DLG.onDone = null; f && f(); } }
 function skipDialog() { DLG.q = []; nextLine(); }
 function updateDialog(dt, inputs) { if (!DLG.cur) return; DLG.t += dt; let adv = false;
   if (DLG.blocking) for (const i of inputs) { if ((i.a || i.j) && DLG.t > .35) adv = true; i.a = false; i.s = false; }
-  if (adv && DLG.t < lineHalfAt(DLG.cur)) DLG.t = lineHalfAt(DLG.cur); else if (DLG.t > lineDur(DLG.cur) + (DLG.blocking ? 0 : .4) || adv) nextLine(); }
+  const dur = lineDur(DLG.cur) * (DLG.blocking ? 1 : 1.5) + (DLG.blocking ? 0 : .6);   // lines said during a fight can't wait for a button (it's the attack button): they just stay up longer
+  const hf = lineHalfAt(DLG.cur); if (hf && DLG.blocking && DLG_WAIT && !adv && !DLG.halfOK && DLG.t > hf - .02) DLG.t = hf - .02;   // a long line waits at its half too
+  if (adv && DLG.t < hf) { DLG.t = hf; DLG.halfOK = true; } else if (DLG.t > dur && !(DLG.blocking && DLG_WAIT) || adv) nextLine(); }
 function anchorOf(who) {
   if (who === 'A' || who === 'B') { const p = players[who === 'A' ? 0 : 1]; if (!p) return null; const [x, y] = toInk(p.x, p.z, p.y + heroHeight(p.w.id, RIG_S) + 2); return [x, y]; }
   if (who === 'OSC' || who === 'CAL') { const o = WORLD.oscar; if (!o) return [700, 160]; const [x, y] = toInk(o.x, o.z, o.y + (who === 'CAL' ? 140 : 116)); return [x, Math.max(70, y)]; }
@@ -39,7 +41,9 @@ function anchorOf(who) {
 const QUIPS = [];
 // battle shouts: how often, how big, how see-through. Chatter (goons, the partner) is held back by gap and maxOn; bosses and
 // set-piece lines always get through. gap: seconds between two chatter balloons; maxOn: chatter balloons on screen at once.
-const QSTYLE = { gap: 0, maxOn: 9, scale: .7, alpha: .65, life: .75 };   // Nov 2026: smaller and see-through (option C of the mock-up)
+const QSTYLE = { gap: 0, maxOn: 4, scale: .7, alpha: .75, life: .75 };   // Nov 28: fewer at once now that they are TV-sized
+// sizes for the TV (Nov 28: "WAY too small to read from a TV"): the HUD, in-play balloons (chatter, bosses and story, dialogue)
+const TVUI = { hud: 3, chat: 2.1, vip: 2.4, dlg: 2.4 };   // Nov 2026: smaller and see-through (option C of the mock-up)
 let quipLast = -99;
 const quipVIP = obj => !!(SETP.cur || (obj && (obj === WORLD.boss || ['boss', 'oscar', 'calve', 'mmf', 'pretre', 'panic'].includes(obj.type))));
 function quip(obj, text, dur = 2.4) { const old = QUIPS.findIndex(q => q.obj === obj), vip = quipVIP(obj);
@@ -47,17 +51,21 @@ function quip(obj, text, dur = 2.4) { const old = QUIPS.findIndex(q => q.obj ===
   if (old >= 0) QUIPS.splice(old, 1); if (!vip) quipLast = time; QUIPS.push({ obj, text, t: 0, dur: dur * (vip ? 1 : QSTYLE.life), vip }); }
 function updateQuips(dt) { for (const q of QUIPS) q.t += dt; for (let i = QUIPS.length - 1; i >= 0; i--) if (QUIPS[i].t > QUIPS[i].dur || QUIPS[i].obj.dead && QUIPS[i].obj.dead < .2) QUIPS.splice(i, 1); barkCD -= dt; }
 function drawDialogue() {
-  for (const q of QUIPS) { const o = q.obj, isP = !!o.w, h = isP ? heroHeight(o.w.id, RIG_S) + 2 : (o.type === 'brute' ? 92 : 78); const [x, y] = toInk(o.x, o.z, o.y + h), sc = q.vip ? 1 : QSTYLE.scale; out.save(); out.translate(x, y); out.scale(sc, sc); out.translate(-x, -y); balloon(out, 4, q.text, x, y, x < 480 ? 1 : -1, /!!/.test(q.text), 140, Math.min(1, (q.dur - q.t) * 3) * (q.vip ? 1 : QSTYLE.alpha)); out.restore(); }
+  for (const q of QUIPS) { if (DLG.cur && DLG.blocking && !q.vip) continue;   // the story line has the floor: chatter waits
+    const o = q.obj, isP = !!o.w, h = isP ? heroHeight(o.w.id, RIG_S) + 2 : (o.type === 'brute' ? 92 : 78); const [x, y] = toInk(o.x, o.z, o.y + h); BALLOON_K = q.vip ? TVUI.vip : TVUI.chat; balloon(out, 4, q.text, x, y, x < 480 ? 1 : -1, /!!/.test(q.text), 140, Math.min(1, (q.dur - q.t) * 3) * (q.vip ? 1 : QSTYLE.alpha)); BALLOON_K = 1; }
   const l = DLG.cur; if (!l) return;
-  sayLine(out, 4, linePart(l, DLG.t), l.who === 'NAR' || l.note || isAct(l) ? null : anchorOf(l.who), { capX: 14, capY: 470 });   /* notes as cards, stage directions as captions (cam.js) */
-  if (DLG.blocking) { out.font = '600 12px Georgia, serif'; out.textAlign = 'right'; out.lineWidth = 3; out.strokeStyle = 'rgba(0,0,0,.7)'; out.fillStyle = '#fff'; const h = LANG === 'fr' ? 'Frapper ou sauter : suivant · Entrée / Start : passer' : 'Attack or jump: next · Enter / Start: skip'; out.strokeText(h, 948, 530); out.fillText(h, 948, 530); out.textAlign = 'left'; }
+  BALLOON_K = TVUI.dlg; sayLine(out, 4, linePart(l, DLG.t), l.who === 'NAR' || l.note || isAct(l) ? null : anchorOf(l.who), { capX: 14, capY: 470 }); BALLOON_K = 1;   /* notes as cards, stage directions as captions (cam.js) */
+  if (DLG.blocking && DLG_WAIT && DLG.t > Math.min(lineDur(l), 1.2)) nextPrompt(out, DLG.t);
 }
 
 // ---- soldiers: who attacks, who waits, and how they react ----------------
 function assignTokens() {
   const melee = enemies.filter(e => !e.dead && !isRanged(e) && e.type !== 'boss' && e.type !== 'calve' && e.type !== 'oscar' && e.type !== 'mmf' && e.state !== 'drop');
-  for (const e of melee) { e.engaged = false; e.slot = 0; }
-  for (const p of players) { if (p.ko > 0) continue; melee.filter(e => targetOf(e) === p).sort((a, b) => Math.abs(a.x - p.x) - Math.abs(b.x - p.x)).forEach((e, k) => { e.engaged = k < 2; e.slot = Math.max(0, k - 2); }); }
+  // sticky: whoever already holds a token or a waiting place keeps it unless someone is clearly closer. Re-sorting by raw distance
+  // every frame made two goons at about the same distance trade places 30 times a second (the shuffle, the face flips, the flicker)
+  const was = new Map(melee.map(e => [e, { eng: e.engaged, slot: e.slot ?? 9 }])); for (const e of melee) { e.engaged = false; e.slot = 0; }
+  for (const p of players) { if (p.ko > 0) continue; const rank = e => { const w = was.get(e), d = Math.abs(e.x - p.x) + Math.abs(e.z - p.z) * .5; return w.eng ? d - 70 : d * .35 + w.slot * 30; };
+    melee.filter(e => targetOf(e) === p).sort((a, b) => rank(a) - rank(b)).forEach((e, k) => { e.engaged = k < 2; e.slot = Math.max(0, k - 2); }); }
   if (WORLD.shake > 7 && !shakeLatch) { shakeLatch = true; for (const e of enemies) if (!e.dead && !e.engaged && e.type !== 'boss' && e.state === 'walk') react(e, Math.random() < .5 ? 'flinch' : 'lookUp', .45); } else if (WORLD.shake < 3) shakeLatch = false;
 }
 function react(e, k, t) { if (e.state === 'wind' || e.state === 'strike' || e.dead) return; e.react = { k, t }; }
@@ -94,7 +102,8 @@ function render() {
   for (const f of FOOD) items.push({ key: f.z, draw: () => drawFood(f) });
   for (const b of scr.boxes) if (!b.bk && !b.wreck && !b.deck) items.push({ key: b.z + b.d, draw: () => drawBox(b) });
   const keyOf = o => { let k = o.z; for (const b of scr.boxes) if (!b.deck && o.x > b.x && o.x < b.x + b.w && o.z > b.z && o.z < b.z + b.d && o.y >= b.h - 1) k = Math.max(k, b.z + b.d + .01); return k; };
-  for (const e of enemies) items.push({ key: keyOf(e), draw: () => drawEnemyRig(e) });
+  for (const e of enemies) { const k = keyOf(e); if (e._zk === undefined || Math.abs(k - e._zk) > 1.5) e._zk = k;   // draw order with a little stickiness and a fixed tie-break: two goons side by side don't swap in front of each other every frame
+    items.push({ key: e._zk + ((e.look && e.look.seed) || 0) % 97 * 1e-4, draw: () => drawEnemyRig(e) }); }
   for (const p of players) items.push({ key: keyOf(p) + (p.fall > 0 ? -60 : 0), draw: () => drawWarriorRig(p) });
   for (const f of fx) items.push({ key: f.z + .5, draw: () => drawFx(f) }); setItems(items); w4Items(items);
   items.sort((a, b) => a.key - b.key).forEach(i => i.draw());

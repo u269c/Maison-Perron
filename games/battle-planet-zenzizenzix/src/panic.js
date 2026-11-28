@@ -135,9 +135,9 @@ function birdAI(e, dt) { const p = targetOf(e); if (!p) return true; e.cd -= dt;
   if (e.state === 'swoop') { e.t2 += dt; const u = Math.min(1, e.t2 / .55); e.y = lerp(e.hov, 10, Math.sin(u * Math.PI)); e.x += e.face * 210 * dt; e.walk += dt * 14;
     if (!e.hit && e.y < 26) for (const q of near4(e, 18, 14)) { e.hit = true; hitPlayer(q, 1, e.face, e); break; }
     if (u >= 1) { e.state = 'walk'; e.y = e.hov; e.cd = 1.2 + Math.random(); } return true; }
-  const dx = p.x - e.x; e.face = Math.sign(dx) || e.face; e.y = e.hov + Math.sin(time * 4 + e.x * .1) * 6; e.walk += dt * 10;
+  const dx = p.x - e.x; if (Math.abs(dx) > 30 || !e.side) e.side = Math.sign(dx) || 1; e.face = e.side; e.y = e.hov + Math.sin(time * 4 + e.x * .1) * 6; e.walk += dt * 10;   // which side of the hero it hovers on sticks: right above him, it used to flip 30 times a second
   if (e.cd <= 0 && Math.abs(dx) < 120 && Math.abs(dx) > 50 && Math.abs(p.z - e.z) < 16) { e.state = 'swoop'; e.t2 = 0; e.hit = false; SFX.swish('light', .6, e.x); return true; }
-  goToward(e, p.x - Math.sign(dx || 1) * 90, p.z, ETYPES.bird.spd, dt); return true; }
+  goToward(e, p.x - e.side * 90, p.z, ETYPES.bird.spd, dt); return true; }
 function batAI(e, dt) { e.batT += dt; e.vy = 0; e.walk += dt * 18; const p = targetOf(e);
   if (e.batT < 1.4) { const dx = e.batTo - e.x; e.x += Math.sign(dx) * Math.min(Math.abs(dx), 380 * dt); e.y = lerp(e.y, 80, dt * 4); e.face = Math.sign(dx) || e.face; return true; }
   if (!p) return true; if (!e.charge) { e.charge = 1; e.face = Math.sign(p.x - e.x) || 1; e.cz = p.z; }

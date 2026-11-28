@@ -4,12 +4,15 @@
 // =====================================================================
 // ---- the settings, on the right of the pause screen: up/down to choose, left/right to change ----
 const PMENU = { sel: 0, pz: 0, px: 0 };
+// dialogue lines wait for ✕ or □ (Nov 28: "they disappear too quickly"); 'auto' brings back the timed version
+let DLG_WAIT = (() => { try { return localStorage.getItem('bpz.dlgwait') !== '0'; } catch (e) { return true; } })();
 const PITEMS = [
   { k: 'music', l: ['Musique', 'Music'], v: () => bar10(AUD.music), adj: d => { AUD.music = clampV(AUD.music + d * .1); saveAud(); } },
   { k: 'sfx', l: ['Effets', 'Sound effects'], v: () => bar10(AUD.sfx), adj: d => { AUD.sfx = clampV(AUD.sfx + d * .1); saveAud(); SND.hit(.5); } },
   { k: 'mute', l: ['Son', 'Sound'], v: () => AUD.mute ? (LANG === 'fr' ? 'coupé' : 'off') : (LANG === 'fr' ? 'activé' : 'on'), adj: () => { AUD.mute = !AUD.mute; saveAud(); } },
   { k: 'rumble', l: ['Vibration', 'Rumble'], v: () => ({ strong: ['forte', 'strong'], light: ['légère', 'light'], off: ['non', 'off'] })[AUD.rumble][LANG === 'en' ? 1 : 0], adj: d => { const o = ['strong', 'light', 'off'], i = (o.indexOf(AUD.rumble) + (d || 1) + 3) % 3; AUD.rumble = o[i]; saveAud(); if (AUD.rumble !== 'off') rum(0, [[0, .6, .6, 160]], 9); } },
   { k: 'dim', l: ['Décor', 'Backdrop'], v: () => Math.round(DIM * 100) + ' %', adj: d => { DIM = Math.max(.5, Math.min(1, Math.round((DIM + d * .125) * 1000) / 1000)); try { localStorage.setItem('bp-dim', DIM); } catch (e) {} } },
+  { k: 'dlg', l: ['Dialogues', 'Dialogue'], v: () => DLG_WAIT ? (LANG === 'fr' ? 'au bouton' : 'on button') : 'auto', adj: () => { DLG_WAIT = !DLG_WAIT; try { localStorage.setItem('bpz.dlgwait', DLG_WAIT ? '1' : '0'); } catch (e) {} } },
   { k: 'lang', l: ['Langue', 'Language'], v: () => LANG === 'fr' ? 'Français' : 'English', adj: () => toggleLang() }
 ];
 const clampV = v => Math.max(0, Math.min(1, Math.round(v * 10) / 10)), bar10 = v => '▮'.repeat(Math.round(v * 10)) + '▯'.repeat(10 - Math.round(v * 10));
@@ -18,17 +21,27 @@ function pauseMenuInput(inp) { const zE = Math.abs(inp.z) > .5 ? Math.sign(inp.z
   const xNow = Math.abs(inp.x) > .5 ? Math.sign(inp.x) : 0; if (xNow && xNow !== PMENU.px || inp.tap && !xNow) PITEMS[PMENU.sel].adj(xNow || inp.tap);
   if (inp.a || inp.j) PITEMS[PMENU.sel].adj(1);
   PMENU.pz = zE; PMENU.px = xNow; }
+// the pause screen, TV-sized (Nov 28: the old one was "WAY too small"): settings on the left, the controls as a big list on the right.
+// The drawn controller (drawPadMap) is kept for reference but no longer shown: its labels could not be made readable at TV distance.
 function drawPauseMenu(ox, oy, u) { const X = v => ox + v * u, Y = v => oy + v * u, fr = LANG === 'fr';
-  out.fillStyle = 'rgba(30,20,48,.85)'; out.fillRect(X(458), Y(64), 172 * u, 188 * u); out.strokeStyle = '#ffd23f'; out.lineWidth = 1.5 * u; out.strokeRect(X(458), Y(64), 172 * u, 188 * u);
-  txt(fr ? 'RÉGLAGES' : 'SETTINGS', X(544), Y(70), 9 * u, '#ffd23f', 'center');
-  PITEMS.forEach((it, i) => { const y = 92 + i * 25, on = i === PMENU.sel; if (on) { out.fillStyle = 'rgba(255,210,63,.18)'; out.fillRect(X(462), Y(y - 4), 164 * u, 21 * u); }
-    txt(it.l[fr ? 0 : 1], X(468), Y(y), 7 * u, on ? '#fff' : '#c8bce0'); txt((on ? '◀ ' : '') + it.v() + (on ? ' ▶' : ''), X(622), Y(y + 8), 6.5 * u, on ? '#ffd23f' : '#9a8eb8', 'right'); });
-  txt(fr ? '▲▼ choisir · ◀▶ régler' : '▲▼ choose · ◀▶ adjust', X(544), Y(240), 5.5 * u, '#8a7ea8', 'center'); }
-function drawPauseControls(ox, oy, u) {
-  out.fillStyle = 'rgba(10,7,16,.78)'; out.fillRect(ox, oy, VW * u, VH * u);
-  txt(T[LANG].paused, ox + 320 * u, oy + 18 * u, 22 * u, '#fff', 'center');
+  out.fillStyle = 'rgba(30,20,48,.9)'; out.fillRect(X(12), Y(50), 300 * u, 262 * u); out.strokeStyle = '#ffd23f'; out.lineWidth = 2 * u; out.strokeRect(X(12), Y(50), 300 * u, 262 * u);
+  txt(fr ? 'RÉGLAGES' : 'SETTINGS', X(162), Y(56), 20 * u, '#ffd23f', 'center');
+  PITEMS.forEach((it, i) => { const y = 86 + i * 29, on = i === PMENU.sel; if (on) { out.fillStyle = 'rgba(255,210,63,.2)'; out.fillRect(X(16), Y(y - 3), 292 * u, 27 * u); }
+    txt(it.l[fr ? 0 : 1], X(22), Y(y), 18 * u, on ? '#fff' : '#c8bce0'); txt(it.v(), X(304), Y(y + 2), 16 * u, on ? '#ffd23f' : '#9a8eb8', 'right'); });
+  txt(fr ? '▲▼ choisir · ◀▶ régler' : '▲▼ choose · ◀▶ adjust', X(162), Y(294), 12 * u, '#b8acd0', 'center'); }
+function drawPauseControls(ox, oy, u) { const X = v => ox + v * u, Y = v => oy + v * u, fr = LANG !== 'en', L = (f, e) => fr ? f : e;
+  out.fillStyle = 'rgba(10,7,16,.82)'; out.fillRect(ox, oy, VW * u, VH * u);
+  txt(T[LANG].paused, X(320), Y(8), 34 * u, '#fff', 'center');
   drawPauseMenu(ox, oy, u);
-  drawPadMap(ox - 30 * u, oy + 26 * u, u * .8, u);
+  out.fillStyle = 'rgba(30,20,48,.9)'; out.fillRect(X(326), Y(50), 302 * u, 262 * u); out.strokeStyle = '#8ad8ff'; out.lineWidth = 2 * u; out.strokeRect(X(326), Y(50), 302 * u, 262 * u);
+  txt(L('MANETTE', 'CONTROLLER'), X(477), Y(56), 20 * u, '#8ad8ff', 'center');
+  const rows = [['✕', '#4a8ae8', L('Sauter', 'Jump'), ''], ['□', '#e87ab8', L('Frapper', 'Attack'), L('3 de suite : combo', '3 in a row: combo')], ['○', '#e8505a', L('Spécial', 'Special'), L('jauge pleine', 'meter full')],
+    ['◉', '#c8c0d8', L('Bouger', 'Move'), L('2× ▶ charge · 2× ◀ esquive', '2× ▶ charge · 2× ◀ dodge')], ['▭', '#c8c0d8', L('Select : changer', 'Select: switch'), ''],
+    ...(CPU ? [['L', '#ffd23f', L('L1 à moi · R1 fonce', 'L1 to me · R1 charge'), L('ordres au partenaire', 'partner orders')], ['R', '#ffd23f', L('L2 tiens bon · R2 libre', 'L2 hold · R2 free'), '']] : [])];
+  rows.forEach(([g, c, t1, t2], i) => { const y = 86 + i * (CPU ? 31 : 38);
+    out.beginPath(); out.arc(X(346), Y(y + 11), 11 * u, 0, 7); out.fillStyle = '#2a2436'; out.fill(); txt(g, X(346), Y(y + 1), 17 * u, c, 'center', false);
+    txt(t1, X(364), Y(y + (t2 ? -1 : 2)), 17 * u, '#fff'); if (t2) txt(t2, X(364), Y(y + 17), 11 * u, '#c8bce0'); });
+  txt(L('Start : reprendre   ·   ✕ ou □ : dialogue suivant', 'Start: resume   ·   ✕ or □: next line'), X(320), Y(324), 14 * u, '#fff', 'center');
 }
 function drawPadMap(ox, oy, u, u0) {
   const fr = LANG !== 'en', X = v => ox + v * u, Y = v => oy + v * u, K = '#0a0710';

@@ -566,19 +566,21 @@ function sfx(c, si, text, x, y, size, age, rot = -.12) {
   if (si === 4) { c.lineWidth = 5; c.strokeStyle = '#3a2420'; c.strokeText(text, 2, 2); c.lineWidth = 2; c.strokeStyle = '#2a1818'; c.strokeText(text, 0, 0); c.fillStyle = '#f0c060'; c.fillText(text, 0, 0); }
   c.restore(); }
 function wrap(c, text, maxw) { const words = text.split(' '), lines = []; let cur = ''; for (const w of words) { const tt = cur ? cur + ' ' + w : w; if (c.measureText(tt).width > maxw && cur) { lines.push(cur); cur = w; } else cur = tt; } lines.push(cur); return lines; }
-function balloon(c, si, text, hx, hy, side = 1, shout = 0, maxw = 150, alpha = 1) {
-  const fs = si === 4 ? 13 : 14; c.font = si === 4 ? `italic 600 ${fs}px Georgia, serif` : `bold ${fs}px "Comic Neue", "Trebuchet MS", "DejaVu Sans", sans-serif`; if (si === 0 || si === 2) c.font = `bold ${fs}px "Arial Narrow", "DejaVu Sans Condensed", "DejaVu Sans", sans-serif`;
-  const lines = wrap(c, text.toUpperCase(), maxw), w = Math.max(...lines.map(l => c.measureText(l).width)) + 22, h = lines.length * (fs + 3) + 14;
-  let bx = hx + side * 28 - (side < 0 ? w : 0), by = hy - 50 - h; bx = Math.max(10, Math.min(950 - w, bx)); by = Math.max(10, by);
+// BALLOON_K: a size factor for the whole balloon (font, padding, tail), set around in-play balloons so they read on a TV
+let BALLOON_K = 1, BALLOON_TOP = 150;
+function balloon(c, si, text, hx, hy, side = 1, shout = 0, maxw = 150, alpha = 1) { const K = BALLOON_K;
+  const fs = (si === 4 ? 13 : 14) * K; c.font = si === 4 ? `italic 600 ${fs}px Georgia, serif` : `bold ${fs}px "Comic Neue", "Trebuchet MS", "DejaVu Sans", sans-serif`; if (si === 0 || si === 2) c.font = `bold ${fs}px "Arial Narrow", "DejaVu Sans Condensed", "DejaVu Sans", sans-serif`;
+  const lines = wrap(c, text.toUpperCase(), maxw * K), w = Math.max(...lines.map(l => c.measureText(l).width)) + 22 * K, h = lines.length * (fs + 3 * K) + 14 * K;
+  let bx = hx + side * 28 * K - (side < 0 ? w : 0), by = hy - (K > 1 ? 30 : 50) * K - h; bx = Math.max(10, Math.min(950 - w, bx)); by = Math.max(K > 1 ? BALLOON_TOP : 10, by);   // TV-sized balloons stay under the HUD
   const fill = si === 4 ? '#f6ecd4' : '#ffffff', ink = si === 4 ? '#3a2420' : '#0c0810';
-  c.save(); c.globalAlpha = alpha; c.lineWidth = 2.5; c.strokeStyle = ink; c.fillStyle = fill;
-  c.beginPath(); const tx = hx + side * 6, mx = Math.max(bx + 14, Math.min(bx + w - 14, hx)); c.moveTo(mx - 8, by + h - 2); c.lineTo(tx, hy - 14); c.lineTo(mx + 8, by + h - 2); c.closePath(); c.fill(); c.stroke();
-  c.beginPath(); if (shout) { burst(c, bx + w / 2, by + h / 2, w * .62, h * .78, 12, 0, fill, ink, 2.5); }
-  else if (si === 1 || si === 4) { c.roundRect ? c.roundRect(bx, by, w, h, 8) : c.rect(bx, by, w, h); c.fill(); c.stroke(); }
+  c.save(); c.globalAlpha = alpha; c.lineWidth = 2.5 * Math.sqrt(K); c.strokeStyle = ink; c.fillStyle = fill;
+  c.beginPath(); const tx = hx + side * 6, mx = Math.max(bx + 14 * K, Math.min(bx + w - 14 * K, hx)); c.moveTo(mx - 8 * K, by + h - 2); c.lineTo(tx, Math.max(by + h + 4, hy - 14)); c.lineTo(mx + 8 * K, by + h - 2); c.closePath(); c.fill(); c.stroke();
+  c.beginPath(); if (shout) { burst(c, bx + w / 2, by + h / 2, w * .62, h * .78, 12, 0, fill, ink, 2.5 * Math.sqrt(K)); }
+  else if (si === 1 || si === 4) { c.roundRect ? c.roundRect(bx, by, w, h, 8 * K) : c.rect(bx, by, w, h); c.fill(); c.stroke(); }
   else if (si === 2) { c.rect(bx, by, w, h); c.fill(); c.stroke(); }
   else { c.ellipse(bx + w / 2, by + h / 2, w * .58, h * .66, 0, 0, 7); c.fill(); c.stroke(); }
-  c.fillStyle = fill; c.fillRect(mx - 6, by + h - 6, 12, 6);
-  c.fillStyle = ink; c.textAlign = 'center'; c.textBaseline = 'top'; lines.forEach((l, i) => c.fillText(l, bx + w / 2, by + 7 + i * (fs + 3)));
+  c.fillStyle = fill; c.fillRect(mx - 6 * K, by + h - 6 * K, 12 * K, 6 * K);
+  c.fillStyle = ink; c.textAlign = 'center'; c.textBaseline = 'top'; lines.forEach((l, i) => c.fillText(l, bx + w / 2, by + 7 * K + i * (fs + 3 * K)));
   c.restore(); }
 function caption(c, si, text, x, y) {
   c.font = si === 4 ? 'italic 600 13px Georgia, serif' : si === 1 ? 'bold 13px "Trebuchet MS", sans-serif' : 'bold 13px "Arial Narrow", "DejaVu Sans Condensed", sans-serif'; const w = c.measureText(text).width + 20;
@@ -828,12 +830,13 @@ function updateEnemy(e, dt) {
       e.cd = T0.cd * (.8 + Math.random() * .5); } return; }
   if (e.state === 'strike') { e.t2 -= dt; if (e.dashT > 0) { e.dashT -= dt; for (const q of players) if (q.ko <= 0 && Math.abs(q.z - e.z) < 16 && Math.abs(q.x - e.x) < 26) hitPlayer(q, 2, e.face, e); } if (e.t2 <= 0 && !(e.dashT > 0)) e.state = 'walk'; return; }
   // walking toward a fighting position
-  const dx = p.x - e.x, dz = p.z - e.z; e.face = Math.sign(dx) || e.face;
+  const dx = p.x - e.x, dz = p.z - e.z; if (Math.abs(dx) > 24 || !e.side) e.side = Math.sign(dx) || e.face || 1; if (Math.abs(dx) > 6) e.face = Math.sign(dx);   // a dead zone: a hero right on top doesn't make it spin every frame
   let tx, spd = T0.spd;
-  if (isRanged(e)) tx = p.x - Math.sign(dx || 1) * (e.type === 'sprayer' ? 120 : 150); else if (e.engaged || e.type === 'boss') tx = p.x - Math.sign(dx || 1) * (T0.reach * SPR + 6 + Math.sin(time * 1.9 + (e.look.seed || 0) * 1.7) * 7);   // fighting distance: just outside reach, shuffling in and out else tx = p.x - Math.sign(dx || 1) * (78 + (e.slot || 0) * 24);
+  if (isRanged(e)) tx = p.x - e.side * (e.type === 'sprayer' ? 120 : 150); else if (e.engaged || e.type === 'boss') tx = p.x - e.side * (T0.reach * SPR + 6 + Math.sin(time * 1.9 + (e.look.seed || 0) * 1.7) * 7);   // fighting distance: just outside reach, shuffling in and out else tx = p.x - e.side * (78 + (e.slot || 0) * 24);
   tx = Math.max(camX + 22, Math.min(camX + VW - 22, tx));   // never wait or shoot from off screen, where nobody can reach you
   if (!e.engaged && !isRanged(e) && e.type !== 'boss' && Math.random() < dt * .08) bark(e, 'wait');
-  let mx = Math.abs(tx - e.x) > 4 ? Math.sign(tx - e.x) : 0; let mz = Math.abs(dz) > 4 ? Math.sign(dz) : 0;
+  const wz = !e.engaged && !isRanged(e) && e.type !== 'boss' ? Math.max(4, Math.min(DEPTH - 4, p.z + [0, 22, -22, 40, -40][(e.slot || 0) % 5])) - e.z : dz;   // waiters fan out around the hero instead of queueing in one line
+  let mx = Math.abs(tx - e.x) > 4 ? Math.sign(tx - e.x) : 0; let mz = Math.abs(wz) > 4 ? Math.sign(wz) : 0;
   if (e.zdet) { e.zdet.t -= dt; if (e.zdet.t <= 0 || Math.abs(e.x - e.zdet.x) < 4) e.zdet = null; else mx = Math.sign(e.zdet.x - e.x); }
   for (const b of scr.boxes) if (e.y < b.h - 3 && e.x > b.x - 3 && e.x < b.x + b.w + 3 && e.z > b.z - 2 && e.z < b.z + b.d + 2) {   // spawned or knocked inside a crate stack: step out the near side
     const up = e.z - (b.z - 3), dn = b.z + b.d + 3 - e.z; e.z = up < dn && b.z - 3 > 0 || b.z + b.d + 3 > DEPTH ? b.z - 3 : b.z + b.d + 3; break; }
@@ -849,7 +852,8 @@ function updateEnemy(e, dt) {
     if (mx && e.y <= 0 && e.type !== 'boss' && (mx > 0 ? tx > h.x1 : tx < h.x0)) { e.hop = mx * (h.x1 - h.x0 + 40) / .78; e.vy = 300; e.y = .5; continue; }
     e.x = e.x < (h.x0 + h.x1) / 2 ? h.x0 - 10 : h.x1 + 10; }
   if (mx || mz) { e.walk += dt * 9; e.mv = 1; }
-  for (const o of enemies) if (o !== e && !o.dead && Math.abs(o.x - e.x) < 14 && Math.abs(o.z - e.z) < 8) { e.x += Math.sign(e.x - o.x || 1) * 20 * dt; e.z += Math.sign(e.z - o.z || 1) * 10 * dt; }
+  for (const o of enemies) if (o !== e && !o.dead && !o.heldBy && Math.abs(o.x - e.x) < 18 && Math.abs(o.z - e.z) < 10) { const tie = (e.look.seed || 0) > (o.look.seed || 0) ? 1 : -1, sx = Math.sign(e.x - o.x) || tie, sz = Math.sign(e.z - o.z) || tie;   // neighbours ease apart, harder the deeper they overlap; a tie is broken the same way every frame
+    const k = 1 - Math.abs(o.x - e.x) / 18; const nx = e.x + sx * 46 * k * dt; if (!blocked(nx, e.z, e.y)) e.x = nx; e.z = Math.max(0, Math.min(DEPTH, e.z + sz * 22 * k * dt)); }
   const inRange = !inView(e, 16) ? false : isRanged(e) ? Math.abs(dz) < (e.type === 'sprayer' ? 40 : 6) && Math.abs(dx) < 260 : (e.engaged || e.type === 'boss') && Math.abs(dz) < 10 && Math.abs(dx) < T0.reach * SPR + 14;
   if (e.type === 'boss' && e.cd <= 0) { const r = Math.random(); if (r < .3 && Math.abs(dz) < 10) { e.dash = true; e.state = 'wind'; e.t2 = .5; return; } if (r < .55) { e.shoot = true; e.state = 'wind'; e.t2 = .45; return; } }
   if (inRange && e.cd <= 0) { e.state = 'wind'; e.t2 = T0.wind; e.atkV = (Math.random() * 2) | 0; jolt(e, 1.2, -1.4, -1); }
@@ -993,23 +997,25 @@ function heart(x, y, s, amt) { const P2 = [[1, 0], [2, 0], [4, 0], [5, 0], [0, 1
 function txt(t, x, y, size, col, al = 'left', stroke = true) { out.font = `800 ${Math.round(size)}px system-ui,sans-serif`; out.textAlign = al; out.textBaseline = 'top'; if (stroke) { out.lineWidth = Math.max(2, size / 5); out.strokeStyle = '#0a0710'; out.strokeText(t, x, y); } out.fillStyle = col; out.fillText(t, x, y); }
 function hud(ox, oy, sc) {
   const L = T[LANG], u = sc;
-  for (const p of players) { const right = p.i === 1, bx = right ? ox + (VW - 10) * u : ox + 10 * u, by = oy + 8 * u, al = right ? 'right' : 'left', col = right ? '#8ad8ff' : '#ffb0d0';
-    txt(`${right ? (buddyOn() ? L.cpu : L.p2) : L.p1} · ${p.w.name}`, bx, by, 7 * u, col, al);
-    const n = hpMax(p.w) / 2, hs = Math.max(1, u * 1.1); for (let k = 0; k < n; k++) heart(right ? bx - (k + 1) * 9 * hs : bx + k * 9 * hs, by + 10 * u, hs, Math.max(0, Math.min(2, p.hp - k * 2)));
-    const mw = 70 * u, mx = right ? bx - mw : bx, my = by + 19 * u; out.fillStyle = '#1a1228'; out.fillRect(mx, my, mw, 4 * u); out.fillStyle = p.meter >= 100 ? (Math.floor(time * 6) % 2 ? '#ffd23f' : '#fff4b0') : '#b08c00'; out.fillRect(right ? mx + mw * (1 - p.meter / 100) : mx, my, mw * p.meter / 100, 4 * u);
-    txt(p.meter >= 100 ? `${L.special} ${L.ready} · ${p.w.sp}` : `${L.special} · ${p.w.sp}`, bx, my + 5 * u, 5 * u, p.meter >= 100 ? '#ffd23f' : '#b8acd0', al);
-    txt(`${L.ffc} : ${p.ff}`, bx, my + 12 * u, 5 * u, p.ff ? '#ffd23f' : '#8a7ea8', al);
-    if (right && buddyOn()) { txt((LANG === 'fr' ? '🤖 ordre : ' : '🤖 order: ') + ORDER_NAME[BUDDY.mode][LANG === 'en' ? 1 : 0] + (LANG === 'fr' ? ' · L1 à moi · R1 fonce · L2 tiens bon · R2 libre (1 2 3 4)' : ' · L1 to me · R1 charge · L2 hold · R2 free (1 2 3 4)'), bx, my + 19 * u, 4.5 * u, '#8ad8ff', al); continue; }
-    const pd = padOf(p.i); txt(pd ? '🎮 ' + padName(pd) : (LANG === 'fr' ? '⌨ clavier · appuie sur un bouton de manette' : '⌨ keyboard · press a controller button'), bx, my + 19 * u, 4.5 * u, pd ? '#7dffc0' : '#6a5e88', al); }
-  // level and screen
-  txt(`${L.level} · ${L.screen} ${scrIdx + 1}/${SCREENS.length} · ${scr.name[LANG]}`, ox + VW * u / 2, oy + 8 * u, 6 * u, 'rgba(255,240,220,.85)', 'center');
-  for (let k = 0; k < SCREENS.length; k++) { out.fillStyle = k < scrIdx ? '#ffd23f' : k === scrIdx ? '#fff' : 'rgba(255,255,255,.25)'; out.fillRect(ox + (VW / 2 - 18 + k * 12) * u, oy + 17 * u, 8 * u, 2 * u); }
-  const alive = enemies.filter(e => !e.dead && e.type !== 'boss').length; if (zoneState === 'fight') txt(`${alive + (WORLD.boss ? 1 : 0)} ${L.left}`, ox + VW * u / 2, oy + 22 * u, 5 * u, '#ff9a8a', 'center');
+  const K = TVUI.hud, v = u * K;   // v: one HUD pixel, TV-sized (3× the old HUD)
+  for (const p of players) { const right = p.i === 1, bx = right ? ox + (VW - 6) * u : ox + 6 * u, by = oy + 5 * u, al = right ? 'right' : 'left', col = right ? '#8ad8ff' : '#ffb0d0';
+    txt(`${right ? (buddyOn() ? L.cpu : L.p2) : L.p1} · ${p.w.name}`, bx, by, 5.2 * v, col, al);   // the name a bit under 3×, so two long names still fit side by side
+    const n = hpMax(p.w) / 2, hs = Math.max(1, v * 1.1); for (let k = 0; k < n; k++) heart(right ? bx - (k + 1) * 9 * hs : bx + k * 9 * hs, by + 7 * v, hs, Math.max(0, Math.min(2, p.hp - k * 2)));
+    const mw = 62 * v, mx = right ? bx - mw : bx, my = by + 14.5 * v; out.fillStyle = '#1a1228'; out.fillRect(mx, my, mw, 3 * v); out.fillStyle = p.meter >= 100 ? (Math.floor(time * 6) % 2 ? '#ffd23f' : '#fff4b0') : '#b08c00'; out.fillRect(right ? mx + mw * (1 - p.meter / 100) : mx, my, mw * p.meter / 100, 3 * v);
+    out.strokeStyle = '#0a0710'; out.lineWidth = u; out.strokeRect(mx, my, mw, 3 * v);
+    txt(p.meter >= 100 ? `${L.special} ${L.ready} · ${p.w.sp}` : `${L.special} · ${p.w.sp}`, bx, my + 4 * v, 4.2 * v, p.meter >= 100 ? '#ffd23f' : '#d8ccf0', al);
+    if (p.ff) txt(`${L.ffc} : ${p.ff}`, bx, my + 9 * v, 3.4 * v, '#ffd23f', al);
+    if (right && buddyOn()) { txt((LANG === 'fr' ? '🤖 ordre : ' : '🤖 order: ') + ORDER_NAME[BUDDY.mode][LANG === 'en' ? 1 : 0] + (LANG === 'fr' ? ' · L1 à moi · R1 fonce · L2 tiens bon · R2 libre (1 2 3 4)' : ' · L1 to me · R1 charge · L2 hold · R2 free (1 2 3 4)'), bx, my + 13.5 * v, 2.6 * v, '#8ad8ff', al); continue; }
+    const pd = padOf(p.i); if (!pd) txt(LANG === 'fr' ? '⌨ clavier · appuie sur un bouton de manette' : '⌨ keyboard · press a controller button', bx, my + 13.5 * v, 2.6 * v, '#8a7ea8', al); }
+  // level and screen, in the middle
+  txt(`${L.level} · ${scrIdx + 1}/${SCREENS.length}`, ox + VW * u / 2, oy + 5 * u, 4 * v, 'rgba(255,240,220,.9)', 'center');
+  for (let k = 0; k < SCREENS.length; k++) { out.fillStyle = k < scrIdx ? '#ffd23f' : k === scrIdx ? '#fff' : 'rgba(255,255,255,.25)'; out.fillRect(ox + VW * u / 2 + (k - SCREENS.length / 2) * 7 * v + v, oy + 5 * u + 5 * v, 5 * v, 1.4 * v); }
+  const alive = enemies.filter(e => !e.dead && e.type !== 'boss').length; if (zoneState === 'fight') txt(`${alive + (WORLD.boss ? 1 : 0)} ${L.left}`, ox + VW * u / 2, oy + 5 * u + 8 * v, 3.6 * v, '#ff9a8a', 'center');
   // boss health
-  const B = WORLD.boss; if (B && !B.dead) { const bw = 200 * u, bx = ox + (VW / 2 - 100) * u, byy = oy + (VH - 22) * u; txt(bossLabel(B), ox + VW * u / 2, byy - 9 * u, 6 * u, '#ff8a6a', 'center'); out.fillStyle = '#2a1018'; out.fillRect(bx, byy, bw, 5 * u); out.fillStyle = '#e04a3a'; out.fillRect(bx, byy, bw * Math.max(0, B.hp) / B.max, 5 * u); out.fillStyle = 'rgba(255,255,255,.4)'; out.fillRect(bx + bw * .4, byy, 1 * u, 5 * u); }
+  const B = WORLD.boss; if (B && !B.dead) { const bw = 300 * u, bx = ox + (VW / 2 - 150) * u, bh = 4 * v, byy = oy + VH * u - bh - 6 * u; txt(bossLabel(B), ox + VW * u / 2, byy - 5.5 * v, 4.5 * v, '#ff8a6a', 'center'); out.fillStyle = '#2a1018'; out.fillRect(bx, byy, bw, bh); out.fillStyle = '#e04a3a'; out.fillRect(bx, byy, bw * Math.max(0, B.hp) / B.max, bh); out.fillStyle = 'rgba(255,255,255,.4)'; out.fillRect(bx + bw * .4, byy, 1 * u, bh); out.strokeStyle = '#0a0710'; out.lineWidth = u; out.strokeRect(bx, byy, bw, bh); }
   // GO arrow
   const Z = scr.zones[WORLD.zoneIdx]; const canGo = zoneState === 'idle' && !WORLD.levelDone && (Z ? camX >= Z.cam - 4 || true : true);
-  if (canGo && (goT > 0 || WORLD.zoneIdx >= scr.zones.length) && Math.floor(time * 3) % 2) txt(`${L.go} →`, ox + (VW - 14) * u, oy + 120 * u, 16 * u, '#ffd23f', 'right');
+  if (canGo && (goT > 0 || WORLD.zoneIdx >= scr.zones.length) && Math.floor(time * 3) % 2) txt(`${L.go} →`, ox + (VW - 14) * u, oy + 130 * u, 30 * u, '#ffd23f', 'right');
   // KO and revive rings
   for (const p of players) if (p.ko > 0) { const x = ox + (p.x - camX) * u, y = oy + (sy(p.z, 0) - 50) * u; txt(T[LANG].up, x, y - 8 * u, 5 * u, '#fff', 'center'); out.strokeStyle = '#2a2a3a'; out.lineWidth = 3 * u; out.beginPath(); out.arc(x, y + 6 * u, 6 * u, 0, 7); out.stroke(); out.strokeStyle = '#7dffc0'; out.beginPath(); out.arc(x, y + 6 * u, 6 * u, -1.57, -1.57 + 6.28 * Math.max(p.rev / 1.5, 1 - p.ko / 8)); out.stroke(); }
   // popups (friendly fire!) and banners
@@ -3344,21 +3350,24 @@ const THEMES = {
     form: ['A', 'A', 'B', 'A', 'C', 'B', 'A', 'D', 'B', 'A', 'C', 'D', 'A', 'B', 'D', 'C'] }
 };
 const CHORD = { m: [0, 3, 7], M: [0, 4, 7], 7: [0, 4, 7, 10] };
-function buildSong(id, boss) {
-  const T = THEMES[id], R = srng(id.length * 977 + (boss ? 31 : 0)), bars = [];
+function buildSong(id, boss) {   // boss: false, true (faster, harder) or 'calm' (after the boss: the same tune, slow and gentle)
+  const T = THEMES[id], R = srng(id.length * 977 + (boss === true ? 31 : 0)), bars = [];
   const motifs = {}; const rhythms = [[0, 2, 4, 6, 8, 11, 12, 14], [0, 3, 6, 8, 10, 12], [0, 2, 3, 4, 8, 10, 12, 13, 14], [0, 4, 6, 7, 8, 12], [0, 1, 2, 4, 6, 8, 9, 10, 12, 14]];
   for (const sec in T.prog) { const rh = rhythms[(R() * rhythms.length) | 0]; let deg = 4 + ((R() * 3) | 0); motifs[sec] = [0, 1, 2, 3].map(b => rh.map(st => { deg = Math.max(0, Math.min(11, deg + [-2, -1, -1, 0, 1, 1, 2][(R() * 7) | 0])); return { st, deg, len: 1 + (R() < .3 ? 1 : 0) }; })); }
   const rep = {}; let sectIdx = 0;
-  for (const sec of T.form) { rep[sec] = (rep[sec] || 0) + 1; const prog = T.prog[sec], vr = srng(sectIdx * 131 + rep[sec] * 17 + (boss ? 7 : 0));
+  for (const sec of T.form) { rep[sec] = (rep[sec] || 0) + 1; const prog = T.prog[sec], vr = srng(sectIdx * 131 + rep[sec] * 17 + (boss === true ? 7 : 0));
     for (let half = 0; half < 2; half++) for (let b = 0; b < 4; b++) { const [ch, q] = prog[b], mel = motifs[sec][b].map(n => ({ ...n }));
       if (rep[sec] > 1 || half) mel.forEach(n => { if (vr() < .28) n.deg = Math.max(0, Math.min(12, n.deg + (vr() < .5 ? -1 : 1) * (vr() < .7 ? 1 : 2))); });     // each time round, a little different
       if (half && b === 3) mel.splice(Math.max(1, mel.length - 3));                                                                    // breathe at the end of a phrase
       bars.push({ ch, q, mel, sec, rep: rep[sec], half, last: b === 3 && half === 1, oct: sec === 'C' ? -1 : (rep[sec] > 2 ? 1 : 0), quiet: sec === 'C' && !boss }); }
     sectIdx++; }
-  return { id, boss, bpm: Math.round(T.bpm * (boss ? 1.2 : 1)), T, bars };
+  const calm = boss === 'calm'; if (calm) bars.forEach(b => { b.quiet = false; b.oct = Math.min(0, b.oct); });
+  return { id, boss: boss === true, calm, bpm: Math.round(T.bpm * (boss === true ? 1.2 : calm ? .58 : 1)), T, bars };
 }
 const MUSIC = { song: null, bar: 0, step: 0, nextT: 0, on: false, duck: 1, want: null, fade: 1 };
-function musicPlay(id, boss = false) { const key = id + (boss ? '!' : ''); if (MUSIC.want === key && MUSIC.on) return; MUSIC.want = key; try { const B = buses(); MUSIC.song = buildSong(id, boss); MUSIC.bar = 0; MUSIC.step = 0; MUSIC.nextT = ac().currentTime + .1; MUSIC.on = true; B.echo.delayTime.value = 60 / MUSIC.song.bpm * MUSIC.song.T.echo; } catch (e) {} }
+function musicPlay(id, boss = false) { const key = id + (boss === 'calm' ? '~' : boss ? '!' : ''); if (MUSIC.want === key && MUSIC.on) return; MUSIC.want = key; try { const B = buses(); MUSIC.song = buildSong(id, boss); MUSIC.bar = 0; MUSIC.step = 0; MUSIC.nextT = ac().currentTime + (boss === 'calm' ? .9 : .1); MUSIC.on = true; B.echo.delayTime.value = 60 / MUSIC.song.bpm * (MUSIC.song.calm ? .75 : MUSIC.song.T.echo); } catch (e) {} }
+// after the boss: the level's own tune, slowed down and played gently
+function musicCalm() { if (typeof LEVELS !== 'undefined' && LEVELS[LEVEL]) musicPlay(LEVELS[LEVEL].id, 'calm'); }
 function musicStop() { MUSIC.on = false; MUSIC.want = null; }
 function musicDuck(v) { MUSIC.duck = v; applyVol(); }
 function scale(T, deg, oct = 0) { const n = T.scale.length, o = Math.floor(deg / n), d = ((deg % n) + n) % n; return T.root + T.scale[d] + 12 * (o + oct); }
@@ -3383,6 +3392,9 @@ function inst(kind, t, n, d, v) { const a = AC, B = BUS, f = NOTE(n), out = B.mu
     for (const dt of [-.08, .08]) { const o = a.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.detune.value = dt * 100; o.connect(lp); o.start(t); o.stop(t + d + .05); } return; }
   if (kind === 'pipe') { const gn = a.createGain(), lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2600; gn.gain.setValueAtTime(.0001, t); gn.gain.exponentialRampToValueAtTime(v, t + .06); gn.gain.setValueAtTime(v, t + Math.max(.07, d - .1)); gn.gain.exponentialRampToValueAtTime(.0001, t + d + .12); lp.connect(gn); gn.connect(out); gn.connect(B.verb);
     for (const [m, vv, ty] of [[1, 1, 'sine'], [2, .5, 'sine'], [3, .22, 'sine'], [4, .12, 'triangle'], [.5, .32, 'sine']]) { const o = a.createOscillator(), og = a.createGain(); o.type = ty; o.frequency.value = f * m; og.gain.value = vv; o.connect(og).connect(lp); o.start(t); o.stop(t + d + .2); } return; }
+  if (kind === 'soft') { const o = a.createOscillator(), o2 = a.createOscillator(), gn = a.createGain(), vib = a.createOscillator(), vg = a.createGain(); o.type = 'sine'; o2.type = 'triangle'; o.frequency.value = f; o2.frequency.value = f * 2.001;   // a flute-ish voice: slow breath in, a little vibrato
+    vib.frequency.value = 4.6; vg.gain.value = f * .005; vib.connect(vg); vg.connect(o.frequency); const g2 = a.createGain(); g2.gain.value = .18; o2.connect(g2).connect(gn); o.connect(gn);
+    gn.gain.setValueAtTime(.0001, t); gn.gain.exponentialRampToValueAtTime(v, t + Math.min(.12, d * .3)); gn.gain.setValueAtTime(v * .8, t + d * .6); gn.gain.exponentialRampToValueAtTime(.0001, t + d + .15); gn.connect(out); gn.connect(B.echo); gn.connect(B.verb); [o, o2, vib].forEach(x => { x.start(t); x.stop(t + d + .2); }); return; }
   if (kind === 'bell') { for (const [m, vv] of [[1, 1], [2.76, .45], [5.4, .2], [.5, .4]]) tone(t, f * m, f * m * .998, d, v * vv, 'sine', out, .003); return; }
   if (kind === 'organ') { for (const [m, vv] of [[1, 1], [2, .5], [4, .25]]) tone(t, f * m, f * m, d, v * vv, 'sine', out, .005); return; }
 }
@@ -3396,7 +3408,7 @@ function drum(kind, t, v = 1) { const out = BUS.music;
   else if (kind === 'ride') nz(t, .25, .06 * v, 9000, 6000, 'bandpass', 4, out);
   else if (kind === 'clap') { for (let k = 0; k < 3; k++) nz(t + k * .011, .025, .2 * v, 1500, 1200, 'bandpass', 1.4, out); nz(t + .03, .18, .14 * v, 1400, 900, 'bandpass', 1.2, out); nz(t + .03, .2, .06 * v, 1400, 0, 'bandpass', 1, BUS.verb); }
 }
-function playStep(S, bar, st, t, spb) { const T = S.T, boss = S.boss, q = CHORD[bar.q], root = T.root + bar.ch, beat = st % 4 === 0;
+function playStep(S, bar, st, t, spb) { if (S.calm) return playCalm(S, bar, st, t, spb); const T = S.T, boss = S.boss, q = CHORD[bar.q], root = T.root + bar.ch, beat = st % 4 === 0;
   // drums
   if (!bar.quiet || st >= 8) {
     if (T.church && !boss) { if (st === 0 || st === 8) drum('kick', t, .55); if (st === 0) inst('bell', t, root - 12, spb * 14, .07); if (st === 12 && bar.last) drum('tom', t, 1.2); }
@@ -3420,6 +3432,14 @@ function playStep(S, bar, st, t, spb) { const T = S.T, boss = S.boss, q = CHORD[
   if (T.arp || boss) { const seq = [...q, q[0] + 12]; inst('arp', t, root + seq[st % seq.length] + (boss ? 0 : 12), spb * .9, bar.quiet ? .05 : boss ? .018 : .028); }
   // melody
   if (!bar.quiet || bar.half) for (const n of bar.mel) if (n.st === st) inst(boss ? 'lead!' : T.lead, t, scale(T, n.deg, bar.oct), spb * (n.len * 2 + .5), boss ? .035 : T.lead === 'twang' ? .11 : .07);
+}
+// the peaceful version: no drums, a slow pad, a soft bass on the one, a music-box sparkle, and the melody thinned to its strong notes
+function playCalm(S, bar, st, t, spb) { const V = 1.7, T = S.T, q = CHORD[bar.q], root = T.root + bar.ch;
+  if (st === 0) { q.forEach(iv => inst(T.church ? 'pipe' : 'pad', t, root + iv - 12, spb * 16, (T.church ? .025 : .05) * V)); inst(T.church ? 'pipe' : 'soft', t, root - 24, spb * 14, (T.church ? .06 : .09) * V); }
+  if (T.church && st === 0 && bar.half === 0) inst('bell', t, root - 12, spb * 14, .04 * V);
+  if (st % 4 === 2) { const seq = [...q, q[0] + 12]; inst('bell', t, root + seq[(st >> 2) % seq.length] + 12, spb * 6, .014 * V); }
+  if (st === 8 && bar.last) drum('ride', t, .5);
+  for (const n of bar.mel) if (n.st === st && (st % 4 === 0 || n.len > 1)) inst(T.lead === 'twang' ? 'twang' : T.lead === 'pipe' ? 'pipe' : 'soft', t, scale(T, n.deg, bar.oct), spb * (n.len * 3 + 1), (T.lead === 'twang' ? .05 : T.lead === 'pipe' ? .04 : .06) * V);
 }
 function R2(st) { return st % 4 === 2; }
 
@@ -5720,9 +5740,9 @@ function birdAI(e, dt) { const p = targetOf(e); if (!p) return true; e.cd -= dt;
   if (e.state === 'swoop') { e.t2 += dt; const u = Math.min(1, e.t2 / .55); e.y = lerp(e.hov, 10, Math.sin(u * Math.PI)); e.x += e.face * 210 * dt; e.walk += dt * 14;
     if (!e.hit && e.y < 26) for (const q of near4(e, 18, 14)) { e.hit = true; hitPlayer(q, 1, e.face, e); break; }
     if (u >= 1) { e.state = 'walk'; e.y = e.hov; e.cd = 1.2 + Math.random(); } return true; }
-  const dx = p.x - e.x; e.face = Math.sign(dx) || e.face; e.y = e.hov + Math.sin(time * 4 + e.x * .1) * 6; e.walk += dt * 10;
+  const dx = p.x - e.x; if (Math.abs(dx) > 30 || !e.side) e.side = Math.sign(dx) || 1; e.face = e.side; e.y = e.hov + Math.sin(time * 4 + e.x * .1) * 6; e.walk += dt * 10;   // which side of the hero it hovers on sticks: right above him, it used to flip 30 times a second
   if (e.cd <= 0 && Math.abs(dx) < 120 && Math.abs(dx) > 50 && Math.abs(p.z - e.z) < 16) { e.state = 'swoop'; e.t2 = 0; e.hit = false; SFX.swish('light', .6, e.x); return true; }
-  goToward(e, p.x - Math.sign(dx || 1) * 90, p.z, ETYPES.bird.spd, dt); return true; }
+  goToward(e, p.x - e.side * 90, p.z, ETYPES.bird.spd, dt); return true; }
 function batAI(e, dt) { e.batT += dt; e.vy = 0; e.walk += dt * 18; const p = targetOf(e);
   if (e.batT < 1.4) { const dx = e.batTo - e.x; e.x += Math.sign(dx) * Math.min(Math.abs(dx), 380 * dt); e.y = lerp(e.y, 80, dt * 4); e.face = Math.sign(dx) || e.face; return true; }
   if (!p) return true; if (!e.charge) { e.charge = 1; e.face = Math.sign(p.x - e.x) || 1; e.cz = p.z; }
@@ -6470,12 +6490,15 @@ function buddyInput(p, human, dt) {
 // =====================================================================
 // ---- the settings, on the right of the pause screen: up/down to choose, left/right to change ----
 const PMENU = { sel: 0, pz: 0, px: 0 };
+// dialogue lines wait for ✕ or □ (Nov 28: "they disappear too quickly"); 'auto' brings back the timed version
+let DLG_WAIT = (() => { try { return localStorage.getItem('bpz.dlgwait') !== '0'; } catch (e) { return true; } })();
 const PITEMS = [
   { k: 'music', l: ['Musique', 'Music'], v: () => bar10(AUD.music), adj: d => { AUD.music = clampV(AUD.music + d * .1); saveAud(); } },
   { k: 'sfx', l: ['Effets', 'Sound effects'], v: () => bar10(AUD.sfx), adj: d => { AUD.sfx = clampV(AUD.sfx + d * .1); saveAud(); SND.hit(.5); } },
   { k: 'mute', l: ['Son', 'Sound'], v: () => AUD.mute ? (LANG === 'fr' ? 'coupé' : 'off') : (LANG === 'fr' ? 'activé' : 'on'), adj: () => { AUD.mute = !AUD.mute; saveAud(); } },
   { k: 'rumble', l: ['Vibration', 'Rumble'], v: () => ({ strong: ['forte', 'strong'], light: ['légère', 'light'], off: ['non', 'off'] })[AUD.rumble][LANG === 'en' ? 1 : 0], adj: d => { const o = ['strong', 'light', 'off'], i = (o.indexOf(AUD.rumble) + (d || 1) + 3) % 3; AUD.rumble = o[i]; saveAud(); if (AUD.rumble !== 'off') rum(0, [[0, .6, .6, 160]], 9); } },
   { k: 'dim', l: ['Décor', 'Backdrop'], v: () => Math.round(DIM * 100) + ' %', adj: d => { DIM = Math.max(.5, Math.min(1, Math.round((DIM + d * .125) * 1000) / 1000)); try { localStorage.setItem('bp-dim', DIM); } catch (e) {} } },
+  { k: 'dlg', l: ['Dialogues', 'Dialogue'], v: () => DLG_WAIT ? (LANG === 'fr' ? 'au bouton' : 'on button') : 'auto', adj: () => { DLG_WAIT = !DLG_WAIT; try { localStorage.setItem('bpz.dlgwait', DLG_WAIT ? '1' : '0'); } catch (e) {} } },
   { k: 'lang', l: ['Langue', 'Language'], v: () => LANG === 'fr' ? 'Français' : 'English', adj: () => toggleLang() }
 ];
 const clampV = v => Math.max(0, Math.min(1, Math.round(v * 10) / 10)), bar10 = v => '▮'.repeat(Math.round(v * 10)) + '▯'.repeat(10 - Math.round(v * 10));
@@ -6484,17 +6507,27 @@ function pauseMenuInput(inp) { const zE = Math.abs(inp.z) > .5 ? Math.sign(inp.z
   const xNow = Math.abs(inp.x) > .5 ? Math.sign(inp.x) : 0; if (xNow && xNow !== PMENU.px || inp.tap && !xNow) PITEMS[PMENU.sel].adj(xNow || inp.tap);
   if (inp.a || inp.j) PITEMS[PMENU.sel].adj(1);
   PMENU.pz = zE; PMENU.px = xNow; }
+// the pause screen, TV-sized (Nov 28: the old one was "WAY too small"): settings on the left, the controls as a big list on the right.
+// The drawn controller (drawPadMap) is kept for reference but no longer shown: its labels could not be made readable at TV distance.
 function drawPauseMenu(ox, oy, u) { const X = v => ox + v * u, Y = v => oy + v * u, fr = LANG === 'fr';
-  out.fillStyle = 'rgba(30,20,48,.85)'; out.fillRect(X(458), Y(64), 172 * u, 188 * u); out.strokeStyle = '#ffd23f'; out.lineWidth = 1.5 * u; out.strokeRect(X(458), Y(64), 172 * u, 188 * u);
-  txt(fr ? 'RÉGLAGES' : 'SETTINGS', X(544), Y(70), 9 * u, '#ffd23f', 'center');
-  PITEMS.forEach((it, i) => { const y = 92 + i * 25, on = i === PMENU.sel; if (on) { out.fillStyle = 'rgba(255,210,63,.18)'; out.fillRect(X(462), Y(y - 4), 164 * u, 21 * u); }
-    txt(it.l[fr ? 0 : 1], X(468), Y(y), 7 * u, on ? '#fff' : '#c8bce0'); txt((on ? '◀ ' : '') + it.v() + (on ? ' ▶' : ''), X(622), Y(y + 8), 6.5 * u, on ? '#ffd23f' : '#9a8eb8', 'right'); });
-  txt(fr ? '▲▼ choisir · ◀▶ régler' : '▲▼ choose · ◀▶ adjust', X(544), Y(240), 5.5 * u, '#8a7ea8', 'center'); }
-function drawPauseControls(ox, oy, u) {
-  out.fillStyle = 'rgba(10,7,16,.78)'; out.fillRect(ox, oy, VW * u, VH * u);
-  txt(T[LANG].paused, ox + 320 * u, oy + 18 * u, 22 * u, '#fff', 'center');
+  out.fillStyle = 'rgba(30,20,48,.9)'; out.fillRect(X(12), Y(50), 300 * u, 262 * u); out.strokeStyle = '#ffd23f'; out.lineWidth = 2 * u; out.strokeRect(X(12), Y(50), 300 * u, 262 * u);
+  txt(fr ? 'RÉGLAGES' : 'SETTINGS', X(162), Y(56), 20 * u, '#ffd23f', 'center');
+  PITEMS.forEach((it, i) => { const y = 86 + i * 29, on = i === PMENU.sel; if (on) { out.fillStyle = 'rgba(255,210,63,.2)'; out.fillRect(X(16), Y(y - 3), 292 * u, 27 * u); }
+    txt(it.l[fr ? 0 : 1], X(22), Y(y), 18 * u, on ? '#fff' : '#c8bce0'); txt(it.v(), X(304), Y(y + 2), 16 * u, on ? '#ffd23f' : '#9a8eb8', 'right'); });
+  txt(fr ? '▲▼ choisir · ◀▶ régler' : '▲▼ choose · ◀▶ adjust', X(162), Y(294), 12 * u, '#b8acd0', 'center'); }
+function drawPauseControls(ox, oy, u) { const X = v => ox + v * u, Y = v => oy + v * u, fr = LANG !== 'en', L = (f, e) => fr ? f : e;
+  out.fillStyle = 'rgba(10,7,16,.82)'; out.fillRect(ox, oy, VW * u, VH * u);
+  txt(T[LANG].paused, X(320), Y(8), 34 * u, '#fff', 'center');
   drawPauseMenu(ox, oy, u);
-  drawPadMap(ox - 30 * u, oy + 26 * u, u * .8, u);
+  out.fillStyle = 'rgba(30,20,48,.9)'; out.fillRect(X(326), Y(50), 302 * u, 262 * u); out.strokeStyle = '#8ad8ff'; out.lineWidth = 2 * u; out.strokeRect(X(326), Y(50), 302 * u, 262 * u);
+  txt(L('MANETTE', 'CONTROLLER'), X(477), Y(56), 20 * u, '#8ad8ff', 'center');
+  const rows = [['✕', '#4a8ae8', L('Sauter', 'Jump'), ''], ['□', '#e87ab8', L('Frapper', 'Attack'), L('3 de suite : combo', '3 in a row: combo')], ['○', '#e8505a', L('Spécial', 'Special'), L('jauge pleine', 'meter full')],
+    ['◉', '#c8c0d8', L('Bouger', 'Move'), L('2× ▶ charge · 2× ◀ esquive', '2× ▶ charge · 2× ◀ dodge')], ['▭', '#c8c0d8', L('Select : changer', 'Select: switch'), ''],
+    ...(CPU ? [['L', '#ffd23f', L('L1 à moi · R1 fonce', 'L1 to me · R1 charge'), L('ordres au partenaire', 'partner orders')], ['R', '#ffd23f', L('L2 tiens bon · R2 libre', 'L2 hold · R2 free'), '']] : [])];
+  rows.forEach(([g, c, t1, t2], i) => { const y = 86 + i * (CPU ? 31 : 38);
+    out.beginPath(); out.arc(X(346), Y(y + 11), 11 * u, 0, 7); out.fillStyle = '#2a2436'; out.fill(); txt(g, X(346), Y(y + 1), 17 * u, c, 'center', false);
+    txt(t1, X(364), Y(y + (t2 ? -1 : 2)), 17 * u, '#fff'); if (t2) txt(t2, X(364), Y(y + 17), 11 * u, '#c8bce0'); });
+  txt(L('Start : reprendre   ·   ✕ ou □ : dialogue suivant', 'Start: resume   ·   ✕ or □: next line'), X(320), Y(324), 14 * u, '#fff', 'center');
 }
 function drawPadMap(ox, oy, u, u0) {
   const fr = LANG !== 'en', X = v => ox + v * u, Y = v => oy + v * u, K = '#0a0710';
@@ -7261,11 +7294,13 @@ function dustAt(x, z) { fx.push({ k: 'ring', x, z, max: 26, t: .35, col: '#e8d8b
 // ---- dialogue in play ------------------------------------------------------
 const DLG = { q: [], cur: null, t: 0, blocking: false, onDone: null };
 function playLines(lines, blocking, onDone) { DLG.q = lines.slice(); DLG.blocking = blocking; DLG.onDone = onDone || null; nextLine(); }
-function nextLine() { DLG.cur = DLG.q.shift() || null; DLG.t = 0; if (!DLG.cur) { DLG.blocking = false; const f = DLG.onDone; DLG.onDone = null; f && f(); } }
+function nextLine() { DLG.cur = DLG.q.shift() || null; DLG.t = 0; DLG.halfOK = false; if (!DLG.cur) { DLG.blocking = false; const f = DLG.onDone; DLG.onDone = null; f && f(); } }
 function skipDialog() { DLG.q = []; nextLine(); }
 function updateDialog(dt, inputs) { if (!DLG.cur) return; DLG.t += dt; let adv = false;
   if (DLG.blocking) for (const i of inputs) { if ((i.a || i.j) && DLG.t > .35) adv = true; i.a = false; i.s = false; }
-  if (adv && DLG.t < lineHalfAt(DLG.cur)) DLG.t = lineHalfAt(DLG.cur); else if (DLG.t > lineDur(DLG.cur) + (DLG.blocking ? 0 : .4) || adv) nextLine(); }
+  const dur = lineDur(DLG.cur) * (DLG.blocking ? 1 : 1.5) + (DLG.blocking ? 0 : .6);   // lines said during a fight can't wait for a button (it's the attack button): they just stay up longer
+  const hf = lineHalfAt(DLG.cur); if (hf && DLG.blocking && DLG_WAIT && !adv && !DLG.halfOK && DLG.t > hf - .02) DLG.t = hf - .02;   // a long line waits at its half too
+  if (adv && DLG.t < hf) { DLG.t = hf; DLG.halfOK = true; } else if (DLG.t > dur && !(DLG.blocking && DLG_WAIT) || adv) nextLine(); }
 function anchorOf(who) {
   if (who === 'A' || who === 'B') { const p = players[who === 'A' ? 0 : 1]; if (!p) return null; const [x, y] = toInk(p.x, p.z, p.y + heroHeight(p.w.id, RIG_S) + 2); return [x, y]; }
   if (who === 'OSC' || who === 'CAL') { const o = WORLD.oscar; if (!o) return [700, 160]; const [x, y] = toInk(o.x, o.z, o.y + (who === 'CAL' ? 140 : 116)); return [x, Math.max(70, y)]; }
@@ -7277,7 +7312,9 @@ function anchorOf(who) {
 const QUIPS = [];
 // battle shouts: how often, how big, how see-through. Chatter (goons, the partner) is held back by gap and maxOn; bosses and
 // set-piece lines always get through. gap: seconds between two chatter balloons; maxOn: chatter balloons on screen at once.
-const QSTYLE = { gap: 0, maxOn: 9, scale: .7, alpha: .65, life: .75 };   // Nov 2026: smaller and see-through (option C of the mock-up)
+const QSTYLE = { gap: 0, maxOn: 4, scale: .7, alpha: .75, life: .75 };   // Nov 28: fewer at once now that they are TV-sized
+// sizes for the TV (Nov 28: "WAY too small to read from a TV"): the HUD, in-play balloons (chatter, bosses and story, dialogue)
+const TVUI = { hud: 3, chat: 2.1, vip: 2.4, dlg: 2.4 };   // Nov 2026: smaller and see-through (option C of the mock-up)
 let quipLast = -99;
 const quipVIP = obj => !!(SETP.cur || (obj && (obj === WORLD.boss || ['boss', 'oscar', 'calve', 'mmf', 'pretre', 'panic'].includes(obj.type))));
 function quip(obj, text, dur = 2.4) { const old = QUIPS.findIndex(q => q.obj === obj), vip = quipVIP(obj);
@@ -7285,17 +7322,21 @@ function quip(obj, text, dur = 2.4) { const old = QUIPS.findIndex(q => q.obj ===
   if (old >= 0) QUIPS.splice(old, 1); if (!vip) quipLast = time; QUIPS.push({ obj, text, t: 0, dur: dur * (vip ? 1 : QSTYLE.life), vip }); }
 function updateQuips(dt) { for (const q of QUIPS) q.t += dt; for (let i = QUIPS.length - 1; i >= 0; i--) if (QUIPS[i].t > QUIPS[i].dur || QUIPS[i].obj.dead && QUIPS[i].obj.dead < .2) QUIPS.splice(i, 1); barkCD -= dt; }
 function drawDialogue() {
-  for (const q of QUIPS) { const o = q.obj, isP = !!o.w, h = isP ? heroHeight(o.w.id, RIG_S) + 2 : (o.type === 'brute' ? 92 : 78); const [x, y] = toInk(o.x, o.z, o.y + h), sc = q.vip ? 1 : QSTYLE.scale; out.save(); out.translate(x, y); out.scale(sc, sc); out.translate(-x, -y); balloon(out, 4, q.text, x, y, x < 480 ? 1 : -1, /!!/.test(q.text), 140, Math.min(1, (q.dur - q.t) * 3) * (q.vip ? 1 : QSTYLE.alpha)); out.restore(); }
+  for (const q of QUIPS) { if (DLG.cur && DLG.blocking && !q.vip) continue;   // the story line has the floor: chatter waits
+    const o = q.obj, isP = !!o.w, h = isP ? heroHeight(o.w.id, RIG_S) + 2 : (o.type === 'brute' ? 92 : 78); const [x, y] = toInk(o.x, o.z, o.y + h); BALLOON_K = q.vip ? TVUI.vip : TVUI.chat; balloon(out, 4, q.text, x, y, x < 480 ? 1 : -1, /!!/.test(q.text), 140, Math.min(1, (q.dur - q.t) * 3) * (q.vip ? 1 : QSTYLE.alpha)); BALLOON_K = 1; }
   const l = DLG.cur; if (!l) return;
-  sayLine(out, 4, linePart(l, DLG.t), l.who === 'NAR' || l.note || isAct(l) ? null : anchorOf(l.who), { capX: 14, capY: 470 });   /* notes as cards, stage directions as captions (cam.js) */
-  if (DLG.blocking) { out.font = '600 12px Georgia, serif'; out.textAlign = 'right'; out.lineWidth = 3; out.strokeStyle = 'rgba(0,0,0,.7)'; out.fillStyle = '#fff'; const h = LANG === 'fr' ? 'Frapper ou sauter : suivant · Entrée / Start : passer' : 'Attack or jump: next · Enter / Start: skip'; out.strokeText(h, 948, 530); out.fillText(h, 948, 530); out.textAlign = 'left'; }
+  BALLOON_K = TVUI.dlg; sayLine(out, 4, linePart(l, DLG.t), l.who === 'NAR' || l.note || isAct(l) ? null : anchorOf(l.who), { capX: 14, capY: 470 }); BALLOON_K = 1;   /* notes as cards, stage directions as captions (cam.js) */
+  if (DLG.blocking && DLG_WAIT && DLG.t > Math.min(lineDur(l), 1.2)) nextPrompt(out, DLG.t);
 }
 
 // ---- soldiers: who attacks, who waits, and how they react ----------------
 function assignTokens() {
   const melee = enemies.filter(e => !e.dead && !isRanged(e) && e.type !== 'boss' && e.type !== 'calve' && e.type !== 'oscar' && e.type !== 'mmf' && e.state !== 'drop');
-  for (const e of melee) { e.engaged = false; e.slot = 0; }
-  for (const p of players) { if (p.ko > 0) continue; melee.filter(e => targetOf(e) === p).sort((a, b) => Math.abs(a.x - p.x) - Math.abs(b.x - p.x)).forEach((e, k) => { e.engaged = k < 2; e.slot = Math.max(0, k - 2); }); }
+  // sticky: whoever already holds a token or a waiting place keeps it unless someone is clearly closer. Re-sorting by raw distance
+  // every frame made two goons at about the same distance trade places 30 times a second (the shuffle, the face flips, the flicker)
+  const was = new Map(melee.map(e => [e, { eng: e.engaged, slot: e.slot ?? 9 }])); for (const e of melee) { e.engaged = false; e.slot = 0; }
+  for (const p of players) { if (p.ko > 0) continue; const rank = e => { const w = was.get(e), d = Math.abs(e.x - p.x) + Math.abs(e.z - p.z) * .5; return w.eng ? d - 70 : d * .35 + w.slot * 30; };
+    melee.filter(e => targetOf(e) === p).sort((a, b) => rank(a) - rank(b)).forEach((e, k) => { e.engaged = k < 2; e.slot = Math.max(0, k - 2); }); }
   if (WORLD.shake > 7 && !shakeLatch) { shakeLatch = true; for (const e of enemies) if (!e.dead && !e.engaged && e.type !== 'boss' && e.state === 'walk') react(e, Math.random() < .5 ? 'flinch' : 'lookUp', .45); } else if (WORLD.shake < 3) shakeLatch = false;
 }
 function react(e, k, t) { if (e.state === 'wind' || e.state === 'strike' || e.dead) return; e.react = { k, t }; }
@@ -7332,7 +7373,8 @@ function render() {
   for (const f of FOOD) items.push({ key: f.z, draw: () => drawFood(f) });
   for (const b of scr.boxes) if (!b.bk && !b.wreck && !b.deck) items.push({ key: b.z + b.d, draw: () => drawBox(b) });
   const keyOf = o => { let k = o.z; for (const b of scr.boxes) if (!b.deck && o.x > b.x && o.x < b.x + b.w && o.z > b.z && o.z < b.z + b.d && o.y >= b.h - 1) k = Math.max(k, b.z + b.d + .01); return k; };
-  for (const e of enemies) items.push({ key: keyOf(e), draw: () => drawEnemyRig(e) });
+  for (const e of enemies) { const k = keyOf(e); if (e._zk === undefined || Math.abs(k - e._zk) > 1.5) e._zk = k;   // draw order with a little stickiness and a fixed tie-break: two goons side by side don't swap in front of each other every frame
+    items.push({ key: e._zk + ((e.look && e.look.seed) || 0) % 97 * 1e-4, draw: () => drawEnemyRig(e) }); }
   for (const p of players) items.push({ key: keyOf(p) + (p.fall > 0 ? -60 : 0), draw: () => drawWarriorRig(p) });
   for (const f of fx) items.push({ key: f.z + .5, draw: () => drawFx(f) }); setItems(items); w4Items(items);
   items.sort((a, b) => a.key - b.key).forEach(i => i.draw());
@@ -7713,15 +7755,19 @@ let SHAKE_CUT = 0;
 function startPrologue(a, b, story, done) { startCut(a, b, buildShots(story), done); }
 function startCut(a, b, shots, done) { camReset(); CUT.a = a; CUT.b = b; CUT.shots = shots; CUT.i = -1; CUT.done = done; nextShot(); }
 function nextShot() { CUT.i++; CUT.li = -1; CUT.t = 0; CUT.lt = 0; CUT.S = { T: 0, anchor: {} }; const sh = CUT.shots[CUT.i]; if (!sh) { const d = CUT.done; CUT.done = null; d && d(); return; } sh.init && sh.init(CUT.S); CUT.fade = CUT.i === 0 || sh.tr === 'fade' ? 1 : 0; INKFX = []; advanceLine(); }   /* a cut by default; a fade only into a new place or time */
-function advanceLine() { const sh = CUT.shots[CUT.i]; CUT.li++; CUT.lt = 0; const l = sh.lines[CUT.li]; if (l && sh.on) sh.on(l, CUT.li, CUT.S); }
+function advanceLine() { const sh = CUT.shots[CUT.i]; CUT.li++; CUT.lt = 0; CUT.halfOK = false; const l = sh.lines[CUT.li]; if (l && sh.on) sh.on(l, CUT.li, CUT.S); }
 function updateCut(dt, inputs) {
   const sh = CUT.shots[CUT.i]; if (!sh) return; CUT.t += dt; CUT.lt += dt; CUT.S.T += dt; CUT.fade = Math.max(0, CUT.fade - dt * 3); SHAKE_CUT = Math.max(0, SHAKE_CUT - dt); WORLD.noir = Math.max(0, (WORLD.noir || 0) - dt * 3);
   if (inputs.some(i => i.start) || pressed.has('Enter') || pressed.has('Escape')) { CUT.i = CUT.shots.length - 1; const d = CUT.done; CUT.done = null; d && d(); return; }
   const l = sh.lines[CUT.li], adv = inputs.some(i => i.a || i.j) && CUT.lt > .3;
-  if (l && adv && CUT.lt < lineHalfAt(l)) CUT.lt = lineHalfAt(l);   // a press on the first half shows the second
-  else if (l && (CUT.lt > lineDur(l) || adv)) advanceLine();
+  const hf = l ? lineHalfAt(l) : 0; if (hf && DLG_WAIT && !adv && !CUT.halfOK && CUT.lt > hf - .02) CUT.lt = hf - .02;   // a long line waits at its half too
+  if (l && adv && CUT.lt < hf) { CUT.lt = hf; CUT.halfOK = true; }   // a press on the first half shows the second
+  else if (l && (CUT.lt > lineDur(l) && !DLG_WAIT || adv)) advanceLine();   // with DLG_WAIT the line stays up until ✕ or □
   else if (!l && CUT.S.T >= (sh.minDur || 0)) nextShot();
 }
+// the "press to go on" mark, bottom right: a blinking ✕ □ once the line has had time to be read
+function nextPrompt(c, lt) { if (Math.floor(lt * 2.5) % 2) return; c.save(); c.font = '800 26px system-ui, sans-serif'; c.textAlign = 'right'; c.textBaseline = 'bottom'; c.lineWidth = 6; c.strokeStyle = 'rgba(0,0,0,.75)';
+  const t = '✕ / □  ▶'; c.strokeText(t, 944, 532); c.fillStyle = '#ffd23f'; c.fillText(t, 944, 532); c.restore(); }
 function renderCut() {
   const sh = CUT.shots[CUT.i]; if (!sh) return; const t = time;
   INKW = STYLE_INK[sh.style] || 1;
@@ -7740,6 +7786,7 @@ function renderCut() {
   drawInk();
   lightFX(out, sh, l, t, CUT.S);
   const fl = sh.style === 6 ? 4 : sh.style === 2 ? 2 : 4;
+  if (l && DLG_WAIT && CUT.lt > Math.min(lineDur(l), 1.2)) nextPrompt(out, CUT.lt);
   if (l && l.card) titleCard(out, l[LANG]); else if (l) sayLine(out, fl, linePart(l, CUT.lt), ins !== null ? [480, 120] : l.note ? CUT.S.anchor.MMF : CUT.S.anchor[l.who], { cam: ins === null, capX: l.capX ?? (l.side === 'R' ? 494 : 14), capY: l.capY ?? (sh.split ? 470 : 14), capW: l.capW ?? (sh.split ? 440 : 700), bw: l.bw, bs: l.bs });
   if (sh.film) filmOverlay(out, t);
   if (sh.split) { out.fillStyle = '#f4ead8'; out.fillRect(476, 0, 8, 540); out.strokeStyle = OUT; out.lineWidth = 3; out.strokeRect(2, 2, 474, 536); out.strokeRect(484, 2, 474, 536); }
@@ -8262,7 +8309,7 @@ function frame(now) {
     else if (STATE === 'select') { time += dt; selectFrame(dt); }
     else if (STATE === 'prologue') { time += dt; const ins = menuInputs(); updateCut(dt, ins); if (STATE === 'prologue') renderCut(); pressed.clear(); }
     else if (STATE === 'climb') { time += dt; climbFrame(dt * GAME_SPEED); pressed.clear(); }
-    else if (STATE === 'play' || STATE === 'end') { const wasDone = WORLD.levelDone; FRAME_DT = dt * GAME_SPEED; update(dt * GAME_SPEED); render();
+    else if (STATE === 'play' || STATE === 'end') { const wasDone = WORLD.levelDone; FRAME_DT = dt * GAME_SPEED; update(dt * GAME_SPEED); render(); if (WORLD.levelDone || WORLD.oscarDownT) musicCalm();   // the boss is beaten: the level's tune, slow and gentle
       if (STATE === 'play' && WORLD.levelDone && !DLG.cur) { endT += dt; if (endT > 2.5) { STATE = 'end'; endT = 0; } }
       if (STATE === 'play' && LEVEL === 1 && scrIdx === 3 && !barSaid && fade <= 0) { barSaid = true; playLines(STORY2.bar, false); }
       if (STATE === 'play' && LEVEL === 2 && scrIdx === 3 && !barSaid && fade <= 0) { barSaid = true; playLines(STORY3.salon, false); }

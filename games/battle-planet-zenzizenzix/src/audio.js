@@ -112,21 +112,24 @@ const THEMES = {
     form: ['A', 'A', 'B', 'A', 'C', 'B', 'A', 'D', 'B', 'A', 'C', 'D', 'A', 'B', 'D', 'C'] }
 };
 const CHORD = { m: [0, 3, 7], M: [0, 4, 7], 7: [0, 4, 7, 10] };
-function buildSong(id, boss) {
-  const T = THEMES[id], R = srng(id.length * 977 + (boss ? 31 : 0)), bars = [];
+function buildSong(id, boss) {   // boss: false, true (faster, harder) or 'calm' (after the boss: the same tune, slow and gentle)
+  const T = THEMES[id], R = srng(id.length * 977 + (boss === true ? 31 : 0)), bars = [];
   const motifs = {}; const rhythms = [[0, 2, 4, 6, 8, 11, 12, 14], [0, 3, 6, 8, 10, 12], [0, 2, 3, 4, 8, 10, 12, 13, 14], [0, 4, 6, 7, 8, 12], [0, 1, 2, 4, 6, 8, 9, 10, 12, 14]];
   for (const sec in T.prog) { const rh = rhythms[(R() * rhythms.length) | 0]; let deg = 4 + ((R() * 3) | 0); motifs[sec] = [0, 1, 2, 3].map(b => rh.map(st => { deg = Math.max(0, Math.min(11, deg + [-2, -1, -1, 0, 1, 1, 2][(R() * 7) | 0])); return { st, deg, len: 1 + (R() < .3 ? 1 : 0) }; })); }
   const rep = {}; let sectIdx = 0;
-  for (const sec of T.form) { rep[sec] = (rep[sec] || 0) + 1; const prog = T.prog[sec], vr = srng(sectIdx * 131 + rep[sec] * 17 + (boss ? 7 : 0));
+  for (const sec of T.form) { rep[sec] = (rep[sec] || 0) + 1; const prog = T.prog[sec], vr = srng(sectIdx * 131 + rep[sec] * 17 + (boss === true ? 7 : 0));
     for (let half = 0; half < 2; half++) for (let b = 0; b < 4; b++) { const [ch, q] = prog[b], mel = motifs[sec][b].map(n => ({ ...n }));
       if (rep[sec] > 1 || half) mel.forEach(n => { if (vr() < .28) n.deg = Math.max(0, Math.min(12, n.deg + (vr() < .5 ? -1 : 1) * (vr() < .7 ? 1 : 2))); });     // each time round, a little different
       if (half && b === 3) mel.splice(Math.max(1, mel.length - 3));                                                                    // breathe at the end of a phrase
       bars.push({ ch, q, mel, sec, rep: rep[sec], half, last: b === 3 && half === 1, oct: sec === 'C' ? -1 : (rep[sec] > 2 ? 1 : 0), quiet: sec === 'C' && !boss }); }
     sectIdx++; }
-  return { id, boss, bpm: Math.round(T.bpm * (boss ? 1.2 : 1)), T, bars };
+  const calm = boss === 'calm'; if (calm) bars.forEach(b => { b.quiet = false; b.oct = Math.min(0, b.oct); });
+  return { id, boss: boss === true, calm, bpm: Math.round(T.bpm * (boss === true ? 1.2 : calm ? .58 : 1)), T, bars };
 }
 const MUSIC = { song: null, bar: 0, step: 0, nextT: 0, on: false, duck: 1, want: null, fade: 1 };
-function musicPlay(id, boss = false) { const key = id + (boss ? '!' : ''); if (MUSIC.want === key && MUSIC.on) return; MUSIC.want = key; try { const B = buses(); MUSIC.song = buildSong(id, boss); MUSIC.bar = 0; MUSIC.step = 0; MUSIC.nextT = ac().currentTime + .1; MUSIC.on = true; B.echo.delayTime.value = 60 / MUSIC.song.bpm * MUSIC.song.T.echo; } catch (e) {} }
+function musicPlay(id, boss = false) { const key = id + (boss === 'calm' ? '~' : boss ? '!' : ''); if (MUSIC.want === key && MUSIC.on) return; MUSIC.want = key; try { const B = buses(); MUSIC.song = buildSong(id, boss); MUSIC.bar = 0; MUSIC.step = 0; MUSIC.nextT = ac().currentTime + (boss === 'calm' ? .9 : .1); MUSIC.on = true; B.echo.delayTime.value = 60 / MUSIC.song.bpm * (MUSIC.song.calm ? .75 : MUSIC.song.T.echo); } catch (e) {} }
+// after the boss: the level's own tune, slowed down and played gently
+function musicCalm() { if (typeof LEVELS !== 'undefined' && LEVELS[LEVEL]) musicPlay(LEVELS[LEVEL].id, 'calm'); }
 function musicStop() { MUSIC.on = false; MUSIC.want = null; }
 function musicDuck(v) { MUSIC.duck = v; applyVol(); }
 function scale(T, deg, oct = 0) { const n = T.scale.length, o = Math.floor(deg / n), d = ((deg % n) + n) % n; return T.root + T.scale[d] + 12 * (o + oct); }
@@ -151,6 +154,9 @@ function inst(kind, t, n, d, v) { const a = AC, B = BUS, f = NOTE(n), out = B.mu
     for (const dt of [-.08, .08]) { const o = a.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.detune.value = dt * 100; o.connect(lp); o.start(t); o.stop(t + d + .05); } return; }
   if (kind === 'pipe') { const gn = a.createGain(), lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2600; gn.gain.setValueAtTime(.0001, t); gn.gain.exponentialRampToValueAtTime(v, t + .06); gn.gain.setValueAtTime(v, t + Math.max(.07, d - .1)); gn.gain.exponentialRampToValueAtTime(.0001, t + d + .12); lp.connect(gn); gn.connect(out); gn.connect(B.verb);
     for (const [m, vv, ty] of [[1, 1, 'sine'], [2, .5, 'sine'], [3, .22, 'sine'], [4, .12, 'triangle'], [.5, .32, 'sine']]) { const o = a.createOscillator(), og = a.createGain(); o.type = ty; o.frequency.value = f * m; og.gain.value = vv; o.connect(og).connect(lp); o.start(t); o.stop(t + d + .2); } return; }
+  if (kind === 'soft') { const o = a.createOscillator(), o2 = a.createOscillator(), gn = a.createGain(), vib = a.createOscillator(), vg = a.createGain(); o.type = 'sine'; o2.type = 'triangle'; o.frequency.value = f; o2.frequency.value = f * 2.001;   // a flute-ish voice: slow breath in, a little vibrato
+    vib.frequency.value = 4.6; vg.gain.value = f * .005; vib.connect(vg); vg.connect(o.frequency); const g2 = a.createGain(); g2.gain.value = .18; o2.connect(g2).connect(gn); o.connect(gn);
+    gn.gain.setValueAtTime(.0001, t); gn.gain.exponentialRampToValueAtTime(v, t + Math.min(.12, d * .3)); gn.gain.setValueAtTime(v * .8, t + d * .6); gn.gain.exponentialRampToValueAtTime(.0001, t + d + .15); gn.connect(out); gn.connect(B.echo); gn.connect(B.verb); [o, o2, vib].forEach(x => { x.start(t); x.stop(t + d + .2); }); return; }
   if (kind === 'bell') { for (const [m, vv] of [[1, 1], [2.76, .45], [5.4, .2], [.5, .4]]) tone(t, f * m, f * m * .998, d, v * vv, 'sine', out, .003); return; }
   if (kind === 'organ') { for (const [m, vv] of [[1, 1], [2, .5], [4, .25]]) tone(t, f * m, f * m, d, v * vv, 'sine', out, .005); return; }
 }
@@ -164,7 +170,7 @@ function drum(kind, t, v = 1) { const out = BUS.music;
   else if (kind === 'ride') nz(t, .25, .06 * v, 9000, 6000, 'bandpass', 4, out);
   else if (kind === 'clap') { for (let k = 0; k < 3; k++) nz(t + k * .011, .025, .2 * v, 1500, 1200, 'bandpass', 1.4, out); nz(t + .03, .18, .14 * v, 1400, 900, 'bandpass', 1.2, out); nz(t + .03, .2, .06 * v, 1400, 0, 'bandpass', 1, BUS.verb); }
 }
-function playStep(S, bar, st, t, spb) { const T = S.T, boss = S.boss, q = CHORD[bar.q], root = T.root + bar.ch, beat = st % 4 === 0;
+function playStep(S, bar, st, t, spb) { if (S.calm) return playCalm(S, bar, st, t, spb); const T = S.T, boss = S.boss, q = CHORD[bar.q], root = T.root + bar.ch, beat = st % 4 === 0;
   // drums
   if (!bar.quiet || st >= 8) {
     if (T.church && !boss) { if (st === 0 || st === 8) drum('kick', t, .55); if (st === 0) inst('bell', t, root - 12, spb * 14, .07); if (st === 12 && bar.last) drum('tom', t, 1.2); }
@@ -188,5 +194,13 @@ function playStep(S, bar, st, t, spb) { const T = S.T, boss = S.boss, q = CHORD[
   if (T.arp || boss) { const seq = [...q, q[0] + 12]; inst('arp', t, root + seq[st % seq.length] + (boss ? 0 : 12), spb * .9, bar.quiet ? .05 : boss ? .018 : .028); }
   // melody
   if (!bar.quiet || bar.half) for (const n of bar.mel) if (n.st === st) inst(boss ? 'lead!' : T.lead, t, scale(T, n.deg, bar.oct), spb * (n.len * 2 + .5), boss ? .035 : T.lead === 'twang' ? .11 : .07);
+}
+// the peaceful version: no drums, a slow pad, a soft bass on the one, a music-box sparkle, and the melody thinned to its strong notes
+function playCalm(S, bar, st, t, spb) { const V = 1.7, T = S.T, q = CHORD[bar.q], root = T.root + bar.ch;
+  if (st === 0) { q.forEach(iv => inst(T.church ? 'pipe' : 'pad', t, root + iv - 12, spb * 16, (T.church ? .025 : .05) * V)); inst(T.church ? 'pipe' : 'soft', t, root - 24, spb * 14, (T.church ? .06 : .09) * V); }
+  if (T.church && st === 0 && bar.half === 0) inst('bell', t, root - 12, spb * 14, .04 * V);
+  if (st % 4 === 2) { const seq = [...q, q[0] + 12]; inst('bell', t, root + seq[(st >> 2) % seq.length] + 12, spb * 6, .014 * V); }
+  if (st === 8 && bar.last) drum('ride', t, .5);
+  for (const n of bar.mel) if (n.st === st && (st % 4 === 0 || n.len > 1)) inst(T.lead === 'twang' ? 'twang' : T.lead === 'pipe' ? 'pipe' : 'soft', t, scale(T, n.deg, bar.oct), spb * (n.len * 3 + 1), (T.lead === 'twang' ? .05 : T.lead === 'pipe' ? .04 : .06) * V);
 }
 function R2(st) { return st % 4 === 2; }

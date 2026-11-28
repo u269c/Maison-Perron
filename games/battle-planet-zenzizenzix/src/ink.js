@@ -16,19 +16,21 @@ function sfx(c, si, text, x, y, size, age, rot = -.12) {
   if (si === 4) { c.lineWidth = 5; c.strokeStyle = '#3a2420'; c.strokeText(text, 2, 2); c.lineWidth = 2; c.strokeStyle = '#2a1818'; c.strokeText(text, 0, 0); c.fillStyle = '#f0c060'; c.fillText(text, 0, 0); }
   c.restore(); }
 function wrap(c, text, maxw) { const words = text.split(' '), lines = []; let cur = ''; for (const w of words) { const tt = cur ? cur + ' ' + w : w; if (c.measureText(tt).width > maxw && cur) { lines.push(cur); cur = w; } else cur = tt; } lines.push(cur); return lines; }
-function balloon(c, si, text, hx, hy, side = 1, shout = 0, maxw = 150, alpha = 1) {
-  const fs = si === 4 ? 13 : 14; c.font = si === 4 ? `italic 600 ${fs}px Georgia, serif` : `bold ${fs}px "Comic Neue", "Trebuchet MS", "DejaVu Sans", sans-serif`; if (si === 0 || si === 2) c.font = `bold ${fs}px "Arial Narrow", "DejaVu Sans Condensed", "DejaVu Sans", sans-serif`;
-  const lines = wrap(c, text.toUpperCase(), maxw), w = Math.max(...lines.map(l => c.measureText(l).width)) + 22, h = lines.length * (fs + 3) + 14;
-  let bx = hx + side * 28 - (side < 0 ? w : 0), by = hy - 50 - h; bx = Math.max(10, Math.min(950 - w, bx)); by = Math.max(10, by);
+// BALLOON_K: a size factor for the whole balloon (font, padding, tail), set around in-play balloons so they read on a TV
+let BALLOON_K = 1, BALLOON_TOP = 150;
+function balloon(c, si, text, hx, hy, side = 1, shout = 0, maxw = 150, alpha = 1) { const K = BALLOON_K;
+  const fs = (si === 4 ? 13 : 14) * K; c.font = si === 4 ? `italic 600 ${fs}px Georgia, serif` : `bold ${fs}px "Comic Neue", "Trebuchet MS", "DejaVu Sans", sans-serif`; if (si === 0 || si === 2) c.font = `bold ${fs}px "Arial Narrow", "DejaVu Sans Condensed", "DejaVu Sans", sans-serif`;
+  const lines = wrap(c, text.toUpperCase(), maxw * K), w = Math.max(...lines.map(l => c.measureText(l).width)) + 22 * K, h = lines.length * (fs + 3 * K) + 14 * K;
+  let bx = hx + side * 28 * K - (side < 0 ? w : 0), by = hy - (K > 1 ? 30 : 50) * K - h; bx = Math.max(10, Math.min(950 - w, bx)); by = Math.max(K > 1 ? BALLOON_TOP : 10, by);   // TV-sized balloons stay under the HUD
   const fill = si === 4 ? '#f6ecd4' : '#ffffff', ink = si === 4 ? '#3a2420' : '#0c0810';
-  c.save(); c.globalAlpha = alpha; c.lineWidth = 2.5; c.strokeStyle = ink; c.fillStyle = fill;
-  c.beginPath(); const tx = hx + side * 6, mx = Math.max(bx + 14, Math.min(bx + w - 14, hx)); c.moveTo(mx - 8, by + h - 2); c.lineTo(tx, hy - 14); c.lineTo(mx + 8, by + h - 2); c.closePath(); c.fill(); c.stroke();
-  c.beginPath(); if (shout) { burst(c, bx + w / 2, by + h / 2, w * .62, h * .78, 12, 0, fill, ink, 2.5); }
-  else if (si === 1 || si === 4) { c.roundRect ? c.roundRect(bx, by, w, h, 8) : c.rect(bx, by, w, h); c.fill(); c.stroke(); }
+  c.save(); c.globalAlpha = alpha; c.lineWidth = 2.5 * Math.sqrt(K); c.strokeStyle = ink; c.fillStyle = fill;
+  c.beginPath(); const tx = hx + side * 6, mx = Math.max(bx + 14 * K, Math.min(bx + w - 14 * K, hx)); c.moveTo(mx - 8 * K, by + h - 2); c.lineTo(tx, Math.max(by + h + 4, hy - 14)); c.lineTo(mx + 8 * K, by + h - 2); c.closePath(); c.fill(); c.stroke();
+  c.beginPath(); if (shout) { burst(c, bx + w / 2, by + h / 2, w * .62, h * .78, 12, 0, fill, ink, 2.5 * Math.sqrt(K)); }
+  else if (si === 1 || si === 4) { c.roundRect ? c.roundRect(bx, by, w, h, 8 * K) : c.rect(bx, by, w, h); c.fill(); c.stroke(); }
   else if (si === 2) { c.rect(bx, by, w, h); c.fill(); c.stroke(); }
   else { c.ellipse(bx + w / 2, by + h / 2, w * .58, h * .66, 0, 0, 7); c.fill(); c.stroke(); }
-  c.fillStyle = fill; c.fillRect(mx - 6, by + h - 6, 12, 6);
-  c.fillStyle = ink; c.textAlign = 'center'; c.textBaseline = 'top'; lines.forEach((l, i) => c.fillText(l, bx + w / 2, by + 7 + i * (fs + 3)));
+  c.fillStyle = fill; c.fillRect(mx - 6 * K, by + h - 6 * K, 12 * K, 6 * K);
+  c.fillStyle = ink; c.textAlign = 'center'; c.textBaseline = 'top'; lines.forEach((l, i) => c.fillText(l, bx + w / 2, by + 7 * K + i * (fs + 3 * K)));
   c.restore(); }
 function caption(c, si, text, x, y) {
   c.font = si === 4 ? 'italic 600 13px Georgia, serif' : si === 1 ? 'bold 13px "Trebuchet MS", sans-serif' : 'bold 13px "Arial Narrow", "DejaVu Sans Condensed", sans-serif'; const w = c.measureText(text).width + 20;
