@@ -37,7 +37,7 @@ function calveScenes() {
 }
 function pushFilm(shots, st, k, scenes) {
   shots.push({ style: 3, floor: -999, lines: [st.film[k]], film: true, cardOnly: true, minDur: 0, draw(B, F, t) { B.fillStyle = '#0c0a08'; B.fillRect(0, 0, 960, 540); } });
-  shots.push({ style: 3, floor: 400, lines: [], film: true, minDur: 2.2, draw(B, F, t) { filmStage(B); scenes[k](F, t); } }); }
+  shots.push({ style: 3, floor: 400, lines: [], film: true, minDur: 2.2, draw(B, F, t) { filmSet(B, CALVE_SETS[k], t); scenes[k](F, t); } }); }
 function filmStage(B) { B.fillStyle = '#d8d0c0'; B.fillRect(0, 0, 960, 400); B.fillStyle = '#a89a88'; B.fillRect(0, 400, 960, 140); for (let x = 0; x < 960; x += 80) { B.fillStyle = 'rgba(80,70,60,.4)'; B.fillRect(x, 120, 50, 280); } }
 // part one: he kneels, the police come for the gear, the film starts… and she walks into it
 function buildCalveEnd(st) { const shots = [], scenes = calveScenes();
