@@ -117,7 +117,7 @@ const VOICE = {
                      ['No, Theo, we don’t bend strings when it’s raining.', 'Okay, one, two, three, fo— ZAP. Right. From the top.']], prop: 'guitar' },
     alarm: [['Mes élèves ! Tout le monde aux abris ! Et prenez vos médiators !', 'Le ciel gronde, et ce n’est même pas moi.', 'Des vaisseaux ? En plein solo ?'],
             ['My students! Everyone take cover! And bring your picks!', 'The sky’s rumbling, and it isn’t even me.', 'Spaceships? In the middle of a solo?']],
-    reply: [['On fait un duo, {P} ? Toi au rythme, moi à la foudre.', 'Reste pas trop près, {P}. Je suis… chargée.', 'Prêt·e, {P} ? Un, deux, trois, quatre !'],
+    reply: [['On fait un duo, {P} ? Toi au rythme, moi à la foudre.', 'Reste pas trop près, {P}. Je suis… chargée.', 'On y va, {P} ? Un, deux, trois, quatre !'],
             ['Duet, {P}? You on rhythm, me on lightning.', 'Don’t stand too close, {P}. I’m… charged.', 'Ready, {P}? One, two, three, four!']],
     taunt: [['Villen-Hüüs ! Je t’ai réservé un dernier rappel !', 'Ça va secouer, papy-tyran !'],
             ['Villen-Hüüs! I saved you one last encore!', 'This is gonna rock, grandpa-tyrant!']],
@@ -296,6 +296,34 @@ const VOICE = {
 };
 
 // The six partner pairs get scenes of their own; a few other pairs too.
+// Madame Metal Face's file card on each hero (the lair), what each says when Villen-Hüüs escapes, and how each answers a
+// general's challenge ({V} = the general, as you'd call him).
+const DOSSIER = {
+  amiral: ['Restaurant flottant. Frites. Remords.', 'Floating restaurant. Fries. Regrets.'], marge: ['Bingo, très fort. Mamie Gisèle pleure.', 'Bingo, very loud. Granny Gisèle cries.'],
+  cyborg: ['Poterie. 400 bols. 3 vases explosés.', 'Pottery. 400 bowls. 3 exploded vases.'], papi: ['Pêche. 91 ans. Triche aux courses.', 'Fishing. 91. Cheats at races.'],
+  ruby: ['Cours de guitare. Foudroyée 212 fois.', 'Guitar lessons. Struck 212 times.'], spora: ['Est devenue un parc. Écureuil : Gérard.', 'Became a park. Squirrel: Gérard.'],
+  magneto: ['Aimants de frigo. 3 vendus.', 'Fridge magnets. 3 sold.'], doc: ['Tricot. 4 000 pulls en retard.', 'Knitting. 4,000 sweaters behind.'],
+  demi: ['Spa. Moitié sauna, moitié glaçon.', 'Spa. Half sauna, half ice cube.'], bernache: ['Possède tous les bancs du parc.', 'Owns every bench in the park.'],
+  raccoon: ['Brocante. Pas de remboursement.', 'Junk shop. No refunds.'], soldier: ['Chalet. Défend un barbecue.', 'Cabin. Defends a barbecue.']
+};
+const CHASE = {
+  amiral: ['Il file à l’anglaise ! Tout le monde à bord !', 'He’s slipping away! All aboard!'], marge: ['HÉ ! LE SPECTACLE EST PAS FINI !', 'HEY! THE SHOW’S NOT OVER!'],
+  cyborg: ['Il court. J’arrive.', 'He runs. I’m coming.'], papi: ['Reviens ici, galopin ! J’ai pas fini de te gronder !', 'Come back here, rascal! I’m not done scolding you!'],
+  ruby: ['Il part avant le rappel ? Quel public !', 'Leaving before the encore? What a crowd!'], spora: ['Il s’en va. Nous le suivons. Toutes. Lentement.', 'He leaves. We follow. All of us. Slowly.'],
+  magneto: ['Il quitte le ring ! Un… deux…', 'He’s leaving the ring! One… two…'], doc: ['Personne ne saigne ? Alors on le suit.', 'Nobody bleeding? Then we follow.'],
+  demi: ['Il fuit vers la nuit. Je suis à moitié nuit.', 'He’s fleeing into the night. I’m half night.'], bernache: ['HONK !!! (Traduction : personne ne quitte MA plage.)', 'HONK!!! (Translation: nobody leaves MY beach.)'],
+  raccoon: ['Il a pris le rouage ! … Mais il a laissé son casque. Je prends.', 'He took the gear! … But he left his helmet. Mine.'], soldier: ['Cible en fuite ! On le suit ! … Après les saucisses.', 'Target escaping! After him! … Right after the sausages.']
+};
+const RETORT = {
+  amiral: ['J’ai servi un pire patron que toi, {V}. Et je l’ai quitté.', 'I served a worse boss than you, {V}. And I quit.'], marge: ['{V} ! T’ES PRÊT POUR LE PREMIER RANG ?', '{V}! READY FOR THE FRONT ROW?'],
+  cyborg: ['{V}. Bouge.', '{V}. Move.'], papi: ['De mon temps, {V}, les méchants disaient bonjour !', 'In my day, {V}, villains said hello!'],
+  ruby: ['{V}, t’es la première partie. Une courte.', '{V}, you’re the opening act. A short one.'], spora: ['{V}. Nous avons voté. Tu perds. Quatre mille à zéro.', '{V}. We voted. You lose. Four thousand to nil.'],
+  magneto: ['Dans le coin bleu… {V}, le futur perdant !', 'In the blue corner… {V}, the future loser!'], doc: ['{V}, je te soignerai après. Pas avant.', '{V}, I’ll patch you up after. Not before.'],
+  demi: ['Chaud ou froid, {V} ? Tu as dix secondes. Cinq.', 'Hot or cold, {V}? You’ve got ten seconds. Five.'], bernache: ['HONK. (Traduction : « {V}, tu es sur mon banc. »)', 'HONK. (Translation: “{V}, you’re on my bench.”)'],
+  raccoon: ['Joli rouage, {V}. Il serait mieux chez moi.', 'Nice gear, {V}. It’d look better at my place.'], soldier: ['{V} ! Le rouage, ou je compte jusqu’à trois ! … Trois !', '{V}! The gear, or I count to three! … Three!']
+};
+// the first warrior answers a general's challenge in their own voice
+function retortLine(w, id, V) { const r = RETORT[id] || RETORT.soldier; return { who: w, fr: r[0].replace('{V}', V[0]), en: r[1].replace('{V}', V[1]) }; }
 const PAIRS = {
   'amiral|spora': {
     past: [['spora', 'Amiral. Tu as changé de camp aujourd’hui. Nous trouvons ça… bien.', 'Admiral. You changed sides today. We find that… good.'], ['amiral', 'Merci, Spora. Toutes. Les quatre mille.', 'Thank you, Spora. All of you. All four thousand.']],
@@ -330,7 +358,7 @@ const PAIRS = {
   // other pairs worth a line or two
   'cyborg|ruby': { battle: [['ruby', 'Le Gros… t’es toujours en métal ?', 'Big Guy… are you still made of metal?'], ['cyborg', 'Oui.', 'Yes.'], ['ruby', 'Alors reste loin quand je joue. Très loin.', 'Then stay far away when I play. Very far.']] },
   'bernache|marge': { battle: [['marge', 'Bernache ! Concours de cris ?', 'Bernache! Shouting contest?'], ['bernache', 'HOOOOOOONK.', 'HOOOOOOONK.'], ['marge', '… D’accord. Tu as gagné. Je vais chercher un ampli plus gros.', '… Okay. You win. I’m getting a bigger amp.']] },
-  'papi|raccoon': { battle: [['papi', 'Toi, le petit jeune avec ta fusée, tu me laisses passer !', 'You, young’un with the rocket, let me through!'], ['raccoon', 'Papi, j’ai quarante ans.', 'Grandpa, I’m forty.'], ['papi', 'C’est bien ce que je dis : un bébé.', 'Like I said: a baby.']] },
+  'papi|raccoon': { battle: [['papi', 'Toi, le petit jeune avec ta fusée, tu me laisses passer !', 'You, young’un with the rocket, let me through!'], ['raccoon', 'Papi, j’ai cinquante-deux ans.', 'Grandpa, I’m fifty-two.'], ['papi', 'C’est bien ce que je dis : un bébé.', 'Like I said: a baby.']] },
   'amiral|soldier': { battle: [['soldier', 'La marine et l’infanterie, côte à côte !', 'The navy and the infantry, side by side!'], ['amiral', 'Ne me saluez pas, soldat. Je n’ai pas toujours été un exemple.', 'Don’t salute me, soldier. I wasn’t always an example.'], ['soldier', 'Trop tard. Je salue tout le monde.', 'Too late. I salute everyone.']] },
   'cyborg|magneto': { battle: [['magneto', 'Le Gros, ne m’en veux pas si tu te colles à moi.', 'Big Guy, don’t blame me if you stick to me.'], ['cyborg', 'Je pèse quatre tonnes.', 'I weigh four tons.'], ['magneto', '… Alors c’est moi qui vais me coller à toi.', '… Then I’ll be the one sticking to you.']] },
   'demi|spora': { battle: [['spora', 'Demi. Côté feu, loin de nous, s’il te plaît.', 'Demi. Fire side away from us, please.'], ['demi', 'Promis. Côté glace pour toi.', 'Promise. Ice side for you.'], ['spora', 'Nous allons avoir froid. Mais nous préférons.', 'We will be cold. But we prefer it.']] },
@@ -343,43 +371,49 @@ const PAIRS = {
 };
 
 const VHL = { // Lord Villen-Hüüs: a long-winded tyrant. Madame Metal Face listens. And takes notes.
-  defeat: [['NON ! Pas comme ça ! Pas avec l’Horloge presque finie !', 'Vous… vous avez cassé mon horloge ! Elle n’était même pas payée !'],
-           ['NO! Not like this! Not with the Clock almost finished!', 'You… you broke my clock! I hadn’t even paid it off!']],
+  defeat: [['NON ! Pas comme ça ! Pas avec l’Horloge presque finie !', 'Vous… vous avez cassé mon horloge ! Il me restait onze versements !'],
+           ['NO! Not like this! Not with the Clock almost finished!', 'You… you broke my clock! I still had eleven payments left!']],
   flee: [['Je reviendrai ! Dans dix ans ! Vingt ! Trente s’il le faut !', 'Ce n’est pas une fuite ! C’est un repli… temporel !'],
          ['I’ll be back! In ten years! Twenty! Thirty if I must!', 'This isn’t running away! It’s a… temporal retreat!']],
   lair: [
-    ['Trente ans. TRENTE ANS, Madame. Trente ans à manger de la soupe de comète dans cet astéroïde.',
-     'Et pendant ce temps, {A} fait la sieste. Et {B}, que fait {B} ? Je ne veux pas le savoir. Si. Dites-le-moi.',
-     'Ils m’ont pris mon armée, mon empire, et mon horloge. Surtout mon horloge.',
-     'Vous savez ce qu’elle faisait, mon horloge, Madame ? Elle remontait le temps. Jusqu’à AVANT. Avant eux. Avant tout ça.',
-     'Ils l’ont mise en pièces. Huit pièces, cachées sur huit mondes. Des amateurs !',
+    ['Trente ans, Madame. TRENTE ANS de soupe de comète dans cet astéroïde.',
+     'Et pendant ce temps, {A} fait la sieste. Et {B} ? Je ne veux pas le savoir. … Si. Dites-le-moi.',
+     'Ils m’ont pris mon armée, mon empire et mon horloge. Surtout mon horloge.',
+     'Elle remontait le temps, Madame. Jusqu’à AVANT. Avant que je perde.',
+     'Huit morceaux, cachés sur huit mondes. Des amateurs !',
      'Mais ils ont oublié un détail. Un tout petit détail. Un rouage.',
      'CELUI-CI.'],
-    ['Thirty years. THIRTY YEARS, Madame. Thirty years eating comet soup in this asteroid.',
-     'And meanwhile {A} takes naps. And {B}, what does {B} do? I don’t want to know. Yes I do. Tell me.',
+    ['Thirty years, Madame. THIRTY YEARS of comet soup in this asteroid.',
+     'And meanwhile {A} takes naps. And {B}? I don’t want to know. … Yes I do. Tell me.',
      'They took my army, my empire and my clock. Mostly my clock.',
-     'Do you know what my clock did, Madame? It turned back time. To BEFORE. Before them. Before all this.',
-     'They smashed it to pieces. Eight pieces, hidden on eight worlds. Amateurs!',
+     'It turned back time, Madame. To BEFORE. Before I lost.',
+     'Eight pieces, hidden on eight worlds. Amateurs!',
      'But they forgot one detail. One tiny little detail. A gear.',
      'THIS ONE.']],
-  lairAlt: [ // swapped in at random, for variety
+  lairAlt: [ // swapped in at random, for variety; Madame answers each one (lairAltMMF)
     ['Madame, notez : « Vengeance. » Soulignez deux fois.', 'Vous ne parlez pas beaucoup, Madame. C’est ce que j’apprécie chez vous. Je parle pour deux.', 'Je déteste {A}. Je déteste {B}. Je déteste les mardis. Nous sommes mardi ?'],
     ['Madame, take this down: “Revenge.” Underline it twice.', 'You don’t talk much, Madame. That’s what I like about you. I talk for two.', 'I hate {A}. I hate {B}. I hate Tuesdays. Is it Tuesday?']],
+  lairAltMMF: [['(Elle souligne trois fois.)', '(Elle ne dit rien. Elle note : « Il parle pour deux. »)', '(Elle hoche la tête.)'],
+               ['(She underlines it three times.)', '(She says nothing. She writes: “He talks for two.”)', '(She nods.)']],
+  lairAltVH: [null, null, ['JE LE SAVAIS.', 'I KNEW IT.']],
   mmf: [['…', '(Elle note.)', 'Noté, Monseigneur.', '(Elle remonte ses lunettes.)', '(Elle sourit. Juste un peu. Il ne voit rien.)'],
         ['…', '(She takes notes.)', 'Noted, my Lord.', '(She pushes up her glasses.)', '(She smiles. Just a little. He doesn’t notice.)']],
+  basket: [['MMF', 'Jamais tous vos rouages dans le même panier, Monseigneur.', 'Never all your gears in one basket, my Lord.'],   // the one line that explains the generals
+           ['VH', '… Exactement ce que j’allais dire ! Un général par rouage. Notez, Madame.', '… Exactly what I was going to say! One general per gear. Take that down, Madame.']],
   arrive: [['Encore vous deux ?! Vous ne prenez donc jamais de retraite ?', 'Ah, {A} ! Et {B} ! Quel déplaisir !', 'Vous arrivez trop tard. Ou trop tôt. Avec une horloge, c’est pareil.'],
            ['You two again?! Do you never retire?', 'Ah, {A}! And {B}! What a displeasure!', 'You’re too late. Or too early. With a clock, it’s the same thing.']],
   escape: [['Le rouage de Havre est à moi ! Rendez-vous sur le prochain monde… si vous trouvez le chemin !', 'Madame ! Le rayon ! LE RAYON, Madame !'],
-           ['The Havre gear is mine! See you on the next world… if you can find it!', 'Madame! The beam! THE BEAM, Madame!']]
+           ['The Havre gear is mine! See you on the next world… if you can find it!', 'Madame! The beam! THE BEAM, Madame!']],
+  page: [['Hé… une page est tombée de leur vaisseau. Une écriture toute petite.', 'Hey… a page fell off their ship. Very small handwriting.']]
 };
 const CEREMONY = {
-  open: [['Peuple de Havre ! Citoyens des huit mondes ! Aujourd’hui, nous honorons deux héros.', 'Il y a des jours où un empereur est fier. Aujourd’hui est l’un de ces jours. Hier, pas du tout.'],
-         ['People of Havre! Citizens of the eight worlds! Today we honour two heroes.', 'There are days when an emperor is proud. Today is one of them. Yesterday, not at all.']],
+  open: [['Peuple de Havre ! L’Empereur honore deux héros. L’Empereur a mis sa belle cape.', 'L’Empereur est fier, aujourd’hui. Hier, l’Empereur était grognon. Demain, on verra.'],
+         ['People of Havre! The Emperor honours two heroes. The Emperor wore his good cape.', 'The Emperor is proud today. Yesterday the Emperor was grumpy. Tomorrow, we’ll see.']],
   give: [['À {ME}, {MEDAL} !', 'Pour {ME} : {MEDAL} !'], ['To {ME}, {MEDAL}!', 'For {ME}: {MEDAL}!']],
   close: [['Que l’histoire se souvienne de vous ! Enfin, pas trop en détail.', 'Applaudissez ! Plus fort ! L’Empereur a dit : plus fort !'],
           ['May history remember you! Well, not in too much detail.', 'Applause! Louder! The Emperor said louder!']],
-  cmd: [['Bravo. Maintenant, ces morceaux d’horloge : débarrassez-vous-en. Chacun sur un monde différent. Et n’en parlez à personne.', 'Les félicitations, c’est fait. Maintenant, la corvée : semez-moi ces rouages aux quatre coins de la galaxie. Huit coins, en fait.'],
-        ['Well done. Now, those clock pieces: get rid of them. Each on a different world. And tell no one.', 'Congratulations: done. Now the chore: scatter those gears to the four corners of the galaxy. Eight corners, actually.']],
+  cmd: [['Bravo. Et ces morceaux d’horloge ? … Déjà un plan ? Parfait. Ne me dites pas où.', 'Félicitations. Fini. Maintenant, semez-moi ces rouages. Vite : j’ai du vent dans mes papiers.'],
+        ['Well done. And those clock pieces? … Already got a plan? Good. Don’t tell me where.', 'Congratulations. Done. Now scatter those gears. Quickly: my papers are blowing away.']],
   ok: [['À vos ordres, Commandant.', 'Compris.', 'On part ce soir.'], ['Yes, Commander.', 'Understood.', 'We leave tonight.']]
 };
 const PAST = { // shared beats of scene 1
@@ -390,15 +424,15 @@ const PAST = { // shared beats of scene 1
   agree: [['Marché conclu.', 'D’accord. Mais c’est moi qui choisis les cachettes rigolotes.', 'Jamais. Promis.'],
           ['Deal.', 'Fine. But I pick the fun hiding places.', 'Never. Promise.']]
 };
-const WORLDS8 = [ // where the pieces went (the 8th is Havre, under the lighthouse)
-  { id: 'doree', name: ['Dorée', 'Dorée'], spot: ['dans un nuage d’or', 'inside a cloud of gold'], col: ['#e8b84a', '#7a4a1a'] },
-  { id: 'embrume', name: ['De Soif', 'De Soif'], spot: ['derrière le comptoir d’un bar du port', 'behind the counter of a harbour bar'], col: ['#ffb060', '#5a2a3a'] },
-  { id: 'brasier', name: ['Brasier', 'Brasier'], spot: ['au fond d’un volcan', 'at the bottom of a volcano'], col: ['#e8582a', '#3a0e08'] },
-  { id: 'fumerolle', name: ['Fumerolle', 'Fumerolle'], spot: ['sous un geyser', 'under a geyser'], col: ['#4ab8a8', '#0e2a2a'] },
-  { id: 'crepuscule', name: ['Crépuscule', 'Crépuscule'], spot: ['pile sur la ligne du jour et de la nuit', 'right on the line between day and night'], col: ['#e88a4a', '#1a2050'] },
-  { id: 'anneau', name: ['l’Anneau', 'the Ring'], spot: ['dans une poubelle de la station', 'in one of the station’s dumpsters'], col: ['#9ab0c8', '#1a2230'] },
-  { id: 'havre', name: ['Havre', 'Havre'], spot: ['sous le phare', 'under the lighthouse'], col: ['#f2b880', '#2a3a5c'] },
-  { id: 'inconnue', name: ['l’Inconnue', 'L’Inconnue'], spot: ['on ne sait plus où. Vraiment.', 'nobody remembers where. Really.'], col: ['#3a3a5a', '#08080e'] }
+const WORLDS8 = [ // where the eight pieces went: the planets of the game, in the order we'll visit them. Gear no. 9 stayed in Villen-Hüüs's pocket.
+  { id: 'havre', n: 1, name: ['Havre', 'Havre'], spot: ['sous le phare', 'under the lighthouse'], col: ['#f2b880', '#2a3a5c'] },
+  { id: 'embrume', n: 2, name: ['De Soif', 'De Soif'], spot: ['derrière le comptoir d’un bar du port', 'behind the counter of a harbour bar'], col: ['#ffb060', '#5a2a3a'] },
+  { id: 'bouldaire', n: 3, name: ['Bouldaire', 'Bouldaire'], spot: ['dans une boîte à chapeau, chez un grand couturier', 'in a hatbox, at a famous fashion house'], col: ['#f8b8d0', '#5a2a5a'] },
+  { id: 'zombimare', n: 4, name: ['Zombimare', 'Zombimare'], spot: ['sous la grande cloche d’une vieille église', 'under the great bell of an old church'], col: ['#9a9a9a', '#0e0e10'] },
+  { id: 'eprouvette', n: 5, name: ['Éprouvette', 'Éprouvette'], spot: ['au fond d’un tube à essai', 'at the bottom of a test tube'], col: ['#9ad8ff', '#2a2a6a'] },
+  { id: 'fumerolle', n: 6, name: ['Fumerolle', 'Fumerolle'], spot: ['sous un geyser', 'under a geyser'], col: ['#4ab8a8', '#0e2a2a'] },
+  { id: 'crepuscule', n: 7, name: ['Crépuscule', 'Crépuscule'], spot: ['pile sur la ligne du jour et de la nuit', 'right on the line between day and night'], col: ['#e88a4a', '#1a2050'] },
+  { id: 'inconnue', n: 8, name: ['l’Inconnue', 'L’Inconnue'], spot: ['on ne sait plus où. Vraiment.', 'nobody remembers where. Really.'], col: ['#3a3a5a', '#08080e'] }
 ];
 const RETIRE_CAP = [['Puis vinrent trente ans de paix. Ou presque.'], ['Then came thirty years of peace. Almost.']];
 const LAIR_CAP = [['Aujourd’hui. Un astéroïde, quelque part dans la ceinture de Kepler.'], ['Today. An asteroid, somewhere in the Kepler belt.']];
@@ -406,6 +440,7 @@ const PAST_CAP = [['Il y a trente ans. La dernière bataille de la Guerre de l�
 const CEREMONY_CAP = [['Le lendemain. Le Palais de l’Empereur D’Justeece.'], ['The next day. The Palace of Emperor D’Justeece.']];
 
 // ---- the generator ---------------------------------------------------
+const noteL = a => a[1] === '@note' ? { who: a[0], note: true, fr: a[2], en: a[3] } : { who: a[0], fr: a[1], en: a[2] };
 function rngOf(seed) { let s = seed >>> 0 || 1; return () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296; }
 const LI = () => (typeof LANG !== 'undefined' && LANG === 'en') ? 1 : 0;
 function pairKey(a, b) { return [a, b].sort().join('|'); }
@@ -420,7 +455,7 @@ function buildStory(aId, bId, seed) {
   const fromVoice = (w, key, ctxFor) => { const v = w === 'A' ? A : B, o = w === 'A' ? B : A, i = Math.floor(r() * v[key][0].length); const ctx = { P: v === A ? B.voc[0] : A.voc[0], Pn: o.nom[0], ...ctxFor }; const ctxE = { P: o.voc[1], Pn: o.nom[1], ...ctxFor }; return { who: w, fr: fill(v[key][0][i], ctx), en: fill(v[key][1][i], ctxE) }; };
   const shared = (tbl, i) => ({ fr: tbl[0][i ?? Math.floor(r() * tbl[0].length)], en: tbl[1][i ?? Math.floor(r() * tbl[1].length)] });
   const pairLines = key => (P[key] || []).map(([id, fr, en]) => L(who(id), fr, en));
-  const first = chance(.5) ? 'A' : 'B', second = first === 'A' ? 'B' : 'A';
+  const first = chance(.5) ? 'A' : 'B', second = first === 'A' ? 'B' : 'A', idOf2 = w => w === 'A' ? aId : bId;
   const names = { A: [A.full[0], A.full[1]], B: [B.full[0], B.full[1]] };
   const vhCtx = (i) => ({ A: names.A[i], B: names.B[i] });
   // 1. the past
@@ -439,21 +474,23 @@ function buildStory(aId, bId, seed) {
   const oi = Math.floor(r() * 3); cer.push({ who: first, fr: CEREMONY.ok[0][oi], en: CEREMONY.ok[1][oi] });
   // 3. the hiding montage: the two take turns; their own quips on two worlds
   const hide = WORLDS8.map((w, k) => { const sp = k % 2 ? second : first; let line = null;
-    if (k === 1 || k === 4) line = fromVoice(sp, 'hide');
-    else if (w.id === 'anneau' && (aId === 'raccoon' || bId === 'raccoon')) line = { who: who('raccoon'), fr: VOICE.raccoon.hide[0][0], en: VOICE.raccoon.hide[1][0] };
-    else if (w.id === 'brasier' && (aId === 'cyborg' || bId === 'cyborg')) line = { who: who('cyborg'), fr: VOICE.cyborg.hide[0][0], en: VOICE.cyborg.hide[1][0] };
+    if (w.id === 'embrume') line = (aId === 'marge' || bId === 'marge') ? { who: who('marge'), fr: 'Derrière le comptoir. Avec les vieilles setlists et la gomme.', en: 'Behind the counter. With the old setlists and the gum.' } : { who: sp, fr: 'Derrière le comptoir. Le barman n’a rien vu. Il ne fait jamais la poussière là.', en: 'Behind the counter. The barman didn’t see. He never dusts back there.' };
     else if (w.id === 'crepuscule' && (aId === 'demi' || bId === 'demi')) line = { who: who('demi'), fr: VOICE.demi.hide[0][0], en: VOICE.demi.hide[1][0] };
-    else if (w.id === 'embrume' && (aId === 'marge' || bId === 'marge')) line = { who: who('marge'), fr: VOICE.marge.hide[0][0], en: VOICE.marge.hide[1][0] };
-    else if (w.id === 'inconnue') line = { who: sp, fr: 'Où est-ce qu’on l’a mis, celui-là, déjà ?', en: 'Where did we put that one again?' };
+    else if (w.id === 'zombimare' || w.id === 'fumerolle') { const v = VOICE[idOf2(sp)], j = w.id === 'zombimare' ? 0 : 1; line = { who: sp, fr: v.hide[0][j], en: v.hide[1][j] }; }   // two different quips, never the same one twice
+    else if (w.id === 'inconnue') line = { who: sp, fr: 'Où est-ce qu’on l’a mis, celui-là, déjà ?', en: 'Where did we put that one again?', reply: { who: sp === 'A' ? 'B' : 'A', fr: 'Aucune idée. C’est ça, une bonne cachette.', en: 'No idea. That’s a good hiding place.' } };
     return { world: w, cap: { fr: w.name[0] + ' : ' + w.spot[0], en: w.name[1] + ': ' + w.spot[1] }, line }; });
   // 4. retirement
   const ret = { cap: { who: 'NAR', ...shared(RETIRE_CAP, 0) }, A: { cap: { fr: A.retire.cap[0], en: A.retire.cap[1] }, line: fromVoice('A', 'retire_line') }, B: { cap: { fr: B.retire.cap[0], en: B.retire.cap[1] }, line: fromVoice('B', 'retire_line') }, pair: pairLines('home') };
   // 5. the lair
   const lair = [{ who: 'NAR', ...shared(LAIR_CAP, 0) }];
   const mono = VHL.lair, alt = VHL.lairAlt; const mmf = (i) => ({ who: 'MMF', fr: VHL.mmf[0][i], en: VHL.mmf[1][i] });
+  const dos = DOSSIER[bId] || DOSSIER.soldier;
   for (let k = 0; k < mono[0].length; k++) { lair.push({ who: 'VH', fr: fill(mono[0][k], vhCtx(0)), en: fill(mono[1][k], vhCtx(1)), ev: k === mono[0].length - 1 ? 'gear' : null });
-    if (k === 1) { lair.push({ who: 'VH', fr: `Et ${A.insult[0]}, et ${B.insult[0]}… ils vont regretter d’avoir pris leur retraite.`, en: `And ${A.insult[1]}, and ${B.insult[1]}… they’ll regret ever retiring.` }); lair.push(mmf(0)); } if (k === 2 && chance(.6)) { const j = Math.floor(r() * alt[0].length); lair.push({ who: 'VH', fr: fill(alt[0][j], vhCtx(0)), en: fill(alt[1][j], vhCtx(1)) }); lair.push(mmf(chance(.5) ? 1 : 2)); }
+    if (k === 1) { lair.push({ who: 'MMF', note: true, fr: `Fiche : ${B.full[0]}. ${dos[0]}`, en: `File card: ${B.full[1]}. ${dos[1]}` });   // she answers with a file card
+      lair.push({ who: 'VH', fr: `Et ${A.insult[0]}, et ${B.insult[0]}… ils vont regretter leur retraite.`, en: `And ${A.insult[1]}, and ${B.insult[1]}… they’ll regret retiring.` }); }
+    if (k === 2 && chance(.6)) { const j = Math.floor(r() * alt[0].length); lair.push({ who: 'VH', fr: fill(alt[0][j], vhCtx(0)), en: fill(alt[1][j], vhCtx(1)) }); lair.push({ who: 'MMF', fr: VHL.lairAltMMF[0][j], en: VHL.lairAltMMF[1][j] }); if (VHL.lairAltVH[j]) lair.push({ who: 'VH', fr: VHL.lairAltVH[j][0], en: VHL.lairAltVH[j][1] }); }
     if (k === 4) lair.push(mmf(3)); }
+  for (const [w, fr, en] of VHL.basket) lair.push({ who: w, fr, en });
   lair.push(mmf(4));
   // 6. before the battle: their alarms, then the pair's chemistry, length varies
   const battle = [fromVoice(first, 'alarm'), fromVoice(second, 'alarm')];
@@ -464,7 +501,7 @@ function buildStory(aId, bId, seed) {
   const ai2 = Math.floor(r() * 3);
   const boss = [{ who: 'VH', fr: fill(VHL.arrive[0][ai2], vhCtx(0)), en: fill(VHL.arrive[1][ai2], vhCtx(1)) }, fromVoice(first, 'taunt')];
   if (chance(.5)) boss.push(fromVoice(second, 'taunt'));
-  const ei = Math.floor(r() * 2); const escape = [{ who: 'VH', fr: VHL.escape[0][ei], en: VHL.escape[1][ei] }, fromVoice(second, 'reply')];
+  const ei = Math.floor(r() * 2), ch = CHASE[idOf2(second)] || CHASE.soldier; const escape = [{ who: 'VH', fr: VHL.escape[0][ei], en: VHL.escape[1][ei] }, { who: second, fr: ch[0], en: ch[1] }, { who: first, fr: VHL.page[0][0], en: VHL.page[0][1] }];
   return { first, second, partners, past, cer, hide, ret, lair, battle, boss, escape };
 }
 // retire lines live under retire.line; expose them like the others
@@ -476,69 +513,71 @@ function ffLine(id) { const v = VOICE[id], i = Math.floor(Math.random() * v.ff[0
 // into Le Poisson Blanc, and what they say once Oscar has told his story.
 // =====================================================================
 const SOIF = {
-  amiral: { arrive: [['De Soif. J’y ai jeté l’ancre, jadis. Et quelques bouteilles.', 'Une ville portuaire : je me sens chez moi. En plus sec.'], ['De Soif. I dropped anchor here once. And a few bottles.', 'A port town: I feel at home. A drier one.']], bar: [['Un saloon. Je commande un rhum, et je règle la note à coups de canon.'], ['A saloon. I’ll order a rum and settle the bill with cannon fire.']], mercy: [['Moi aussi, j’ai servi le mauvais maître. On peut changer de cap, Oscar.'], ['I served the wrong master too. You can change course, Oscar.']] },
+  amiral: { arrive: [['De Soif. J’y ai jeté l’ancre, jadis. Et mon chapeau, à l’eau.', 'Une ville portuaire : je me sens chez moi. En plus sec.'], ['De Soif. I dropped anchor here once. And my hat, overboard.', 'A port town: I feel at home. A drier one.']], bar: [['Un jus de lime, contre le scorbut. Je paie au boulet de canon.'], ['A lime juice, against scurvy. I’ll pay in cannonballs.']], mercy: [['Moi aussi, j’ai servi le mauvais maître. On peut changer de cap, Oscar.'], ['I served the wrong master too. You can change course, Oscar.']] },
   marge: { arrive: [['Une planète entière de bars ? C’est ici qu’on fera la tournée d’adieu.', 'J’ai soif. De bagarre. Et d’une limonade.'], ['A whole planet of bars? This is where we do the farewell tour.', 'I’m thirsty. For a fight. And a lemonade.']], bar: [['Il y a une scène ? Non ? Alors la scène, c’est moi.'], ['Is there a stage? No? Then I’m the stage.']], mercy: [['T’avais pas besoin d’un gang, Oscar. T’avais besoin d’un groupe. On cherche un batteur.'], ['You didn’t need a gang, Oscar. You needed a band. We’re looking for a drummer.']] },
-  cyborg: { arrive: [['Il fait chaud.', 'Ma lave aime ce climat.'], ['It’s hot.', 'My lava likes this weather.']], bar: [['Un verre d’huile. Sans glace.'], ['A glass of oil. No ice.']], mercy: [['Moi aussi, j’étais seul. Maintenant, j’ai le raton. Ça compte.'], ['I was alone too. Now I have the raccoon. That counts.']] },
+  cyborg: { arrive: [['Chaud. Bien.', 'Ma lave aime ce climat.'], ['Hot. Good.', 'My lava likes this weather.']], bar: [['Un verre d’huile. Sans glace.'], ['A glass of oil. No ice.']], mercy: [['Moi aussi, j’étais seul. Maintenant, j’ai le raton. Ça compte.'], ['I was alone too. Now I have the raccoon. That counts.']] },
   papi: { arrive: [['De Soif ! J’y ai fait mon voyage de noces. Ou c’était mon divorce ?', 'De mon temps, les bars fermaient à vingt heures !'], ['De Soif! I had my honeymoon here. Or was it my divorce?', 'In my day, bars closed at eight!']], bar: [['Un petit verre de lait chaud, patron. Et vite.'], ['A glass of warm milk, barkeep. And make it quick.']], mercy: [['Viens pêcher avec moi, petit. Les poissons ne font jamais partie d’un gang.'], ['Come fishing with me, kid. Fish never join gangs.']] },
   ruby: { arrive: [['Toutes ces enseignes au néon… on dirait un concert qui ne finit jamais.', 'De Soif ? J’ai joué ici en ’98. Ils m’ont payée en bretzels.'], ['All these neon signs… like a gig that never ends.', 'De Soif? I played here in ’98. They paid me in pretzels.']], bar: [['Un juke-box ! Ah non, c’est un piano. Encore mieux.'], ['A jukebox! Oh no, it’s a piano. Even better.']], mercy: [['La solitude, ça se soigne avec un bon riff. Je t’apprendrai.'], ['Loneliness can be cured with a good riff. I’ll teach you.']] },
   spora: { arrive: [['Il fait sec. Nous allons faner. Vite, une flaque.', 'Nous avons soif. Toutes les quatre mille.'], ['It is dry. We will wilt. Quick, a puddle.', 'We are thirsty. All four thousand of us.']], bar: [['Un verre d’eau. Non, quatre mille verres d’eau.'], ['A glass of water. No, four thousand glasses of water.']], mercy: [['Nous sommes quatre mille, et nous ne sommes jamais seules. Nous pouvons te prêter quelques-unes d’entre nous.'], ['We are four thousand, and never alone. We can lend you a few of us.']] },
   magneto: { arrive: [['Des conteneurs en acier à perte de vue. Je me sens… attiré.', 'Une ville de métal et de bars. Mon genre de ring.'], ['Steel containers as far as the eye can see. I feel… drawn.', 'A city of metal and bars. My kind of ring.']], bar: [['Les tabourets sont en métal. Ils vont tous venir vers moi.'], ['The stools are metal. They’re all coming to me.']], mercy: [['Sur le ring aussi, on croit qu’on se bat seul. Mais il y a toujours un partenaire dans le coin.'], ['In the ring you think you fight alone too. But there’s always a partner in your corner.']] },
-  doc: { arrive: [['De Soif. Déshydratation, ivresse, bagarres. Je sens que ma trousse va servir.', 'Buvez de l’eau, tout le monde. C’est un ordre médical.'], ['De Soif. Dehydration, drunkenness, brawls. I can tell my kit will get used.', 'Drink water, everyone. Doctor’s orders.']], bar: [['Un bar. Dans dix minutes, ce sera une infirmerie.'], ['A bar. In ten minutes it’ll be an infirmary.']], mercy: [['Les plaies du cœur, ça se recoud aussi. Lentement. Je connais une bonne tricoteuse.'], ['Wounds of the heart can be stitched too. Slowly. I know a good knitter.']] },
+  doc: { arrive: [['De Soif. Déshydratation, insolation, bagarres. Je sens que ma trousse va servir.', 'Buvez de l’eau, tout le monde. C’est un ordre médical.'], ['De Soif. Dehydration, sunstroke, brawls. I can tell my kit will get used.', 'Drink water, everyone. Doctor’s orders.']], bar: [['Un bar. Dans dix minutes, ce sera une infirmerie.'], ['A bar. In ten minutes it’ll be an infirmary.']], mercy: [['Les plaies du cœur, ça se recoud aussi. Lentement. Je connais une bonne tricoteuse.'], ['Wounds of the heart can be stitched too. Slowly. I know a good knitter.']] },
   demi: { arrive: [['Trop chaud. Je retourne la cape côté glace.', 'Une planète desséchée. Je vais leur faire un peu d’ombre.'], ['Too hot. Flipping my cloak to the ice side.', 'A parched planet. I’ll give them some shade.']], bar: [['Je fais les glaçons. Et la flambée.'], ['I do the ice cubes. And the flambé.']], mercy: [['On est tous moitié bon, moitié mauvais, Oscar. Choisis ton côté.'], ['We’re all half good, half bad, Oscar. Pick your side.']] },
   bernache: { arrive: [['HONK. (Traduction : « Ce port n’a pas d’étang. Inacceptable. »)', 'HONK ? (Elle boit dans une flaque. Elle a l’air déçue.)'], ['HONK. (Translation: “This port has no pond. Unacceptable.”)', 'HONK? (She drinks from a puddle. She looks disappointed.)']], bar: [['HONK. (Elle commande un verre d’eau en fixant le barman. Il obéit.)'], ['HONK. (She orders a glass of water by staring at the barman. He obeys.)']], mercy: [['honk. (Elle pose sa tête sur l’épaule d’Oscar. Une seconde. Puis elle le pince.)'], ['honk. (She rests her head on Oscar’s shoulder. For one second. Then she nips him.)']] },
   raccoon: { arrive: [['Des poubelles ! Des milliers de poubelles ! C’est le paradis.', 'Un port de commerce. Tout ce qui tombe d’un conteneur est à moi.'], ['Dumpsters! Thousands of dumpsters! This is paradise.', 'A container port. Whatever falls off a container is mine.']], bar: [['Je prends les cacahuètes. Toutes les cacahuètes.'], ['I’ll take the peanuts. All the peanuts.']], mercy: [['Moi, j’ai vécu dans une poubelle, Oscar. Et regarde-moi : un héros. Avec des puces.'], ['I lived in a dumpster, Oscar. And look at me: a hero. With fleas.']] },
-  soldier: { arrive: [['Planète De Soif, secteur portuaire. Objectif : le général. Et un rafraîchissement.', 'Gardez vos gourdes pleines, soldats !'], ['Planet De Soif, port sector. Objective: the general. And a cold drink.', 'Keep your canteens full, soldiers!']], bar: [['Personne ne bouge ! … Sauf le barman. Lui, il me sert un verre.'], ['Nobody move! … Except the barman. He pours me a drink.']], mercy: [['Moi, j’ai trouvé ma famille dans l’armée. Toi, tu peux la trouver ailleurs. Le canot, ça te dit ?'], ['I found my family in the army. You can find yours somewhere else. Fancy a canoe?']] }
+  soldier: { arrive: [['Planète De Soif, secteur portuaire. Objectif : le général. Et une limonade.', 'Gardez vos gourdes pleines, soldats !'], ['Planet De Soif, port sector. Objective: the general. And a cold lemonade.', 'Keep your canteens full, soldiers!']], bar: [['Personne ne bouge ! … Sauf le barman. Lui, il me sert une limonade.'], ['Nobody move! … Except the barman. He pours me a lemonade.']], mercy: [['Moi, j’ai trouvé ma famille dans l’armée. Toi, tu peux la trouver ailleurs. Le canot, ça te dit ?'], ['I found my family in the army. You can find yours somewhere else. Fancy a canoe?']] }
 };
 const SOIF_PAIR = {
   'marge|ruby': [['ruby', 'Marge, il y a un piano dans ce bar.', 'Marge, there’s a piano in this bar.'], ['marge', 'Il n’y en aura plus dans cinq minutes.', 'There won’t be in five minutes.']],
-  'bernache|papi': [['papi', 'Tiens, la bernache, un étang de bière.', 'Look, goose, a pond of beer.'], ['bernache', 'HONK. (Elle refuse. Elle a des principes.)', 'HONK. (She refuses. She has principles.)']],
+  'bernache|papi': [['papi', 'Tiens, la bernache, un étang de limonade.', 'Look, goose, a pond of lemonade.'], ['bernache', 'HONK. (Elle refuse. Elle a des principes.)', 'HONK. (She refuses. She has principles.)']],
   'cyborg|raccoon': [['raccoon', 'Le Gros, tu me lances sur le balcon ?', 'Big Guy, throw me up to the balcony?'], ['cyborg', 'Oui.', 'Yes.']],
   'doc|soldier': [['soldier', 'Doc, je fais le ménage, tu fais les pansements ?', 'Doc, I clean up, you do the bandages?'], ['doc', 'Comme d’habitude. Évite les verres cassés.', 'As usual. Avoid the broken glass.']],
   'demi|magneto': [['magneto', 'Demi, des glaçons pour Oscar ?', 'Demi, ice for Oscar?'], ['demi', 'Et un coup de chaud pour ses copains.', 'And a heatwave for his friends.']],
-  'amiral|spora': [['amiral', 'Spora, ne bois pas la bière. Ça ne pousse pas droit, après.', 'Spora, don’t drink the beer. You don’t grow straight after.'], ['spora', 'Nous avons déjà essayé. Une fois. Nous ne recommencerons pas.', 'We tried once. We will not do it again.']]
+  'amiral|spora': [['amiral', 'Spora, ne bois pas le soda. Ça ne pousse pas droit, après.', 'Spora, don’t drink the soda. You don’t grow straight after.'], ['spora', 'Nous avons déjà essayé. Une fois. Nous ne recommencerons pas.', 'We tried once. We will not do it again.']]
 };
 const SOIF_VH = {
-  intro: [['Planète De Soif. Le port, au soleil couchant.'], ['Planet De Soif. The port, at sunset.']],
+  intro: [['Pendant ce temps. Planète De Soif, le port, au soleil couchant.'], ['Meanwhile. Planet De Soif, the port, at sunset.']],
   lines: [
-    ['VH', 'Oscar ! Mon fidèle Oscar ! Garde-moi ce rouage comme tu gardes ta caisse.', 'Oscar! My faithful Oscar! Guard this gear the way you guard your till.'],
-    ['OSC', 'Avec ma vie, patron. Vous restez pour un verre ?', 'With my life, boss. Staying for a drink?'],
-    ['VH', 'Jamais pendant le service ! … Bon, un petit. Non ! Madame, on part.', 'Never on duty! … Well, a small one. No! Madame, we leave.'],
-    ['MMF', '(Elle note : « Rouage n° 2, De Soif, gardé par Oscar. Point faible : se sent seul. »)', '(She writes: “Gear no. 2, De Soif, guarded by Oscar. Weak spot: lonely.”)'],
-    ['VH', 'Et si deux vieux croûtons débarquent, Oscar… sers-leur la spécialité de la maison.', 'And if two old crusts show up, Oscar… serve them the house special.'],
-    ['OSC', 'Avec des glaçons, patron.', 'On the rocks, boss.']]
+    ['VH', 'Oscar ! Ce rouage dormait derrière TON comptoir depuis trente ans. Garde-le comme ta caisse.', 'Oscar! This gear sat behind YOUR counter for thirty years. Guard it like your till.'],
+    ['OSC', 'Derrière mon comptoir ? Je fais jamais la poussière là, patron. Je vous sers quelque chose ?', 'Behind my counter? I never dust back there, boss. What can I get you?'],
+    ['VH', 'Jamais pendant le service ! … Bon, une petite limonade. Non ! Madame, on part.', 'Never on duty! … Well, a small lemonade. No! Madame, we leave.'],
+    ['MMF', '@note', 'Rouage n° 2 : Oscar. Point faible : se sent seul.', 'Gear no. 2: Oscar. Weak spot: lonely.'],
+    ['MMF', '@note', '(Elle regarde Monseigneur. Elle ajoute : « Lui aussi. »)', '(She looks at her Lord. She adds: “Him too.”)'],
+    ['VH', 'Et si deux vieux croûtons débarquent, Oscar… sers-leur la spécialité de la maison.', 'And if two old fossils wash up, Oscar… serve them the house special.'],
+    ['OSC', 'Une tournée de claques, patron. Avec des glaçons.', 'A round of knuckle sandwiches, boss. On the rocks.']]
 };
 const OSCAR_STORY = {
   intro: [['OSC', 'Bienvenue au Poisson Blanc ! Ici, tout le monde est mon ami. Surtout ceux qui ont peur de moi.', 'Welcome to Le Poisson Blanc! Everyone here is my friend. Especially the ones scared of me.'],
-          ['OSC', 'Vous venez pour le rouage ? Il est derrière le comptoir. Venez le chercher.', 'Here for the gear? It’s behind the bar. Come and get it.']],
-  down: [['OSC', 'Arrêtez… C’est bon. J’ai perdu.', 'Stop… That’s it. I lost.'], ['OSC', 'Vous voulez savoir pourquoi je fais ça ? Je vais vous raconter.', 'You want to know why I do this? I’ll tell you.']],
+          ['OSC', 'Le rouage ? Derrière le comptoir. Venez le chercher.', 'The gear? Behind the bar. Come and get it.']],
+  down: [['OSC', 'Arrêtez… C’est bon. J’ai perdu.', 'Stop… That’s it. I lost.'], ['OSC', 'Vous voulez savoir pourquoi ? Prenez un tabouret. Celle-là, c’est la maison qui l’offre.', 'Want to know why? Pull up a stool. This one’s on the house.']],
   film: [['Oscar, neuf ans. Toujours seul sur son banc.', 'Oscar, nine years old. Always alone on his bench.'],
-         ['Puis vinrent de nouveaux amis. De mauvais amis.', 'Then came new friends. Bad friends.'],
-         ['Oscar savait se battre. Le gang adorait ça.', 'Oscar could fight. The gang loved it.'],
+         ['Puis vint une bande. Oscar savait se battre. Elle adorait ça.', 'Then came a gang. Oscar could fight. They loved it.'],
          ['Un soir, la police.', 'One night, the police.'],
-         ['En prison, un visiteur en cape.', 'In prison, a visitor in a cape.'],
-         ['« Tu ne seras plus jamais seul, Oscar. Ni jamais ennuyé. »', '“You’ll never be alone again, Oscar. Or bored.”']],
-  after: [['OSC', 'Alors j’ai rempli mon bar de gens. Des gens qui boivent, qui crient, qui cassent tout. Comme ça, ce n’est jamais silencieux.', 'So I filled my bar with people. People who drink, shout, break everything. That way it’s never quiet.'],
-          ['OSC', 'C’est fini. On ne trouve pas d’amis dans un gang. Je le sais, maintenant.', 'It’s over. You don’t find friends in a gang. I know that now.']],
-  police: [['POL', 'Police impériale ! Oscar GrosVerres, vous êtes en état d’arrestation.', 'Imperial police! Oscar GrosVerres, you are under arrest.'],
-           ['OSC', 'Tenez. Le rouage. Il m’a dit de le garder… comme un ami.', 'Here. The gear. He told me to keep it… like a friend.'],
-           ['OSC', 'Quand je sortirai… vous viendrez boire un verre ? Juste un. Sans bagarre.', 'When I get out… will you come for a drink? Just one. No fighting.']],
-  end: [['Rouage n° 2 récupéré. Prochaine étape : sur la piste de Villen-Hüüs.', 'Gear no. 2 recovered. Next stop: on Villen-Hüüs’s trail.']]
+         ['Le printemps dernier. En prison, un visiteur en cape.', 'Last spring. In prison, a visitor in a cape.'],
+         ['« Avec mon horloge, Oscar, on reviendra avant. Avant que tu sois seul. »', '“With my clock, Oscar, we’ll go back. To before you were ever alone.”']],
+  after: [['OSC', 'Alors j’ai rempli mon bar. Des gens qui crient, qui cassent tout. Comme ça, c’est jamais silencieux.', 'So I filled my bar. People shouting, breaking things. That way it’s never quiet.'],
+          ['OSC', 'Mais quand ils partent, c’est moi qui balaie. Tout seul. Comme sur mon banc.', 'But when they leave, I sweep up. Alone. Like on my bench.']],
+  police: [['POL', 'Police impériale ! Oscar GrosVerres, vous êtes arrêté pour tapage et verres lancés sans commande.', 'Imperial police! Oscar GrosVerres, you’re under arrest for noise and serving glasses nobody ordered.'],
+           ['OSC', 'Tenez. Le rouage. Il m’avait dit de le garder… comme un ami.', 'Here. The gear. He told me to keep it… like a friend.'],
+           ['OSC', 'Quand je sortirai… vous viendrez prendre une limonade ? Juste une. Sans bagarre.', 'When I get out… will you come for a lemonade? Just one. No fighting.']],
+  end: [['Rouage n° 2 récupéré. Et sous le sous-verre d’Oscar… une page arrachée.', 'Gear no. 2 recovered. And under Oscar’s coaster… a torn-out page.']],
+  endLine: ['Même écriture toute petite. Elle nous laisse des miettes, ou quoi ?', 'Same tiny handwriting. Is she leaving us crumbs, or what?']
 };
 function buildSoif(aId, bId, seed) {
   const r = rngOf(seed ^ 0x5017), first = r() < .5 ? 'A' : 'B', second = first === 'A' ? 'B' : 'A', idOf = w => w === 'A' ? aId : bId;
   const pickV = (w, key) => { const v = SOIF[idOf(w)][key], i = Math.floor(r() * v[0].length); return { who: w, fr: v[0][i], en: v[1][i] }; };
   const who = id => id === aId ? 'A' : 'B';
   const L = (w, fr, en) => ({ who: w, fr, en });
-  const intro = [{ who: 'NAR', fr: SOIF_VH.intro[0][0], en: SOIF_VH.intro[1][0] }, ...SOIF_VH.lines.map(([w, fr, en]) => L(w, fr, en))];
+  const intro = [{ who: 'NAR', fr: SOIF_VH.intro[0][0], en: SOIF_VH.intro[1][0] }, ...SOIF_VH.lines.map(noteL)];
   const arrive = [pickV(first, 'arrive'), pickV(second, 'arrive')]; const pl = SOIF_PAIR[pairKey(aId, bId)]; if (pl) arrive.push(...pl.map(([id, fr, en]) => L(who(id), fr, en)));
   const bar = [pickV(second, 'bar'), pickV(first, 'bar')];
   const oscar = [...OSCAR_STORY.intro.map(([w, fr, en]) => L(w, fr, en))];
-  const A = VOICE[idOf(first)], O = VOICE[idOf(second)], ti = Math.floor(r() * A.reply[0].length); oscar.push({ who: first, fr: fill(A.reply[0][ti], { P: O.voc[0], Pn: O.nom[0] }), en: fill(A.reply[1][ti], { P: O.voc[1], Pn: O.nom[1] }) });
+  oscar.push(retortLine(first, idOf(first), ['Oscar', 'Oscar']));
   const down = OSCAR_STORY.down.map(([w, fr, en]) => L(w, fr, en));
   const film = OSCAR_STORY.film.map(([fr, en]) => ({ who: 'NAR', card: true, fr, en }));
   const after = [...OSCAR_STORY.after.map(([w, fr, en]) => L(w, fr, en)), pickV(first, 'mercy'), pickV(second, 'mercy')];
   const police = OSCAR_STORY.police.map(([w, fr, en]) => L(w, fr, en));
-  police.push({ who: second, fr: 'Promis, Oscar. Mais c’est toi qui paies.', en: 'Promise, Oscar. But you’re buying.' });
-  const end = [{ who: 'NAR', fr: OSCAR_STORY.end[0][0], en: OSCAR_STORY.end[0][1] }];
+  police.push({ who: second, fr: 'Promis. Et cette fois, on t’aide à balayer.', en: 'Promise. And this time we’ll help you sweep.' });
+  const end = [{ who: 'NAR', fr: OSCAR_STORY.end[0][0], en: OSCAR_STORY.end[0][1] }, { who: first, fr: OSCAR_STORY.endLine[0], en: OSCAR_STORY.endLine[1] }];
+  tagIns(intro, /Guard it like your till/, 2); tagIns(police, /^Here\. The gear/, 2);
   return { intro, arrive, bar, oscar, down, film, after, police, end };
 }

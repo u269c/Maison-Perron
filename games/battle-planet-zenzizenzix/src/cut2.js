@@ -48,8 +48,8 @@ function buildSoifIntro(st) {
 }
 function buildOscarEnd(st) {
   const shots = [];
-  shots.push({ style: 0, floor: 400, lines: st.down, draw(B, F, t, li, lt, S) { stageSaloon(B, t); drawRig(F, 480, 470, -1, CS * 1.25, OSCAR, POSES.kneel(t), t, { shout: true }); S.anchor.OSC = [480, 470 - 150];
-    S.anchor.A = hero(F, 'A', 260, 470, 1, POSES.guard(t, 1), t); S.anchor.B = hero(F, 'B', 700, 476, -1, POSES.guard(t, 2), t); } });
+  shots.push({ style: 0, floor: 400, lines: st.down, draw(B, F, t, li, lt, S) { stageSaloon(B, t); drawRig(F, 590, 470, -1, CS * 1.25, OSCAR, POSES.kneel(t), t, { shout: true }); S.anchor.OSC = [590, 470 - 150];
+    S.anchor.A = hero(F, 'A', 320, 470, 1, POSES.guard(t, 1), t); S.anchor.B = hero(F, 'B', 180, 482, 1, POSES.guard(t, 2), t); } });
   // the film: a card, then its little scene
   const scenes = [
     (F, t) => { limb(F, [[300, 430], [560, 430]], 6, '#6a4a2a'); limb(F, [[320, 430], [320, 470]], 4, '#4a2a16'); limb(F, [[540, 430], [540, 470]], 4, '#4a2a16'); drawRig(F, 430, 470, 1, CS, KIDOSCAR, POSES.kneel(t), t, {}); for (let k = 0; k < 3; k++) { F.fillStyle = '#5a4a3a'; F.beginPath(); F.ellipse(200 + k * 260 + Math.sin(t) * 10, 200 + k * 30, 30, 8, 0, 0, 7); F.fill(); } },
@@ -59,17 +59,18 @@ function buildOscarEnd(st) {
     (F, t) => { drawRig(F, 380, 470, 1, CS * 1.15, OSCAR, POSES.kneel(t), t, {}); for (let k = 0; k < 9; k++) limb(F, [[260 + k * 30, 180], [260 + k * 30, 480]], 4, '#3a3a3a'); drawRig(F, 640, 470, -1, CS * 1.05, VILLEN, POSES.chat(t), t, { cane: true }); },
     (F, t) => { drawRig(F, 400, 470, 1, CS * 1.15, OSCAR, POSES.cheer(t * .5), t, {}); drawRig(F, 560, 470, -1, CS * 1.05, VILLEN, POSES.point(t), t, { cane: true }); }
   ];
+  const SCN = st.film.length === 5 ? [0, 2, 3, 4, 5] : [0, 1, 2, 3, 4, 5];
   st.film.forEach((card, k) => {
     shots.push({ style: 3, floor: -999, lines: [card], film: true, cardOnly: true, minDur: 0, draw(B, F, t) { B.fillStyle = '#0c0a08'; B.fillRect(0, 0, 960, 540); } });
-    shots.push({ style: 3, floor: 400, lines: [], film: true, minDur: 2.2, draw(B, F, t) { B.fillStyle = '#d8d0c0'; B.fillRect(0, 0, 960, 400); B.fillStyle = '#a89a88'; B.fillRect(0, 400, 960, 140); for (let x = 0; x < 960; x += 80) { B.fillStyle = 'rgba(80,70,60,.4)'; B.fillRect(x, 120, 50, 280); } scenes[k](F, t); } });
+    shots.push({ style: 3, floor: 400, lines: [], film: true, minDur: 2.2, draw(B, F, t) { B.fillStyle = '#d8d0c0'; B.fillRect(0, 0, 960, 400); B.fillStyle = '#a89a88'; B.fillRect(0, 400, 960, 140); for (let x = 0; x < 960; x += 80) { B.fillStyle = 'rgba(80,70,60,.4)'; B.fillRect(x, 120, 50, 280); } scenes[SCN[k]](F, t); } });
   });
-  shots.push({ style: 0, floor: 400, lines: st.after, draw(B, F, t, li, lt, S) { stageSaloon(B, t); const cur = st.after[li] || {}; drawRig(F, 480, 470, -1, CS * 1.25, OSCAR, cur.who === 'OSC' ? POSES.kneel(t) : POSES.kneel(t), t, { shout: cur.who === 'OSC' }); S.anchor.OSC = [480, 470 - 150];
-    S.anchor.A = hero(F, 'A', 300, 470, 1, talkPose(t, cur.who, 'A', POSES.idle(t, 1)), t); S.anchor.B = hero(F, 'B', 680, 476, -1, talkPose(t, cur.who, 'B', POSES.idle(t, 2)), t); } });
+  shots.push({ style: 0, floor: 400, lines: st.after, draw(B, F, t, li, lt, S) { stageSaloon(B, t); const cur = st.after[li] || {}; drawRig(F, 590, 470, -1, CS * 1.25, OSCAR, cur.who === 'OSC' ? POSES.kneel(t) : POSES.kneel(t), t, { shout: cur.who === 'OSC' }); S.anchor.OSC = [590, 470 - 150];
+    S.anchor.A = hero(F, 'A', 300, 470, 1, talkPose(t, cur.who, 'A', POSES.idle(t, 1)), t); S.anchor.B = hero(F, 'B', 180, 482, 1, talkPose(t, cur.who, 'B', POSES.idle(t, 2)), t); } });
   shots.push({ style: 0, floor: 400, lines: st.police, draw(B, F, t, li, lt, S) { stageSaloon(B, t); const cur = st.police[li] || {}, walk = Math.min(1, S.T / 1.6);
-    const px = 1000 - walk * 380; drawRig(F, px, 470, -1, CS, POLICE[0], walk < 1 ? POSES.walk(t, 1) : cur.who === 'POL' ? POSES.chat(t) : POSES.idle(t, 3), t, { shout: cur.who === 'POL' }); drawRig(F, px + 80, 476, -1, CS, POLICE[1], walk < 1 ? POSES.walk(t + .3, 1) : POSES.salute(t), t, {}); S.anchor.POL = [px, 470 - 150];
-    const stand = li >= 1; drawRig(F, 480, 470, -1, CS * 1.25, OSCAR, stand ? (cur.who === 'OSC' ? POSES.chat(t) : POSES.idle(t, 2)) : POSES.kneel(t), t, { shout: cur.who === 'OSC' }); S.anchor.OSC = [480, 470 - (stand ? 200 : 150)];
-    if (li >= 1) gearShape(F, li >= 2 ? 330 : 440, li >= 2 ? 400 : 380, 7, t, '#ffd86a', .8);
+    const px = 1060 - walk * 300; drawRig(F, px, 470, -1, CS, POLICE[0], walk < 1 ? POSES.walk(t, 1) : cur.who === 'POL' ? POSES.chat(t) : POSES.idle(t, 3), t, { shout: cur.who === 'POL' }); drawRig(F, px + 80, 476, -1, CS, POLICE[1], walk < 1 ? POSES.walk(t + .3, 1) : POSES.salute(t), t, {}); S.anchor.POL = [px, 470 - 150];
+    const stand = li >= 1; drawRig(F, 590, 470, -1, CS * 1.25, OSCAR, stand ? (cur.who === 'OSC' ? POSES.chat(t) : POSES.idle(t, 2)) : POSES.kneel(t), t, { shout: cur.who === 'OSC' }); S.anchor.OSC = [590, 470 - (stand ? 200 : 150)];
+    if (li >= 1) gearShape(F, li >= 2 ? 214 : 560, li >= 2 ? 400 : 380, 9, t, '#ffd86a', .8);   /* the gear goes to B, who keeps them all */
     S.anchor.A = hero(F, 'A', 300, 470, 1, talkPose(t, cur.who, 'A', POSES.idle(t, 1)), t); S.anchor.B = hero(F, 'B', 200, 480, 1, talkPose(t, cur.who, 'B', POSES.idle(t, 2)), t); } });
-  shots.push({ style: 0, floor: 380, lines: st.end, minDur: 3, draw(B, F, t) { stageSoifPort(B, t); gearShape(F, 480, 300, 40 + Math.sin(t * 2) * 3, t * .5, '#ffd86a', .8); } });
+  shots.push(pageShot(0, 380, stageSoifPort, st.end));
   return shots;
 }

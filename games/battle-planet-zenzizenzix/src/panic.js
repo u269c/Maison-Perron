@@ -22,11 +22,11 @@ const W5T = { bird: 1, manbird: 1, ant: 1, snake: 1, hydra: 1, mouse: 1, vampire
 Object.assign(W4T, W5T); Object.assign(W4BIG, { hydra: 1, panic: 1 });
 Object.assign(W4NAME, { hydra: ['Le Serpent à trois têtes', 'The Three-Headed Snake'], panic: ['Dr PaNIC', 'Dr PaNIC'] });
 const W5SAY = {
-  panic: { intro: [['Encore vous ?! Vous avez survécu à mes BÉBÉS ?! Bon. Cours magistral : la DOULEUR.', 'Asseyez-vous, interrogation surprise !'], ['You again?! You survived my BABIES?! Fine. Today’s lecture: PAIN.', 'Sit down, pop quiz!']],
+  panic: { intro: [['Asseyez-vous, interrogation surprise !', 'Cours magistral du jour : AÏE.'], ['Sit down, pop quiz!', 'Today’s lecture: OUCH.']],
     coin: [['De la monnaie ? Gardez-la !', 'Nickel ! Symbole Ni !', 'Cinq sous, cinq bosses !'], ['Need change? Keep it!', 'Nickel! Symbol Ni!', 'Five cents, five bruises!']],
     cane: [['Et un, et deux, et… cha-cha-CHA !', 'Admirez la technique !', 'Carbone pur, mon cher !'], ['And one, and two, and… cha-cha-CHA!', 'Admire the technique!', 'Pure carbon, my dear!']],
-    dark: [['PROTACTINIUM ! Éteignez les lumières !', 'Numéro atomique 91 ! Ça brille, hein ?'], ['PROTACTINIUM! Lights out!', 'Atomic number 91! Glows nicely, eh?']],
-    hurt: [['Aïe ! Ma blouse !', 'Ceci n’était pas dans le protocole !', 'Je note ça dans mon cahier de labo !'], ['Ow! My lab coat!', 'This was not in the protocol!', 'I’m writing this in my lab notebook!']] },
+    dark: [['PROTACTINIUM ! Éteignez les lumières !', 'Numéro atomique 91 ! Ça brille, hein ?', 'Que personne ne bouge ! … Surtout moi !'], ['PROTACTINIUM! Lights out!', 'Atomic number 91! Glows nicely, eh?', 'Nobody move! … Especially me!']],
+    hurt: [['Aïe ! Ma blouse !', 'Ceci n’était pas dans le protocole !', 'AÏE ! … Note de labo : aïe.'], ['Ow! My lab coat!', 'This was not in the protocol!', 'OW! … Lab note: ow.']] },
   mouse: [['Hai !', 'Fromage ou la vie !', 'Kiai-squiii !'], ['Hai!', 'Cheese or your life!', 'Kiai-squeak!']], cheese: [['MIAM !', 'Du gruyère !', 'Pause fromage !'], ['YUM!', 'Swiss cheese!', 'Cheese break!']],
   vamp: [['Une petite gorgée…', 'Délicieux !', 'Je reviens tout de suite !'], ['Just a little sip…', 'Delicious!', 'Be right back!']], sci: [['Pour la science !', 'Attrapez ça !', 'Ne secouez pas !'], ['For science!', 'Catch!', 'Don’t shake it!']]
 };

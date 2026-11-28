@@ -58,6 +58,14 @@ function stageWorld(B, t, w) {
     case 'crepuscule': B.fillStyle = '#ffd890'; B.fillRect(0, 0, 480, 400); B.fillStyle = '#141838'; B.fillRect(480, 0, 480, 400); stars(B, 40, 380, t, 9); B.fillStyle = '#fff2b0'; B.beginPath(); B.arc(240, 200, 50, 0, 7); B.fill(); B.fillStyle = '#e0e8ff'; for (let k = 0; k < 5; k++) poly(B, [[560 + k * 80, 400], [585 + k * 80, 280 - k * 10], [610 + k * 80, 400]], '#cfe0f0'); break;
     case 'anneau': B.strokeStyle = '#5a6a80'; B.lineWidth = 30; B.beginPath(); B.arc(480, 900, 820, Math.PI * 1.15, Math.PI * 1.85); B.stroke(); for (let k = 0; k < 10; k++) { B.fillStyle = Math.sin(k * 2 + Math.floor(t)) > 0 ? '#ffd870' : '#3a4050'; B.fillRect(120 + k * 75, 200 + Math.abs(k - 4.5) * 14, 30, 22); } poly(B, [[620, 400], [630, 330], [760, 330], [770, 400]], '#4a6a4a'); poly(B, [[612, 334], [778, 334], [770, 316], [620, 316]], '#3a5a3a'); break;
     case 'havre': stageHavre(B, t, { noPier: true }); break;
+    case 'bouldaire': { B.fillStyle = '#fbe4ee'; B.fillRect(0, 0, 960, 400); for (let k = 0; k < 6; k++) { const x = 60 + k * 160; poly(B, [[x, 400], [x, 140], [x + 120, 140], [x + 120, 400]], k % 2 ? '#f4a8c8' : '#ffd8e8'); B.fillStyle = '#c8a040'; B.fillRect(x, 140, 120, 8); B.fillStyle = '#ffffff'; B.fillRect(x + 14, 170, 92, 120); B.fillStyle = k % 2 ? '#e86aa0' : '#7ad0e8'; B.beginPath(); B.arc(x + 60, 220, 26, 0, 7); B.fill(); }
+      for (let k = 0; k < 5; k++) { const x = 560 + k * 64, y = 400 - (k % 3) * 40 - 30; poly(B, [[x, y + 30], [x + 50, y + 30], [x + 46, y], [x + 4, y]], ['#e86aa0', '#ffd23f', '#7ad0e8'][k % 3]); B.fillStyle = '#ffffff'; B.fillRect(x + 2, y + 10, 46, 4); } B.fillStyle = '#5a2a5a'; B.font = 'bold 40px Georgia, serif'; B.fillText('BOULDAIRE', 260, 110); break; }   // a fashion house, hatboxes
+    case 'zombimare': { B.fillStyle = '#2a2a2c'; B.fillRect(0, 0, 960, 400); B.fillStyle = '#f4f4ee'; B.beginPath(); B.arc(780, 90, 36, 0, 7); B.fill(); poly(B, [[360, 400], [360, 170], [480, 80], [600, 170], [600, 400]], '#5a5a5a'); poly(B, [[440, 170], [480, 120], [520, 170], [520, 230], [440, 230]], '#141414');
+      const sw = Math.sin(t * 2) * .25; B.save(); B.translate(480, 150); B.rotate(sw); poly(B, [[-22, 0], [22, 0], [30, 50], [-30, 50]], '#c8a040'); B.fillStyle = '#3ad828'; B.beginPath(); B.arc(0, 54, 6, 0, 7); B.fill(); B.restore();
+      for (let k = 0; k < 7; k++) { const x = 60 + k * 130 + (k > 2 ? 260 : 0); if (x > 900) break; poly(B, [[x, 400], [x, 350], [x + 14, 336], [x + 28, 350], [x + 28, 400]], '#8a8a86'); } break; }   // a church on a hill, the great bell swinging
+    case 'eprouvette': { B.fillStyle = '#7accff'; B.fillRect(0, 0, 960, 400); for (let k = 0; k < 9; k++) { const h = 60 + (k * 53) % 120; B.fillStyle = ['#ff6a8a', '#ffb03a', '#5ad0a8', '#8a7aff'][k % 4]; B.fillRect(k * 110, 400 - h, 90, h); }
+      poly(B, [[440, 400], [440, 150], [520, 150], [520, 400]], 'rgba(220,240,255,.85)'); B.fillStyle = '#9aff3a'; B.fillRect(444, 300, 72, 96); for (let k = 0; k < 5; k++) { const u = (t * .5 + k * .2) % 1; B.fillStyle = `rgba(230,255,200,${1 - u})`; B.beginPath(); B.arc(470 + k * 6, 390 - u * 90, 5, 0, 7); B.fill(); } B.fillStyle = '#141020'; B.fillRect(434, 140, 92, 12); break; }   // a giant test tube in a candy city
+
     case 'inconnue': stars(B, 120, 400, t, 5); B.fillStyle = 'rgba(255,255,255,.15)'; B.font = 'bold 200px Georgia, serif'; B.fillText('?', 400, 300); break;
   }
   groundBand(B, 400, w.id === 'brasier' ? '#2a1410' : w.id === 'inconnue' ? '#14141e' : shadeC(c2, .1), shadeC(c2, -.2));
@@ -117,10 +125,11 @@ function buildShots(st) {
     // the Clock in pieces: eight gears on the ground, a ninth slipping into the pod
     if (S.shatter !== undefined) { const a = S.T - S.shatter; for (let k = 0; k < 8; k++) { const tx = 200 + k * 85, ty = 492 + (k % 3) * 10, u = Math.min(1, a / 1.2); gearShape(F, lerp(720, tx, u), lerp(200, ty, u) - Math.sin(u * Math.PI) * 120, 8, t * (1 - u) * 6, '#ffd86a', pieces ? .6 + Math.sin(t * 5 + k) * .4 : 0); }
       const u9 = Math.min(1, a / 1.6); if (S.flee === undefined || S.T - S.flee < 1.2) gearShape(F, lerp(720, 690, u9), lerp(200, 430, u9) - Math.sin(u9 * Math.PI) * 60, 7, t * 4, '#ffd86a'); }
-  }, on(l, i, S) { if (i === vhDefeat) { S.shatter = S.T; WORLD.noir = .9; SHAKE_CUT = .6; INKFX.push({ k: 'acc', x: 720, y: 200, t: 0 }, { k: 'sfx', text: LANG === 'fr' ? 'KRAKABOUM !' : 'KRAKABOOM!', x: 700, y: 120, size: 44, t: 0, strong: true }); } if (l.ev === 'flee') S.flee = S.T; if (l.ev === 'pieces') S.pieces = S.T; }, init(S) { S.goons = [0, 1, 2, 3].map(k => makeGoonLook('trooper', 900 + k * 7)); } });
+  }, on(l, i, S) { if (i === vhDefeat) { S.shatter = S.T; WORLD.noir = .9; SHAKE_CUT = .6; INKFX.push({ k: 'acc', x: 720, y: 200, t: 0 }, { k: 'sfx', text: LANG === 'fr' ? 'KRAKABOUM !' : 'KRAKABOOM!', x: 700, y: 120, size: 44, t: 0, strong: true }); } if (l.ev === 'flee') S.flee = S.T + 1.1; if (l.ev === 'pieces') S.pieces = S.T; }, init(S) { S.goons = [0, 1, 2, 3].map(k => makeGoonLook('trooper', 900 + k * 7)); } });
   // 2. the ceremony
-  shots.push({ style: 6, floor: 400, lines: st.cer, draw(B, F, t, li, lt, S) {
-    stagePalace(B, t); const cur = st.cer[li] || {};
+  const asideAt = st.cer.findIndex(l => l.ev === 'aside'), cerL = asideAt > 0 ? st.cer.slice(0, asideAt) : st.cer, asideL = asideAt > 0 ? st.cer.slice(asideAt) : [];
+  shots.push({ style: 6, floor: 400, lines: cerL, tr: 'fade', draw(B, F, t, li, lt, S) {
+    stagePalace(B, t); const cur = cerL[li] || {};
     const toward = S.recv === 'B' ? 1 : -1;
     drawRig(F, 480, 372, toward, CS * 1.05, EMPEROR, cur.who === 'CEL' ? POSES.chat(t) : POSES.idle(t, 2), t, { shout: cur.who === 'CEL' && /!/.test(cur[LANG] || '') }); S.anchor.CEL = [480, 372 - 165];
     for (const w of ['A', 'B']) { const x = w === 'A' ? 360 : 600, cheering = S.cheer !== undefined && S.T - S.cheer < 2, got = S.medal[w] !== undefined && S.T - S.medal[w] < 1.4;
@@ -133,9 +142,14 @@ function buildShots(st) {
       if (S.cheer !== undefined && S.T - S.cheer < 2.5 && (k + r) % 3 === 0) limb(F, [[x + 10, y - 6], [x + 16, y - 30 - jump * .3]], 4, '#e0b090'); }
     if (S.cheer !== undefined) { const a = S.T - S.cheer; for (let k = 0; k < 60; k++) { const x = (k * 97 + a * 30 * (k % 3 - 1)) % 960, y = (a * (80 + k % 5 * 30) + k * 31) % 540; F.fillStyle = ['#ffd23f', '#e8302a', '#3a8ac8', '#5ac85a'][k % 4]; F.fillRect(x, y, 6, 3); } }
   }, on(l, i, S) { if (l.ev === 'medalA' || l.ev === 'medalB') { const w = l.ev.slice(5); S.recv = w; S.medal[w] = S.T + .6; } if (l.ev === 'cheer') { S.cheer = S.T; INKFX.push({ k: 'sfx', text: LANG === 'fr' ? 'HOURRA !' : 'HOORAY!', x: 480, y: 120, size: 40, t: 0 }); } if (l.ev === 'aside') S.aside = S.T; }, init(S) { S.medal = {}; } });
+  if (asideL.length) shots.push({ style: 6, floor: 400, lines: asideL, cam: [{ on: ['CMD', 'A'], z: 1.5 }], draw(B, F, t, li, lt, S) {   // behind a column: "Don't tell me where"
+    stagePalace(B, t); B.fillStyle = 'rgba(30,20,10,.35)'; B.fillRect(0, 0, 960, 540); poly(B, [[600, 0], [690, 0], [690, 400], [600, 400]], '#8a7a5a'); B.fillStyle = 'rgba(255,255,255,.18)'; B.fillRect(612, 0, 8, 400);
+    const cur = asideL[li] || {}; S.anchor.A = hero(F, 'A', 340, 452, 1, talkPose(t, cur.who, 'A', POSES.salute(t)), t); S.anchor.B = hero(F, 'B', 230, 462, 1, talkPose(t, cur.who, 'B', POSES.idle(t, 3)), t);
+    drawRig(F, 520, 450, -1, CS, COMMANDER, cur.who === 'CMD' ? POSES.chat(t) : POSES.idle(t), t, { shout: false }); S.anchor.CMD = [520, 450 - 140];
+    for (let k = 0; k < 6; k++) { F.fillStyle = 'rgba(40,30,20,.5)'; F.beginPath(); F.arc(760 + k * 40, 520 - (k % 2) * 10, 22, 0, 7); F.fill(); } } });   // the crowd, far off behind the column
   // 3. the hiding montage: one quick panel per world
-  st.hide.forEach((h, k) => { const lines = [{ who: 'NAR', ...h.cap }, ...(h.line ? [h.line] : [])]; const who = h.line ? h.line.who : (k % 2 ? 'B' : 'A');
-    shots.push({ style: 6, floor: 400, lines, minDur: 2.2, fast: true, draw(B, F, t, li, lt, S) {
+  st.hide.forEach((h, k) => { const lines = [{ who: 'NAR', ...h.cap }, ...(h.line ? [h.line] : []), ...(h.line && h.line.reply ? [h.line.reply] : [])]; const who = h.line ? h.line.who : (k % 2 ? 'B' : 'A');
+    shots.push({ style: 6, floor: 400, lines, minDur: 2.2, fast: true, cam: 'W', tr: k === 0 ? 'fade' : 'cut', draw(B, F, t, li, lt, S) {
       stageWorld(B, t, h.world); const cur = lines[li] || {}, other = who === 'A' ? 'B' : 'A';
       S.anchor[other] = hero(F, other, 300, 460, 1, talkPose(t, cur.who, other, POSES.look(t)), t);
       const kneel = S.T < 1.6; S.anchor[who] = hero(F, who, 480, 470, -1, kneel ? POSES.kneel(t) : talkPose(t, cur.who, who, POSES.idle(t, 2)), t);
@@ -146,9 +160,9 @@ function buildShots(st) {
   shots.push({ style: 4, floor: 440, lines: rlines, split: true, draw(B, F, t, li, lt, S) { const cur = rlines[li] || {};
     stageRetire(B, F, t, VOICE[CUT.a].retire.prop, 0, 'A', cur.who, li, lt, S); stageRetire(B, F, t, VOICE[CUT.b].retire.prop, 480, 'B', cur.who, li, lt, S); } });
   // 5. the lair: he talks, she listens
-  shots.push({ style: 2, floor: 400, lines: st.lair, draw(B, F, t, li, lt, S) {
-    const cur = st.lair[li] || {}, z = S.zoom !== undefined ? 1 + Math.min(1, (S.T - S.zoom) / 1.2) * 1.6 : 1, zx = 560, zy = 280;
-    B.save(); F.save(); for (const c of [B, F]) { c.translate(zx, zy); c.scale(z, z); c.translate(-zx, -zy); }
+  const gearAt = st.lair.findIndex(l => l.ev === 'gear'), lairCam = []; if (gearAt >= 0) lairCam[gearAt] = { on: 'VH', z: 2.3, rate: 3 };
+  shots.push({ style: 2, floor: 400, lines: st.lair, cam: lairCam, tr: 'fade', draw(B, F, t, li, lt, S) {
+    const cur = st.lair[li] || {};
     stageLair(B, t);
     // his two old enemies on the wall screens
     for (const [w, x] of [['A', 260], ['B', 780]]) { F.save(); F.beginPath(); F.rect(x - 82, 128, 164, 104); F.clip(); hero(F, w, x, 250, w === 'A' ? 1 : -1, POSES.idle(t, 1), t, { s: .55 }); F.restore(); }
@@ -157,24 +171,26 @@ function buildShots(st) {
     const vp = S.zoom !== undefined ? PZ({ sp: -.1, nk: -.3, aF: [2.6, .5], aB: [.3, .5], lF: [.2, -.1], lB: [-.2, -.1] }) : talking ? (Math.abs(Math.cos(S.T * .7)) > .3 ? POSES.walk(S.T * .45, .6) : POSES.bang(t)) : POSES.idle(t, 2);
     drawRig(F, vx, 452, S.zoom !== undefined ? 1 : vface, CS * 1.05, VILLEN, vp, t, { shout: talking, gear: S.zoom !== undefined, cane: S.zoom === undefined }); S.anchor.VH = [vx, 452 - 170];
     const mp = cur.who === 'MMF' ? POSES.check(t) : POSES.idle(t, 7); drawRig(F, 760, 452, -1, CS, MADAME, mp, t, { smile: /sourit|smiles/.test(cur[LANG] || '') }); S.anchor.MMF = [760, 452 - 90];
-    B.restore(); F.restore();
-  }, on(l, i, S) { if (l.ev === 'gear') { S.zoom = S.T; WORLD.noir = .9; INKFX.push({ k: 'acc', x: 560, y: 280, t: 0 }); } } });
+  }, on(l, i, S) { if (l.ev === 'gear') { S.zoom = S.T; WORLD.noir = .9; } } });
   // 6. the 3×3 grid: he takes the gears back, one world at a time; square 7 is home
-  const glines = [{ who: 'NAR', fr: 'Un rouage. Puis deux. Puis six…', en: 'One gear. Then two. Then six…' }];
-  shots.push({ style: 4, floor: -999, lines: glines, minDur: 7.4, grid: true, draw(B, F, t, li, lt, S) {
+  const glines = [{ who: 'NAR', fr: 'Un rouage. Puis deux. Puis six…', en: 'One gear. Then two. Then six…' }, { who: 'NAR', fr: '… et un général pour garder chacun d’eux.', en: '… and a general to guard each one.' }];
+  const GENS = [OSCAR, CALVE, PRETRE, PANIC, null, null];
+  shots.push({ style: 4, floor: -999, lines: glines, minDur: 9.4, grid: true, draw(B, F, t, li, lt, S) {
     B.fillStyle = '#f4ead8'; B.fillRect(0, 0, 960, 540);
-    const zoom = Math.max(0, Math.min(1, (S.T - 5.9) / 1.2)), z = ease(zoom), pw = 300, ph = 165, gx = 15, gy = 15;
-    const tx = gx + 0 * (pw + gx), ty = gy + 2 * (ph + gy); // square 7: bottom row, left
+    const zoom = Math.max(0, Math.min(1, (S.T - 7.9) / 1.3)), z = ease(zoom), pw = 300, ph = 165, gx = 15, gy = 15;
+    const tx = gx + 0 * (pw + gx), ty = gy + 2 * (ph + gy); // square 7, bottom left: home
     for (const c of [B, F]) { c.save(); const sc = lerp(1, 960 / pw, z); c.translate(lerp(0, -tx * sc, z), lerp(0, -ty * sc, z)); c.scale(sc, sc); }
-    for (let k = 0; k < 9; k++) { const col = k % 3, row = (k / 3) | 0, x = gx + col * (pw + gx), y = gy + row * (ph + gy), shown = S.T > k * .78 + .2;
+    for (let k = 0; k < 9; k++) { const col = k % 3, row = (k / 3) | 0, x = gx + col * (pw + gx), y = gy + row * (ph + gy), shown = S.T > k * .62 + .2, w = k < 6 ? WORLDS8[k + 1] : k === 6 ? WORLDS8[0] : null;
       B.save(); B.beginPath(); B.rect(x, y, pw, ph); B.clip(); B.fillStyle = '#0c0a10'; B.fillRect(x, y, pw, ph);
-      if (k < 7 && shown) { const w = WORLDS8[k === 6 ? 6 : k]; B.translate(x, y); B.scale(pw / 960, ph / 540); stageWorld(B, t + k, w); B.restore();
+      if (w && shown) { B.translate(x, y); B.scale(pw / 960, ph / 540); stageWorld(B, t + k, w); B.restore();
         F.save(); F.beginPath(); F.rect(x, y, pw, ph); F.clip(); F.translate(x, y); F.scale(pw / 960, ph / 540);
-        const a = S.T - (k * .78 + .2), punch = a < .9; drawRig(F, 480, 470, -1, CS * 1.1, VILLEN, punch ? POSES.strikeHeavy((a * 1.6) % 1) : PZ({ sp: -.1, nk: -.3, aF: [2.6, .5], aB: [.3, .5] }), t, { gear: !punch, shout: true });
+        const a = S.T - (k * .62 + .2), punch = a < .9, gen = k < 6 && S.T > 3.1 + k * .45;
+        if (gen && GENS[k]) drawRig(F, 640, 470, -1, CS * 1.15, GENS[k], POSES.idle(t + k, 2), t, {}); else if (gen) { F.fillStyle = '#0c0a10'; F.beginPath(); F.ellipse(640, 330, 46, 120, 0, 0, 7); F.fill(); F.fillStyle = '#f4ead8'; F.font = 'bold 90px Georgia'; F.fillText('?', 612, 360); }
+        drawRig(F, gen ? 340 : 480, 470, gen ? 1 : -1, CS * 1.1, VILLEN, punch ? POSES.strikeHeavy((a * 1.6) % 1) : PZ({ sp: -.1, nk: -.3, aF: [2.6, .5], aB: [.3, .5] }), t, { gear: !punch, shout: true });
         if (punch && a > .35) for (let j = 0; j < 6; j++) { F.fillStyle = '#5a4a3a'; F.fillRect(380 - j * 20 - a * 80, 440 - Math.sin(j + a * 6) * 60, 14, 10); }
-        if (k < 6) { F.fillStyle = '#0c0a10'; F.font = 'bold 54px Impact, sans-serif'; F.fillText(String(k + 1), 30, 70); }
+        F.fillStyle = '#0c0a10'; F.font = 'bold 54px Impact, sans-serif'; F.fillText(String(w.n), 30, 70);
         F.restore(); }
-      else { B.restore(); if (k === 7) { B.fillStyle = '#3a3a5a'; B.font = 'bold 90px Georgia'; B.fillText('?', x + 125, y + 115); } if (k === 8) gearShape(B, x + pw / 2, y + ph / 2, 26, t, '#5a4a2a'); }
+      else { B.restore(); if (k === 7) { B.fillStyle = '#3a3a5a'; B.font = 'bold 90px Georgia'; B.fillText('?', x + 125, y + 115); B.fillStyle = '#8a8aa8'; B.font = 'bold 26px Impact, sans-serif'; B.fillText('8', x + 14, y + 34); } if (k === 8) { gearShape(B, x + pw / 2, y + ph / 2, 26, t, '#5a4a2a'); B.fillStyle = '#8a7a5a'; B.font = 'bold 26px Impact, sans-serif'; B.fillText('9', x + 14, y + 34); } }
       B.strokeStyle = OUT; B.lineWidth = 4; B.strokeRect(x, y, pw, ph); }
     for (const c of [B, F]) c.restore();
     S.anchor = {};
@@ -184,7 +200,7 @@ function buildShots(st) {
 let SHAKE_CUT = 0;
 function startPrologue(a, b, story, done) { startCut(a, b, buildShots(story), done); }
 function startCut(a, b, shots, done) { CUT.a = a; CUT.b = b; CUT.shots = shots; CUT.i = -1; CUT.done = done; nextShot(); }
-function nextShot() { CUT.i++; CUT.li = -1; CUT.t = 0; CUT.lt = 0; CUT.S = { T: 0, anchor: {} }; const sh = CUT.shots[CUT.i]; if (!sh) { const d = CUT.done; CUT.done = null; d && d(); return; } sh.init && sh.init(CUT.S); CUT.fade = 1; advanceLine(); }
+function nextShot() { CUT.i++; CUT.li = -1; CUT.t = 0; CUT.lt = 0; CUT.S = { T: 0, anchor: {} }; const sh = CUT.shots[CUT.i]; if (!sh) { const d = CUT.done; CUT.done = null; d && d(); return; } sh.init && sh.init(CUT.S); CUT.fade = CUT.i === 0 || sh.tr === 'fade' ? 1 : 0; INKFX = []; advanceLine(); }   /* a cut by default; a fade only into a new place or time */
 function advanceLine() { const sh = CUT.shots[CUT.i]; CUT.li++; CUT.lt = 0; const l = sh.lines[CUT.li]; if (l && sh.on) sh.on(l, CUT.li, CUT.S); }
 function updateCut(dt, inputs) {
   const sh = CUT.shots[CUT.i]; if (!sh) return; CUT.t += dt; CUT.lt += dt; CUT.S.T += dt; CUT.fade = Math.max(0, CUT.fade - dt * 3); SHAKE_CUT = Math.max(0, SHAKE_CUT - dt); WORLD.noir = Math.max(0, (WORLD.noir || 0) - dt * 3);
@@ -196,14 +212,21 @@ function updateCut(dt, inputs) {
 function renderCut() {
   const sh = CUT.shots[CUT.i]; if (!sh) return; const t = time;
   INKW = STYLE_INK[sh.style] || 1;
+  const l = sh.lines[CUT.li], ins = l && l.ins !== undefined ? l.ins : null;
+  const cam = camStep(sh, FRAME_DT || 1 / 30, CUT.S), z = ins !== null ? 1 : cam.z, zb = 1 + (z - 1) * .85, cx = ins !== null ? 480 : cam.x, cy = ins !== null ? 270 : cam.y;
+  if (z > 1.01) INKW = (STYLE_INK[sh.style] || 1) / Math.sqrt(z);   // lines don't fatten when we push in
   bgX.setTransform(1, 0, 0, 1, 0, 0); bgX.clearRect(0, 0, RW, RH); fgX.setTransform(1, 0, 0, 1, 0, 0); fgX.clearRect(0, 0, RW, RH);
-  const j = SHAKE_CUT > 0 ? (Math.random() - .5) * SHAKE_CUT * 20 : 0; bgX.setTransform(2, 0, 0, 2, j, j); fgX.setTransform(2, 0, 0, 2, j, j);
-  sh.draw(bgX, fgX, t, CUT.li, CUT.lt, CUT.S);
-  if (GL) GL.draw(bgH, fgH, sh.style, t, 2, Math.max(.92, DIM), WORLD.noir || 0, sh.floor * 2); else { const c = cv.getContext('2d'); c.drawImage(bgH, 0, 0); c.drawImage(fgH, 0, 0); }
+  const j = SHAKE_CUT > 0 ? (Math.random() - .5) * SHAKE_CUT * 20 : 0;
+  fgX.setTransform(2 * z, 0, 0, 2 * z, 2 * (480 - cx * z) + j, 2 * (270 - cy * z) + j); bgX.setTransform(2 * zb, 0, 0, 2 * zb, 2 * (480 - cx * zb) + j * .6, 2 * (270 - cy * zb) + j * .6);
+  if (ins !== null) { fgX.setTransform(2, 0, 0, 2, 0, 0); bgX.setTransform(2, 0, 0, 2, 0, 0); insertGear(bgX, fgX, t, ins); sh.draw(mkDummy(), mkDummy(), t, CUT.li, CUT.lt, CUT.S); CUT.S._drawn = true; }   /* the scene still runs (anchors, timers), off screen */
+  else sh.draw(bgX, fgX, t, CUT.li, CUT.lt, CUT.S);
+  CUT.S._drawn = true;
+  const floorY = sh.floor < -900 ? sh.floor * 2 : ((sh.floor - cy) * zb + 270) * 2;
+  if (GL) GL.draw(bgH, fgH, sh.style, t, 2, Math.max(.92, DIM), WORLD.noir || 0, floorY); else { const c = cv.getContext('2d'); c.drawImage(bgH, 0, 0); c.drawImage(fgH, 0, 0); }
   out.setTransform(1, 0, 0, 1, 0, 0); out.clearRect(0, 0, RW, RH); out.setTransform(2, 0, 0, 2, 0, 0);
   drawInk();
-  const l = sh.lines[CUT.li], fl = sh.style === 6 ? 4 : sh.style === 2 ? 2 : 4;
-  if (l && l.card) titleCard(out, l[LANG]); else if (l) { if (l.who === 'NAR') caption(out, fl, l[LANG], l.side === 'R' ? 494 : 14, sh.split ? 470 : 14); else { const a = CUT.S.anchor[l.who]; if (a) balloon(out, fl, l[LANG], a[0], a[1], a[0] < 480 ? 1 : -1, /!!|[A-ZÉÈÀ]{6,}/.test(l[LANG]), 230); } }
+  const fl = sh.style === 6 ? 4 : sh.style === 2 ? 2 : 4;
+  if (l && l.card) titleCard(out, l[LANG]); else if (l) sayLine(out, fl, l, ins !== null ? [480, 120] : CUT.S.anchor[l.who], { cam: ins === null, capX: l.side === 'R' ? 494 : 14, capY: sh.split ? 470 : 14, capW: sh.split ? 440 : 700 });
   if (sh.film) filmOverlay(out, t);
   if (sh.split) { out.fillStyle = '#f4ead8'; out.fillRect(476, 0, 8, 540); out.strokeStyle = OUT; out.lineWidth = 3; out.strokeRect(2, 2, 474, 536); out.strokeRect(484, 2, 474, 536); }
   out.strokeStyle = OUT; out.lineWidth = 5; out.strokeRect(2.5, 2.5, 955, 535);
@@ -211,4 +234,6 @@ function renderCut() {
   if (CUT.fade > 0) { out.fillStyle = `rgba(0,0,0,${CUT.fade})`; out.fillRect(0, 0, 960, 540); }
   out.setTransform(1, 0, 0, 1, 0, 0);
 }
+// an off-screen canvas for a scene that runs while an insert is on screen
+let DUMMYC = null; function mkDummy() { if (!DUMMYC) DUMMYC = document.createElement('canvas').getContext('2d'); DUMMYC.setTransform(1, 0, 0, 1, 0, 0); return DUMMYC; }
 const STYLE_INK = { 2: 1.6, 4: .7, 6: .8, 17: 1.25 };

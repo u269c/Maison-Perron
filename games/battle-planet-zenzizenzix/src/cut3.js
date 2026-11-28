@@ -41,13 +41,13 @@ function pushFilm(shots, st, k, scenes) {
 function filmStage(B) { B.fillStyle = '#d8d0c0'; B.fillRect(0, 0, 960, 400); B.fillStyle = '#a89a88'; B.fillRect(0, 400, 960, 140); for (let x = 0; x < 960; x += 80) { B.fillStyle = 'rgba(80,70,60,.4)'; B.fillRect(x, 120, 50, 280); } }
 // part one: he kneels, the police come for the gear, the film starts… and she walks into it
 function buildCalveEnd(st) { const shots = [], scenes = calveScenes();
-  shots.push({ style: 1, floor: 400, lines: st.down, draw(B, F, t, li, lt, S) { stageSalonCut(B, t); drawRig(F, 480, 470, -1, CS * 1.15, CALVE, POSES.kneel(t), t, { flat: true }); S.anchor.CAL = [480, 470 - 170];
-    S.anchor.A = hero(F, 'A', 260, 470, 1, POSES.guard(t, 1), t); S.anchor.B = hero(F, 'B', 720, 476, -1, POSES.guard(t, 2), t); } });
-  shots.push({ style: 1, floor: 400, lines: st.handover, draw(B, F, t, li, lt, S) { stageSalonCut(B, t); const cur = st.handover[li] || {}, walk = Math.min(1, S.T / 1.6), px = 1000 - walk * 300;
+  shots.push({ style: 1, floor: 400, lines: st.down, draw(B, F, t, li, lt, S) { stageSalonCut(B, t); drawRig(F, 590, 470, -1, CS * 1.15, CALVE, POSES.kneel(t), t, { flat: true }); S.anchor.CAL = [590, 470 - 170];
+    S.anchor.A = hero(F, 'A', 320, 470, 1, POSES.guard(t, 1), t); S.anchor.B = hero(F, 'B', 180, 482, 1, POSES.guard(t, 2), t); } });
+  shots.push({ style: 1, floor: 400, lines: st.handover, draw(B, F, t, li, lt, S) { stageSalonCut(B, t); const cur = st.handover[li] || {}, walk = Math.min(1, S.T / 1.6), px = 1060 - walk * 300;
     drawRig(F, px, 470, -1, CS, POLICE[0], walk < 1 ? POSES.walk(t, 1) : cur.who === 'POL' ? POSES.chat(t) : POSES.idle(t, 3), t, { shout: cur.who === 'POL' }); drawRig(F, px + 80, 476, -1, CS, POLICE[1], walk < 1 ? POSES.walk(t + .3, 1) : POSES.salute(t), t, {}); S.anchor.POL = [px, 470 - 170];
-    drawRig(F, 480, 470, -1, CS * 1.15, CALVE, li >= 1 && li < 2 ? PZ({ ry: 9, sp: .45, nk: .3, aF: [1.6, .3], aB: [-.2, .6], lF: [1.4, -1.6], lB: [-.6, -2.3] }) : POSES.kneel(t), t, { flat: true, shout: cur.who === 'CAL' }); S.anchor.CAL = [480, 470 - 170];
+    drawRig(F, 590, 470, -1, CS * 1.15, CALVE, li >= 1 && li < 2 ? PZ({ ry: 9, sp: .45, nk: .3, aF: [1.6, .3], aB: [-.2, .6], lF: [1.4, -1.6], lB: [-.6, -2.3] }) : POSES.kneel(t), t, { flat: true, shout: cur.who === 'CAL' }); S.anchor.CAL = [590, 470 - 170];
     if (li >= 1) gearShape(F, li >= 2 ? px - 24 : 540, li >= 2 ? 360 : 340, 8, t, '#ffd86a', .8);
-    S.anchor.A = hero(F, 'A', 260, 470, 1, talkPose(t, cur.who, 'A', POSES.idle(t, 1)), t); S.anchor.B = hero(F, 'B', 170, 480, 1, talkPose(t, cur.who, 'B', POSES.idle(t, 2)), t); } });
+    S.anchor.A = hero(F, 'A', 320, 470, 1, talkPose(t, cur.who, 'A', POSES.idle(t, 1)), t); S.anchor.B = hero(F, 'B', 170, 480, 1, talkPose(t, cur.who, 'B', POSES.idle(t, 2)), t); } });
   for (let k = 0; k < 3; k++) pushFilm(shots, st, k, scenes);
   shots.push({ style: 3, floor: -999, lines: [{ who: 'NAR', card: true, fr: 'Et puis…', en: 'And then…' }], film: true, cardOnly: true, minDur: 0, draw(B) { B.fillStyle = '#0c0a08'; B.fillRect(0, 0, 960, 540); } });
   shots.push({ style: 3, floor: 400, lines: st.intrude, film: true, minDur: 3.4, draw(B, F, t, li, lt, S) { filmStage(B); scenes[3](F, t); const u = Math.min(1, S.T / 1.8), mx = 1000 - u * 470;   // a tiny figure with glasses walks into the old film
@@ -78,15 +78,15 @@ function buildTheft(st) { const shots = [], scenes = calveScenes();
 // part two, after level 3½: back down in the salon, the film picks up where it stopped; the gear is gone
 function buildTourEnd(st) { const shots = [], scenes = calveScenes();
   shots.push({ style: 1, floor: 400, lines: st.back, draw(B, F, t, li, lt, S) { stageSalonCut(B, t); const cur = st.back[li] || {};
-    drawRig(F, 480, 470, -1, CS * 1.15, CALVE, POSES.kneel(t), t, { flat: true, shout: cur.who === 'CAL' }); S.anchor.CAL = [480, 470 - 170];
+    drawRig(F, 590, 470, -1, CS * 1.15, CALVE, POSES.kneel(t), t, { flat: true, shout: cur.who === 'CAL' }); S.anchor.CAL = [590, 470 - 170];
     drawRig(F, 720, 470, -1, CS, POLICE[0], cur.who === 'POL' ? POSES.chat(t) : POSES.idle(t, 3), t, { shout: cur.who === 'POL' }); S.anchor.POL = [720, 470 - 170]; lr(F, 690, 360, 18, 24, '#f4f0e8');
     S.anchor.A = hero(F, 'A', 280, 470, 1, talkPose(t, cur.who, 'A', POSES.idle(t * 2.5, 1)), t); S.anchor.B = hero(F, 'B', 180, 480, 1, talkPose(t, cur.who, 'B', POSES.idle(t * 2.5, 2)), t); } });
   for (let k = 3; k < 6; k++) pushFilm(shots, st, k, scenes);
-  shots.push({ style: 1, floor: 400, lines: st.after, draw(B, F, t, li, lt, S) { stageSalonCut(B, t); const cur = st.after[li] || {}; drawRig(F, 480, 470, -1, CS * 1.15, CALVE, POSES.kneel(t), t, { flat: li === 0, shout: cur.who === 'CAL' }); S.anchor.CAL = [480, 470 - 170];
-    S.anchor.A = hero(F, 'A', 300, 470, 1, talkPose(t, cur.who, 'A', POSES.idle(t, 1)), t); S.anchor.B = hero(F, 'B', 680, 476, -1, talkPose(t, cur.who, 'B', POSES.idle(t, 2)), t); } });
+  shots.push({ style: 1, floor: 400, lines: st.after, draw(B, F, t, li, lt, S) { stageSalonCut(B, t); const cur = st.after[li] || {}; drawRig(F, 590, 470, -1, CS * 1.15, CALVE, POSES.kneel(t), t, { flat: li === 0, shout: cur.who === 'CAL' }); S.anchor.CAL = [590, 470 - 170];
+    S.anchor.A = hero(F, 'A', 300, 470, 1, talkPose(t, cur.who, 'A', POSES.idle(t, 1)), t); S.anchor.B = hero(F, 'B', 180, 482, 1, talkPose(t, cur.who, 'B', POSES.idle(t, 2)), t); } });
   shots.push({ style: 1, floor: 400, lines: st.police2, draw(B, F, t, li, lt, S) { stageSalonCut(B, t); const cur = st.police2[li] || {};
     drawRig(F, 620, 470, -1, CS, POLICE[0], cur.who === 'POL' ? POSES.chat(t) : POSES.idle(t, 3), t, { shout: cur.who === 'POL' }); drawRig(F, 700, 476, -1, CS, POLICE[1], POSES.salute(t), t, {}); S.anchor.POL = [620, 470 - 170];
-    drawRig(F, 480, 470, -1, CS * 1.15, CALVE, cur.who === 'CAL' ? POSES.chat(t) : POSES.idle(t, 2), t, { shout: cur.who === 'CAL' }); S.anchor.CAL = [480, 470 - 240];
+    drawRig(F, 590, 470, -1, CS * 1.15, CALVE, cur.who === 'CAL' ? POSES.chat(t) : POSES.idle(t, 2), t, { shout: cur.who === 'CAL' }); S.anchor.CAL = [590, 470 - 240];
     S.anchor.A = hero(F, 'A', 300, 470, 1, talkPose(t, cur.who, 'A', POSES.idle(t, 1)), t); S.anchor.B = hero(F, 'B', 200, 480, 1, talkPose(t, cur.who, 'B', POSES.idle(t, 2)), t); } });
   shots.push({ style: 1, floor: 400, lines: st.prison, minDur: 2, draw(B, F, t, li, lt, S) { stagePrison(B, t); const bald = li >= 3; barberChair(F, 480, 470);
     drawRig(F, 480, 470, -1, CS * 1.1, bald ? CALVE_BALD : CALVE, SITP(t), t, { shout: (st.prison[li] || {}).who === 'CAL', hs: 0, hy: 0 }); S.anchor.CAL = [470, 470 - 220];

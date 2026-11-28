@@ -36,7 +36,7 @@ const OSCAR_SAY = {
   shaker: [['Cocktail maison !', 'Bien secoué, pas remué !', 'Spécialité du chef !'], ['House cocktail!', 'Shaken, not stirred!', 'Chef’s special!']],
   goon: [['Gaston, au service !', 'Livraison !', 'Un client pour vous !', 'Celui-là a trop bu !'], ['Gaston, on duty!', 'Delivery!', 'A customer for you!', 'This one’s had too much!']],
   drink: [['À la vôtre !', 'Santé !', 'Une petite mousse…'], ['Cheers!', 'Bottoms up!', 'Just a little froth…']],
-  stopped: [['Hé ! On ne dérange pas un barman qui boit !', 'Ma bière !', 'Pas pendant ma pause !'], ['Hey! Never bother a barman while he drinks!', 'My beer!', 'Not on my break!']],
+  stopped: [['Hé ! On ne dérange pas un barman qui boit !', 'Ma limonade !', 'Pas pendant ma pause !'], ['Hey! Never bother a barman while he drinks!', 'My lemonade!', 'Not on my break!']],
   keg: [['MON TONNEAU ! Vous êtes des monstres !', 'Il était plein !'], ['MY KEG! You monsters!', 'It was full!']]
 };
 const oSay = (k) => { const v = OSCAR_SAY[k], i = (Math.random() * v[0].length) | 0; return LANG === 'en' ? v[1][i] : v[0][i]; };

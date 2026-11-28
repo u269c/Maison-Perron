@@ -6,48 +6,56 @@
 const PNIC = {
   amiral: { arrive: [['Un toit sans bastingage ! Personne ne passe par-dessus bord, compris ?', 'J’ai abordé des navires plus hauts que ça. Mais pas avec des oiseaux à trois yeux.'], ['A roof with no railing! Nobody goes overboard, understood?', 'I’ve boarded ships taller than this. But not with three-eyed birds.']], lab: [['Un labo secret ? On dirait la cale de mon vieux rafiot. En plus vert.'], ['A secret lab? Looks like the hold of my old tub. Greener.']], mercy: [['Pas de cellule humide pour lui. Une cale sèche.'], ['No damp cell for him. A dry dock.']] },
   marge: { arrive: [['Un toit ! Parfait pour un concert. Dommage pour les oiseaux mutants dans le public.', 'Ça sent le labo. Mes loges sentaient pareil, en 1987.'], ['A roof! Perfect for a concert. Shame about the mutant birds in the crowd.', 'Smells like a lab. My dressing room smelled the same in 1987.']], lab: [['Une blouse qui brille ? Je veux la même pour ma prochaine tournée.'], ['A glowing lab coat? I want one for my next tour.']], mercy: [['Allez, docteur. En prison, on fait de très bonnes chorales.'], ['Come on, doctor. Prisons have very good choirs.']] },
-  cyborg: { arrive: [['Analyse : six sous-sols. Ascenseur en panne. Je déteste les escaliers.', 'Ces oiseaux ont trois yeux. J’en ai deux et une caméra. Égalité.'], ['Scan: six basements. Elevator out of order. I hate stairs.', 'These birds have three eyes. I have two and a camera. A draw.']], lab: [['Radioactivité détectée. Mes circuits se mettent à grésiller.'], ['Radioactivity detected. My circuits are starting to crackle.']], mercy: [['Je recommande une remise à zéro. Pour lui, pas pour moi.'], ['I recommend a factory reset. For him, not me.']] },
+  cyborg: { arrive: [['Six étages. Pas d’ascenseur. Je descends. Par le plancher.', 'Oiseaux à trois yeux. Je les fixe avec deux. Ils clignent avant moi.'], ['Six floors. No elevator. I’m going down. Through the floor.', 'Three-eyed birds. I stare with two. They blink first.']], lab: [['Ça brille. Ça bouillonne. Comme chez moi.'], ['Glowing. Bubbling. Like home.']], mercy: [['Je te ferai un bol. Pour tes expériences.'], ['I’ll make you a bowl. For your experiments.']] },
   papi: { arrive: [['De mon temps, les labos n’avaient pas de souris en kimono.', 'Six étages à descendre ? Mes genoux ont déjà porté plainte.'], ['In my day, labs didn’t have mice in kimonos.', 'Six floors down? My knees have already filed a complaint.']], lab: [['La chimie, j’en ai fait au collège. J’ai fait exploser le lavabo.'], ['I did chemistry at school. I blew up the sink.']], mercy: [['Il me rappelle mon prof de chimie. Lui aussi, il criait beaucoup.'], ['He reminds me of my chemistry teacher. He shouted a lot too.']] },
   ruby: { arrive: [['Des oiseaux mutants. Enfin un public à ma hauteur.', 'Pas de rambarde ? J’adore. Je saute toujours dans la foule.'], ['Mutant birds. Finally an audience worthy of me.', 'No railing? Love it. I always dive into the crowd.']], lab: [['Un savant fou. Mon premier batteur était pareil.'], ['A mad scientist. My first drummer was just like him.']], mercy: [['Range ta canne, docteur. Le seul qui frappe ici, c’est ma batterie.'], ['Put the cane away, doc. The only thing that hits here is my drummer.']] },
-  spora: { arrive: [['Un laboratoire ! Nous aimons la science. La science nous fait un peu peur. Toutes les quatre mille.', 'Les fourmis géantes nous regardent. Nous ne sommes PAS un goûter.'], ['A laboratory! We love science. Science scares us a bit. All four thousand of us.', 'The giant ants are looking at us. We are NOT a snack.']], lab: [['Il a mis un champignon sous microscope un jour. Nous ne l’avons pas oublié.'], ['He put a mushroom under a microscope once. We have not forgotten.']], mercy: [['Nous lui pardonnons. Sauf pour le microscope.'], ['We forgive him. Except for the microscope.']] },
+  spora: { arrive: [['Un laboratoire ! Nous aimons la science. La science nous fait un peu peur. Toutes les quatre mille.', 'Les fourmis géantes nous regardent. Nous ne sommes PAS un goûter.'], ['A laboratory! We love science. Science scares us a bit. All four thousand of us.', 'The giant ants are looking at us. We are NOT a snack.']], lab: [['Ce savant a mis un de nos cousins sous microscope. Nous n’oublions pas.'], ['This scientist put one of our cousins under a microscope. We do not forget.']], mercy: [['Nous lui pardonnons. Sauf pour le microscope.'], ['We forgive him. Except for the microscope.']] },
   magneto: { arrive: [['Des pièces de nickel partout ? Je vais les attirer avant lui.', 'Le toit est en tôle. J’aime bien ce toit.'], ['Nickel coins everywhere? I’ll pull them in before he does.', 'The roof is sheet metal. I like this roof.']], lab: [['Une canne en carbone. Pas magnétique. C’est de la triche.'], ['A carbon cane. Not magnetic. That’s cheating.']], mercy: [['Je garde ses pièces. Pour le musée.'], ['I’m keeping his coins. For the museum.']] },
   doc: { arrive: [['Un vrai labo ! Si on se blesse, au moins, il y aura des pansements.', 'Ces mutants auraient besoin d’un bilan de santé. Et d’un coiffeur.'], ['A real lab! If we get hurt, at least there’ll be plasters.', 'These mutants need a check-up. And a haircut.']], lab: [['Protactinium ? Ne touchez à rien qui brille. Ordre du médecin.'], ['Protactinium? Don’t touch anything that glows. Doctor’s orders.']], mercy: [['Un savant, ça s’arrête, mais ça se soigne aussi.'], ['A scientist can be stopped. And looked after, too.']] },
-  demi: { arrive: [['Un toit sans rambarde. Le premier pas est le plus important.', 'Le vent souffle. Les oiseaux crient. Le guerrier respire.'], ['A roof with no railing. The first step is the most important.', 'The wind blows. The birds shriek. The warrior breathes.']], lab: [['Sa danse est longue. Le coup vient tard. Patience.'], ['His dance is long. The blow comes late. Patience.']], mercy: [['Même un savant peut apprendre l’humilité.'], ['Even a scientist can learn humility.']] },
+  demi: { arrive: [['Pas de rambarde. Moitié vertige, moitié courage.', 'Tout est en couleurs vives, ici. Moi, je préfère moitié-moitié.'], ['No railing. Half vertigo, half nerve.', 'Everything’s bright colours here. I prefer half and half.']], lab: [['Il éteint la lumière ? Parfait. Je suis à moitié nuit.'], ['He turns off the lights? Perfect. I’m half night.']], mercy: [['Moitié savant, moitié fou. Garde la bonne moitié, docteur.'], ['Half scientist, half mad. Keep the good half, doc.']] },
   bernache: { arrive: [['HONK ! (Elle a vu des oiseaux à trois yeux. Elle est vexée de n’en avoir que deux.)', 'HONK ? (Un homme-oiseau la regarde. Elle le regarde. Il recule.)'], ['HONK! (She saw three-eyed birds. She is offended she only has two.)', 'HONK? (A man-bird stares at her. She stares back. He backs off.)']], lab: [['HONK !!! (Elle a vu la blouse qui brille. Elle veut la mordre.)'], ['HONK!!! (She saw the glowing coat. She wants to bite it.)']], mercy: [['HONK. (Elle lui pince quand même le mollet. Pour la science.)'], ['HONK. (She pinches his calf anyway. For science.)']] },
-  raccoon: { arrive: [['Un labo plein de bocaux et de trucs qui brillent ! C’est Noël !', 'Mon réacteur et les toits sans rambarde, on est de bons amis.'], ['A lab full of jars and glowing things! It’s Christmas!', 'My rocket pack and roofs with no railing are good friends.']], lab: [['Je prends le gros bocal vert. Personne ne le saura.'], ['I’m taking the big green jar. Nobody will know.']], mercy: [['T’inquiète, doc, je garde ton labo au chaud. Et tes bocaux.'], ['Don’t worry, doc, I’ll look after your lab. And your jars.']] },
+  raccoon: { arrive: [['Un labo plein de bocaux et de trucs qui brillent ! C’est Noël !', 'Mon réacteur et les toits sans rambarde, on est de bons amis.'], ['A lab full of jars and glowing things! It’s Christmas!', 'My rocket pack and roofs with no railing are good friends.']], lab: [['Je prends le gros bocal vert. Personne ne le saura.'], ['I’m taking the big green jar. Nobody will know.']], mercy: [['T’as pas un produit contre les puces, doc ? C’est pour un ami. Moi.'], ['Got anything for fleas, doc? Asking for a friend. Me.']] },
   soldier: { arrive: [['Largage sur le toit, objectif au sixième sous-sol. Classique à Valcartier.', 'Jean-Louis Carnage, au rapport. Les oiseaux à trois yeux, non.'], ['Roof drop, objective six floors down. Standard drill at Valcartier.', 'Jean-Louis Carnage, reporting. Three-eyed birds, not reporting.']], lab: [['Cible en blouse blanche, armée de pièces de monnaie. On a vu pire.'], ['Target in a white coat, armed with coins. We’ve seen worse.']], mercy: [['Rompez, docteur. La prison a une salle de chimie. Sans chimie.'], ['Dismissed, doctor. The prison has a chemistry room. With no chemicals.']] }
 };
 const PANIC_STORY = {
-  intro: [['NAR', 'Éprouvette. Une planète où même la pluie fait des expériences.', 'Éprouvette. A planet where even the rain runs experiments.'],
-    ['VH', 'Docteur PaNIC. Voici le rouage n° 5. Mettez-le en lieu sûr.', 'Dr PaNIC. Here is gear no. 5. Put it somewhere safe.'],
-    ['PAN', 'Au fond de mon labo secret, sixième sous-sol ! L’ascenseur est en panne, personne ne descendra jamais.', 'Down in my secret lab, six floors under! The elevator is broken, nobody will ever get down there.'],
-    ['MMF', '(Elle note : « sous-sol 6 ». Et aussi : « réparer l’ascenseur ».)', '(She writes: “basement 6”. And also: “fix the elevator”.)'],
-    ['VH', 'Et si de vieux guerriers venaient le chercher ?', 'And if some old warriors come for it?'],
-    ['PAN', 'Mes bébés s’en occuperont ! Oiseaux, fourmis, serpents, souris… et vampires. Que des amours.', 'My babies will deal with them! Birds, ants, snakes, mice… and vampires. Little darlings, all of them.']],
-  roof: [['PAN', 'Hein ?! Des visiteurs sur mon toit ? Sans rendez-vous ?!', 'Huh?! Visitors on my roof? Without an appointment?!'],
+  intro: [['NAR', 'Pendant ce temps. Éprouvette, une planète où même la pluie fait des expériences.', 'Meanwhile. Éprouvette, a planet where even the rain runs experiments.'],
+    ['MMF', 'Monseigneur est occupé. Voici le rouage n° 5.', 'My Lord is busy. Here is gear no. 5.'],
+    ['PAN', 'Au sixième sous-sol ! L’ascenseur est en panne : personne n’y descendra jamais !', 'Six floors down! The elevator’s broken: nobody will ever get there!'],
+    ['MMF', '@note', 'Rouage n° 5 : sous-sol 6. Réparer l’ascenseur.', 'Gear no. 5: basement 6. Fix the elevator.'],
+    ['MMF', '@note', 'Point faible : … ?', 'Weak spot: … ?'],
+    ['PAN', 'Et si ces vieux guerriers venaient le chercher ?', 'And if those old warriors come for it?'],
+    ['MMF', 'Ils viendront.', 'They will.'],
+    ['PAN', 'Mes bébés s’en occuperont ! Oiseaux, fourmis, serpents, souris… et vampires. Des amours.', 'My babies will handle it! Birds, ants, snakes, mice… and vampires. Darlings, all of them.']],
+  roof: [['NAR', 'Trois jours plus tard. Sur le toit des laboratoires PaNIC.', 'Three days later. On the roof of PaNIC Labs.'],
+    ['PAN', 'Hein ?! Des visiteurs sur mon toit ? SANS RENDEZ-VOUS ?!', 'Huh?! Visitors on my roof? WITHOUT AN APPOINTMENT?!'],
     ['PAN', 'VOUS N’ATTEINDREZ JAMAIS MON LABO SECRET !!! AMUSEZ-VOUS BIEN À MOURIR ENTRE LES PATTES DE MES BÉBÉS !', 'YOU’LL NEVER REACH MY SECRET LAB!!! ENJOY DYING AT THE HANDS OF MY BABIES!'],
-    ['PAN', 'Les oiseaux ! ATTAQUEZ !', 'Birds! ATTACK!']],
-  panic: [['PAN', 'Six étages ! Vous avez descendu six étages ! À pied ! Je suis presque impressionné.', 'Six floors! You came down six floors! On foot! I’m almost impressed.'],
+    ['PAN', 'Les oiseaux ! ATTAQUEZ ! … S’il vous plaît !', 'Birds! ATTACK! … Please!']],
+  panic: [['PAN', 'Six étages ! À PIED ! Je suis… impressionné. Non. TERRIFIÉ. Non. Impressionné.', 'Six floors! ON FOOT! I’m… impressed. No. TERRIFIED. No. Impressed.'],
     ['PAN', 'Leçon numéro un : le nickel, ça fait mal. Leçon numéro deux : la canne aussi.', 'Lesson one: nickel hurts. Lesson two: so does the cane.']],
   down: [['PAN', 'Pouce ! Pouce ! J’abandonne ! Ma blouse est toute froissée.', 'Time out! Time out! I give up! My lab coat is all creased.']],
-  ask: [['A', 'Bon. Raconte-nous ton histoire. On a le temps pour un petit flash-back.', 'Right. Tell us your story. We’ve got time for a little flashback.']],
-  after: [['PAN', 'Oh, pas besoin d’une leçon d’histoire. J’aime juste la chimie, c’est tout. Parfois, c’est ennuyeux comme ça.', 'Oh, no need for a history lesson here. I just like chemistry, that’s all. Sometimes it’s just boring like that.'],
-    ['B', '… C’est tout ? Pas de vieux film ? Pas de jeunesse malheureuse ?', '… That’s it? No old movie? No sad childhood?'],
+  ask: [['A', 'Bon. On s’assoit. Vas-y : enfance triste ? Visiteur en cape ? On est prêts.', 'Right. We’re sitting. Go on: sad childhood? Visitor in a cape? We’re ready.']],
+  after: [['PAN', 'Oh, pas besoin d’une leçon d’histoire. J’aime juste la chimie, c’est tout. Des fois, c’est plate de même.', 'Oh, no need for a history lesson here. I just like chemistry, that’s all. Sometimes it’s just boring like that.'],
+    ['B', '… C’est tout ? Pas de vieux film ? Pas de visiteur en cape ?', '… That’s it? No old movie? No visitor in a cape?'],
     ['PAN', 'Non. Villen-Hüüs m’a offert un labo. Avec des tubes à essai neufs. Vous auriez dit non, vous ?', 'No. Villen-Hüüs gave me a lab. With brand-new test tubes. Would you have said no?']],
-  police: [['POL', 'Docteur PaNIC, vous êtes en état d’arrestation pour expériences sans permis.', 'Dr PaNIC, you are under arrest for experimenting without a licence.'],
-    ['PAN', 'Puis-je au moins garder ma blouse ? Elle brille dans le noir, c’est pratique en cellule.', 'May I at least keep my lab coat? It glows in the dark, handy in a cell.'],
-    ['POL', 'Accordé. Ça fera une veilleuse pour tout le couloir.', 'Granted. It’ll be a night light for the whole corridor.']],
-  end: [['Rouage n° 5 récupéré. L’horloge de Villen-Hüüs n’a plus beaucoup de dents…', 'Gear no. 5 recovered. Villen-Hüüs’s clock is running out of teeth…']]
+  police: [['POL', 'On a pris l’escalier. Six étages. Docteur PaNIC, vous êtes arrêté pour expériences sans permis.', 'We took the stairs. Six floors. Dr PaNIC, you’re under arrest for experimenting without a licence.'],
+    ['PAN', 'Je peux garder ma blouse ? Elle brille dans le noir. Pratique, en cellule.', 'May I keep my lab coat? It glows in the dark. Handy in a cell.'],
+    ['POL', 'Accordé. Le prêtre de la cellule d’à côté va être ravi.', 'Granted. The priest in the next cell will be thrilled.']],
+  end: [['Rouage n° 5 récupéré. Pendant ce temps, dans l’astéroïde…', 'Gear no. 5 recovered. Meanwhile, in the asteroid…']],
+  lair: [['VH', 'Un… deux… quatre… cinq… Madame ! Où est le numéro trois ?', 'One… two… four… five… Madame! Where is number three?'],
+    ['MMF', 'Noté, Monseigneur.', 'Noted, my Lord.'],
+    ['MMF', '(Elle sourit. Cette fois, il l’a vu.)', '(She smiles. This time, he notices.)'],
+    ['NAR', 'À suivre…', 'To be continued…']]
 };
 function buildPanic(aId, bId, seed) {
   const r = rngOf(seed ^ 0x5A5C), first = r() < .5 ? 'A' : 'B', second = first === 'A' ? 'B' : 'A', idOf = w => w === 'A' ? aId : bId;
   const pickV = (w, key) => { const v = (PNIC[idOf(w)] || PNIC.soldier)[key], i = Math.floor(r() * v[0].length); return { who: w, fr: v[0][i], en: v[1][i] }; };
-  const W = arr => arr.map(([w, fr, en]) => ({ who: w === 'A' ? first : w === 'B' ? second : w, fr, en }));
-  const panic = W(PANIC_STORY.panic); { const A = VOICE[idOf(first)], O = VOICE[idOf(second)], ti = Math.floor(r() * A.reply[0].length); panic.push({ who: first, fr: fill(A.reply[0][ti], { P: O.voc[0], Pn: O.nom[0] }), en: fill(A.reply[1][ti], { P: O.voc[1], Pn: O.nom[1] }) }); }
-  return { intro: W(PANIC_STORY.intro), roof: W(PANIC_STORY.roof), arrive: [pickV(first, 'arrive'), pickV(second, 'arrive')], lab: [pickV(second, 'lab'), pickV(first, 'lab')], panic,
+  const W = arr => arr.map(a => { const l = noteL(a); if (l.who === 'A') l.who = first; else if (l.who === 'B') l.who = second; return l; });
+  const panic = [...W(PANIC_STORY.panic), retortLine(first, idOf(first), ['Doc', 'Doc'])];
+  const intro5 = tagIns(W(PANIC_STORY.intro), /Here is gear no\. 5/, 5);
+  return { intro: intro5, roof: W(PANIC_STORY.roof), arrive: [pickV(first, 'arrive'), pickV(second, 'arrive')], lab: [pickV(second, 'lab'), pickV(first, 'lab')], panic,
     down: [...W(PANIC_STORY.down), ...W(PANIC_STORY.ask)], after: [...W(PANIC_STORY.after), pickV(first, 'mercy'), pickV(second, 'mercy')],
-    police: [...W(PANIC_STORY.police), { who: second, fr: 'On t’apportera un kit de chimie. Celui pour les enfants, sans les tubes qui explosent.', en: 'We’ll bring you a chemistry set. The kids’ one, without the exploding tubes.' }],
-    end: [{ who: 'NAR', fr: PANIC_STORY.end[0][0], en: PANIC_STORY.end[0][1] }] };
+    police: [...W(PANIC_STORY.police), { who: second, fr: 'On t’apportera un kit de chimie. Celui pour enfants, sans les tubes qui explosent.', en: 'We’ll bring you a chemistry set. The kids’ one, without the exploding tubes.' }],
+    end: [{ who: 'NAR', fr: PANIC_STORY.end[0][0], en: PANIC_STORY.end[0][1], ins: 5 }], lair: W(PANIC_STORY.lair).map((l, i, a) => i === a.length - 1 ? { ...l, card: true } : l) };
 }
 let STORY5 = null;
 // in play, Dr PaNIC's balloons point at him
@@ -66,26 +74,34 @@ function dropShip(F, x, y, t) { F.save(); F.translate(x, y); F.fillStyle = '#d8d
   F.fillStyle = '#8ad8ff'; F.beginPath(); F.ellipse(0, -24, 60, 30, 0, Math.PI, 0); F.fill(); F.stroke(); for (let k = -3; k <= 3; k++) { F.fillStyle = Math.sin(t * 8 + k) > 0 ? '#ffd23f' : '#8a8270'; F.beginPath(); F.arc(k * 38, 6, 6, 0, 7); F.fill(); }
   F.fillStyle = 'rgba(255,240,180,.25)'; F.beginPath(); F.moveTo(-50, 30); F.lineTo(50, 30); F.lineTo(120, 380); F.lineTo(-120, 380); F.closePath(); F.fill(); F.restore(); }
 function buildPanicIntro(st) { const shots = [], L1 = st.intro, L2 = st.roof;
-  shots.push({ style: 17, floor: 400, lines: L1, draw(B, F, t, li, lt, S) { stageLab(B, t); const cur = L1[li] || {}, leave = S.leave !== undefined ? S.T - S.leave : -1;
-    drawRig(F, 300, 470, 1, CS * 1.1, PANIC, cur.who === 'PAN' ? POSES.chat(t) : POSES.idle(t, 2), t, { shout: cur.who === 'PAN', vx: 0 }); S.anchor.PAN = [300, 470 - 240];
-    if (leave < 1.2) { const vx = 640 + Math.max(0, leave) * 300; drawRig(F, vx, 460, leave > 0 ? 1 : -1, CS * 1.05, VILLEN, leave > 0 ? POSES.walk(t, 1.4) : cur.who === 'VH' ? POSES.chat(t) : POSES.idle(t, 1), t, { shout: cur.who === 'VH', gear: li < 2, cane: li >= 2 }); S.anchor.VH = [vx, 460 - 170];
-      drawRig(F, vx + 90, 460, -1, CS, MADAME, cur.who === 'MMF' ? POSES.check(t) : POSES.idle(t, 7), t, {}); S.anchor.MMF = [vx + 90, 460 - 90]; }
-    if (li >= 2) gearShape(F, 330, 470 - 120, 6, t, '#ffd86a', .6); }, on(l, i, S) { if (i === L1.length - 1) S.leave = S.T + 1.2; } });
-  shots.push({ style: 17, floor: 380, lines: L2, minDur: 2.5, draw(B, F, t, li, lt, S) { stageRoof(B, t); const T = S.T, sy0 = Math.min(1, T / 1.4), drop = Math.max(0, Math.min(1, (T - 1.4) / .5));
-    dropShip(F, 420, -60 + sy0 * 160, t);   // the fancy spacecraft drops them straight into the fight
-    const hy = lerp(140, 470, drop * drop); S.anchor.A = hero(F, 'A', 340, hy, 1, drop < 1 ? POSES.jump ? POSES.jump(t) : POSES.idle(t, 1) : POSES.guard(t, 1), t); S.anchor.B = hero(F, 'B', 480, hy + 6, 1, drop < 1 ? POSES.idle(t, 2) : POSES.guard(t, 2), t);
-    const run = S.flee !== undefined ? Math.max(0, S.T - S.flee) : 0, px = 760 + run * 260; if (px < 1100) { drawRig(F, px, 470, run > 0 ? 1 : -1, CS * 1.1, PANIC, run > 0 ? POSES.walk(t * 1.8, 1.6) : li === 1 ? POSES.chat(t) : POSES.idle(t, 2), t, { shout: (L2[li] || {}).who === 'PAN' }); S.anchor.PAN = [px, 470 - 240]; } },
-    on(l, i, S) { if (i === L2.length - 1) S.flee = S.T + .6; } });
+  shots.push({ style: 17, floor: 400, lines: L1, tr: 'fade', draw(B, F, t, li, lt, S) { stageLab(B, t); const cur = L1[li] || {}, leave = S.leave !== undefined ? S.T - S.leave : -1;   // Madame comes alone: "My Lord is busy"
+    drawRig(F, 620, 470, -1, CS * 1.1, PANIC, cur.who === 'PAN' ? POSES.chat(t) : POSES.idle(t, 2), t, { shout: cur.who === 'PAN', vx: 0 }); S.anchor.PAN = [620, 470 - 240];
+    const walkIn = Math.min(1, S.T / 1.2), mx = leave > 0 ? 340 - leave * 300 : lerp(-60, 340, walkIn);
+    if (mx > -80) { drawRig(F, mx, 470, leave > 0 ? -1 : 1, CS, MADAME, walkIn < 1 || leave > 0 ? POSES.walk(t, 1.1) : cur.who === 'MMF' ? POSES.check(t) : POSES.idle(t, 7), t, { smile: /They will|Ils viendront/.test(cur.en || '') }); S.anchor.MMF = [mx, 470 - 92]; }
+    if (li >= 1) gearShape(F, li >= 2 ? 594 : 372, 470 - 110, 7, t, '#ffd86a', .6); }, on(l, i, S) { if (i === L1.length - 1) S.leave = S.T + 1.4; } });
+  shots.push({ style: 17, floor: 380, lines: L2, minDur: 2.5, tr: 'fade', draw(B, F, t, li, lt, S) { stageRoof(B, t); const T = S.T, sy0 = Math.min(1, T / 1.4), drop = Math.max(0, Math.min(1, (T - 1.4) / .5));
+    dropShip(F, 300, -60 + sy0 * 160, t);   // the fancy spacecraft drops them straight into the fight
+    const hy = lerp(140, 470, drop * drop); S.anchor.A = hero(F, 'A', 330, hy, 1, drop < 1 ? POSES.idle(t, 1) : POSES.guard(t, 1), t); S.anchor.B = hero(F, 'B', 210, hy + 8, 1, drop < 1 ? POSES.idle(t, 2) : POSES.guard(t, 2), t);
+    if (drop >= 1 && drop < 1.01) SHAKE_CUT = Math.max(SHAKE_CUT, .3);
+    const run = S.flee !== undefined ? Math.max(0, S.T - S.flee) : 0, px = 640 + Math.min(1, run / .8) * 130;   // he dives into the stair hut
+    if (run < .9) { drawRig(F, px, 470, run > 0 ? 1 : -1, CS * 1.1, PANIC, run > 0 ? POSES.walk(t * 1.8, 1.6) : li >= 2 ? POSES.chat(t) : POSES.idle(t, 2), t, { shout: (L2[li] || {}).who === 'PAN' }); }
+    S.anchor.PAN = [Math.min(px, 760), 470 - 240];
+    if (run > .7) { B.fillStyle = '#ffc840'; B.fillRect(700, 250, 140, 130); F.fillStyle = '#5a3a1a'; F.fillRect(745, 290, 50, 90); F.fillStyle = '#141020'; F.fillRect(785, 330, 6, 6); } },   // the door slams
+    on(l, i, S) { if (i === L2.length - 1) S.flee = S.T + .9; } });
   return shots; }
 function buildPanicEnd(st) { const shots = [];
-  shots.push({ style: 17, floor: 400, lines: st.down, draw(B, F, t, li, lt, S) { stageLab(B, t); const cur = st.down[li] || {}; drawRig(F, 480, 470, -1, CS * 1.1, PANIC, POSES.kneel(t), t, { shout: cur.who === 'PAN' }); S.anchor.PAN = [480, 470 - 170];
-    S.anchor.A = hero(F, 'A', 260, 470, 1, talkPose(t, cur.who, 'A', POSES.guard(t, 1)), t); S.anchor.B = hero(F, 'B', 700, 476, -1, talkPose(t, cur.who, 'B', POSES.guard(t, 2)), t); } });
-  shots.push({ style: 17, floor: 400, lines: st.after, draw(B, F, t, li, lt, S) { stageLab(B, t); const cur = st.after[li] || {}; drawRig(F, 480, 470, -1, CS * 1.1, PANIC, li === 0 ? POSES.chat(t) : POSES.kneel(t), t, { shout: cur.who === 'PAN' }); S.anchor.PAN = [480, 470 - (li === 0 ? 240 : 170)];
-    S.anchor.A = hero(F, 'A', 300, 470, 1, talkPose(t, cur.who, 'A', POSES.idle(t, 1)), t); S.anchor.B = hero(F, 'B', 680, 476, -1, talkPose(t, cur.who, 'B', POSES.idle(t, 2)), t); } });
-  shots.push({ style: 17, floor: 400, lines: st.police, draw(B, F, t, li, lt, S) { stageLab(B, t); const cur = st.police[li] || {}, walk = Math.min(1, S.T / 1.6), px = 1000 - walk * 380;
+  shots.push({ style: 17, floor: 400, lines: st.down, draw(B, F, t, li, lt, S) { stageLab(B, t); const cur = st.down[li] || {}; drawRig(F, 590, 470, -1, CS * 1.1, PANIC, POSES.kneel(t), t, { shout: cur.who === 'PAN' }); S.anchor.PAN = [590, 470 - 170];
+    S.anchor.A = hero(F, 'A', 320, 470, 1, talkPose(t, cur.who, 'A', POSES.guard(t, 1)), t); S.anchor.B = hero(F, 'B', 180, 482, 1, talkPose(t, cur.who, 'B', POSES.guard(t, 2)), t); } });
+  shots.push({ style: 17, floor: 400, lines: st.after, draw(B, F, t, li, lt, S) { stageLab(B, t); const cur = st.after[li] || {}; drawRig(F, 590, 470, -1, CS * 1.1, PANIC, li === 0 ? POSES.chat(t) : POSES.kneel(t), t, { shout: cur.who === 'PAN' }); S.anchor.PAN = [590, 470 - (li === 0 ? 240 : 170)];
+    S.anchor.A = hero(F, 'A', 300, 470, 1, talkPose(t, cur.who, 'A', POSES.idle(t, 1)), t); S.anchor.B = hero(F, 'B', 180, 482, 1, talkPose(t, cur.who, 'B', POSES.idle(t, 2)), t); } });
+  shots.push({ style: 17, floor: 400, lines: st.police, draw(B, F, t, li, lt, S) { stageLab(B, t); const cur = st.police[li] || {}, walk = Math.min(1, S.T / 1.6), px = 1060 - walk * 300;
     drawRig(F, px, 470, -1, CS, POLICE[0], walk < 1 ? POSES.walk(t, 1) : cur.who === 'POL' ? POSES.chat(t) : POSES.idle(t, 3), t, { shout: cur.who === 'POL' }); drawRig(F, px + 80, 476, -1, CS, POLICE[1], walk < 1 ? POSES.walk(t + .3, 1) : POSES.salute(t), t, {}); S.anchor.POL = [px, 470 - 150];
-    drawRig(F, 480, 470, -1, CS * 1.1, PANIC, li >= 1 ? (cur.who === 'PAN' ? POSES.chat(t) : POSES.idle(t, 2)) : POSES.kneel(t), t, { shout: cur.who === 'PAN' }); S.anchor.PAN = [480, 470 - (li >= 1 ? 240 : 170)];
-    if (li >= 1) gearShape(F, 330, 400, 7, t, '#ffd86a', .8);
+    drawRig(F, 590, 470, -1, CS * 1.1, PANIC, li >= 1 ? (cur.who === 'PAN' ? POSES.chat(t) : POSES.idle(t, 2)) : POSES.kneel(t), t, { shout: cur.who === 'PAN' }); S.anchor.PAN = [590, 470 - (li >= 1 ? 240 : 170)];
+    if (li >= 1) gearShape(F, 214, 400, 9, t, '#ffd86a', .8);
     S.anchor.A = hero(F, 'A', 300, 470, 1, talkPose(t, cur.who, 'A', POSES.idle(t, 1)), t); S.anchor.B = hero(F, 'B', 200, 480, 1, talkPose(t, cur.who, 'B', POSES.idle(t, 2)), t); } });
-  shots.push({ style: 17, floor: 380, lines: st.end, minDur: 3, draw(B, F, t) { stageRoof(B, t); gearShape(F, 480, 260, 40 + Math.sin(t * 2) * 3, t * .5, '#ffd86a', .8); } });
+  shots.push(pageShot(17, 400, stageLab, st.end));
+  shots.push({ style: 2, floor: 400, lines: st.lair, tr: 'fade', cam: [{ on: 'VH', z: 1.7 }, { on: 'MMF', z: 2.3 }, { on: 'MMF', z: 2.8, rate: 2 }, 'W'], draw(B, F, t, li, lt, S) { stageLair(B, t); const cur = st.lair[li] || {};   // to be continued: the gear count comes up one short
+    poly(F, [[300, 440], [660, 440], [640, 470], [320, 470]], '#3a2a3a'); for (let k = 0; k < 5; k++) { if (k === 2) { F.strokeStyle = '#ffd86a'; F.setLineDash && F.setLineDash([4, 4]); F.beginPath(); F.arc(360 + k * 60, 428, 16, 0, 7); F.stroke(); F.setLineDash && F.setLineDash([]); } else gearShape(F, 360 + k * 60, 428, 14, 0, '#ffd86a', .3); }
+    drawRig(F, 480, 452, 1, CS * 1.05, VILLEN, cur.who === 'VH' ? POSES.point(t) : POSES.idle(t, 1), t, { shout: cur.who === 'VH', cane: true }); S.anchor.VH = [480, 452 - 170];
+    drawRig(F, 760, 452, -1, CS, MADAME, li >= 1 ? POSES.idle(t, 7) : POSES.check(t), t, { smile: li >= 2 }); S.anchor.MMF = [760, 452 - 90]; } });
   return shots; }

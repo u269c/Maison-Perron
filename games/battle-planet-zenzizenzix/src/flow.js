@@ -48,10 +48,11 @@ function oscarDown(e) { e.state = 'kneel'; e.inv = 99; e.hp = 1; WORLD.oscarDown
 function toTitle() { ambStop(); musicPlay(LEVELS[WSEL].id); musicDuck(.7); STATE = 'title'; enemies = []; fx = []; INKFX = []; QUIPS.length = 0; DLG.q = []; DLG.cur = null; DLG.blocking = false; WORLD.noir = 0; WORLD.levelDone = false; }
 function endOverlay() {
   out.setTransform(2, 0, 0, 2, 0, 0); out.fillStyle = 'rgba(10,7,16,.5)'; out.fillRect(0, 0, 960, 540);
-  out.save(); out.translate(480, 200); out.rotate(-.05); burst(out, 0, 0, 300, 90, 16, .1, '#ffe88a', OUT, 4); out.restore(); bigText(UI[LANG].cont, 480, 200, 54, '#e8402a');
-  const esc = LEVEL === 0 ? UI[LANG].esc : LEVEL === 1 ? UI[LANG].esc2 : LEVEL === 3 ? UI[LANG].esc35 : LEVEL === 4 ? UI[LANG].esc4 : LEVEL === 5 ? UI[LANG].esc5 : UI[LANG].esc3; out.font = 'bold 13px "Arial Narrow", sans-serif'; caption(out, 4, esc, 480 - out.measureText(esc).width / 2 - 10, 300);
-  const L = T[LANG]; players.forEach((p, k) => bigText(`${k ? L.p2 : L.p1} ${nameOf(p.w.id)} · ${L.ffc} : ${p.ff}`, 480, 370 + k * 30, 18, k ? '#8ad8ff' : '#ffb0d0'));
-  if (Math.floor(time * 2) % 2) bigText(LEVEL === 0 ? UI[LANG].next : LEVEL === 1 ? UI[LANG].next2 : LEVEL === 3 ? UI[LANG].next4 : LEVEL === 4 ? UI[LANG].next5 : UI[LANG].again, 480, 460, 18, '#fff'); out.setTransform(1, 0, 0, 1, 0, 0);
+  out.save(); out.translate(480, 150); out.rotate(-.05); burst(out, 0, 0, 300, 80, 16, .1, '#ffe88a', OUT, 4); out.restore(); bigText(UI[LANG].cont, 480, 150, 54, '#e8402a');
+  gearBoard(out, 250, 340, 82, LEVEL, time);   /* who holds which gear (cam.js), and the page she left: where the next one is */
+  const pg = NEXTPAGE[LEVEL]; if (pg) noteCard(out, pg[LANG === 'fr' ? 0 : 1], time, 680, 360);
+  const L = T[LANG]; players.forEach((p, k) => bigText(`${k ? L.p2 : L.p1} ${nameOf(p.w.id)} · ${L.ffc} : ${p.ff}`, 680, 448 + k * 22, 13, k ? '#8ad8ff' : '#ffb0d0'));
+  if (Math.floor(time * 2) % 2) bigText(LEVEL === 0 ? UI[LANG].next : LEVEL === 1 ? UI[LANG].next2 : LEVEL === 3 ? UI[LANG].next4 : LEVEL === 4 ? UI[LANG].next5 : UI[LANG].again, 680, 510, 18, '#fff'); out.setTransform(1, 0, 0, 1, 0, 0);
 }
 function toggleLang() { LANG = LANG === 'fr' ? 'en' : 'fr'; try { localStorage.setItem('bp-lang', LANG); } catch (e) {} helpBar(); }
 function helpBar() { document.documentElement.lang = LANG; }   // the controls now live in the pause screen

@@ -663,6 +663,41 @@ Bots (good, duo and solo): all clear in 9–14 minutes of game time, 2–6 scree
 (hp 16 → 12, heal 3 → 2, bat 35 % → 22 % with a 4 s cooldown, fewer per wave), the boss room's opening waves cut from three to two,
 Dr PaNIC's coins and salves a little slower, the snake's hp 95 → 80.
 
+## Cutscene and story review (28 November 2026)
+
+Three reviewers (a film producer, an art director, a dialogue writer) went over all 11 cutscenes and the scripted in-play dialogue.
+Their merged plan lives in the project doc `battle-planet-cutscene-review.md`. Done so far (phases 1 and 2):
+
+- **The story's missing links.**
+  - Madame Metal Face now says the line that explains the whole structure: "Never all your gears in one basket, my Lord."
+  - Each world ends with a page from her notebook that names the next world. The end screen shows that page plus a **gear board**: the clock's nine gears and who holds each.
+  - The prologue hides the gears on the game's own planets: Havre, De Soif, Bouldaire, Zombimare, Éprouvette, Fumerolle, Crépuscule and L'Inconnue. Gear no. 9 stays in Villen-Hüüs's pocket.
+  - Villen-Hüüs gets more rattled each world. Madame takes more control: "Filed, my Lord." (gear 3 goes into her handbag), then she delivers gear 5 alone ("They will."), then the cliffhanger: "Madame! Where is number three?" "Noted, my Lord."
+- **Running gags.**
+  - The flashback runner: Oscar's film, Calve-Hair's film ("Not another film", popcorn), the priest's pitch-black film ("Can we turn on a light?"), and Dr PaNIC has none.
+  - The police's absurd charges.
+  - "We'll come and visit, with a…"
+  - "Just the ends", said three times.
+- **Voices and lines.**
+  - Madame's notes are drawn as note cards. Each note's "Weak spot:" sets up the next backstory.
+  - Every warrior answers a general's challenge in their own voice (`RETORT`) and reacts to Villen-Hüüs's escape (`CHASE`). Madame keeps a file card on each hero (`DOSSIER`).
+  - The cyborg (one-word lines), Demi (half and half) and Spora ("we") voices are repaired in worlds 4 and 5.
+  - The drinks became lemonade. Dr PaNIC's French line ends "c'est plate de même".
+- **A camera for cutscenes** (`src/cam.js`).
+  - Each line gets a framing: a wide shot to open, two-shots of the pair, a medium on a villain, close-ups for short punchlines and reactions, crash zooms on shouts. Shots can override the framing per line.
+  - Every gear handover gets a close-up insert with the gear's number.
+  - Balloons are drawn through the camera at a constant size, with edge balloons for off-screen speakers. Captions wrap.
+  - Stage directions are italic captions, not balloons.
+  - Shots cut by default and fade only into a new place or time. Lettering is cleared between shots.
+- **Staging.** In the endings the pair stays together on the left and the villain kneels opposite. The police stop short of him, and B keeps the gears.
+
+Still to do (phase 3: sets):
+- boss-room sets with fight aftermath;
+- a real set for each flashback scene;
+- the hiding places as a comic page;
+- the world 5 pan down through the floors;
+- lighting moods.
+
 ## Four-hit combos (27 November 2026)
 
 Every warrior's chain is now four hits: hits 1 and 2 alternate, hit 3 is the same kind of hit only harder (+1 damage, about twice the
