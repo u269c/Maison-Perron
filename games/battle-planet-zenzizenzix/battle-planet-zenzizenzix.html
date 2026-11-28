@@ -127,6 +127,11 @@ function disc(c, x, y, r, col, rim) { c.beginPath(); c.arc(x, y, r + INKW, 0, 7)
   if (r > 2.5 && col[0] === '#') { c.save(); c.beginPath(); c.arc(x, y, r, 0, 7); c.clip(); c.fillStyle = shadeC(col, -.2); c.fillRect(x - r, y - r, r * 2, r * 2); c.beginPath(); c.arc(x - r * .22, y - r * .2, r * .98, 0, 7); c.fillStyle = col; c.fill(); c.restore(); } if (rim) { c.beginPath(); c.arc(x - r * .25, y - r * .25, r * .55, 3.3, 4.8); c.strokeStyle = rim; c.lineWidth = Math.max(1, r * .3); c.stroke(); } }
 
 // ---- drawing a skeleton with a look ----------------------------------------
+// big legs (bosses): the shin stops so its round end sits on the sole, and the shoe grows with the ankle, so leg and foot meet
+const ANKLE0 = 5 * .85;   // a standard ankle
+function footEnd(look, k, f) { if (!look.fitFeet) return f; const r = look.b.lw * .85 / 2, dx = f[0] - k[0], dy = f[1] - k[1], d = Math.hypot(dx, dy) || 1; return [f[0] - dx / d * r * .4, f[1] - r]; }   // straight up from the sole, whatever the shin's angle
+function footAt(c, look, f, k, col, back, pose) { if (!look.fitFeet) return look.foot(c, f, k, col, back, pose); const s = Math.max(1, look.b.lw * .85 / ANKLE0), sx = 1 + (s - 1) * (look.fitFeet.w ?? .45), sy = 1 + (s - 1) * (look.fitFeet.h ?? .8);   // taller to cover the ankle, only a bit longer
+  c.save(); c.translate(f[0], f[1]); c.scale(sx, sy); look.foot(c, [0, 0], [(k[0] - f[0]) / sx, (k[1] - f[1]) / sy], col, back, pose); c.restore(); }
 // look: { b (bones), skin, top, top2, legs, boots, arms, trim, head(c,S,look,pose,t), back(c,S..), front(c,S..), weapon(c,S..), tail }
 function drawRig(c, x, y, face, scale, look, pose, t, o = {}) {
   const b = look.b, S = solve(b, pose), rim = o.rim || null;
@@ -137,7 +142,7 @@ function drawRig(c, x, y, face, scale, look, pose, t, o = {}) {
   const dk = v => shadeC(v, -.28);
   look.behind && look.behind(c, S, pose, t, o);
   limb(c, S.aB, b.aw, dk(look.arms || look.top), null, b.aw * .85); if (look.handB !== false) disc(c, S.aB[2][0], S.aB[2][1], b.aw * .55, dk(look.hand || look.skin));
-  limb(c, [S.hip, S.kB, S.fB], b.lw, dk(look.legB || look.legs), null, b.lw * .85); look.foot && look.foot(c, S.fB, S.kB, dk(look.boots), true, pose);
+  const fB = footEnd(look, S.kB, S.fB); limb(c, [S.hip, S.kB, fB], b.lw, dk(look.legB || look.legs), null, b.lw * .85); look.foot && footAt(c, look, S.fB, S.kB, dk(look.boots), true, pose);
   look.back && look.back(c, S, pose, t, o);
   // torso
   const sw = b.sw, hw = b.hw, a = pose.sp, ca = Math.cos(a), sa = Math.sin(a);
@@ -145,7 +150,7 @@ function drawRig(c, x, y, face, scale, look, pose, t, o = {}) {
   poly(c, tor, look.top, rim);
   if (look.top[0] === '#') { c.save(); c.beginPath(); tor.forEach(([px, py], i) => i ? c.lineTo(px, py) : c.moveTo(px, py)); c.closePath(); c.clip(); c.translate(sw * 1.3, sw * .25); c.beginPath(); tor.forEach(([px, py], i) => i ? c.lineTo(px, py) : c.moveTo(px, py)); c.closePath(); c.fillStyle = shadeC(look.top, -.18); c.fill(); c.restore(); }   // the torso's shaded side
   look.torso && look.torso(c, S, tor, pose, t, o);
-  limb(c, [S.hip, S.kF, S.fF], b.lw, look.legs, rim, b.lw * .85); look.foot && look.foot(c, S.fF, S.kF, look.boots, false, pose);
+  const fF = footEnd(look, S.kF, S.fF); limb(c, [S.hip, S.kF, fF], b.lw, look.legs, rim, b.lw * .85); look.foot && footAt(c, look, S.fF, S.kF, look.boots, false, pose);
   look.legFront && look.legFront(c, S, pose, t, o);
   look.head(c, S, pose, t, o, rim);
   look.weapon && look.weapon(c, S, pose, t, o);
@@ -3680,6 +3685,7 @@ function calveLook() {
   L.weapon = (c, S, p, t, o) => { for (const A of [S.aF, S.aB]) { const [hx, hy] = A[2], a = A === S.aF ? S.handAng : S.aB[0] + (p.aB ? p.aB[1] : 0), dx = Math.sin(a), dy = Math.cos(a), open = o.snip ? Math.abs(Math.sin(t * 22)) * .5 : .12;
       for (const sg of [-1, 1]) { const bx = Math.sin(a + sg * open), by = Math.cos(a + sg * open); limb(c, [[hx, hy], [hx + bx * 15, hy + by * 15]], 1.5, '#ffe88a'); }   // the golden blades
       c.strokeStyle = GOLD; c.lineWidth = 1.2; for (const sg of [-1, 1]) { c.beginPath(); c.arc(hx - dx * 2 + dy * sg * 2, hy - dy * 2 - dx * sg * 2, 1.8, 0, 7); c.stroke(); } } };
+  L.fitFeet = {};   // his long legs end inside the shoes
   L.handF = true; L.handB = true; return L; }
 const CALVE = calveLook();
 

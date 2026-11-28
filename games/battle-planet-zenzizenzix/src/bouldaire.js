@@ -128,6 +128,7 @@ function calveLook() {
   L.weapon = (c, S, p, t, o) => { for (const A of [S.aF, S.aB]) { const [hx, hy] = A[2], a = A === S.aF ? S.handAng : S.aB[0] + (p.aB ? p.aB[1] : 0), dx = Math.sin(a), dy = Math.cos(a), open = o.snip ? Math.abs(Math.sin(t * 22)) * .5 : .12;
       for (const sg of [-1, 1]) { const bx = Math.sin(a + sg * open), by = Math.cos(a + sg * open); limb(c, [[hx, hy], [hx + bx * 15, hy + by * 15]], 1.5, '#ffe88a'); }   // the golden blades
       c.strokeStyle = GOLD; c.lineWidth = 1.2; for (const sg of [-1, 1]) { c.beginPath(); c.arc(hx - dx * 2 + dy * sg * 2, hy - dy * 2 - dx * sg * 2, 1.8, 0, 7); c.stroke(); } } };
+  L.fitFeet = {};   // his long legs end inside the shoes
   L.handF = true; L.handB = true; return L; }
 const CALVE = calveLook();
 
