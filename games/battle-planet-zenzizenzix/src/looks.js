@@ -205,8 +205,8 @@ function drawEnemyRig(e) {
 const BARKS = {
   wait: [['Attends ton tour, ', 'Wait your turn, '], ['C’est à moi, là !', 'My turn now!'], ['Vas-y, toi, vas-y !', 'You go, go on!'], ['Je te couvre ! De loin !', 'I’ve got your back! From over here!']],
   laugh: [['Ha ! Ils se tapent dessus !', 'Ha! They’re hitting each other!'], ['Continuez, continuez !', 'Keep going, keep going!'], ['Oh, celle-là, je la raconte à ma mère.', 'Oh, I’m telling my mum about that one.']],
-  down: [['Pas Gaston !', 'Not Gaston!'], ['Maman…', 'Mummy…'], ['Bon, moi, je rentre.', 'Right, I’m going home.'], ['C’était mon cousin ! Enfin, un collègue.', 'That was my cousin! Well, a colleague.']],
+  down: [['Pas Gaston !', 'Not Gaston!'], ['Maman…', 'Mommy…'], ['Bon, moi, je rentre.', 'Right, I’m going home.'], ['C’était mon cousin ! Enfin, un collègue.', 'That was my cousin! Well, a colleague.']],
   cheer: [['On en a eu un !', 'We got one!'], ['Pour Villen-Hüüs !', 'For Villen-Hüüs!']],
   boss: [['Monseigneur !', 'My Lord!'], ['Vive Villen-Hüüs ! … Il est là ? Vive lui !', 'Long live Villen-Hüüs! … Is he here? Long live him!']],
-  hurt: [['Aïe !', 'Ow!'], ['Pas la figure !', 'Not the face!'], ['Ma mutuelle ne couvre pas ça !', 'My insurance doesn’t cover this!'], ['Ouille, ouille…', 'Ouch, ouch…']]
+  hurt: [['Aïe !', 'Ow!'], ['Pas la figure !', 'Not the face!'], ['Mes assurances couvrent pas ça !', 'My insurance doesn’t cover this!'], ['Ouille, ouille…', 'Ouch, ouch…']]
 };

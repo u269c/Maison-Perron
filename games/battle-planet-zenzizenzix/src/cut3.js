@@ -53,13 +53,13 @@ function buildCalveEnd(st) { const shots = [], scenes = calveScenes();
   shots.push({ style: 3, floor: 400, lines: st.intrude, film: true, minDur: 3.4, draw(B, F, t, li, lt, S) { filmStage(B); scenes[3](F, t); const u = Math.min(1, S.T / 1.8), mx = 1000 - u * 470;   // a tiny figure with glasses walks into the old film
     drawRig(F, mx, 470, -1, CS * 1.05, MADAME, u < 1 ? POSES.walk(t, 1.2) : POSES.check(t), t, {}); S.anchor.MMF = [mx, 470 - 100]; } });
   shots.push(...buildTheft(st));
-  return shots; }
+  shots.forEach(s => { s.after = true; }); return shots; }
 // she steps out of the film into colour, takes the gear with a form in triplicate, and runs for the cranes
 function buildTheft(st) { const shots = [], scenes = calveScenes();
   shots.push({ style: 1, floor: 400, lines: st.theft, draw(B, F, t, li, lt, S) { stageSalonCut(B, t); const cur = st.theft[li] || {};
     lr(B, 300, 100, 360, 230, '#3a3430'); B.save(); B.beginPath(); B.rect(306, 106, 348, 218); B.clip(); B.filter = 'grayscale(1) sepia(.35)'; B.translate(306, 106); B.scale(348 / 960, 218 / 540); filmStage(B); scenes[3](B, t); B.restore(); B.filter = 'none';   // the film, still running on the wall
     B.fillStyle = 'rgba(255,250,230,.12)'; B.beginPath(); B.moveTo(306, 106); B.lineTo(654, 106); B.lineTo(960, 0); B.lineTo(0, 0); B.fill();
-    const u = Math.min(1, S.T / 1.4), run = li >= 5 ? (li > 5 ? 1 : Math.min(1, lt / .9)) : 0, mx = 480 + u * 120 + run * 520, my = 300 + u * 170, ms = CS * (.6 + u * .45);
+    const u = Math.min(1, S.T / 1.4), run = li >= 6 ? (li > 6 ? 1 : Math.min(1, lt / .9)) : 0, mx = 480 + u * 120 + run * 520, my = 300 + u * 170, ms = CS * (.6 + u * .45);
     const pose = run > 0 ? POSES.run(t, 1.4) : u < 1 ? POSES.walk(t, 1) : cur.who === 'MMF' ? POSES.check(t) : POSES.idle(t, 7), dm = c => drawRig(c, mx, my, run > 0 ? 1 : -1, ms, MADAME, pose, t, { smile: li === 5 });
     F.save(); F.beginPath(); F.rect(306, 106, 348, 218); F.clip(); F.filter = 'grayscale(1) sepia(.35)'; dm(F); F.restore(); F.filter = 'none';
     F.save(); F.beginPath(); F.rect(0, 0, 960, 540); F.rect(306, 106, 348, 218); F.clip('evenodd'); dm(F); F.restore(); S.anchor.MMF = [mx, my - 100];
@@ -74,7 +74,7 @@ function buildTheft(st) { const shots = [], scenes = calveScenes();
     const u = Math.min(1, S.T / 1.3), mx = 200 + u * (mx0 - 200), my = 470 - Math.max(0, S.T - 1.3) * 260;
     drawRig(F, mx, my, 1, CS, MADAME, u < 1 ? POSES.run(t, 1.5) : CLIMBP(t * 14), t, {}); gearShape(F, mx + 10, my - 64, 6, t, '#ffd86a', .6);
     const hx = Math.min(640, 40 + S.T * 300); hero(F, 'A', hx, 470, 1, POSES.run(t, 1.3), t); hero(F, 'B', hx - 90, 476, 1, POSES.run(t + .2, 1.3), t); } });
-  return shots; }
+  shots.forEach(s => { s.after = true; }); return shots; }
 // part two, after level 3½: back down in the salon, the film picks up where it stopped; the gear is gone
 function buildTourEnd(st) { const shots = [], scenes = calveScenes();
   shots.push({ style: 1, floor: 400, lines: st.back, draw(B, F, t, li, lt, S) { stageSalonCut(B, t); const cur = st.back[li] || {};
@@ -97,4 +97,4 @@ function buildTourEnd(st) { const shots = [], scenes = calveScenes();
   shots.push({ style: 1, floor: 380, lines: st.end2, minDur: 4, draw(B, F, t, li, lt, S) { sky(B, '#4a7ab8', '#e8a888', '#f4ead8', 380); B.fillStyle = '#e8dcc8'; B.fillRect(0, 380, 960, 160);
     F.save(); F.globalAlpha = .3; gearShape(F, 480, 300, 80, t * .2, '#c8c8c8', 0); F.restore(); F.fillStyle = OUT; F.font = 'bold 90px Georgia'; F.textAlign = 'center'; F.fillText('?', 480, 332); F.textAlign = 'left';
     const sx = 1060 - Math.min(S.T, 9) * 130; F.save(); F.translate(sx, 120); poly(F, [[-70, 0], [60, -6], [84, 4], [60, 14], [-60, 16]], '#3a2a4a'); F.strokeStyle = '#e8c040'; F.lineWidth = 2; F.beginPath(); F.moveTo(10, 14); F.lineTo(10, 80); F.stroke(); F.restore(); drawRig(F, sx + 10, 150, -1, CS * .7, MADAME, POSES.dropping(t), t, {}); } });
-  return shots; }
+  shots.forEach(s => { s.after = true; }); return shots; }

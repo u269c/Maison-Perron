@@ -71,6 +71,6 @@ function buildOscarEnd(st) {
     const stand = li >= 1; drawRig(F, 590, 470, -1, CS * 1.25, OSCAR, stand ? (cur.who === 'OSC' ? POSES.chat(t) : POSES.idle(t, 2)) : POSES.kneel(t), t, { shout: cur.who === 'OSC' }); S.anchor.OSC = [590, 470 - (stand ? 200 : 150)];
     if (li >= 1) gearShape(F, li >= 2 ? 214 : 560, li >= 2 ? 400 : 380, 9, t, '#ffd86a', .8);   /* the gear goes to B, who keeps them all */
     S.anchor.A = hero(F, 'A', 300, 470, 1, talkPose(t, cur.who, 'A', POSES.idle(t, 1)), t); S.anchor.B = hero(F, 'B', 200, 480, 1, talkPose(t, cur.who, 'B', POSES.idle(t, 2)), t); } });
-  shots.push(pageShot(0, 380, stageSoifPort, st.end));
-  return shots;
+  shots.push(pageShot(0, 400, stageSaloon, st.end));
+  shots.forEach(s => { s.after = true; }); return shots;
 }

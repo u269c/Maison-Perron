@@ -21,7 +21,7 @@ const W4NAME = { spider: ['L’Araignée des marais', 'The Swamp Spider'], eleph
 const bossLabel = B => W4NAME[B.type] ? W4NAME[B.type][LANG === 'fr' ? 0 : 1] : B.type === 'oscar' ? 'Oscar GrosVerres' : B.type === 'calve' ? 'Calve-Hair' : B.type === 'mmf' ? 'Madame Metal Face' : T[LANG].boss;
 const W4SAY = {
   pretre: { intro: [['Mes enfants ! Vous êtes en retard pour la messe !', 'Asseyez-vous. Le sermon d’aujourd’hui s’intitule : « Aïe ».'], ['My children! You’re late for mass!', 'Sit down. Today’s sermon is called: “Ouch”.']],
-    kick: [['Amen !', 'Bénédiction… du PIED !', 'Alléluia-HOP !'], ['Amen!', 'Blessings… by FOOT!', 'Halleluja-HOP!']],
+    kick: [['Amen !', 'Bénédiction… du PIED !', 'Alléluia-HOP !'], ['Amen!', 'Blessings… by FOOT!', 'Hallelujah-HOP!']],
     swing: [['L’encens, ça pique les yeux, hein ?', 'Respirez profondément !', 'Ding-ding-ding !'], ['Incense stings the eyes, eh?', 'Breathe deeply!', 'Ding-ding-ding!']],
     drink: [['Un petit verre d’eau bénite…', 'Ça, c’est de l’eau de source divine.'], ['A little glass of holy water…', 'Now that is divine spring water.']],
     broke: [['MON EAU BÉNITE !', 'Sacrilège ! C’était la dernière bouteille… de ce carton.'], ['MY HOLY WATER!', 'Sacrilege! That was the last bottle… of this box.']],

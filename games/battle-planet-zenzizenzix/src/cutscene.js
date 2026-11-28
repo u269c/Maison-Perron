@@ -119,7 +119,7 @@ function buildShots(st) {
     // Villen-Hüüs: fights, kneels, runs to his pod
     let vx = 660, vp = fighting ? POSES.strikeMelee((S.T * 1.3) % 1) : POSES.kneel(t), vo = { cane: true, flow: 0 };
     if (S.flee !== undefined) { const a = S.T - S.flee; vx = 660 + Math.min(1, a / 1.1) * 190; vp = a < 1.1 ? POSES.flee(t) : null; }
-    if (vp) { drawRig(F, vx, 440, S.flee !== undefined ? 1 : -1, CS, VILLEN, vp, t, { ...vo, shout: cur.who === 'VH' }); S.anchor.VH = [vx, 440 - 170]; }
+    if (vp) { drawRig(F, vx, 440, S.flee !== undefined ? 1 : -1, CS, VILLEN, vp, t, { ...vo, shout: cur.who === 'VH' }); S.anchor.VH = [vx, 440 - 170]; } else S.anchor.VH = [860, 380 - (S.flee === undefined ? 0 : Math.max(0, (S.T - S.flee - 1.2) * 260))];
     const podY = S.flee === undefined ? 0 : Math.max(0, (S.T - S.flee - 1.2) * 260); poly(F, [[840, 452 - podY], [880, 452 - podY], [886, 400 - podY], [860, 370 - podY], [834, 400 - podY]], '#4a3a52'); F.fillStyle = '#ffd86a'; F.fillRect(852, 396 - podY, 16, 10);
     if (podY > 0) { F.fillStyle = '#ffb040'; F.beginPath(); F.moveTo(846, 452 - podY); F.lineTo(860, 500 - podY + Math.random() * 20); F.lineTo(874, 452 - podY); F.fill(); }
     // the Clock in pieces: eight gears on the ground, a ninth slipping into the pod
@@ -173,7 +173,7 @@ function buildShots(st) {
     const mp = cur.who === 'MMF' ? POSES.check(t) : POSES.idle(t, 7); drawRig(F, 760, 452, -1, CS, MADAME, mp, t, { smile: /sourit|smiles/.test(cur[LANG] || '') }); S.anchor.MMF = [760, 452 - 90];
   }, on(l, i, S) { if (l.ev === 'gear') { S.zoom = S.T; WORLD.noir = .9; } } });
   // 6. the 3×3 grid: he takes the gears back, one world at a time; square 7 is home
-  const glines = [{ who: 'NAR', fr: 'Un rouage. Puis deux. Puis six…', en: 'One gear. Then two. Then six…' }, { who: 'NAR', fr: '… et un général pour garder chacun d’eux.', en: '… and a general to guard each one.' }];
+  const glines = [{ who: 'NAR', fr: 'Un à un, il retrouva les cachettes…', en: 'One by one, he dug up the hiding places…' }, { who: 'NAR', fr: '… et confia chaque rouage à un général.', en: '… and gave each gear a general to guard it.' }];
   const GENS = [OSCAR, CALVE, PRETRE, PANIC, null, null];
   shots.push({ style: 4, floor: -999, lines: glines, minDur: 9.4, grid: true, draw(B, F, t, li, lt, S) {
     B.fillStyle = '#f4ead8'; B.fillRect(0, 0, 960, 540);
@@ -218,15 +218,15 @@ function renderCut() {
   bgX.setTransform(1, 0, 0, 1, 0, 0); bgX.clearRect(0, 0, RW, RH); fgX.setTransform(1, 0, 0, 1, 0, 0); fgX.clearRect(0, 0, RW, RH);
   const j = SHAKE_CUT > 0 ? (Math.random() - .5) * SHAKE_CUT * 20 : 0;
   fgX.setTransform(2 * z, 0, 0, 2 * z, 2 * (480 - cx * z) + j, 2 * (270 - cy * z) + j); bgX.setTransform(2 * zb, 0, 0, 2 * zb, 2 * (480 - cx * zb) + j * .6, 2 * (270 - cy * zb) + j * .6);
-  if (ins !== null) { fgX.setTransform(2, 0, 0, 2, 0, 0); bgX.setTransform(2, 0, 0, 2, 0, 0); insertGear(bgX, fgX, t, ins); sh.draw(mkDummy(), mkDummy(), t, CUT.li, CUT.lt, CUT.S); CUT.S._drawn = true; }   /* the scene still runs (anchors, timers), off screen */
-  else sh.draw(bgX, fgX, t, CUT.li, CUT.lt, CUT.S);
+  if (ins !== null) { fgX.setTransform(2, 0, 0, 2, 0, 0); bgX.setTransform(2, 0, 0, 2, 0, 0); insertGear(bgX, fgX, t, ins, l.glove); sh.draw(mkDummy(), mkDummy(), t, CUT.li, CUT.lt, CUT.S); CUT.S._drawn = true; }   /* the scene still runs (anchors, timers), off screen */
+  else { SET_AFTER = !!sh.after; sh.draw(bgX, fgX, t, CUT.li, CUT.lt, CUT.S); SET_AFTER = false; }
   CUT.S._drawn = true;
   const floorY = sh.floor < -900 ? sh.floor * 2 : ((sh.floor - cy) * zb + 270) * 2;
-  if (GL) GL.draw(bgH, fgH, sh.style, t, 2, Math.max(.92, DIM), WORLD.noir || 0, floorY); else { const c = cv.getContext('2d'); c.drawImage(bgH, 0, 0); c.drawImage(fgH, 0, 0); }
+  if (GL) GL.draw(bgH, fgH, sh.style, t, 2, sh.dim ?? Math.max(.92, DIM), WORLD.noir || 0, floorY); else { const c = cv.getContext('2d'); c.drawImage(bgH, 0, 0); c.drawImage(fgH, 0, 0); }
   out.setTransform(1, 0, 0, 1, 0, 0); out.clearRect(0, 0, RW, RH); out.setTransform(2, 0, 0, 2, 0, 0);
   drawInk();
   const fl = sh.style === 6 ? 4 : sh.style === 2 ? 2 : 4;
-  if (l && l.card) titleCard(out, l[LANG]); else if (l) sayLine(out, fl, l, ins !== null ? [480, 120] : CUT.S.anchor[l.who], { cam: ins === null, capX: l.side === 'R' ? 494 : 14, capY: sh.split ? 470 : 14, capW: sh.split ? 440 : 700 });
+  if (l && l.card) titleCard(out, l[LANG]); else if (l) sayLine(out, fl, l, ins !== null ? [480, 120] : l.note ? CUT.S.anchor.MMF : CUT.S.anchor[l.who], { cam: ins === null, capX: l.side === 'R' ? 494 : 14, capY: sh.split ? 470 : 14, capW: sh.split ? 440 : 700 });
   if (sh.film) filmOverlay(out, t);
   if (sh.split) { out.fillStyle = '#f4ead8'; out.fillRect(476, 0, 8, 540); out.strokeStyle = OUT; out.lineWidth = 3; out.strokeRect(2, 2, 474, 536); out.strokeRect(484, 2, 474, 536); }
   out.strokeStyle = OUT; out.lineWidth = 5; out.strokeRect(2.5, 2.5, 955, 535);

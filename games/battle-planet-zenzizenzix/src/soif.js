@@ -33,11 +33,11 @@ const OSCAR = oscarLook();
 const OSCAR_SAY = {
   intro: [['Bienvenue au Poisson Blanc ! La première tournée est offerte. La deuxième, c’est des coups.', 'Messieurs-dames, on ferme ! … Pour vous, en tout cas.'], ['Welcome to Le Poisson Blanc! First round’s on the house. The second round is punches.', 'Ladies and gents, we’re closing! … For you, anyway.']],
   glass: [['Il est vide, celui-là !', 'Un verre ? Tenez !', 'Attrapez !'], ['This one’s empty!', 'Fancy a glass? Here!', 'Catch!']],
-  shaker: [['Cocktail maison !', 'Bien secoué, pas remué !', 'Spécialité du chef !'], ['House cocktail!', 'Shaken, not stirred!', 'Chef’s special!']],
-  goon: [['Gaston, au service !', 'Livraison !', 'Un client pour vous !', 'Celui-là a trop bu !'], ['Gaston, on duty!', 'Delivery!', 'A customer for you!', 'This one’s had too much!']],
-  drink: [['À la vôtre !', 'Santé !', 'Une petite mousse…'], ['Cheers!', 'Bottoms up!', 'Just a little froth…']],
+  shaker: [['Limonade maison !', 'Attention, ça pétille !', 'Spécialité du chef !'], ['House lemonade!', 'Careful, it fizzes!', 'Chef’s special!']],
+  goon: [['Gaston, au service !', 'Livraison !', 'Un client pour vous !', 'Celui-là a trop bu de limonade !'], ['Gaston, on duty!', 'Delivery!', 'A customer for you!', 'This one’s had too much lemonade!']],
+  drink: [['À la vôtre !', 'Santé !', 'Une petite limonade…'], ['Cheers!', 'Bottoms up!', 'Just a little lemonade…']],
   stopped: [['Hé ! On ne dérange pas un barman qui boit !', 'Ma limonade !', 'Pas pendant ma pause !'], ['Hey! Never bother a barman while he drinks!', 'My lemonade!', 'Not on my break!']],
-  keg: [['MON TONNEAU ! Vous êtes des monstres !', 'Il était plein !'], ['MY KEG! You monsters!', 'It was full!']]
+  keg: [['MON TONNEAU DE LIMONADE ! Vous êtes des monstres !', 'Il était plein !'], ['MY LEMONADE BARREL! You monsters!', 'It was full!']]
 };
 const oSay = (k) => { const v = OSCAR_SAY[k], i = (Math.random() * v[0].length) | 0; return LANG === 'en' ? v[1][i] : v[0][i]; };
 // soldiers spawned on De Soif: drunks get their own look; Oscar comes out from behind the bar

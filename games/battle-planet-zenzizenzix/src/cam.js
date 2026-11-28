@@ -20,7 +20,7 @@ function camPick(sh, li, S) {
   const own = Array.isArray(sh.cam) ? sh.cam[li] : null;
   if (own) { if (own === 'W') return WIDE(); if (own.on) { const ons = [].concat(own.on).map(w => A[w]).filter(Boolean); if (ons.length === 2) return { ...framePair(ons[0], ons[1]), ...(own.z ? { z: own.z } : {}), cut: own.cut, rate: own.rate }; if (ons.length) return { ...frameOn(ons[0], own.z || 1.8), cut: own.cut, rate: own.rate }; } if (own.z) return { ...camClamp({ x: own.x ?? 480, y: own.y ?? 270, z: own.z }), cut: own.cut, rate: own.rate }; }
   if (!l || li === 0 || l.who === 'NAR' || l.card) return WIDE();
-  if (l.note) return null;                                           // the note card lands over whatever we're looking at
+  if (l.note) return A.MMF ? frameOn(A.MMF, 1.6) : null;              // her note: on her, the card opposite
   const a = A[l.who]; if (!a) return WIDE();
   const txt = l[LANG] || '';
   if (isAct(l)) return frameOn(a, 1.7);
@@ -33,11 +33,16 @@ function camPick(sh, li, S) {
 function camStep(sh, dt, S) {
   const key = CUT.i + ':' + CUT.li;
   if (CAMC.key !== key && S._drawn) {   /* wait one frame: the scene has to place its actors before we can frame them */ const first = CAMC.key.split(':')[0] !== String(CUT.i); CAMC.key = key; const c = camPick(sh, CUT.li, S);
-    if (c) { const sig = `${Math.round(c.x / 40)}:${Math.round(c.y / 40)}:${c.z.toFixed(1)}`; CAMC.same = sig === CAMC.last ? CAMC.same + 1 : 0; CAMC.last = sig;
-      if (CAMC.same >= 2 && c.z > 1.05) Object.assign(c, WIDE());       // three lines on the same framing: open it up
-      CAMC.tx = c.x; CAMC.ty = c.y; CAMC.tz = c.z; CAMC.rate = c.rate || 6; if (first || c.cut) { CAMC.x = c.x; CAMC.y = c.y; CAMC.z = c.z; } } }
+    if (c) { camGuard(c, S);
+      const small = !first && c.z > 1.05 && CAMC.tz > 1.05 && Math.abs(c.z - CAMC.tz) / CAMC.tz < .15 && Math.abs(c.x - CAMC.tx) * c.z < 110 && Math.abs(c.y - CAMC.ty) * c.z < 70;   // almost the same framing: hold it, don't drift
+      if (!small) { CAMC.tx = c.x; CAMC.ty = c.y; CAMC.tz = c.z; CAMC.rate = c.rate || 6; if (first || !c.rate) { CAMC.x = c.x; CAMC.y = c.y; CAMC.z = c.z; } } } }   /* a cut by default; eased only for a crash zoom or a slow push */
   const k = 1 - Math.exp(-dt * CAMC.rate); CAMC.x += (CAMC.tx - CAMC.x) * k; CAMC.y += (CAMC.ty - CAMC.y) * k; CAMC.z += (CAMC.tz - CAMC.z) * k;
   return CAMC; }
+// nobody sliced at the edge of the frame: pull back to include them, or push them out cleanly
+function camGuard(c, S) { if (c.z <= 1.01) return; const A = S.anchor || {};
+  for (let pass = 0; pass < 2; pass++) for (const k in A) { const a = A[k]; if (!a) continue; const hw = 480 / c.z, L = c.x - hw, Rr = c.x + hw, x = a[0], pad = 46;
+    const cutL = x > L - pad && x < L + pad, cutR = x > Rr - pad && x < Rr + pad; if (!cutL && !cutR) continue;
+    const need = Math.abs(x - c.x) + pad + 20, z2 = 480 / need; if (z2 >= 1.15) c.z = Math.min(c.z, z2); else c.x += cutL ? (x + pad + 10) - L : (x - pad - 10) - Rr; camClamp(c); } }
 function camReset() { CAMC.x = CAMC.tx = 480; CAMC.y = CAMC.ty = 270; CAMC.z = CAMC.tz = 1; CAMC.key = ''; CAMC.last = ''; CAMC.same = 0; }
 // a point of the scene (960×540 design space) on the screen
 const camProj = (x, y) => [(x - CAMC.x) * CAMC.z + 480, (y - CAMC.y) * CAMC.z + 270];
@@ -64,7 +69,7 @@ function captionW(c, si, text, x, y, maxw = 700) { c.save(); c.font = si === 4 ?
   c.fillStyle = bgc; c.fillRect(x, y, w, h); c.lineWidth = 2.5; c.strokeStyle = si === 4 ? '#3a2420' : '#0c0810'; c.strokeRect(x, y, w, h); c.fillStyle = fg; c.textBaseline = 'top'; c.textAlign = 'left'; lines.forEach((l, i) => c.fillText(l, x + 10, y + 5 + i * 17)); c.restore(); }
 // one dialogue line, wherever it goes (cutscenes and play share it)
 function sayLine(c, si, l, anchor, opts = {}) { const txt = l[LANG] || '';
-  if (l.note) return noteCard(c, txt, time);
+  if (l.note) { let px = 690; if (anchor) { const [mx] = opts.cam ? camProj(anchor[0], anchor[1]) : anchor; px = mx < 480 ? 690 : 270; } return noteCard(c, txt, time, px, 300); }
   if (isAct(l)) return stageNote(c, txt);
   if (l.who === 'NAR') return captionW(c, si, txt, opts.capX ?? 14, opts.capY ?? 14, opts.capW ?? 700);
   if (!anchor) return; let [x, y] = anchor;
@@ -78,8 +83,11 @@ function pageShot(style, floor, stage, lines, gear = true) { return { style, flo
   const hA = heroHeight(hid('A'), CS); F.save(); F.translate(492, 470 - hA * .5); F.rotate(-.12); F.fillStyle = 'rgba(0,0,0,.25)'; F.fillRect(3, 3, 30, 38); F.fillStyle = '#fbf8ee'; F.fillRect(0, 0, 30, 38); F.strokeStyle = '#2a2232'; F.lineWidth = 1.5; F.strokeRect(0, 0, 30, 38);
   F.strokeStyle = '#7a2a8a'; F.lineWidth = 1; for (let k = 0; k < 5; k++) { F.beginPath(); F.moveTo(4, 8 + k * 6); F.lineTo(26 - (k % 2) * 6, 8 + k * 6); F.stroke(); } F.restore();   // her page, in tiny handwriting
   if (gear) { const hB = heroHeight(hid('B'), CS); gearShape(F, 432, 480 - hB * .48, 10, t, '#ffd86a', .7); } } }; }
+// the pair sitting down for a confession (on a pew, a crate, a stool)
+function pairSitting(F, S, cur, t, seat = '#5a3a24') { for (const [w, x] of [['B', 200], ['A', 320]]) { lr(F, x - 34, 446, 68, 10, seat); lr(F, x - 30, 456, 6, 16, shadeC(seat, -.2)); lr(F, x + 24, 456, 6, 16, shadeC(seat, -.2));
+  S.anchor[w] = hero(F, w, x, 472, 1, cur.who === w ? (() => { const q = SITP(t); q.aF = [1.6 + Math.sin(t * 6) * .3, .6]; return q; })() : SITP(t + (w === 'A' ? 0 : .7)), t); } }
 // mark the first line matching a pattern (English text) as a close-up on gear n
-function tagIns(lines, re, n) { const l = lines.find(l => re.test(l.en || '')); if (l) l.ins = n; return lines; }
+function tagIns(lines, re, n, glove) { const l = lines.find(l => re.test(l.en || '')); if (l) { l.ins = n; if (glove) l.glove = glove; } return lines; }
 // ---- the gear board: the clock's nine gears and who holds each one, shown at the end of every world -----------------------------
 const GEARCOL = { H: '#ffd86a', V: '#e8402a', M: '#a050c8', G: '#9a9a9a', '?': '#3a3a4a' };
 function gearHolders(done) { const h = { 1: 'V', 9: 'V', 8: '?' }; for (let n = 2; n <= 7; n++) h[n] = 'G'; if (done >= 1) h[2] = 'H'; if (done >= 2) h[3] = 'M'; if (done >= 4) h[4] = 'H'; if (done >= 5) h[5] = 'H'; return h; }
@@ -91,9 +99,9 @@ function gearBoard(c, cx, cy, R, done, t) { const h = gearHolders(done); c.save(
   leg.forEach(([k, s], i) => { const x = cx - 120 + i * 80, y = cy + R + 56; c.fillStyle = GEARCOL[k]; c.beginPath(); c.arc(x - 30, y - 4, 6, 0, 7); c.fill(); c.strokeStyle = OUT; c.lineWidth = 1.5; c.stroke(); c.fillStyle = '#f4ead8'; c.textAlign = 'left'; c.fillText(s, x - 21, y); });
   c.textAlign = 'left'; c.restore(); }
 // the page each world leaves behind: where the next gear is
-const NEXTPAGE = { 0: ['Rouage n° 2 : De Soif. Oscar. Point faible : se sent seul.', 'Gear no. 2: De Soif. Oscar. Weak spot: lonely.'], 1: ['Rouage n° 3 : Bouldaire. Calve-Hair. Point faible : les miroirs.', 'Gear no. 3: Bouldaire. Calve-Hair. Weak spot: mirrors.'],
-  3: ['Rouage n° 4 : Zombimare. Sous la cloche.', 'Gear no. 4: Zombimare. Under the bell.'], 4: ['Rouage n° 5 : Éprouvette. Sous-sol 6.', 'Gear no. 5: Éprouvette. Basement 6.'], 5: ['Rouage n° 6 : Fumerolle. … (la suite est déchirée)', 'Gear no. 6: Fumerolle. … (the rest is torn off)'] };
+const NEXTPAGE = { 0: ['Rouage n° 2 : De Soif. Derrière le comptoir. Point faible : se sent seul.', 'Gear no. 2: De Soif. Behind the counter. Weak spot: lonely.'], 1: ['Rouage n° 3 : Bouldaire. Sous le séchoir. Point faible : les miroirs.', 'Gear no. 3: Bouldaire. Under the dryer. Weak spot: mirrors.'],
+  3: ['Rouage n° 4 : Zombimare. Sous la cloche. Point faible : le noir.', 'Gear no. 4: Zombimare. Under the bell. Weak spot: the dark.'], 4: ['Rouage n° 5 : Éprouvette. Sous-sol 6. Point faible : … ?', 'Gear no. 5: Éprouvette. Basement 6. Weak spot: … ?'], 5: ['Rouage n° 6 : Fumerolle. … (la suite est déchirée)', 'Gear no. 6: Fumerolle. … (the rest is torn off)'] };
 // ---- the gear insert: a close-up of the gear changing hands, big enough to read its number --------------------------------
 function insertGear(B, F, t, n, glove = '#e8c0a0') { B.fillStyle = '#2a2234'; B.fillRect(0, 0, 960, 540); for (let k = 0; k < 28; k++) { const a = k / 28 * Math.PI * 2; B.fillStyle = k % 2 ? '#3a3046' : '#2a2234'; B.beginPath(); B.moveTo(480, 270); B.arc(480, 270, 900, a, a + Math.PI / 28); B.fill(); }
   poly(F, [[300, 540], [330, 380], [420, 330], [560, 330], [640, 390], [660, 540]], glove); for (let k = 0; k < 4; k++) poly(F, [[420 + k * 40, 340], [424 + k * 40, 300], [452 + k * 40, 300], [456 + k * 40, 340]], glove);   // an open hand
-  gearShape(F, 490, 290, 125, t * .4, '#ffd86a', .5); F.fillStyle = '#5a3a10'; F.font = 'bold 96px Impact, "Arial Black", sans-serif'; F.textAlign = 'center'; F.textBaseline = 'middle'; F.fillText(String(n), 490, 296); F.textAlign = 'left'; F.textBaseline = 'alphabetic'; }
+  gearShape(F, 490, 290, 125, t * .4, '#ffd86a', .5); F.font = 'bold 96px Impact, "Arial Black", sans-serif'; F.textAlign = 'center'; F.textBaseline = 'middle'; F.lineWidth = 8; F.strokeStyle = '#fff6d8'; F.strokeText(String(n), 490, 296); F.fillStyle = '#5a3a10'; F.fillText(String(n), 490, 296); F.textAlign = 'left'; F.textBaseline = 'alphabetic'; }

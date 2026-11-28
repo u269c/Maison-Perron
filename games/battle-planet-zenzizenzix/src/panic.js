@@ -23,7 +23,7 @@ Object.assign(W4T, W5T); Object.assign(W4BIG, { hydra: 1, panic: 1 });
 Object.assign(W4NAME, { hydra: ['Le Serpent à trois têtes', 'The Three-Headed Snake'], panic: ['Dr PaNIC', 'Dr PaNIC'] });
 const W5SAY = {
   panic: { intro: [['Asseyez-vous, interrogation surprise !', 'Cours magistral du jour : AÏE.'], ['Sit down, pop quiz!', 'Today’s lecture: OUCH.']],
-    coin: [['De la monnaie ? Gardez-la !', 'Nickel ! Symbole Ni !', 'Cinq sous, cinq bosses !'], ['Need change? Keep it!', 'Nickel! Symbol Ni!', 'Five cents, five bruises!']],
+    coin: [['De la monnaie ? Gardez-la !', 'Nickel ! Symbole Ni !', 'Cinq cennes, cinq bosses !'], ['Need change? Keep it!', 'Nickel! Symbol Ni!', 'Five cents, five bruises!']],
     cane: [['Et un, et deux, et… cha-cha-CHA !', 'Admirez la technique !', 'Carbone pur, mon cher !'], ['And one, and two, and… cha-cha-CHA!', 'Admire the technique!', 'Pure carbon, my dear!']],
     dark: [['PROTACTINIUM ! Éteignez les lumières !', 'Numéro atomique 91 ! Ça brille, hein ?', 'Que personne ne bouge ! … Surtout moi !'], ['PROTACTINIUM! Lights out!', 'Atomic number 91! Glows nicely, eh?', 'Nobody move! … Especially me!']],
     hurt: [['Aïe ! Ma blouse !', 'Ceci n’était pas dans le protocole !', 'AÏE ! … Note de labo : aïe.'], ['Ow! My lab coat!', 'This was not in the protocol!', 'OW! … Lab note: ow.']] },
