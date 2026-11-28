@@ -17,7 +17,7 @@ function sfx(c, si, text, x, y, size, age, rot = -.12) {
   c.restore(); }
 function wrap(c, text, maxw) { const words = text.split(' '), lines = []; let cur = ''; for (const w of words) { const tt = cur ? cur + ' ' + w : w; if (c.measureText(tt).width > maxw && cur) { lines.push(cur); cur = w; } else cur = tt; } lines.push(cur); return lines; }
 // BALLOON_K: a size factor for the whole balloon (font, padding, tail), set around in-play balloons so they read on a TV
-let BALLOON_K = 1, BALLOON_TOP = 150;
+let BALLOON_K = 1, BALLOON_TOP = 120;
 function balloon(c, si, text, hx, hy, side = 1, shout = 0, maxw = 150, alpha = 1) { const K = BALLOON_K;
   const fs = (si === 4 ? 13 : 14) * K; c.font = si === 4 ? `italic 600 ${fs}px Georgia, serif` : `bold ${fs}px "Comic Neue", "Trebuchet MS", "DejaVu Sans", sans-serif`; if (si === 0 || si === 2) c.font = `bold ${fs}px "Arial Narrow", "DejaVu Sans Condensed", "DejaVu Sans", sans-serif`;
   const lines = wrap(c, text.toUpperCase(), maxw * K), w = Math.max(...lines.map(l => c.measureText(l).width)) + 22 * K, h = lines.length * (fs + 3 * K) + 14 * K;

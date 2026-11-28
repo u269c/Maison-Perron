@@ -43,7 +43,7 @@ const QUIPS = [];
 // set-piece lines always get through. gap: seconds between two chatter balloons; maxOn: chatter balloons on screen at once.
 const QSTYLE = { gap: 0, maxOn: 4, scale: .7, alpha: .75, life: .75 };   // Nov 28: fewer at once now that they are TV-sized
 // sizes for the TV (Nov 28: "WAY too small to read from a TV"): the HUD, in-play balloons (chatter, bosses and story, dialogue)
-const TVUI = { hud: 3, chat: 2.1, vip: 2.4, dlg: 2.4 };   // Nov 2026: smaller and see-through (option C of the mock-up)
+const TVUI = { hud: 2.25, chat: 1.575, vip: 1.8, dlg: 1.8 };   // Nov 28 evening: 75% of the first TV pass (mock D)   // Nov 2026: smaller and see-through (option C of the mock-up)
 let quipLast = -99;
 const quipVIP = obj => !!(SETP.cur || (obj && (obj === WORLD.boss || ['boss', 'oscar', 'calve', 'mmf', 'pretre', 'panic'].includes(obj.type))));
 function quip(obj, text, dur = 2.4) { const old = QUIPS.findIndex(q => q.obj === obj), vip = quipVIP(obj);
