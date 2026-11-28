@@ -2294,16 +2294,19 @@ function fabTick(dt) {   // the ribbon for a real flip-and-burn: dampers off, at
   if (F0.v0 > 60 && len(P.vel) < F0.v0 * 0.2) { G.fab = null; toast(L('RETOURNEMENT-FREINAGE RÉUSSI', 'FLIP-AND-BURN')); Audio.sfx('assign'); if (typeof earnTrinket === 'function') earnTrinket('newton'); }
 }
 // status block, top left: signature, emissions, cargo, broken parts
-function drawSysHUD() {
+function drawSysHUD() {   // the ship's own status sits low on the left, just above the dash and its warning lights; the top corner is the radio's
   if (G.mode !== 'career' || !car() || !P.alive || G.tut || G.state !== 'play' || (G.scene && G.msg)) return;
-  const c = car(), x = 6; let y = (G.salv ? 32 : 22) + airOff();   // salvage puts its hold line at the top; the comms banner pushes it down (the heat lives under the shield now)
+  const c = car(), x = 6, rows = [];
   const em = G.sys.emcon || 0, scol = em === 2 ? '#ff6a3a' : P.sig < 0.3 ? '#5aff8a' : '#c8d0f0';
-  text('SIG ' + (P.sig || 0).toFixed(2) + ' · ' + Math.round(P.detR || 0) + ' M' + (G.sys.power ? ' · ' + T(['pwBal', 'pwShd', 'pwGun', 'pwEng'][G.sys.power]) : ''), x, y, { color: scol, shadow: '#000' }); y += 10;
-  if (em) { text(em === 1 ? L('SILENCE', 'SILENT RUNNING') : L('RADAR ACTIF', 'ACTIVE RADAR'), x, y, { color: em === 1 ? (blink(1) ? '#5aff8a' : '#2a9a5a') : '#ff6a3a', shadow: '#000' }); y += 10; }
-  if (G.slipT > 0.5) { text(L('INAPERÇU ', 'UNSEEN ') + Math.floor(G.slipT) + '/10 S', x, y, { color: '#5aff8a', shadow: '#000' }); y += 10; }
-  const m = c.active; if (m && m.cargo && m.k && m.k.mass) { const hz = m.k.haz; text(L('FRET ', 'CARGO ') + m.k.mass.toFixed(1) + ' T' + (hz ? ' · ' + LN(HAZ[hz][0]) + (hz !== 'rad' ? ' ' + Math.round((m.cond != null ? m.cond : 1) * 100) + '%' : '') : ''), x, y, { color: hz ? HAZ[hz][1] : '#c8d0f0', shadow: '#000' }); y += 10; }
-  else if (c.persona === 'salvager' && cargoMass(c) > 0) { text(L('CALE ', 'HOLD ') + cargoMass(c).toFixed(1) + ' T', x, y, { color: '#c8d0f0', shadow: '#000' }); y += 10; }
-  const dm = shipDmg(c.ship); if (dmgAny(c.ship)) { let xx = x; for (const q of SUBSYS) { const v = dm[q.k] || 0; ctx.fillStyle = v > 0.5 ? '#5a1010' : v > 0.001 ? '#4a3408' : '#10142a'; ctx.fillRect(xx, y - 1, 21, 9); text(q.code, xx + 2, y, { color: v > 0.5 ? '#ff6a5a' : v > 0.001 ? '#ffb040' : '#3a4468' }); xx += 23; } }
+  rows.push(['SIG ' + (P.sig || 0).toFixed(2) + ' · ' + Math.round(P.detR || 0) + ' M' + (G.sys.power ? ' · ' + T(['pwBal', 'pwShd', 'pwGun', 'pwEng'][G.sys.power]) : ''), scol]);
+  if (em) rows.push([em === 1 ? L('SILENCE', 'SILENT RUNNING') : L('RADAR ACTIF', 'ACTIVE RADAR'), em === 1 ? (blink(1) ? '#5aff8a' : '#2a9a5a') : '#ff6a3a']);
+  if (G.slipT > 0.5) rows.push([L('INAPERÇU ', 'UNSEEN ') + Math.floor(G.slipT) + '/10 S', '#5aff8a']);
+  const m = c.active; if (m && m.cargo && m.k && m.k.mass) { const hz = m.k.haz; rows.push([L('FRET ', 'CARGO ') + m.k.mass.toFixed(1) + ' T' + (hz ? ' · ' + LN(HAZ[hz][0]) + (hz !== 'rad' ? ' ' + Math.round((m.cond != null ? m.cond : 1) * 100) + '%' : '') : ''), hz ? HAZ[hz][1] : '#c8d0f0']); }
+  else if (c.persona === 'salvager' && cargoMass(c) > 0) rows.push([L('CALE ', 'HOLD ') + cargoMass(c).toFixed(1) + ' T', '#c8d0f0']);
+  const dm = shipDmg(c.ship), chips = dmgAny(c.ship);
+  let y = H - 92 - (chips ? 12 : 0) - rows.length * 10;
+  for (const [t0, col] of rows) { text(t0, x, y, { color: col, shadow: '#000' }); y += 10; }
+  if (chips) { y += 2; let xx = x; for (const q of SUBSYS) { const v = dm[q.k] || 0; ctx.fillStyle = v > 0.5 ? '#5a1010' : v > 0.001 ? '#4a3408' : '#10142a'; ctx.fillRect(xx, y - 1, 21, 9); text(q.code, xx + 2, y, { color: v > 0.5 ? '#ff6a5a' : v > 0.001 ? '#ffb040' : '#3a4468' }); xx += 23; } }
 }
 // ── UPDATE ──────────────────────────────────────────────────────────
 function updPlayer(dt, I) {
@@ -2490,6 +2493,8 @@ function navPanel(E) {
 function stepPlay(dt, I) {
   const E = I.e; syncSys();
   if (E.pause) { pauseGame(); return; }
+  if (G.port && G.port.cineIn > 0) G.port.cineIn -= dt;
+  if (G.port && G.port.cine) { cineTick(G.port, dt, E); for (const k in E) E[k] = false; I.pitch = I.yaw = I.roll = I.thrust = I.retro = I.lookX = I.lookY = I.strafeX = I.strafeY = 0; I.fire = I.alt = false; }
   if (G.dash && G.port) { G.termI = I; dashInput(E); for (const k in E) E[k] = false; I.pitch = I.yaw = I.roll = I.thrust = I.retro = I.lookX = I.lookY = 0; I.fire = I.alt = false; if (G.state !== 'play' || !G.port) return; }
   if (G.areaMap && P.alive) { areaInput(E); E.confirm = E.back = E.up = E.down = E.left = E.right = E.missile = false; I.pitch = I.yaw = 0; I.fire = I.alt = false;
     if (Math.abs(I.lookX) > 0.12 || Math.abs(I.lookY) > 0.12) mapTurn(I.lookX * dt * 2.2, -I.lookY * dt * 1.4);   // the right stick turns and tilts the map
@@ -3156,8 +3161,10 @@ const pirateBounty = (i) => i < 8 ? Math.round([6000, 5200, 4600, 4000, 3500, 31
 // pirates roam: who is seen in which sector changes every few stardays
 const piratesAt = (id) => PIRATES.map((_, i) => i).filter((i) => seenAt(i) === id);
 function localPirate(id) { const hg = heldBy(id); if (hg >= 0 && Math.random() < 0.7) return hg; const here = piratesAt(id).filter((i) => i >= 8 || Math.random() < 0.25); return here.length ? here[(Math.random() * here.length) | 0] : 8 + ((Math.random() * (PIRATES.length - 8)) | 0); }
-const VERSION = '0.99.18';
+const VERSION = '0.99.19';
 const CHANGELOG = [
+  ['0.99.19', ['', 'ARRIVING IS A MOVIE NOW: OUT OF THE JUMP IN TWO SHOTS. THE FLASH, THE STARS SNAPPING BACK, YOUR SHIP BURSTING OUT OF THE LIGHT ON ITS RETRO JETS, THE SHOCKWAVE; THEN THE REVERSE ANGLE OVER YOUR SHOULDER, THE STATION AHEAD AND ITS NAME ACROSS THE SCREEN, BEFORE THE COCKPIT FADES IN. ANY BUTTON OR A TAP SKIPS IT. THE TOWER WAITS UNTIL IT IS OVER'],
+    ['', 'THE HUD BREATHES: YOUR SHIP\'S STATUS (SIGNATURE, SILENT RUNNING, CARGO, DAMAGE) SITS LOW ON THE LEFT, JUST ABOVE THE DASH, AND THE TOP CORNER BELONGS TO THE RADIO. NO MORE LINES ON TOP OF EACH OTHER']],
   ['0.99.18', ['', 'MAIL: R3 FLAGS A MAIL IMPORTANT. IT GETS A RED ! IN THE FIRST COLUMN, LIKE MUTT, AND LIVES UNDER THE NEW IMPORTANT LABEL TOO (ARCHIVED OR NOT). R3 AGAIN REMOVES THE FLAG; A TAP ON THE FLAG COLUMN DOES IT TOO'],
     ['', 'READING A MAIL: ◄ ► TURN TO THE PREVIOUS OR NEXT MESSAGE, EVEN ON A LETTER WAITING FOR YOUR CHOICE (WHERE ▲ ▼ PICK THE ANSWER). ▲ ▼ STILL STEP ON ORDINARY MAIL']],
   ['0.99.17', ['', 'MAIL ARCHIVES LIKE YOU EXPECT: □ ONLY TAKES A MAIL OUT OF THE INBOX. IT STAYS UNDER ITS OWN LABEL (STORY, JOBS, GANGS, PROMOTIONS, SPAM), MARKED ARCHIVED, AND UNDER ARCHIVE; □ AGAIN PUTS IT BACK IN THE INBOX. STORY LETTERS CAN BE ARCHIVED TOO, EXCEPT ONE STILL WAITING FOR YOUR CHOICE'],
@@ -3487,7 +3494,7 @@ const CHANGELOG = [
   ['0.10', ['80 CHASSEURS, 20 VAISSEAUX AMIRAUX', '80 FIGHTERS, 20 STARSHIPS'], ['COMBATS PLUS ESPACÉS', 'ROOMIER DOGFIGHTS']],
   ['0.9', ['CARRIÈRE : POLICE SPATIALE', 'CAREER: SPACE POLICE']],
 ];
-const CHANGE_DATES = { '0.99.18': '2026-11-28', '0.99.17': '2026-11-28', '0.99.16': '2026-11-28', '0.99.15': '2026-11-28', '0.99.14': '2026-11-28', '0.99.13': '2026-11-28', '0.99.12': '2026-11-28', '0.99.11': '2026-11-28', '0.99.10': '2026-11-28', '0.99.9': '2026-11-28', '0.99.8': '2026-11-28', '0.99.7': '2026-11-28', '0.99.6': '2026-11-28', '0.99.5': '2026-11-28', '0.99.4': '2026-11-28', '0.99.3': '2026-11-28', '0.99.2': '2026-11-28', '0.99.1': '2026-11-27', '0.99': '2026-11-27', '0.98': '2026-11-27', '0.97': '2026-11-27', '0.96': '2026-11-27', '0.95.11': '2026-11-27', '0.95.10': '2026-11-26', '0.95.9': '2026-11-26', '0.95.8': '2026-11-26', '0.95.7': '2026-11-26', '0.95.6': '2026-11-26', '0.95.5': '2026-11-26', '0.95.4': '2026-11-26', '0.95.3': '2026-11-26', '0.95.2': '2026-11-26', '0.95.1': '2026-11-26', '0.95': '2026-11-26', '0.94.4': '2026-11-26', '0.94.3': '2026-11-26', '0.94.2': '2026-11-26', '0.94.1': '2026-11-26', '0.94': '2026-11-26', '0.93': '2026-11-26', '0.92.1': '2026-11-26', '0.92': '2026-11-26', '0.91': '2026-11-26', '0.90': '2026-11-26', '0.89': '2026-11-26', '0.88': '2026-11-26', '0.87': '2026-11-26', '0.86': '2026-11-26', '0.85': '2026-11-26', '0.84': '2026-11-26', '0.83': '2026-11-26', '0.82': '2026-11-24', '0.81.3': '2026-11-24', '0.81.2': '2026-11-24', '0.81.1': '2026-11-24', '0.81': '2026-11-24', '0.80': '2026-11-24', '0.79': '2026-11-24', '0.78': '2026-11-24', '0.77': '2026-11-24', '0.76.5': '2026-11-24', '0.76.4': '2026-11-23', '0.76.3': '2026-11-23', '0.76.2': '2026-11-23', '0.76.1': '2026-11-23', '0.76': '2026-11-23', '0.75': '2026-11-23', '0.74': '2026-11-23', '0.73': '2026-11-23', '0.72.4': '2026-11-23', '0.72.3': '2026-11-23', '0.72.2': '2026-11-23', '0.72.1': '2026-11-21', '0.72': '2026-11-21', '0.71.1': '2026-11-21', '0.71': '2026-11-21', '0.70.1': '2026-11-21', '0.70': '2026-11-21', '0.69': '2026-11-21', '0.68': '2026-11-21', '0.67': '2026-11-21', '0.66': '2026-11-21', '0.65': '2026-11-21', '0.64': '2026-11-21', '0.63.4': '2026-11-21', '0.63.3': '2026-11-21', '0.63.2': '2026-11-21', '0.63.1': '2026-11-21', '0.63': '2026-11-20', '0.62.1': '2026-11-20', '0.62': '2026-11-20', '0.61': '2026-11-20', '0.60': '2026-11-20', '0.53': '2026-11-20', '0.52': '2026-11-20', '0.51': '2026-11-19', '0.50': '2026-11-19', '0.49': '2026-11-19', '0.48': '2026-11-19', '0.47': '2026-11-19', '0.46': '2026-11-19', '0.45': '2026-11-19', '0.44': '2026-11-19', '0.43': '2026-11-19', '0.42': '2026-11-19', '0.41': '2026-11-19', '0.40': '2026-11-19', '0.39': '2026-11-19', '0.38': '2026-11-19', '0.37': '2026-11-19', '0.36': '2026-11-19', '0.35': '2026-11-19', '0.34': '2026-11-19', '0.33': '2026-11-19', '0.32': '2026-11-19', '0.31': '2026-11-19', '0.30': '2026-11-19', '0.29': '2026-11-19', '0.28': '2026-11-19', '0.27': '2026-11-19', '0.26': '2026-11-19', '0.25': '2026-11-19', '0.24': '2026-11-19', '0.23': '2026-11-19', '0.22': '2026-11-19', '0.21': '2026-11-19', '0.20': '2026-11-19', '0.19': '2026-11-18', '0.18': '2026-11-18', '0.17': '2026-11-18', '0.16': '2026-11-18', '0.15': '2026-11-18', '0.14': '2026-11-18', '0.13': '2026-11-18', '0.12': '2026-11-18', '0.11': '2026-11-18', '0.10': '2026-11-18', '0.9': '2026-11-18' };
+const CHANGE_DATES = { '0.99.19': '2026-11-28', '0.99.18': '2026-11-28', '0.99.17': '2026-11-28', '0.99.16': '2026-11-28', '0.99.15': '2026-11-28', '0.99.14': '2026-11-28', '0.99.13': '2026-11-28', '0.99.12': '2026-11-28', '0.99.11': '2026-11-28', '0.99.10': '2026-11-28', '0.99.9': '2026-11-28', '0.99.8': '2026-11-28', '0.99.7': '2026-11-28', '0.99.6': '2026-11-28', '0.99.5': '2026-11-28', '0.99.4': '2026-11-28', '0.99.3': '2026-11-28', '0.99.2': '2026-11-28', '0.99.1': '2026-11-27', '0.99': '2026-11-27', '0.98': '2026-11-27', '0.97': '2026-11-27', '0.96': '2026-11-27', '0.95.11': '2026-11-27', '0.95.10': '2026-11-26', '0.95.9': '2026-11-26', '0.95.8': '2026-11-26', '0.95.7': '2026-11-26', '0.95.6': '2026-11-26', '0.95.5': '2026-11-26', '0.95.4': '2026-11-26', '0.95.3': '2026-11-26', '0.95.2': '2026-11-26', '0.95.1': '2026-11-26', '0.95': '2026-11-26', '0.94.4': '2026-11-26', '0.94.3': '2026-11-26', '0.94.2': '2026-11-26', '0.94.1': '2026-11-26', '0.94': '2026-11-26', '0.93': '2026-11-26', '0.92.1': '2026-11-26', '0.92': '2026-11-26', '0.91': '2026-11-26', '0.90': '2026-11-26', '0.89': '2026-11-26', '0.88': '2026-11-26', '0.87': '2026-11-26', '0.86': '2026-11-26', '0.85': '2026-11-26', '0.84': '2026-11-26', '0.83': '2026-11-26', '0.82': '2026-11-24', '0.81.3': '2026-11-24', '0.81.2': '2026-11-24', '0.81.1': '2026-11-24', '0.81': '2026-11-24', '0.80': '2026-11-24', '0.79': '2026-11-24', '0.78': '2026-11-24', '0.77': '2026-11-24', '0.76.5': '2026-11-24', '0.76.4': '2026-11-23', '0.76.3': '2026-11-23', '0.76.2': '2026-11-23', '0.76.1': '2026-11-23', '0.76': '2026-11-23', '0.75': '2026-11-23', '0.74': '2026-11-23', '0.73': '2026-11-23', '0.72.4': '2026-11-23', '0.72.3': '2026-11-23', '0.72.2': '2026-11-23', '0.72.1': '2026-11-21', '0.72': '2026-11-21', '0.71.1': '2026-11-21', '0.71': '2026-11-21', '0.70.1': '2026-11-21', '0.70': '2026-11-21', '0.69': '2026-11-21', '0.68': '2026-11-21', '0.67': '2026-11-21', '0.66': '2026-11-21', '0.65': '2026-11-21', '0.64': '2026-11-21', '0.63.4': '2026-11-21', '0.63.3': '2026-11-21', '0.63.2': '2026-11-21', '0.63.1': '2026-11-21', '0.63': '2026-11-20', '0.62.1': '2026-11-20', '0.62': '2026-11-20', '0.61': '2026-11-20', '0.60': '2026-11-20', '0.53': '2026-11-20', '0.52': '2026-11-20', '0.51': '2026-11-19', '0.50': '2026-11-19', '0.49': '2026-11-19', '0.48': '2026-11-19', '0.47': '2026-11-19', '0.46': '2026-11-19', '0.45': '2026-11-19', '0.44': '2026-11-19', '0.43': '2026-11-19', '0.42': '2026-11-19', '0.41': '2026-11-19', '0.40': '2026-11-19', '0.39': '2026-11-19', '0.38': '2026-11-19', '0.37': '2026-11-19', '0.36': '2026-11-19', '0.35': '2026-11-19', '0.34': '2026-11-19', '0.33': '2026-11-19', '0.32': '2026-11-19', '0.31': '2026-11-19', '0.30': '2026-11-19', '0.29': '2026-11-19', '0.28': '2026-11-19', '0.27': '2026-11-19', '0.26': '2026-11-19', '0.25': '2026-11-19', '0.24': '2026-11-19', '0.23': '2026-11-19', '0.22': '2026-11-19', '0.21': '2026-11-19', '0.20': '2026-11-19', '0.19': '2026-11-18', '0.18': '2026-11-18', '0.17': '2026-11-18', '0.16': '2026-11-18', '0.15': '2026-11-18', '0.14': '2026-11-18', '0.13': '2026-11-18', '0.12': '2026-11-18', '0.11': '2026-11-18', '0.10': '2026-11-18', '0.9': '2026-11-18' };
 // TNG-style stardate for a real date: year 2323 is stardate 0, a thousand per year
 function toStardate(iso) { const d = new Date(iso + 'T12:00:00Z'), y = d.getUTCFullYear(), start = Date.UTC(y, 0, 1), len = (Date.UTC(y + 1, 0, 1) - start); return ((y - 2323) * 1000 + (d - start) / len * 1000).toFixed(1); }
 const DIFF = [['FACILE', 'EASY', '#5aff8a'], ['MOYEN', 'MEDIUM', '#e0e05a'], ['DIFFICILE', 'HARD', '#ffa040'], ['IMPOSSIBLE', 'IMPOSSIBLE', '#ff4a4a']];
@@ -6893,9 +6900,68 @@ function portScene(id, mode, o = {}) {   // mode: 'arrive' (in from a jump), 'la
   for (let k = 0; k < (D.tows || 0); k++) trafSpawn(Q, 'tow', { at: 0.2 + k * 0.35 });
   Hum.start(); if (!String(Audio.music.key || '').startsWith('radio')) Radio.start();
   c.portVisits = (c.portVisits || 0) + 1; almUnlock('x:port'); if (id === 'halte' || id === 'i') almUnlock('x:spin'); if (id === 'c') almUnlock('x:elevator');
-  if (mode === 'arrive') showMsg(placeName(id), LN(PORT_ATC[id] ? PORT_ATC[id].tag : ['', '']), 3);
+  if (mode === 'arrive') { Q.cine = cineInit(Q, o); for (const sv of Q.say) sv[0] += CINE_DUR; }
   curioSpawn(Q);
   return true;
+}
+// ── ARRIVAL: out of the jump in two shots. The exit (the flash, the stars snapping back, the ship braking out of the light, the shockwave),
+// then the reveal over your shoulder: the station ahead, its name across the screen. Any button skips; the cockpit fades in after. ──
+const CINE_DUR = 3.8, CINE_CUT = 1.35;
+function cineInit(Q, o) {
+  const R = mulberry(hashStr(Q.id) + 7), streaks = []; for (let i = 0; i < 110; i++) streaks.push([R() * Math.PI * 2, 6 + R() * 40, R()]);
+  const q = o && o.pjq != null ? o.pjq : null;
+  return { t: 0, p0: P.pos.slice(), B0: { f: P.B.f.slice(), r: P.B.r.slice(), u: P.B.u.slice() }, exit: sub(P.pos, mul(P.B.f, 1400)), streaks,
+    kick: q != null ? 'PLAJE · ' + LN(pjTier(q).n) : L('SORTIE DE SAUT', 'OUT OF THE JUMP') };
+}
+function cineTick(Q, dt, E) {
+  const C = Q.cine; C.t += dt;
+  if ((C.tap || Object.keys(E).some((k) => E[k] && k !== 'pause')) && C.t > 0.25 && C.t < CINE_DUR - 0.45) C.t = CINE_DUR - 0.45;   // skip (any button, or a tap): straight to the fade
+  C.tap = false;
+  if (C.t >= CINE_DUR) { Q.cine = null; Q.cineIn = 0.5; }
+}
+function drawArriveCine(Q) {
+  const C = Q.cine, t = C.t, c = car(), B = C.B0, m = shipLod(c.ship, 0, null, true, shipCfg(c.ship)), mr = m ? m.r : 8;
+  const dE = 1400 * Math.exp(-t * 6.5), sp = sub(P.pos, mul(B.f, dE)), brake = Math.exp(-t * 6.5);
+  const shot1 = t < CINE_CUT, sm = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
+  let cam, look;
+  if (shot1) { const sh = Math.max(0, 0.45 - t) * 6; cam = add(P.pos, add(mul(B.f, 26 - t * 3), add(mul(B.r, 11 + (Math.random() - 0.5) * sh), mul(B.u, 4 + (Math.random() - 0.5) * sh)))); look = add(mul(C.exit, 0.4), mul(sp, 0.6)); }
+  else { const u = t - CINE_CUT; cam = add(P.pos, add(mul(B.f, -40 + u * 7), add(mul(B.r, -17 + u * 2), mul(B.u, 7 - u * 0.6)))); look = add(P.pos, mul(B.f, 420)); }
+  setCam(cam, bOf(norm(sub(look, cam)), B.u)); CXv = CX; CYv = H / 2;
+  drawSky(); drawPortBack();
+  render3D(() => { HEAT = 0.55; renderMesh(m || shipModelSolid(c.ship), sp, P.B, 1, O_BIG); }, false);
+  drawFX(); drawPortFX();
+  ctx.globalCompositeOperation = 'lighter';
+  const pe = proj(C.exit), d = len(sub(sp, cam));
+  if (shot1) {
+    // the stars snap back: streaks out of the exit point, shrinking to nothing
+    if (pe && t < 0.75) { const k = Math.pow(1 - t / 0.75, 2); ctx.lineWidth = 1;
+      for (const [a, r0, w] of C.streaks) { const dx = Math.cos(a), dy = Math.sin(a), L0 = (60 + 260 * w) * k, x0 = pe[0] + dx * r0 * (1 + 3 * (1 - k)), y0 = pe[1] + dy * r0 * (1 + 3 * (1 - k));
+        ctx.strokeStyle = w > 0.7 ? '#ffffff' : '#7ad8ff'; ctx.globalAlpha = 0.35 + 0.5 * k; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x0 + dx * L0, y0 + dy * L0); ctx.stroke(); } ctx.globalAlpha = 1; }
+    // the hole it came out of, closing
+    if (pe) { const k = clamp(1 - t / 1.0, 0, 1); glow('#ffffff', pe[0], pe[1], 6 + 70 * k * k, 0.95 * k + 0.05); glow('#5ac8ff', pe[0], pe[1], 20 + 160 * k, 0.55 * k); }
+    // the shockwave: a ring of light thrown out from the exit
+    { const R0 = 40 + 1100 * t, a = clamp(1 - t / 1.25, 0, 1); if (a > 0) { ctx.strokeStyle = '#8fe0ff'; ctx.lineWidth = 2; ctx.globalAlpha = a * 0.8; ctx.beginPath(); let first = true;
+      for (let i = 0; i <= 64; i++) { const an = i / 64 * Math.PI * 2, wp = add(C.exit, add(mul(B.r, Math.cos(an) * R0), mul(B.u, Math.sin(an) * R0))), pp = proj(wp); if (!pp) { first = true; continue; } if (first) ctx.moveTo(pp[0], pp[1]); else ctx.lineTo(pp[0], pp[1]); first = false; }
+      ctx.stroke(); ctx.globalAlpha = 1; } }
+    // the ion trail from the hole to the ship
+    { const a = clamp(1 - t / 1.3, 0, 1), ps = proj(sp); if (pe && ps && a > 0) { ctx.strokeStyle = '#6ac8ff'; ctx.lineWidth = 2; ctx.globalAlpha = 0.5 * a; ctx.beginPath(); ctx.moveTo(pe[0], pe[1]); ctx.lineTo(ps[0], ps[1]); ctx.stroke(); ctx.globalAlpha = 1; } }
+  }
+  // the drive and the brakes: retro jets blaze at the nose while she sheds the jump speed
+  { const tail = proj(sub(sp, mul(B.f, mr * 0.62))), nose = proj(add(sp, mul(B.f, mr * 0.55)));
+    if (tail) glow('#8ff8ff', tail[0], tail[1], Math.max(2, 900 / Math.max(8, d)), 0.85);
+    if (nose && brake > 0.02) { glow('#ffb060', nose[0], nose[1], Math.max(2, (300 + 2600 * brake) / Math.max(8, d)), clamp(brake * 2.5, 0, 0.95)); glow('#ffffff', nose[0], nose[1], Math.max(1, 500 * brake / Math.max(8, d)), clamp(brake * 3, 0, 1)); } }
+  ctx.globalCompositeOperation = 'source-over';
+  if (t < 0.22) { ctx.globalAlpha = (1 - t / 0.22) * 0.95; ctx.fillStyle = '#eaf6ff'; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; }   // the flash of arrival
+  // letterbox, the title, the way out
+  const bar = Math.round(28 * sm(t / 0.35)); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, bar); ctx.fillRect(0, H - bar, W, bar);
+  if (!shot1) { const a = sm((t - CINE_CUT - 0.2) / 0.45) * (1 - sm((t - (CINE_DUR - 0.75)) / 0.35));
+    if (a > 0.01) { ctx.globalAlpha = a; const ty = Math.round(H * 0.6);
+      text(C.kick, CX, ty - 16, { align: 'center', color: '#8fd8ff', outline: '#000' });
+      text(placeName(Q.id), CX, ty, { size: 4, align: 'center', grad: ['#fff6d8', '#ffd27a', '#ff8a3a'], outline: '#1a0a2a' });
+      const tag = LN(PORT_ATC[Q.id] ? PORT_ATC[Q.id].tag : ['', '']); if (tag) text(tag, CX, ty + 32, { size: 2, align: 'center', color: '#c8f0ff', outline: '#1a0a2a' });
+      ctx.globalAlpha = 1; } }
+  if (t > 0.3 && t < CINE_DUR - 0.45) text(Input.last === 'touch' ? L('TOUCHER : PASSER', 'TAP: SKIP') : L('✕ PASSER', '✕ SKIP'), W - 8, H - Math.max(10, bar - 9), { color: '#5a6488', align: 'right' });
+  if (t > CINE_DUR - 0.45) { ctx.globalAlpha = clamp((t - (CINE_DUR - 0.45)) / 0.45, 0, 1); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; }
 }
 // a rival you know drops by
 function portRival(Q, c) {
@@ -7501,8 +7567,8 @@ function drawPortHUD() {
     : Input.last === 'touch' ? L('DOUBLE TAPE ET GARDE À GAUCHE : JETS LATÉRAUX', 'DOUBLE TAP AND HOLD ON THE LEFT: SIDE JETS') : L('Q / E ET FLÈCHES : JETS LATÉRAUX', 'Q / E AND ARROWS: SIDE JETS'));
   statusTR([msg, Input.last !== 'touch' || Q.auto ? [hint + (Q.warp > 1 ? ' · >> X6' : ''), Q.auto ? (Q.warp > 1 ? '#ffffff' : '#7affe0') : '#5a9a8a'] : null]);   // on a tablet the buttons are labelled: no hint, and the corner stays clear of FIRE
 }
-function drawPortRadio(Q) {   // the radio: who is talking, top left, under the place and date, in the same small letters as the status corner
-  const list = Q.radio.slice(-2), F0 = trFont(), mw = Math.floor(W * 0.44); let y = 46 + airOff();
+function drawPortRadio(Q) {   // the radio: who is talking, top left, under the place and date (the ship's status lives low on the left now)
+  const list = Q.radio.slice(-2), F0 = trFont(), mw = Math.floor(W * 0.44); let y = 22 + airOff();
   const put = (t, x, col) => (F0.big ? text(t, x, y, { color: col, shadow: '#000' }) : smallT(t, x, y, col, 'left', '#04060c', F0.cell));
   list.forEach((r, i) => {
     const newest = i === list.length - 1, a = clamp(Math.min(r.age * 4, r.life), 0, 1) * (newest ? 1 : 0.55);
@@ -13363,6 +13429,7 @@ cv.addEventListener('pointerdown', (e) => {
   if (G.state === 'photo') { const pb = PAUSE_BTN(); if (Math.hypot(x - pb.x, y - pb.y) < pb.r + 4) { photoClose(); return; } if (x < W * 0.5) TouchS.stick = { id: e.pointerId, ox: x, oy: y, x, y }; else TouchS.drive = { id: e.pointerId, ox: x, oy: y, x, y }; return; }   // photo mode: the left hand turns, the right hand zooms
   if (G.state === 'play') {
     const pb = PAUSE_BTN(); if (Math.hypot(x - pb.x, y - pb.y) < pb.r + 4) { pauseGame(); return; }
+    if (G.port && G.port.cine) { G.port.cine.tap = true; return; }   // a tap skips the arrival
     if (outsideNow() && y < H * 0.1 && x < W * 0.6) { Save.d.extCam = false; Save.save(); Audio.sfx('switch'); return; }   // the outside camera's own switch
     if (G.port && G.port.phase === 'fly' && !G.dash && !G.pj && y < H * 0.1 && x < W * 0.6 && Input.last === 'touch') { flyCamToggle(); return; }   // and the one behind your ship, flying about
     if (G.dash && G.port) { const [dx0, dy0, dw0, dh0] = dashRect(); if (x < dx0 - 6 || x > dx0 + dw0 + 6 || y < dy0 - 6 || y > dy0 + dh0 + 14) dashClose(); else if (Input.last === 'touch') TermDrag = { id: e.pointerId, x0: x, y0: y, y, acc: 0, moved: false }; else termTap(x, y); try { cv.setPointerCapture(e.pointerId); } catch (er) { /* fine */ } return; }
@@ -14143,6 +14210,7 @@ function drawOutside() {
 }
 const shipModelSolid = (id) => { const S = SHIPS[id] || SHIPS.harfang; return makeFighter({ glass: S.col.glass, body: S.col.body, body2: S.col.body, engine: '#8ff8ff', wing: S.col.wing, fin: S.col.wing }); };
 function drawPlay() {
+  if (G.port && G.port.cine) { drawArriveCine(G.port); return; }
   if (outsideNow()) { drawOutside(); return; }
   if (outsideFly() && !G.panel) { drawFlyCam(); return; }
   setCam(P.pos, headCam());
@@ -14153,6 +14221,7 @@ function drawPlay() {
   if (G.salv) { drawSalvFX(); drawSalvHUD(); } if (G.paco) drawPacoHUD(); if (G.port) { drawPortHUD(); drawPjHUD(); } else if (G.pjE) drawPjEsc(); if (G.scene) { sceneDraw(); drawEndCard(); } drawToastTR(); drawAir(); if (G.areaMap && G.salv) drawAreaMap(); drawPjFlash(); drawHitPulses(); if (!vis) drawVisionFX(); drawGfx();
   if (G.poster) drawPoster();
   if (G.dash && G.port) { drawTerm(); drawDashFrame(); }
+  if (G.port && G.port.cineIn > 0) { ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = clamp(G.port.cineIn / 0.5, 0, 1); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; }
   drawOverlays(); drawTouch(); drawPauseBtn();
 }
 function drawOver() {
@@ -14267,7 +14336,7 @@ function termShot(persona, tab, setup) {
 function manualPort(dash) {   // a staged approach to Halte-Perron, a few gates out, with the controller talking
   const pm = Audio.playMusic, hs = Hum.start, ks = SUN; Audio.playMusic = () => {}; Hum.start = () => {}; let A = {};
   try {
-    demoCareer('smuggler'); const c = car(); c.loc = 'halte'; portScene('halte', 'arrive', {}); const Q = G.port, b = Q.D.bays[Q.bay]; Q.say = []; G.msg = null; Q.queue = [];
+    demoCareer('smuggler'); const c = car(); c.loc = 'halte'; portScene('halte', 'arrive', {}); const Q = G.port, b = Q.D.bays[Q.bay]; Q.cine = null; Q.say = []; G.msg = null; Q.queue = [];
     for (let k = 0; k < 40; k++) { Q.t += 0.1; Q.S.pos = add(Q.S.pos, mul(Q.S.vel, 0.1)); portPartsTick(Q); trafTick(Q, 0.1); }
     P.pos = portW(Q, add(b.p, add(mul(b.d, 840), add(mul(b.B.r, 90), mul(b.B.u, 50))))); P.B = bOf(sub(portW(Q, add(b.p, mul(b.d, 150))), P.pos)); P.vel = Q.S.vel.slice(); P.speed = 0;
     portTick(0.02); Q.gate = 1; radio(Q, LN(PORT_ATC.halte.who), PORT_ATC.halte.col, fillLine(LN(PORT_ATC.halte.hail0[0]), Q)); Q.radio[0].age = 2;
