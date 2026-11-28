@@ -27,6 +27,7 @@ function camPick(sh, li, S) {
   if (isShout(txt) && txt.length < 70) return { ...frameOn(a, 2.1), rate: 14 };
   if (txt.replace(/[.…!? ]/g, '').length <= 12) return frameOn(a, 2.4);   // "…", "Noted!", "Yes.": a close-up
   if (HEROW(l.who) && A.A && A.B) return framePair(A.A, A.B);
+  if (A.A && A.B) { const near = Math.abs(A.A[0] - a[0]) < Math.abs(A.B[0] - a[0]) ? A.A : A.B, far = near === A.A ? A.B : A.A, f = framePair(far, a); if (f.z >= 1.15) return f; return framePair(near, a); }   // a villain speaks: keep the heroes in the shot with him
   return frameOn(a, 1.75);
 }
 function camStep(sh, dt, S) {

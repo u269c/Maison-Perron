@@ -199,7 +199,7 @@ function buildShots(st) {
 }
 let SHAKE_CUT = 0;
 function startPrologue(a, b, story, done) { startCut(a, b, buildShots(story), done); }
-function startCut(a, b, shots, done) { CUT.a = a; CUT.b = b; CUT.shots = shots; CUT.i = -1; CUT.done = done; nextShot(); }
+function startCut(a, b, shots, done) { camReset(); CUT.a = a; CUT.b = b; CUT.shots = shots; CUT.i = -1; CUT.done = done; nextShot(); }
 function nextShot() { CUT.i++; CUT.li = -1; CUT.t = 0; CUT.lt = 0; CUT.S = { T: 0, anchor: {} }; const sh = CUT.shots[CUT.i]; if (!sh) { const d = CUT.done; CUT.done = null; d && d(); return; } sh.init && sh.init(CUT.S); CUT.fade = CUT.i === 0 || sh.tr === 'fade' ? 1 : 0; INKFX = []; advanceLine(); }   /* a cut by default; a fade only into a new place or time */
 function advanceLine() { const sh = CUT.shots[CUT.i]; CUT.li++; CUT.lt = 0; const l = sh.lines[CUT.li]; if (l && sh.on) sh.on(l, CUT.li, CUT.S); }
 function updateCut(dt, inputs) {
