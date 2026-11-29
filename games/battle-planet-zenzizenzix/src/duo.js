@@ -71,7 +71,7 @@ function duoStart(a, b) { const tg = duoTargets(a, b); if (!tg.length) return; a
 let DUOSLOW = 1;   // a time scale the update reads
 const easeIO = u => u < .5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
 function duoUpdate(dt) {
-  const D = DUO, a = D.a, b = D.b; D.t += dt; const t = D.t;
+  const D = DUO, a = D.a, b = D.b; D.t += dt; const t = D.t; finSmashTick();
   for (const e of enemies) if (!e.dead) { e.stun = Math.max(e.stun || 0, .25); if (e.state === 'wind' || e.state === 'strike') e.state = 'hurt'; }   // the world holds its breath
   // 0–2.4 s: frozen. The heroes square up where they stand.
   if (t < 2.4) { for (const p of [a, b]) p.duo = { sc: { k: 'sp', s: Math.min(.3, t / 8) } }; return; }

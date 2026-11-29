@@ -89,7 +89,11 @@ function finPayFx(id, P, u, dt, live) { const D = DUO, [cx, cy] = W2S(D.c, D.cz,
 function finImpact(pid, live) { for (const e of live) e.duoY = undefined; const D = DUO, [cx, cy] = W2S(D.c, D.cz, 0), [c1, c2] = DUOFX[pid].col;
   WORLD.shake = 9; HITSTOP = .14; try { drum('crash', SND.now(), 1); drum('kick', SND.now(), 1); } catch (e) {}
   finPart({ k: 'ring', x: cx, y: cy, r: 30, vr: 900, T: .5, col: c1, w: 18 }); finPart({ k: 'ring', x: cx, y: cy, r: 10, vr: 600, T: .6, col: '#fff', w: 10 }); finBoom(cx, cy - 30, c1, 40, 520); finBoom(cx, cy - 30, c2, 20, 360);
-  for (let k = 0; k < 3; k++) puff(D.c + (k - 1) * 30, D.cz, 10, 0, 2.2); }
+  for (let k = 0; k < 3; k++) puff(D.c + (k - 1) * 30, D.cz, 10, 0, 2.2);
+  // and every breakable in range goes up with it, nearest first, in a quick ripple
+  BREAK.filter(b => !b.broken && !b.held && Math.abs(b.x - D.c) < 260 && b.x > camX - 10 && b.x < camX + VW + 10).sort((p, q) => Math.abs(p.x - D.c) - Math.abs(q.x - D.c))
+    .forEach((b, k) => { b.duoSmash = time + k * .05; }); }
+function finSmashTick() { for (const b of BREAK) if (b.duoSmash && time >= b.duoSmash) { b.duoSmash = 0; if (!b.broken) { const [bx, by] = W2S(b.x, b.z, 10); smash(b, Math.sign(b.x - DUO.c) || 1); finBoom(bx, by, '#ffd23f', 10, 240); WORLD.shake = Math.max(WORLD.shake || 0, 4); } } }
 // the fusion: both colours in one spinning burst
 function finFusion(t) { const D = DUO, [cx, cy] = W2S(D.c, D.cz, 30), ca = DUOFX[D.S.w.id].col[0], cb = DUOFX[D.P2.w.id].col[0], u = (t - 8.6) / .8; if (u < 0 || u > 1) return;
   out.save(); out.translate(cx, cy); out.rotate(t * 3); out.globalAlpha = 1 - u; for (let k = 0; k < 16; k++) { out.fillStyle = k % 2 ? ca : cb; out.beginPath(); out.moveTo(0, 0); out.arc(0, 0, 120 + u * 500, k / 16 * Math.PI * 2, (k + .6) / 16 * Math.PI * 2); out.fill(); } out.restore(); }
