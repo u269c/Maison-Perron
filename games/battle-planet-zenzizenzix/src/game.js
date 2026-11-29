@@ -278,7 +278,7 @@ function update(dt) {
   // both down: restart the screen
   const soloDown = false;   // solo plays like two: the computer partner comes to revive player 1; the screen restarts only when both are down
   if (soloDown || players.every(p => p.ko > 0 || (p.fall > 0 && !scr.sky && p.hp <= 2))) /* a fall that won't knock you out is not "down": two warriors in the same hole come back up */ { wipeT += dt; if (wipeT > .2 && wipeT - dt <= .2) banner(soloDown ? T[LANG].wipe1 : T[LANG].wipe, -1, true, '#ff8a6a'); if (wipeT > 2.5) { wipeT = 0; loadScreen(scrIdx); } } else wipeT = 0;
-  duoTick(); if (DUO.on) { duoUpdate(dt); if (DUO.t < 2.4 || DUO.t > 8.6) { camTick(dt); pressed.clear(); return; } }   // the pair combo drives both heroes; frozen world at its start and end
+  duoTick(); if (DUO.on) { duoUpdate(dt); if (DUO.t < 2.4) { camTick(dt); pressed.clear(); return; } }   // the pair combo drives both heroes; frozen world at its start and end
   if (!DUO.on) for (const p of players) {
     if (p.ko <= 0 && p.fall <= 0 && statusTick(p, dt)) { p.vy -= GRAV * dt; p.y = Math.max(Math.max(0, ground(p.x, p.z)), p.y + p.vy * dt); if (p.y <= Math.max(0, ground(p.x, p.z))) p.vy = 0; continue; }
     const inp = statusInput(p, inputs[p.i]);
@@ -332,7 +332,7 @@ function update(dt) {
   }
   if (scr.sky) skyPost(dt);
   for (const p of players) if (p.ko <= 0 && p.fall <= 0 && !p.hold && !scr.sky) unstick(p);
-  for (const e of enemies) { updateEnemy(e, dt); keepOnScreen(e); personalSpace(e); if (!e.dead && !e.heldBy && e.type !== 'oscar' && e.type !== 'calve' && e.type !== 'mmf') unstick(e); } rumTick(dt); rumShakeWatch(); animTick(dt); enemies = enemies.filter(e => !(e.dead && e.dead <= 0));
+  for (const e of enemies) { updateEnemy(e, dt); if (DUO.on && e.duoY !== undefined) { e.y = e.duoY; e.vy = 0; }   /* a duo finisher holds it up (duofin.js) */ keepOnScreen(e); personalSpace(e); if (!e.dead && !e.heldBy && e.type !== 'oscar' && e.type !== 'calve' && e.type !== 'mmf') unstick(e); } rumTick(dt); rumShakeWatch(); animTick(dt); enemies = enemies.filter(e => !(e.dead && e.dead <= 0));
   // effects
   for (const f of fx) { f.t -= dt; if (animFx(f, dt) || craneFx(f, dt) || boomFx(f, dt) || w4Fx(f, dt) || bouldFx(f, dt) || set3Fx(f, dt) || statusFx(f, dt) || breakFx(f, dt) || carryFxTick(f, dt) || soifFx(f, dt) || comboFx(f, dt)) continue;
     if (f.k === 'ball') { if (f.delay > 0) { f.delay -= dt; f.t += dt; continue; } f.x += f.vx * dt; INK_STRONG = true; applyHit(f.from, victims(f.from, o => !f.hit.has(o) && Math.abs(o.x - f.x) < 14 && Math.abs(o.z - f.z) < 16 && o.y < 50).map(v => (f.hit.add(v[0]), v)), 3); }

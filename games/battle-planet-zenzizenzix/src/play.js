@@ -115,6 +115,6 @@ function render() {
   // 4. the overlay: HUD, lettering, balloons
   out.setTransform(1, 0, 0, 1, 0, 0); out.clearRect(0, 0, RW, RH); if (darkLevel() > 0) drawDark(); hud(0, 0, HI);   /* Dr PaNIC's protactinium and the vampire lab (panic.js): the dark goes under the HUD and balloons */
   out.setTransform(2, 0, 0, 2, 0, 0); drawInk(); drawDialogue(); if (WORLD.blind > 0) { drawBlind(); out.setTransform(1, 0, 0, 1, 0, 0); hud(0, 0, HI); out.setTransform(2, 0, 0, 2, 0, 0); }   /* Prêtre-o-Dame's crucifix (zombi.js): the white covers the lettering and balloons too; only the HUD stays readable */ out.strokeStyle = OUT; out.lineWidth = 5; out.strokeRect(2.5, 2.5, 955, 535); out.setTransform(1, 0, 0, 1, 0, 0);
-  if (DUO.on) duoOverlay();
+  if (DUO.on) duoOverlay(); else duoReadyHint();
   if (fade > 0) { out.fillStyle = `rgba(0,0,0,${Math.min(1, fade)})`; out.fillRect(0, 0, RW, RH); }
 }

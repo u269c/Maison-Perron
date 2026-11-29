@@ -63,7 +63,7 @@ function duoTick() { if (DUO.on) return; for (const p of players) { if (p.duoJoi
   if (p.duoWait && time - p.duoT > DUO_WIN) { p.duoWait = false; if (p.meter >= 100 && p.state !== 'special' && p.ko <= 0) special(p); } } }
 function duoStart(a, b) { const tg = duoTargets(a, b); if (!tg.length) return; a.duoWait = b.duoWait = false; a.duoT = b.duoT = 0;
   const key = duoKey(a.w.id, b.w.id), P = DUO_PAIRS[key];
-  Object.assign(DUO, { on: true, t: 0, a, b, tg, hits: 0, words: [], fin: false, P, mv: DUO_MOVES[key] || [['DOUBLE', 'IMPACT !'], ['DOUBLE', 'IMPACT!']], c: Math.max(camX + 130, Math.min(camX + VW - 130, tg.reduce((s, e) => s + e.x, 0) / tg.length)), cz: tg.reduce((s, e) => s + e.z, 0) / tg.length,
+  Object.assign(DUO, { on: true, t: 0, a, b, tg, hits: 0, words: [], fin: false, fin0: false, P, mv: DUO_MOVES[key] || [['DOUBLE', 'IMPACT !'], ['DOUBLE', 'IMPACT!']], c: Math.max(camX + 130, Math.min(camX + VW - 130, tg.reduce((s, e) => s + e.x, 0) / tg.length)), cz: tg.reduce((s, e) => s + e.z, 0) / tg.length,
     home: [[a.x, a.z], [b.x, b.z]], nextHit: 3.2 });
   for (const p of [a, b]) { p.meter = 0; p.inv = 12; p.atk = 0; p.dash = 0; p.dodge = 0; p.vx = 0; p.vy = 0; p.duo = { sc: { k: 'st', s: 0 } }; }
   try { RUM.special(0); RUM.special(1); drum('crash', SND.now(), 1); selRallySound(a.w.id); } catch (e) {}
@@ -77,8 +77,8 @@ function duoUpdate(dt) {
   if (t < 2.4) { for (const p of [a, b]) p.duo = { sc: { k: 'sp', s: Math.min(.3, t / 8) } }; return; }
   // 2.4–3.2 s: the rush, both dashing to either side of the group
   if (t < 3.2) { const u = easeIO((t - 2.4) / .8); [a, b].forEach((p, k) => { const side = k ? 1 : -1, tx = D.c + side * 70, tz = D.cz + (k ? 10 : -10); p.x = D.home[k][0] + (tx - D.home[k][0]) * u; p.z = D.home[k][1] + (tz - D.home[k][1]) * u; p.y = 0; p.face = -side; p.duo = { sc: { k: 'st', s: 0 }, dash: true }; }); if (Math.floor(t * 30) % 3 === 0) for (const p of [a, b]) puff(p.x, p.z, 2, 0, .8); return; }
-  // 3.2–7.0 s: the flurry. Every 0.3 s, one of them blinks to a target's side and strikes; the goons juggle.
-  if (t < 7) {
+  // 3.2–6.2 s: the flurry. Every 0.3 s, one of them blinks to a target's side and strikes; the goons juggle.
+  if (t < 6.2) {
     if (t >= D.nextHit) { D.nextHit += .3; const k = D.hits % 2, p = k ? b : a, live = D.tg.filter(e => !e.dead), e = live[(D.hits >> 1) % Math.max(1, live.length)] || live[0];
       if (e) { const side = (D.hits >> 1) % 2 ? 1 : -1, R = reachOf(p) * .8; p.x = Math.max(camX + 50, Math.min(camX + VW - 50, e.x + side * R)); p.z = e.z; p.y = 0; p.face = -side; p.duo = { sc: { k: 'c', i: D.hits % 3, s: 0 }, t0: t };
         hitEnemy(e, .6, -side, p, .35); e.y = Math.max(e.y, 6); e.vy = 160; e.stun = .6; HITSTOP = .045; camPunch(e.x, e.z, 30, .1); WORLD.shake = Math.max(WORLD.shake || 0, 2);
@@ -86,20 +86,16 @@ function duoUpdate(dt) {
     for (const p of [a, b]) if (p.duo && p.duo.t0 !== undefined) p.duo.sc = { k: 'c', i: p.duo.sc.i, s: Math.min(1, (t - p.duo.t0) / .28) };
     for (const e of D.tg) if (!e.dead) { e.x += (D.c + (e.x > D.c ? 30 : -30) - e.x) * Math.min(1, dt * 1.5); if (e.y > 0) { e.vy = (e.vy || 0) - 520 * dt; e.y = Math.max(0, e.y + e.vy * dt); } }   // the juggle, drifting into one pile
     return; }
-  // 7.0–8.6 s: both leap high over the group, hang, then crash down together
-  if (t < 8.6) { const u = (t - 7) / 1.6; [a, b].forEach((p, k) => { const side = k ? 1 : -1; p.x = D.c + side * (40 - u * 22); p.z = D.cz; p.y = u < .7 ? Math.sin(u / .7 * Math.PI / 2) * 150 : 150 * (1 - Math.pow((u - .7) / .3, 2)); p.y = Math.max(0, p.y); p.face = -side;
-      p.duo = { sc: u < .7 ? { k: 'sp', s: .2 + u * .4 } : { k: 'c', i: 2, s: Math.min(1, (u - .7) / .3) } }; });
-    for (const e of D.tg) if (!e.dead) { e.vy = (e.vy || 0) - 520 * dt; e.y = Math.max(0, e.y + e.vy * dt); }
-    return; }
-  // 8.6 s: the impact
-  if (!D.fin) { D.fin = true; WORLD.flash = 1; WORLD.shake = 6; HITSTOP = .18; camPunch(D.c, D.cz, 20, .2); try { drum('crash', SND.now(), 1); drum('kick', SND.now(), 1); RUM.special(0); RUM.special(1); } catch (e) {}
-    for (let k = 0; k < 3; k++) puff(D.c + (k - 1) * 30, D.cz, 10, 0, 2.2); inkAccent(D.c, D.cz, 30);
+  // 6.2–8.45 s: the pair's own finisher (duofin.js): one sets the pile up, the other knocks it down
+  if (t < 8.45) { finUpdate(dt, t); return; }
+  // 8.45 s: the damage lands (the finisher's own impact drew it at 8.4)
+  if (!D.fin) { D.fin = true; WORLD.flash = .25; camPunch(D.c, D.cz, 20, .2); try { RUM.special(0); RUM.special(1); } catch (e) {} inkAccent(D.c, D.cz, 30);
     D.tg.forEach((e, k) => { if (e.dead) return; const dir = Math.sign(e.x - D.c) || (k % 2 ? 1 : -1), big = e.type === 'boss' || e.type === 'oscar' || e.type === 'calve' || (typeof W4BIG !== 'undefined' && W4BIG[e.type]) || e.max > 40;
       e.stun = 0; e.inv = 0; hitEnemy(e, big ? Math.max(3, e.max * .22) : 99, dir, k % 2 ? b : a, 2.4); }); }
   // 8.6–10 s: back to back, the dust settling
   [a, b].forEach((p, k) => { p.y = 0; p.face = k ? 1 : -1; p.x = D.c + (k ? 14 : -14); p.duo = { sc: { k: 'st', s: 0 } }; });
   if (t >= DUO_T) duoEnd(); }
-function duoEnd() { const D = DUO; D.on = false; DUOSLOW = 1; for (const p of [D.a, D.b]) { p.duo = null; p.inv = 1.2; p.safe = [p.x, p.z]; } for (const e of enemies) e.stun = 0; }
+function duoEnd() { const D = DUO; for (const e of enemies) e.duoY = undefined; D.on = false; DUOSLOW = 1; for (const p of [D.a, D.b]) { p.duo = null; p.inv = 1.2; p.safe = [p.x, p.z]; } for (const e of enemies) e.stun = 0; }
 // the overlay: letterbox, the names storming across, the title stamp, the cries, the hit words, the DUO stamp
 function duoOverlay() { const D = DUO, t = D.t, L = LANG === 'fr' ? 0 : 1, a = D.a, b = D.b;
   out.setTransform(2, 0, 0, 2, 0, 0);
@@ -116,7 +112,8 @@ function duoOverlay() { const D = DUO, t = D.t, L = LANG === 'fr' ? 0 : 1, a = D
     if (t > .9 && t < 2.4) { const cr = D.P && D.P[1], la = cr && cr[a.w.id] ? cr[a.w.id][L] : DUO_CRY[0][L], lb2 = cr && cr[b.w.id] ? cr[b.w.id][L] : DUO_CRY[1][L]; BALLOON_K = 1.5;
       balloon(out, 4, la, 120, 420, 1, true, 200, 1); if (t > 1.3) balloon(out, 4, lb2, 840, 420, -1, true, 200, 1); BALLOON_K = 1; } }
   for (const w of D.words) { w.t += FRAME_DT; if (w.t > .7) continue; const s = w.t < .1 ? easeOutBack(w.t / .1) : 1; out.save(); out.translate(w.x * 1.5, w.y * 1.5); out.rotate(w.rot); out.scale(s, s); out.globalAlpha = Math.min(1, (.7 - w.t) * 4); bigText(w.text, 0, 0, 42, w.col); out.restore(); }
-  if (t > 2.4 && t < 8.6) {   // the rush and the flurry: a vignette in the hitter's colour, impact frames, the hit counter
+  if (t >= 6.2) finDraw(FRAME_DT);   // the finisher's effects
+  if (t > 2.4 && t < 6.2) {   // the rush and the flurry: a vignette in the hitter's colour, impact frames, the hit counter
     const k = DUO.hits % 2, col = k ? '58,138,255' : '255,79,138', g = out.createRadialGradient(480, 290, 140, 480, 290, 560); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, `rgba(${col},.55)`); out.fillStyle = g; out.fillRect(0, bar, 960, 540 - bar * 2);
     if (HITSTOP > 0 && DUO.hits % 3 === 0) { out.fillStyle = 'rgba(255,255,255,.55)'; out.fillRect(0, bar, 960, 540 - bar * 2); }
     if (t > 3.2) { const n = D.hits; bigText(`${n} ${L ? 'HITS' : 'COUPS'} !`, 900, 150, 34 + Math.min(18, n), '#ffd23f', 'right'); } }
