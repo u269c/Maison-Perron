@@ -3351,6 +3351,65 @@ function drawSysLocal(x, y, w, h, o, S) {
     taken.push(r0); text(lb.t, r0[0], r0[1], { color: lb.col, shadow: '#000' }); }
   T0.vr = [x, y, w, h]; T0.vo = S.V;
 }
+// ── PRECINCTS (police): the planets fall into four or five precincts, the capital's is CENTRAL. You belong to one. Arrests at home pay
+//    in full; outside it an INVESTIGATOR or higher files a cross-precinct warrant (seven hours), a junior hands the suspect to the locals,
+//    who keep 40%. Each promotion earns a transfer. COMPSTAT ranks the precincts every month by what they clear against the crime on
+//    their ground: a precinct near the top gets the budget (salary up to +15%), a hot one pays danger money. ──
+const PC_HANDOFF = 0.6, PC_WARRANT_D = 0.3;
+const precHome = (c) => c && c.persona === 'police' && c.prec != null && XGEN.pcs[c.prec] ? c.prec : null;
+function jurOf(c, k) {   // 0 at home (or no precincts), 1 a warrant, 2 a hand-off
+  const h = precHome(c), at = k && (k.at || k.to); if (h == null || !at || k.story || k.side || k.tut) return 0; const p = precOf(at); if (p < 0 || p === h) return 0; return c.rank >= 2 ? 1 : 2;
+}
+const jurK = (k) => k && k.handoff ? PC_HANDOFF : 1;
+const jurTxt = (c, k) => ['YOURS: ' + precName(precHome(c)), 'WARRANT: ' + precName(precOf(k.at || k.to)) + ' (7 H TO FILE)', 'HAND-OFF: ' + precName(precOf(k.at || k.to)) + ' KEEPS 40%'][jurOf(c, k)];
+function jurAccept(c, k) {   // taking an assignment outside your precinct
+  const j = jurOf(c, k); if (!j) return; const nm = precName(precOf(k.at || k.to));
+  if (j === 1) { k.warrant = 1; advanceTime(c, PC_WARRANT_D, 'warrant'); logLine('CROSS-PRECINCT WARRANT FILED WITH ' + nm + ' (7 H).'); }
+  else { k.handoff = 1; logLine('OUTSIDE YOUR PRECINCT: ' + nm + ' WILL TAKE THE SUSPECT, AND 40% OF THE PAY. INVESTIGATORS FILE WARRANTS.'); }
+}
+function precDone(c, k) { if (!c || c.persona !== 'police' || !k || k.tut) return; const p = precOf(k.at || k.to); if (p < 0) return; c.pcLog = (Array.isArray(c.pcLog) ? c.pcLog : []).filter((q) => c.date - q.d < 60); c.pcLog.push({ d: +c.date.toFixed(1), p }); }
+function compstat(c) {   // crime on each precinct's ground (held places, squeezed ones) against what was cleared there in 30 days
+  const w = world(c), X = XGEN; if (!w || !X.pcs.length) return [];
+  return X.pcs.map((pc, k) => { const ids = X.all.filter((p) => precOf(p.id) === k).map((p) => p.id);
+    const crime = ids.reduce((a, id) => { const h = w.hold[id]; if (!h) return a; const wt = genP(id) ? 1 : 2.5; return a + (h[0] >= 0 ? wt * (1 + h[1] * 0.2) : h[1] <= 1 ? wt * 0.4 : 0); }, 0);
+    const mine = (c.pcLog || []).filter((q) => q.p === k && c.date - q.d < 30).length, npc = 3 + 5 * hash1(((w.seed >>> 0) % 9973) * 3 + k * 41 + Math.floor(w.day / 30) * 7);   // the other officers' work, month by month
+    const clear = mine * 2 + npc, score = Math.round(50 + clear * 4 - crime * 3);
+    return { k, n: pc.n, worlds: pc.planets.length, places: ids.length, crime: +crime.toFixed(1), mine, clear: +clear.toFixed(1), score }; })
+    .sort((a, b) => b.score - a.score).map((r, i) => Object.assign(r, { rank: i + 1 }));
+}
+function precSalK(c) {   // the budget follows the ranking; the hottest ground pays danger money
+  const h = precHome(c); if (h == null) return 1; const R = compstat(c), me = R.find((r) => r.k === h); if (!me) return 1;
+  const n = R.length, bud = 1.15 - 0.25 * (me.rank - 1) / Math.max(1, n - 1), hot = R.slice().sort((a, b) => b.crime - a.crime)[0].k === h ? 0.1 : 0; return +(bud + hot).toFixed(2);
+}
+function precTransfer(c, k) {
+  if (!(c.xfer > 0)) return { err: 'NO TRANSFER IN HAND: EACH PROMOTION EARNS ONE.' }; if (k === c.prec) return { err: 'YOU ARE ALREADY IN ' + precName(k) + '.' };
+  c.xfer--; const was = precName(c.prec); c.prec = k; mailAdd(c, 'PROMOTIONS', 'PERSONNEL', 'TRANSFER APPROVED: ' + precName(k), 'FROM ' + was + ' TO ' + precName(k) + '. REPORT TO THE PRECINCT HQ AT ' + placeShort(XGEN.pcs[k].hq) + '. YOUR CASES COME WITH YOU.', { col: '#7ab0ff' });
+  Save.save(); return { say: 'TRANSFERRED TO ' + precName(k) + '.' };
+}
+function drawPrecinct(px, y, pw, bottom) {
+  const c = car(), T0 = G.term, R = compstat(c), h = precHome(c); if (!R.length) { text('NO PRECINCTS IN THIS SYSTEM YET.', px, y, { color: TD }); return; }
+  T0.sel = clamp(T0.sel, 0, R.length - 1); const k0 = R[T0.sel].k, sk = precSalK(c);
+  text('COMPSTAT · ' + (h != null ? 'YOUR PRECINCT: ' + precName(h) + ' · HQ ' + placeShort(XGEN.pcs[h].hq) : 'NO PRECINCT'), px, y, { color: '#7ab0ff' }); y += 12;
+  const cx = [px + 14, px + 150, px + 210, px + 262, px + 330, px + 400, px + pw];
+  [['PRECINCT', 0], ['WORLDS', 1], ['PLACES', 2], ['CRIME', 3], ['CLEARED', 4], ['YOURS 30D', 5], ['SCORE', 6]].forEach(([t, i]) => text(t, cx[i], y, { color: TD, align: i ? 'right' : 'left' })); y += 11;
+  R.forEach((r, i) => { const on = i === T0.sel, mine = r.k === h; if (on) { ctx.fillStyle = '#0d1c3a'; ctx.fillRect(px, y - 2, pw, 11); } T0.rects.push([px, y - 2, pw, 11, 'row', i]);
+    text(r.rank + '.', px, y, { color: TD }); text(fitText(r.n + (mine ? ' (YOU)' : ''), 130), cx[0], y, { color: mine ? '#e0e05a' : on ? '#ffffff' : TG });
+    text(String(r.worlds), cx[1], y, { color: TG, align: 'right' }); text(String(r.places), cx[2], y, { color: TG, align: 'right' });
+    text(r.crime.toFixed(1), cx[3], y, { color: r.crime >= 8 ? '#ff6a6a' : r.crime >= 4 ? '#ffd27a' : TG, align: 'right' }); text(r.clear.toFixed(1), cx[4], y, { color: TG, align: 'right' });
+    text(String(r.mine), cx[5], y, { color: r.mine ? '#5aff8a' : TD, align: 'right' }); text(String(r.score), cx[6], y, { color: TG, align: 'right' }); y += 11; });
+  y += 4; ctx.fillStyle = TF; ctx.fillRect(px, y - 2, pw, 1); y += 2;
+  const pc = XGEN.pcs[k0], wl = pc.planets.map((q) => LN(place(q).nick)).join(', ');
+  text(fitText(precName(k0) + ': ' + wl + ' · HQ ' + placeShort(pc.hq), pw), px, y, { color: TG }); y += 11;
+  if (h != null) { text(fitText('SALARY ' + (sk >= 1 ? '+' : '') + Math.round((sk - 1) * 100) + '% (BUDGET BY RANK' + (R.slice().sort((a, b) => b.crime - a.crime)[0].k === h ? ', +10% DANGER MONEY' : '') + ') · ARRESTS ELSEWHERE: ' + (c.rank >= 2 ? 'WARRANT, 7 H' : 'HAND-OFF, -40%'), pw), px, y, { color: TD }); y += 11; }
+  text(fitText('TRANSFERS IN HAND: ' + (c.xfer | 0) + ' (ONE PER PROMOTION)' + (k0 !== h && c.xfer > 0 ? ' · ✕ TRANSFER TO ' + precName(k0) : ''), pw), px, y, { color: c.xfer > 0 && k0 !== h ? '#7affe0' : TD }); y += 11;
+  if (T0.precSay) text(fitText(T0.precSay.t, pw), px, bottom - 12, { color: T0.precSay.col });
+}
+function precinctInput(E) {
+  const c = car(), T0 = G.term, R = compstat(c); if (!R.length) return false;
+  if (E.up || E.down) { T0.sel = (T0.sel + R.length + (E.down ? 1 : -1)) % R.length; T0.precSay = null; Audio.sfx('move'); return true; }
+  if (E.confirm) { const r = precTransfer(c, R[clamp(T0.sel, 0, R.length - 1)].k); T0.precSay = r.err ? { t: r.err, col: '#ff6a6a' } : { t: r.say, col: '#5aff8a' }; Audio.sfx(r.err ? 'empty' : 'made'); return true; }
+  return false;
+}
 // cargo by legality: 0 helps the police or the militia, 1 legal, 2 shady, 3 illegal
 const CARGO = [
   ['MILITIA SUPPLIES', 'SEALED EVIDENCE', 'MILITARY VACCINES', 'PATROL SHIP PARTS'],
@@ -3451,6 +3510,7 @@ function world(cc) {
         const near = [0, 1, 2, 3, 4, 5, 6, 7].filter((g) => orbHost(gHome(w, g)) === p.gen.host); w.hold[p.id] = [near.length ? near[0] : (hash1(parseInt(p.id.slice(1), 10) * 17 + (w.seed % 997)) * 8) | 0, 2]; } }
     else h[0] |= 0; }
   if ((!cc || cc === car()) && (!c.known || typeof c.known !== 'object' || Array.isArray(c.known))) xStart(c);
+  if ((!cc || cc === car()) && c.persona === 'police' && !(c.prec >= 0 && c.prec < X.pcs.length)) { const p0 = precOf(c.loc); c.prec = p0 >= 0 ? p0 : 0; if (c.rank > 0) c.xfer = Math.max(c.xfer | 0, 1); }   // a new officer joins the precinct where they start (an officer from before precincts gets a transfer to pick their own)
   if (!Array.isArray(c.wst) || c.wst.length !== 8) c.wst = [0, 0, 0, 0, 0, 0, 0, 0]; for (let g = 0; g < 8; g++) c.wst[g] = clamp(+c.wst[g] || 0, -100, 100);
   if (!(c.cid > 0)) c.cid = 1 + ((Math.random() * 1e9) | 0); if (!(c.wAired >= 0)) c.wAired = 0; if (!(c.wHead >= 0)) c.wHead = 0;
   if (!(w.rs >= 0)) w.rs = (worldSeed() ^ 0x51ED270B) >>> 0; if (!(w.seed >= 0)) w.seed = worldSeed(); if (!(w.nid >= 0)) w.nid = 0; if (!Array.isArray(w.deeds)) w.deeds = [];
@@ -4172,8 +4232,9 @@ const pirateBounty = (i) => i < 8 ? Math.round([6000, 5200, 4600, 4000, 3500, 31
 // pirates roam: who is seen in which sector changes every few stardays
 const piratesAt = (id) => PIRATES.map((_, i) => i).filter((i) => seenAt(i) === id);
 function localPirate(id) { const hg = heldBy(id); if (hg >= 0 && Math.random() < 0.7) return hg; const here = piratesAt(id).filter((i) => i >= 8 || Math.random() < 0.25); return here.length ? here[(Math.random() * here.length) | 0] : 8 + ((Math.random() * (PIRATES.length - 8)) | 0); }
-const VERSION = '0.99.73';
+const VERSION = '0.99.74';
 const CHANGELOG = [
+  ['0.99.74', 'PRECINCTS. THE POLICE BELONG TO ONE NOW: YOU JOIN THE PRECINCT WHERE YOU START (THE CAPITAL\'S IS CENTRAL). ASSIGNMENTS AND HUNTS ON YOUR OWN GROUND PAY IN FULL; OUTSIDE IT, FROM INVESTIGATOR UP, YOU FILE A CROSS-PRECINCT WARRANT (SEVEN HOURS), AND BELOW THAT THE LOCALS TAKE THE SUSPECT AND 40% OF THE PAY. EVERY ASSIGNMENT SAYS WHICH (JURISDICTION). NEW PAGE, DUTY > PRECINCT: COMPSTAT RANKS THE PRECINCTS BY WHAT THEY CLEARED AGAINST THE CRIME ON THEIR GROUND (GANG-HELD AND SQUEEZED PLACES), YOUR OWN ARRESTS COUNTED. THE BUDGET FOLLOWS: SALARY UP TO +15% FOR THE TOP PRECINCT, -10% AT THE BOTTOM, +10% DANGER MONEY ON THE HOTTEST GROUND. EACH PROMOTION EARNS A TRANSFER (OFFICERS FROM BEFORE GET ONE TO PICK THEIR OWN). SMUGGLERS: HEAT IS LOCAL NOW. ANOTHER PRECINCT ONLY HALF KNOWS YOU, UNTIL YOUR HEAT PASSES 70 AND CENTRAL TAKES YOUR FILE.'],
   ['0.99.73', 'THE WIDER SYSTEM, PART TWO: THE ECONOMY. A SIXTH GOOD, LUXURY: DEAR AND WANTED WHERE THE MONEY IS (THE CAPITAL, THE RESORTS AND PALACES, THE EMPORIUMS, A CASINO, EVEN THE PRISONS), MADE WHERE THE GOOD THINGS GROW (ORCHARD\'S CIDER, AMBER\'S JEWELS, THE PROSPEROUS TOWNS, AN ABBEY\'S LIQUEUR, A SUGAR SHACK\'S MAPLE). EVERY MARKET, CHART, SCAN AND PROMISE CARRIES IT; OLD PRICE BOOKS GET A MADE-UP PAST FOR IT. THE CAPITAL HAS RULES: ITS CUSTOMS CANNOT BE BRIBED AND LOOK TWICE AS HARD FOR ARMS (NO PRICE CAPS EITHER), AND THE EXCHANGE\'S HEAD OFFICE THERE SELLS ITS FEED AT HALF PRICE. THE GANGS NOW REACH INTO THE WIDER SYSTEM: SOME POOR COLONIES ARE THEIR GROUND FROM THE START, AND THEY CREEP OUT FROM WHAT THEY HOLD INTO THE COLONIES, MINES AND PORTS ROUND THE SAME WORLDS, SOFT TARGETS FIRST. EVERY POOR OR ROUGH COLONY A GANG HOLDS SENDS IT YOUNG BLOOD. NEVER THE CAPITAL, NEVER A PRISON, AND ROUND THE CAPITAL\'S WORLD THE LAW PUSHES BACK TWICE AS HARD. GANG GROUND MEANS A BLACK MARKET (AND TOLLS), AS EVERYWHERE. THE MAP SHOWS WHO HOLDS WHAT.'],
   ['0.99.72', 'THE MAP, TILTED AND DEEPER. KEPLER-90 IS NEARLY FLAT (WE ONLY KNOW ITS PLANETS BECAUSE ALL EIGHT CROSS ITS STAR AS SEEN FROM EARTH): EACH PLANET NOW HAS ITS REAL-SIZED TILT (0.3 TO 1.5 DEGREES, 90I THE MOST) AND THE MAP DRAWS IT EIGHT TIMES LARGER, AS IT SAYS IN THE CORNER (TILT X8). LA BROCANTE\'S LONG ELLIPSE IS DRAWN AT ITS TRUE 24 DEGREES. ZOOM ALL THE WAY IN AND THE MAP DIVES INTO ONE PLANET\'S OWN SYSTEM (THE ONE YOU HAVE SELECTED, OR THE ONE YOU ARE AT): THE PLANET, ITS MOONS ON THEIR ORBITS ROUND ITS TILTED EQUATOR, THE PARKING ORBIT, L1 AND L2 ON THE LINE TO THE STAR, EVERY PLACE YOU HAVE FOUND AND THE HOP YOU WOULD FLY. ZOOM OUT TO COME BACK. A HOP ROUND ONE PLANET IS NO LONGER A JUMP: A FIVE-SECOND RIDE, THE PLANET SLIDING AWAY, THE MOON OR THE PORT GROWING AHEAD, THE REAL HOURS ON THE CLOCK.'],
   ['0.99.71', 'THE WIDER SYSTEM, PART ONE. ROUND THE TEN PLACES EVERYBODY KNOWS, EVERY GAME NOW DRAWS 40 TO 55 MORE FROM ITS SEED (50 TO 65 IN ALL): MOONS FOR EVERY WORLD (A CROWD ROUND THE GIANTS), TRANSIT PORTS AT THE LAGRANGE POINTS AND IN HIGH ORBIT, MINES ON THE MOONS, MARKETS AND RESORTS FROM BAZAAR TO PALACE, COLONIES (MORE THAN HALF OF THEM POOR OR ROUGH), TWO OR THREE PRISONS (LA CENTRALE BY THE CAPITAL), TWO OR THREE SHIPYARDS (THE GRANDS CHANTIERS WHERE THE MARKETS CROWD), AND ODDITIES: AN ABBEY, A ZOO, A SHIP GRAVEYARD, A SUGAR SHACK. AND A CAPITAL, ON A DIFFERENT WORLD EVERY GAME: OPEN TO ALL, AND SO IS ITS WHOLE WORLD, WHATEVER THE LORD SAYS. THEY STAY OFF YOUR MAP UNTIL FOUND: YOU START KNOWING THE CAPITAL, THE BIG YARD, THE BIG PRISON AND WHAT THE CHARTS LIST ROUND HOME; ARRIVE NEAR A WORLD AND THE LOCAL CHARTS ADD ITS LISTED PLACES, AND NOW AND THEN A DOCKHAND MENTIONS ONE THAT IS NOT. THE MAP LISTS THEM UNDER THEIR PLANET IN THEIR KIND\'S COLOUR AND SCROLLS. HOPS ROUND ONE PLANET TAKE HOURS (YOU RIDE ALONG WITH IT). EACH HAS A MARKET PRICED BY WHAT IT IS (MINES SELL FUEL AND PARTS CHEAP, SLUMS PAY FOR FOOD), A PRICE HISTORY, AND THE JOBS BOARD SENDS WORK THERE. THE PLANETS NOW FALL INTO FOUR OR FIVE PRECINCTS (THE CAPITAL\'S IS CENTRAL), SHOWN ON THE MAP: THE POLICE GET THEIR PRECINCTS IN A LATER PART. SAVES PACK THE PRICE BOOKS (ABOUT 2.5 TIMES SMALLER).'],
@@ -4574,7 +4635,7 @@ const CHANGELOG = [
   ['0.10', '80 FIGHTERS, 20 STARSHIPS', 'ROOMIER DOGFIGHTS'],
   ['0.9', 'CAREER: SPACE POLICE'],
 ];
-const CHANGE_DATES = { '0.99.73': '2026-11-29', '0.99.72': '2026-11-29', '0.99.71': '2026-11-29', '0.99.70': '2026-11-29', '0.99.69': '2026-11-29', '0.99.68': '2026-11-29', '0.99.67': '2026-11-29', '0.99.66': '2026-11-29', '0.99.65': '2026-11-29', '0.99.64': '2026-11-29', '0.99.63': '2026-11-29', '0.99.62': '2026-11-29', '0.99.61': '2026-11-29', '0.99.60': '2026-11-29', '0.99.59': '2026-11-29', '0.99.58': '2026-11-29', '0.99.57': '2026-11-29', '0.99.56': '2026-11-29', '0.99.55': '2026-11-29', '0.99.54': '2026-11-29', '0.99.53': '2026-11-29', '0.99.52': '2026-11-29', '0.99.51': '2026-11-29', '0.99.50': '2026-11-29', '0.99.49': '2026-11-29', '0.99.48': '2026-11-29', '0.99.47': '2026-11-29', '0.99.46': '2026-11-29', '0.99.45': '2026-11-29', '0.99.44': '2026-11-29', '0.99.43': '2026-11-29', '0.99.42': '2026-11-29', '0.99.41': '2026-11-29', '0.99.40': '2026-11-29', '0.99.39': '2026-11-29', '0.99.38': '2026-11-29', '0.99.37': '2026-11-29', '0.99.36': '2026-11-29', '0.99.35': '2026-11-28', '0.99.34': '2026-11-28', '0.99.33': '2026-11-28', '0.99.32': '2026-11-28', '0.99.31': '2026-11-28', '0.99.30': '2026-11-28', '0.99.29': '2026-11-28', '0.99.28': '2026-11-28', '0.99.27': '2026-11-28', '0.99.26': '2026-11-28', '0.99.25': '2026-11-28', '0.99.24': '2026-11-28', '0.99.23': '2026-11-28', '0.99.22': '2026-11-28', '0.99.21': '2026-11-28', '0.99.20': '2026-11-28', '0.99.19': '2026-11-28', '0.99.18': '2026-11-28', '0.99.17': '2026-11-28', '0.99.16': '2026-11-28', '0.99.15': '2026-11-28', '0.99.14': '2026-11-28', '0.99.13': '2026-11-28', '0.99.12': '2026-11-28', '0.99.11': '2026-11-28', '0.99.10': '2026-11-28', '0.99.9': '2026-11-28', '0.99.8': '2026-11-28', '0.99.7': '2026-11-28', '0.99.6': '2026-11-28', '0.99.5': '2026-11-28', '0.99.4': '2026-11-28', '0.99.3': '2026-11-28', '0.99.2': '2026-11-28', '0.99.1': '2026-11-27', '0.99': '2026-11-27', '0.98': '2026-11-27', '0.97': '2026-11-27', '0.96': '2026-11-27', '0.95.11': '2026-11-27', '0.95.10': '2026-11-26', '0.95.9': '2026-11-26', '0.95.8': '2026-11-26', '0.95.7': '2026-11-26', '0.95.6': '2026-11-26', '0.95.5': '2026-11-26', '0.95.4': '2026-11-26', '0.95.3': '2026-11-26', '0.95.2': '2026-11-26', '0.95.1': '2026-11-26', '0.95': '2026-11-26', '0.94.4': '2026-11-26', '0.94.3': '2026-11-26', '0.94.2': '2026-11-26', '0.94.1': '2026-11-26', '0.94': '2026-11-26', '0.93': '2026-11-26', '0.92.1': '2026-11-26', '0.92': '2026-11-26', '0.91': '2026-11-26', '0.90': '2026-11-26', '0.89': '2026-11-26', '0.88': '2026-11-26', '0.87': '2026-11-26', '0.86': '2026-11-26', '0.85': '2026-11-26', '0.84': '2026-11-26', '0.83': '2026-11-26', '0.82': '2026-11-24', '0.81.3': '2026-11-24', '0.81.2': '2026-11-24', '0.81.1': '2026-11-24', '0.81': '2026-11-24', '0.80': '2026-11-24', '0.79': '2026-11-24', '0.78': '2026-11-24', '0.77': '2026-11-24', '0.76.5': '2026-11-24', '0.76.4': '2026-11-23', '0.76.3': '2026-11-23', '0.76.2': '2026-11-23', '0.76.1': '2026-11-23', '0.76': '2026-11-23', '0.75': '2026-11-23', '0.74': '2026-11-23', '0.73': '2026-11-23', '0.72.4': '2026-11-23', '0.72.3': '2026-11-23', '0.72.2': '2026-11-23', '0.72.1': '2026-11-21', '0.72': '2026-11-21', '0.71.1': '2026-11-21', '0.71': '2026-11-21', '0.70.1': '2026-11-21', '0.70': '2026-11-21', '0.69': '2026-11-21', '0.68': '2026-11-21', '0.67': '2026-11-21', '0.66': '2026-11-21', '0.65': '2026-11-21', '0.64': '2026-11-21', '0.63.4': '2026-11-21', '0.63.3': '2026-11-21', '0.63.2': '2026-11-21', '0.63.1': '2026-11-21', '0.63': '2026-11-20', '0.62.1': '2026-11-20', '0.62': '2026-11-20', '0.61': '2026-11-20', '0.60': '2026-11-20', '0.53': '2026-11-20', '0.52': '2026-11-20', '0.51': '2026-11-19', '0.50': '2026-11-19', '0.49': '2026-11-19', '0.48': '2026-11-19', '0.47': '2026-11-19', '0.46': '2026-11-19', '0.45': '2026-11-19', '0.44': '2026-11-19', '0.43': '2026-11-19', '0.42': '2026-11-19', '0.41': '2026-11-19', '0.40': '2026-11-19', '0.39': '2026-11-19', '0.38': '2026-11-19', '0.37': '2026-11-19', '0.36': '2026-11-19', '0.35': '2026-11-19', '0.34': '2026-11-19', '0.33': '2026-11-19', '0.32': '2026-11-19', '0.31': '2026-11-19', '0.30': '2026-11-19', '0.29': '2026-11-19', '0.28': '2026-11-19', '0.27': '2026-11-19', '0.26': '2026-11-19', '0.25': '2026-11-19', '0.24': '2026-11-19', '0.23': '2026-11-19', '0.22': '2026-11-19', '0.21': '2026-11-19', '0.20': '2026-11-19', '0.19': '2026-11-18', '0.18': '2026-11-18', '0.17': '2026-11-18', '0.16': '2026-11-18', '0.15': '2026-11-18', '0.14': '2026-11-18', '0.13': '2026-11-18', '0.12': '2026-11-18', '0.11': '2026-11-18', '0.10': '2026-11-18', '0.9': '2026-11-18' };
+const CHANGE_DATES = { '0.99.74': '2026-11-29', '0.99.73': '2026-11-29', '0.99.72': '2026-11-29', '0.99.71': '2026-11-29', '0.99.70': '2026-11-29', '0.99.69': '2026-11-29', '0.99.68': '2026-11-29', '0.99.67': '2026-11-29', '0.99.66': '2026-11-29', '0.99.65': '2026-11-29', '0.99.64': '2026-11-29', '0.99.63': '2026-11-29', '0.99.62': '2026-11-29', '0.99.61': '2026-11-29', '0.99.60': '2026-11-29', '0.99.59': '2026-11-29', '0.99.58': '2026-11-29', '0.99.57': '2026-11-29', '0.99.56': '2026-11-29', '0.99.55': '2026-11-29', '0.99.54': '2026-11-29', '0.99.53': '2026-11-29', '0.99.52': '2026-11-29', '0.99.51': '2026-11-29', '0.99.50': '2026-11-29', '0.99.49': '2026-11-29', '0.99.48': '2026-11-29', '0.99.47': '2026-11-29', '0.99.46': '2026-11-29', '0.99.45': '2026-11-29', '0.99.44': '2026-11-29', '0.99.43': '2026-11-29', '0.99.42': '2026-11-29', '0.99.41': '2026-11-29', '0.99.40': '2026-11-29', '0.99.39': '2026-11-29', '0.99.38': '2026-11-29', '0.99.37': '2026-11-29', '0.99.36': '2026-11-29', '0.99.35': '2026-11-28', '0.99.34': '2026-11-28', '0.99.33': '2026-11-28', '0.99.32': '2026-11-28', '0.99.31': '2026-11-28', '0.99.30': '2026-11-28', '0.99.29': '2026-11-28', '0.99.28': '2026-11-28', '0.99.27': '2026-11-28', '0.99.26': '2026-11-28', '0.99.25': '2026-11-28', '0.99.24': '2026-11-28', '0.99.23': '2026-11-28', '0.99.22': '2026-11-28', '0.99.21': '2026-11-28', '0.99.20': '2026-11-28', '0.99.19': '2026-11-28', '0.99.18': '2026-11-28', '0.99.17': '2026-11-28', '0.99.16': '2026-11-28', '0.99.15': '2026-11-28', '0.99.14': '2026-11-28', '0.99.13': '2026-11-28', '0.99.12': '2026-11-28', '0.99.11': '2026-11-28', '0.99.10': '2026-11-28', '0.99.9': '2026-11-28', '0.99.8': '2026-11-28', '0.99.7': '2026-11-28', '0.99.6': '2026-11-28', '0.99.5': '2026-11-28', '0.99.4': '2026-11-28', '0.99.3': '2026-11-28', '0.99.2': '2026-11-28', '0.99.1': '2026-11-27', '0.99': '2026-11-27', '0.98': '2026-11-27', '0.97': '2026-11-27', '0.96': '2026-11-27', '0.95.11': '2026-11-27', '0.95.10': '2026-11-26', '0.95.9': '2026-11-26', '0.95.8': '2026-11-26', '0.95.7': '2026-11-26', '0.95.6': '2026-11-26', '0.95.5': '2026-11-26', '0.95.4': '2026-11-26', '0.95.3': '2026-11-26', '0.95.2': '2026-11-26', '0.95.1': '2026-11-26', '0.95': '2026-11-26', '0.94.4': '2026-11-26', '0.94.3': '2026-11-26', '0.94.2': '2026-11-26', '0.94.1': '2026-11-26', '0.94': '2026-11-26', '0.93': '2026-11-26', '0.92.1': '2026-11-26', '0.92': '2026-11-26', '0.91': '2026-11-26', '0.90': '2026-11-26', '0.89': '2026-11-26', '0.88': '2026-11-26', '0.87': '2026-11-26', '0.86': '2026-11-26', '0.85': '2026-11-26', '0.84': '2026-11-26', '0.83': '2026-11-26', '0.82': '2026-11-24', '0.81.3': '2026-11-24', '0.81.2': '2026-11-24', '0.81.1': '2026-11-24', '0.81': '2026-11-24', '0.80': '2026-11-24', '0.79': '2026-11-24', '0.78': '2026-11-24', '0.77': '2026-11-24', '0.76.5': '2026-11-24', '0.76.4': '2026-11-23', '0.76.3': '2026-11-23', '0.76.2': '2026-11-23', '0.76.1': '2026-11-23', '0.76': '2026-11-23', '0.75': '2026-11-23', '0.74': '2026-11-23', '0.73': '2026-11-23', '0.72.4': '2026-11-23', '0.72.3': '2026-11-23', '0.72.2': '2026-11-23', '0.72.1': '2026-11-21', '0.72': '2026-11-21', '0.71.1': '2026-11-21', '0.71': '2026-11-21', '0.70.1': '2026-11-21', '0.70': '2026-11-21', '0.69': '2026-11-21', '0.68': '2026-11-21', '0.67': '2026-11-21', '0.66': '2026-11-21', '0.65': '2026-11-21', '0.64': '2026-11-21', '0.63.4': '2026-11-21', '0.63.3': '2026-11-21', '0.63.2': '2026-11-21', '0.63.1': '2026-11-21', '0.63': '2026-11-20', '0.62.1': '2026-11-20', '0.62': '2026-11-20', '0.61': '2026-11-20', '0.60': '2026-11-20', '0.53': '2026-11-20', '0.52': '2026-11-20', '0.51': '2026-11-19', '0.50': '2026-11-19', '0.49': '2026-11-19', '0.48': '2026-11-19', '0.47': '2026-11-19', '0.46': '2026-11-19', '0.45': '2026-11-19', '0.44': '2026-11-19', '0.43': '2026-11-19', '0.42': '2026-11-19', '0.41': '2026-11-19', '0.40': '2026-11-19', '0.39': '2026-11-19', '0.38': '2026-11-19', '0.37': '2026-11-19', '0.36': '2026-11-19', '0.35': '2026-11-19', '0.34': '2026-11-19', '0.33': '2026-11-19', '0.32': '2026-11-19', '0.31': '2026-11-19', '0.30': '2026-11-19', '0.29': '2026-11-19', '0.28': '2026-11-19', '0.27': '2026-11-19', '0.26': '2026-11-19', '0.25': '2026-11-19', '0.24': '2026-11-19', '0.23': '2026-11-19', '0.22': '2026-11-19', '0.21': '2026-11-19', '0.20': '2026-11-19', '0.19': '2026-11-18', '0.18': '2026-11-18', '0.17': '2026-11-18', '0.16': '2026-11-18', '0.15': '2026-11-18', '0.14': '2026-11-18', '0.13': '2026-11-18', '0.12': '2026-11-18', '0.11': '2026-11-18', '0.10': '2026-11-18', '0.9': '2026-11-18' };
 // TNG-style stardate for a real date: year 2323 is stardate 0, a thousand per year
 function toStardate(iso) { const d = new Date(iso + 'T12:00:00Z'), y = d.getUTCFullYear(), start = Date.UTC(y, 0, 1), len = (Date.UTC(y + 1, 0, 1) - start); return ((y - 2323) * 1000 + (d - start) / len * 1000).toFixed(1); }
 const DIFF = [['FACILE', 'EASY', '#5aff8a'], ['MOYEN', 'MEDIUM', '#e0e05a'], ['DIFFICILE', 'HARD', '#ffa040'], ['IMPOSSIBLE', 'IMPOSSIBLE', '#ff4a4a']];
@@ -4595,7 +4656,8 @@ function applyShipStats() {
     weapon: st.w, dmgMul: 1, gunMul: 1, dmg: st.w.dmg, burst: 0, charge: 0, altT: 0, emptyT: 0, heat: 0, heatT: 0, overheat: false, hullRegen: SHIPS[id].special === 'regen' ? 0.8 : 0 });
 }
 const shipId = () => G.mode === 'career' && car() && SHIPS[car().ship] ? car().ship : 'harfang';
-function policeRoll() { const c = car(); return c.heat >= 40 && Math.random() < (c.heat - 30) / 100 ? { diff: Math.min(3, Math.floor(c.heat / 30)), police: 2 + Math.floor(c.heat / 25), survive: 30 } : null; }
+// heat is local: another precinct only half knows you, until CENTRAL takes the file (70)
+function policeRoll(to) { const c = car(), pk0 = to && c.heat < 70 && c.heatPc != null && XGEN.pcs.length && precOf(to) !== c.heatPc ? 0.5 : 1; return c.heat >= 40 && Math.random() < (c.heat - 30) / 100 * pk0 ? { diff: Math.min(3, Math.floor(c.heat / 30)), police: 2 + Math.floor(c.heat / 25), survive: 30 } : null; }
 const SMUG_RANKS = ['APPRENTICE', 'RUNNER', 'SEASONED', 'VETERAN', 'KINGPIN', 'LEGENDARY'];
 const SMUG_DONE = [0, 6, 20, 60, 166, 365];   // deliveries for each rank: promotions near 12 min, 35 min, 1.5 h, 4.5 h, 11.5 h
 const smugRank = (c) => { let r = 0; for (let i = 0; i < SMUG_DONE.length; i++) if ((c.done || 0) >= SMUG_DONE[i]) r = i; return r; };
@@ -5022,7 +5084,9 @@ function expireMissions(c) {   // past the deadline (plus a short grace), the cl
 }
 function arrive(to) {
   const c = car(), was = c.loc; c.loc = to; logLine('ARRIVED: ' + placeName(to)); if (was !== to) { wearJump(c); const sg = G.tut ? 0 : stStage(to, c); if (sg) logLine(placeShort(to) + ' : ' + LN(ST_N[sg]) + '. REDUCED SERVICES.'); } c.visited = c.visited || []; if (!c.visited.includes(to)) c.visited.push(to); if (!genP(to)) almUnlock('p:' + to); xArrive(c, to);
+  if (c.persona === 'smuggler' && XGEN.pcs.length) { if ((c.heat || 0) > (c.heatLast || 0) + 0.5) c.heatPc = precOf(was); if (c.heat >= 70 && !(c.heatLast >= 70)) logLine('CENTRAL HAS YOUR FILE NOW: EVERY PRECINCT IS LOOKING FOR YOU.'); }   // where the heat was earned
   c.heat = Math.max(0, c.heat - (G.jump && G.jump.to === to ? G.jump.dt : travelTime(was, to)) * 1.2);   // the police slowly forget you
+  if (c.persona === 'smuggler') c.heatLast = c.heat;
   collectOrdersHere(); fuelNag(); c.seen = c.seen || {}; c.seen[to] = 1; if (place(to).station && c.st) c.st.trip = 0; if (!G.tut && c.fuel < 1) achBump('fumes'); if (!G.tut) { try { achCheck(!G.achInit); } catch (e) { /* a bad save must not stop an arrival */ } G.achInit = 1; parcelsHere(c, to); if (place(to).station || Math.random() < 0.4) spamArrive(c); } if (isPolice()) policeArrive();
   { const mm = c.active; if (mm && mm.steps[mm.step] && mm.steps[mm.step].t === 'travel' && mm.steps[mm.step].to === to) mm.step++; }   // only the job you are flying moves; the others wait their turn
   const m = c.active; refreshBoard();
@@ -5038,7 +5102,7 @@ function runStep() {
   const s = m.steps[m.step], k = m.k;
   if (isPolice() && (s.t === 'op' || s.t === 'hunt')) return runPoliceStep(m, s);
   const jump = k.kind === 'haul' && s.t === 'travel' ? Math.min(3, lateTier(k, c.date + tripOf(c.loc, s.to).t)) : 0;   // late: word gets out, competitors come for the cargo
-  if (s.t === 'travel') { let f = s.scene ? { diff: k.diff, scene: s.scene, pirate: k.pirate } : s.escape ? { diff: k.diff, police: 3 + k.diff, survive: 40 + k.diff * 10 } : s.fight ? { diff: k.diff, cap: s.cap, pirate: k.pirate, rival: s.rival, revenge: s.revenge } : k.tut ? null : policeRoll() || rivalRoll(s.to);
+  if (s.t === 'travel') { let f = s.scene ? { diff: k.diff, scene: s.scene, pirate: k.pirate } : s.escape ? { diff: k.diff, police: 3 + k.diff, survive: 40 + k.diff * 10 } : s.fight ? { diff: k.diff, cap: s.cap, pirate: k.pirate, rival: s.rival, revenge: s.revenge } : k.tut ? null : policeRoll(s.to) || rivalRoll(s.to);
     f = worldRoad(c, k, s, f);
     if (jump && !(f && f.police)) f = f ? Object.assign({}, f, { jumpers: jump }) : { diff: k.diff, pirate: 0, jumpers: jump, onlyJumpers: true };
     careerTravel(s.to, f); }
@@ -10986,7 +11050,7 @@ function termInput(E) {
     if (jobOverdue(c, k)) { termMsg('OVERDUE: DISPATCH GAVE IT TO SOMEONE ELSE.'); Audio.sfx('empty'); return; }
     if (lk) { termMsg('PERMIT NEEDED FOR ' + placeShort(lk)); Audio.sfx('empty'); } else if (missionCount(c) >= MAX_MISSIONS) { termMsg('THREE ASSIGNMENTS ON THE GO: THAT IS THE LIMIT.'); Audio.sfx('empty'); }
       else {
-        c.board = c.board.filter((x) => x.id !== k.id); applyView(c); addMission(c, policeMission(k));
+        c.board = c.board.filter((x) => x.id !== k.id); applyView(c); jurAccept(c, k); addMission(c, policeMission(k));
         logLine('ASSIGNMENT ACCEPTED.'); Audio.sfx('clear'); Save.save(); T0.tab = tabIx('mission'); T0.mode = 'list'; T0.sel = 0;
       } }
     if (E.back) T0.mode = 'list'; return;
@@ -11050,6 +11114,7 @@ function termInput(E) {
   if (TABS[T0.tab] === 'chart' && !(MKS().draw)) { const I = G.termI; if (I && Math.abs(I.pitch || 0) > 0.3 && !E.nup && !E.ndown) E.up = E.down = false; if (I && Math.abs(I.lookX || 0) > 0.3 && !E.nleft && !E.nright) E.left = E.right = false; }   // the sticks zoom and scroll the chart; the D-pad picks
   if (['board', 'chart', 'scan'].includes(TABS[T0.tab]) && mkInput(E, TABS[T0.tab])) return;
   if (TABS[T0.tab] === 'deals' && dealsInput(E)) return;
+  if (TABS[T0.tab] === 'precinct' && precinctInput(E)) return;
   if (tab === 'cases' && huntFullOn()) { const I = G.termI; if (I && Math.abs(I.pitch || 0) > 0.3 && !E.nup && !E.ndown) E.up = E.down = false; if (I && Math.abs(I.lookX || 0) > 0.3 && !E.nleft && !E.nright) E.left = E.right = false; if (E.r3) { const B = CS(); huntZoomStep(B.mode === 'wall' ? (B.vW || (B.vW = { zoom: 1 })) : (B.vB || (B.vB = { zoom: 1 }))); } }   // the left stick zooms, the D-pad picks
   if (tab === 'bench' && isSalv() && benchInput(E)) return;
   if (tab === 'cases' && isPolice() && casesInput(E)) return;
@@ -11108,7 +11173,7 @@ function termAct(tab, i) {
     if (p.hidden) { visitHidden(p.hidden); return; }
     if (!isOpen(p.id)) { termMsg('ACCESS DENIED BY ' + lordName(p.id)); Audio.sfx('empty'); return; }
     if (c.active && c.active.steps[c.active.step].t !== 'travel') { termMsg('YOUR CARGO IS WAITING HERE.'); return; }
-    careerTravel(p.id, policeRoll() || (isPolice() || isSalv() ? null : rivalRoll(p.id)) || (Math.random() < 0.22 ? { diff: Math.min(3, Math.floor(c.rep / 3)), cap: false, pirate: localPirate(p.id) } : null));
+    careerTravel(p.id, policeRoll(p.id) || (isPolice() || isSalv() ? null : rivalRoll(p.id)) || (Math.random() < 0.22 ? { diff: Math.min(3, Math.floor(c.rep / 3)), cap: false, pirate: localPirate(p.id) } : null));
   } else if (tab === 'yard' && G.term.ysub === 1) { openBay(c.owned[i]); }
   else if (tab === 'yard') {
     const it = yardItems()[i]; if (!it) return;
@@ -11474,6 +11539,7 @@ function drawTerm0() {
   } else if (tab === 'bench') { drawBench(px, y, pw, bottom);
   } else if (tab === 'web') { drawWeb(px, y, pw, bottom);
   } else if (tab === 'cases') { drawCases(px, y, pw, bottom);
+  } else if (tab === 'precinct') { drawPrecinct(px, y, pw, bottom);
   } else if (tab === 'deals') { drawDeals(px, y, pw, bottom);
   } else if (tab === 'board' || tab === 'chart' || tab === 'scan') { (tab === 'board' ? drawMkBoard : tab === 'chart' ? drawMkChart : drawMkScan)(px, y, pw, bottom);
   } else if (tab === 'world') { text('WORLD ' + worldCode(world(c)), px + pw, y, { color: TF, align: 'right' }); y += 11; if (T0.wpage) drawEco(px, y, pw, bottom); else drawWorld(px, y, pw, bottom);
@@ -11506,6 +11572,7 @@ function drawPoliceJob(px, y, pw, bottom) {
     ['MOTHERSHIP', c.rank >= 3 ? (k.capital ? 'YES: ' + LN(PIRATES[k.pirate].ship) : 'NO') : lock(3)],
     ['GANG', c.rank >= 4 ? 'CREW OF ' + LN(PIRATES[k.pirate].n) : lock(4)]];
   if (lockedOf(k)) lines.push(['ACCESS', 'PERMIT NEEDED']);
+  if (precHome(c) != null && !k.story && !k.side) lines.push(['JURISDICTION', jurTxt(c, k)]);
   for (const [a, b] of lines) { text(a, px, y, { color: TD }); text(fitText(b, pw - 110), px + 108, y, { color: b.startsWith('[') ? TF : TG }); y += 11; }
   y += 3; text(k.kind === 'arrest' ? 'ARREST' : 'SWEEP', px, y, { color: TF }); y += 13;
   ctx.fillStyle = TG; ctx.fillRect(px, y - 2, 90, 12); text('ACCEPT ✕', px + 6, y, { color: TB }); T0.rects.push([px, y - 2, 90, 12, 'bid']);
@@ -15260,7 +15327,7 @@ function startHunt(pi) {
   if (missionCount(c) >= MAX_MISSIONS) { termMsg('THREE ASSIGNMENTS ON THE GO: THAT IS THE LIMIT.'); Audio.sfx('empty'); return; }
   if (c.rank < huntRank(w.pos)) { termMsg('RANK TOO LOW: ' + LN(RANKS[huntRank(w.pos)]) + ' NEEDED'); Audio.sfx('empty'); return; }
   if (!isOpen(at)) { termMsg('PERMIT NEEDED FOR ' + placeShort(at)); Audio.sfx('empty'); return; }
-  addMission(c, policeMission({ id: c.nextId++, kind: 'hunt', at, diff: w.pos <= 2 ? 3 : w.pos <= 5 ? 2 : 1, budget: w.bounty, pirate: pi, deadline: +(c.date + 30).toFixed(1), law: 0 }));
+  { const kh = { id: c.nextId++, kind: 'hunt', at, diff: w.pos <= 2 ? 3 : w.pos <= 5 ? 2 : 1, budget: w.bounty, pirate: pi, deadline: +(c.date + 30).toFixed(1), law: 0 }; jurAccept(c, kh); addMission(c, policeMission(kh)); }
   logLine('HUNT STARTED: ' + LN(w.p.n)); Audio.sfx('wave'); Save.save(); toTerm(tabIx('mission'));
 }
 // run a police step (called from runStep when the career is police)
@@ -15277,7 +15344,7 @@ function runPoliceStep(m, s) {
     startEncounter({ diff: k.diff, suspects: k.suspects, escorts: (k.escorts || 0) + LATE_ESC[tier], cap: k.capital, pirate: k.pirate, tut: k.tut, late: tier, bounty: Math.round(k.budget * LATE_PAY_POL[tier] / Math.max(1, k.suspects || 1)) }, () => {
       const st = G.encStats, needed = k.suspects, got = st.arrested;
       if (k.tut && !got) { runPoliceStep(m, s); toast('ARREST IT, DON\'T DESTROY IT! AGAIN.'); return; }
-      const share = k.kind === 'patrol' ? 1 : needed ? got / needed : 1, pay = Math.round(k.budget * share * LATE_PAY_POL[tier]);
+      const share = k.kind === 'patrol' ? 1 : needed ? got / needed : 1, pay = Math.round(k.budget * share * LATE_PAY_POL[tier] * jurK(k)); if (got || k.kind === 'patrol') precDone(c, k);
       mlogAdd(c, m, needed && got < needed ? 'part' : tier ? 'late' : 'ok', pay, tier); earn(c, crewPay(c, pay)); c.arrests += got; c.done++; c.active = null; bumpRep(c, clientOf(k), tier ? -1 : 1);
       logLine((tier ? 'LATE. ' : '') + (k.kind === 'patrol' ? 'PATROL DONE. ' : 'ARRESTS: ' + got + '/' + needed + '. ') + fmtCr(pay) + (st.killed ? '  (SUSPECTS KILLED: ' + st.killed + ')' : ''));
       promoCheck(); Save.save(); toTerm(0);
@@ -15286,7 +15353,7 @@ function runPoliceStep(m, s) {
     const f = PIRATE_FILES[k.pirate];
     const tier = lateTier(k);
     startEncounter({ diff: k.diff, huntPirate: k.pirate, boss: f.boss, escorts: Math.max(0, f.esc + LATE_ESC[tier] + (k.temper === 0 ? 1 : k.temper === 2 ? 2 : k.temper === 1 ? -1 : 0)), pirate: k.pirate, bounty: k.budget, late: tier, temper: k.temper, clean: k.clean }, () => {
-      const st = G.encStats, alive = st.arrested > 0, gone = !alive && st.escaped > 0 && !st.killed, pay = gone ? 0 : Math.round(k.budget * (alive ? 1 : 0.4) * LATE_PAY_POL[tier]);
+      const st = G.encStats, alive = st.arrested > 0, gone = !alive && st.escaped > 0 && !st.killed, pay = gone ? 0 : Math.round(k.budget * (alive ? 1 : 0.4) * LATE_PAY_POL[tier] * jurK(k)); if (!gone) precDone(c, k);
       mlogAdd(c, m, gone ? 'esc' : !alive ? 'dead' : tier ? 'late' : 'ok', pay, tier); earn(c, crewPay(c, pay)); c.done++; c.active = null;
       if (gone) { logLine(LN(PIRATES[k.pirate].n) + ' SLIPPED THROUGH YOUR FINGERS. NO BOUNTY.'); bumpRep(c, clientOf(k), -1); Save.save(); toTerm(0); return; }
       if (alive) { c.caught.push(k.pirate); c.arrests++; logLine(LN(PIRATES[k.pirate].n) + ' IS BEHIND BARS! BOUNTY: ' + fmtCr(pay)); }
@@ -15304,14 +15371,14 @@ function promoCheck() {
   }
   if (up) {
     for (const id in LORDS) { const r = LORDS[id].police; if (r && r.rank != null && r.rank <= c.rank) c.permits[id] = true; }   // permits that come with the rank
-    earn(c, bonus);
-    logLine('PROMOTED! YOU ARE NOW ' + LN(RANKS[c.rank]) + '. BONUS: ' + fmtCr(bonus) + '. THE CATALOGUE GROWS.');
+    earn(c, bonus); c.xfer = (c.xfer | 0) + (c.rank - from);
+    logLine('PROMOTED! YOU ARE NOW ' + LN(RANKS[c.rank]) + '. BONUS: ' + fmtCr(bonus) + '. THE CATALOGUE GROWS. A TRANSFER IS YOURS IF YOU WANT ONE (DUTY > PRECINCT).');
     termMsg('PROMOTION: ' + LN(RANKS[c.rank])); promoShow(c, from, c.rank, bonus);   // the ceremony
   }
 }
 function policeArrive() {
   const c = car(); if (!place(c.loc).station) return;
-  const owed = Math.round((c.duty || 0) * SALARY[c.rank] * SALARY_K);   // assignment days only
+  const owed = Math.round((c.duty || 0) * SALARY[c.rank] * SALARY_K * precSalK(c));   // assignment days only, at your precinct's budget
   if (owed > 0) { c.duty = 0; achBump('salaryN'); achBump('salary', owed); earn(c, owed); c.lastPay = c.date; logLine('SALARY PAID: ' + fmtCr(owed)); }
 }
 // the EMP arrest missile: D-pad up (Z on the keyboard), police only
@@ -19218,7 +19285,7 @@ function drawHomeButton(cx, cy) {   // a little house, covered in stickers
 const ME_PAGES = ['file', 'album', 'almanac', 'journal', 'locker', 'medals', 'ach', 'quit'], SECTOR_PAGES = ['map', 'control', 'markets', 'deals', 'board', 'chart', 'scan'];
 const TERM_GRP = {
   smug: [['home', ['home']], ['jobs', ['contracts', 'mission', 'wanted', 'web']], ['port', ['yard', 'ships', 'shop', 'crew']], ['comms', ['comms', 'news']], ['sector', SECTOR_PAGES], ['me', ME_PAGES]],
-  cop: [['home', ['home']], ['duty', ['cases', 'jobs', 'mission', 'bounties']], ['port', ['yard', 'ships', 'shop', 'crew']], ['comms', ['comms', 'news']], ['sector', SECTOR_PAGES], ['me', ME_PAGES]],
+  cop: [['home', ['home']], ['duty', ['cases', 'jobs', 'mission', 'bounties', 'precinct']], ['port', ['yard', 'ships', 'shop', 'crew']], ['comms', ['comms', 'news']], ['sector', SECTOR_PAGES], ['me', ME_PAGES]],
   salv: [['home', ['home']], ['salvage', ['sites', 'hold', 'market']], ['port', ['yard', 'bench', 'ships', 'shop']], ['comms', ['comms', 'news']], ['sector', SECTOR_PAGES], ['me', ME_PAGES]] };
 const GRP_NAMES = { home: 'HOME', jobs: 'JOBS', duty: 'DUTY', salvage: 'SALVAGE', port: 'PORTSIDE', comms: 'COMMS', sector: 'SECTOR', me: 'ME' };
 const PAGE_BASE = { ships: 'yard', control: 'world', markets: 'world', album: 'file', almanac: 'file', journal: 'file', locker: 'file', medals: 'file' }, BOOK_PAGES = ['album', 'almanac', 'journal', 'locker', 'medals'];
@@ -20380,7 +20447,7 @@ function drawHome(px, y, pw, bottom, row) {
   }
   text('✕ GO THERE · L1 R1 SECTIONS · L2 R2 PAGES', px, bottom - 22, { color: TD });
 }
-Object.assign(TAB_NAMES, { sites: 'WRECKS', hold: 'HOLD', market: 'MARKET', home: 'HOME', ships: 'SHIPS', control: 'CONTROL', markets: 'MARKETS', deals: 'PROMISES', board: 'BOARD', chart: 'CHART', scan: 'SCAN', album: 'ALBUM', almanac: 'ALMANAC', journal: 'JOURNAL', news: 'NEWS', ach: 'ACHIEVEMENTS', locker: 'LOCKER', medals: 'MEDALS', yard: 'HANGAR', crew: 'WINGS-4-HIRE', map: 'SYSTEM', file: 'RECORD', comms: 'INBOX' });
+Object.assign(TAB_NAMES, { sites: 'WRECKS', hold: 'HOLD', market: 'MARKET', home: 'HOME', ships: 'SHIPS', control: 'CONTROL', markets: 'MARKETS', deals: 'PROMISES', precinct: 'PRECINCT', board: 'BOARD', chart: 'CHART', scan: 'SCAN', album: 'ALBUM', almanac: 'ALMANAC', journal: 'JOURNAL', news: 'NEWS', ach: 'ACHIEVEMENTS', locker: 'LOCKER', medals: 'MEDALS', yard: 'HANGAR', crew: 'WINGS-4-HIRE', map: 'SYSTEM', file: 'RECORD', comms: 'INBOX' });
 function drawSalvFile(px, y, pw, bottom) {
   const c = car(), r = salvRank(c), nx = SALV_SCORE[r + 1];
   text('SALVAGER FILE', px, y, { color: TD }); y += 12;
