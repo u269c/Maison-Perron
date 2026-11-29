@@ -223,11 +223,15 @@ a.next:hover{outline:3px solid var(--pen);outline-offset:3px}
 .lab.big .grid4{grid-template-columns:repeat(4,min(13vh,19vw))}
 .lab.big .cell{width:min(13vh,19vw);height:min(13vh,19vw)}
 .lab.big .px{--pc:min(2.9vh,3.5vw)}
+.px.n16{--pc:min(1.575rem,4.7vw)}
+.lab.big .px.n16{--pc:min(4.35vh,5.25vw)}
+#px-sizes{margin:.1rem 0 .8rem}
+.px-wrap .msg{margin-top:.9rem}
 .lab.big p{font-size:1.05rem}
 
 /* Chapitre 2 */
 .px-wrap{display:grid;grid-template-columns:auto minmax(0,1fr);gap:1.2rem;align-items:start}
-.px{--pc:min(1.05rem,3.15vw);display:grid;grid-template-columns:repeat(24,var(--pc));touch-action:none;border:2px solid var(--ink);width:max-content;background:#EEF1F5;cursor:crosshair}
+.px{--pc:min(1.05rem,3.15vw);display:grid;grid-template-columns:repeat(var(--n,16),var(--pc));touch-action:none;border:2px solid var(--ink);width:max-content;background:#EEF1F5;cursor:crosshair}
 .px i{width:var(--pc);height:var(--pc);border:.5px solid #C7CFDC;display:block}
 .pal{display:flex;gap:.5rem;flex-wrap:wrap;margin:.7rem 0 0}
 .pal button{width:2.7rem;height:2.7rem;border-radius:50%;border:2px solid var(--ink);cursor:pointer;padding:0;font-family:var(--mono);font-size:.6rem}
@@ -237,6 +241,7 @@ a.next:hover{outline:3px solid var(--pen);outline-offset:3px}
 .tiny figcaption{margin-top:.3rem}
 .tiny canvas{display:block;image-rendering:pixelated;image-rendering:crisp-edges;border:2px solid var(--rule);border-radius:.3rem;background:#EEF1F5}
 #px-tiny{width:36px;height:36px}
+#px-tiny.n16{width:32px;height:32px}
 #px-big{width:min(180px,44vw);height:min(180px,44vw)}
 .lab.big #px-big{width:min(34vh,44vw);height:min(34vh,44vw)}
 .reels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.6rem}
@@ -727,21 +732,22 @@ u.mot.t{text-decoration-color:color-mix(in srgb,var(--pen) 45%,transparent)}
 </ul>
 
 <article class="prose">
-  <p>La contrainte est la plus surprenante des quatre cachettes, parce qu'on croit toujours qu'on ferait mieux avec plus de place, plus de temps ou plus de couleurs. Vérifie-le par toi-même. Voici un carré de vingt-quatre pixels de côté : c'est un peu plus que celui de Miyamoto, et tu verras pourtant que c'est encore bien peu.</p>
+  <p>La contrainte est la plus surprenante des quatre cachettes, parce qu'on croit toujours qu'on ferait mieux avec plus de place, plus de temps ou plus de couleurs. Vérifie-le par toi-même. Voici un carré de seize pixels de côté, comme celui de Miyamoto : tu verras que c'est bien peu. Si tu veux un peu plus de place, un bouton te donne un carré de vingt-quatre pixels de côté, et tu verras pourtant que c'est encore peu.</p>
 </article>
 
 <section class="lab" aria-labelledby="px-t">
   <div class="lab-tag">À toi · Expérience 3</div>
   <h3 id="px-t">Un héros en quelques pixels</h3>
   <p>Dessine un personnage, en essayant d'abord de lui faire une bouche et des cheveux. Regarde ensuite la petite vignette « vu de loin », qui montre à peu près ce qu'un joueur voit à l'écran. Que reste-t-il de tes détails ?</p>
+  <div class="mj-modes" id="px-sizes" role="group" aria-label="Taille de la grille"><button type="button" data-n="16" class="on" aria-pressed="true">16 × 16</button><button type="button" data-n="24" aria-pressed="false">24 × 24</button></div>
   <div class="px-wrap">
     <div>
-      <div class="px" id="px" role="img" aria-label="Grille de dessin de vingt-quatre cases sur vingt-quatre"></div>
+      <div class="px n16" id="px" role="img" aria-label="Grille de dessin de seize cases sur seize"></div>
       <div class="pal" id="pal" role="group" aria-label="Couleurs"></div>
     </div>
     <div>
-      <div class="tiny"><figure><canvas id="px-big" width="24" height="24"></canvas><figcaption>Ton personnage, en grand</figcaption></figure><figure><canvas id="px-tiny" width="24" height="24"></canvas><figcaption>Vu de loin</figcaption></figure></div>
-      <p class="count" id="px-count">0 pixel utilisé sur 576</p>
+      <div class="tiny"><figure><canvas id="px-big" width="16" height="16"></canvas><figcaption>Ton personnage, en grand</figcaption></figure><figure><canvas id="px-tiny" class="n16" width="16" height="16"></canvas><figcaption>Vu de loin</figcaption></figure></div>
+      <p class="count" id="px-count">0 pixel utilisé sur 256</p>
       <div class="row"><button class="btn ghost" id="px-ex" type="button">Voir un exemple</button><button class="btn ghost" id="px-clear" type="button">Tout effacer</button></div>
       <p class="msg" id="px-msg" role="status">Choisis une couleur, puis glisse ton doigt sur la grille.</p>
     </div>
@@ -1940,30 +1946,45 @@ var CALM=window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)"
 /* ---------- Chapitre 2 : un héros en douze pixels ---------- */
 var pxData=saved.px||null;
 (function(){
-  var N=24, COLS=["#18203A","#D23A26","#2343C9","#F2C230","#4CC96B"], NAMES=["Encre","Rouge","Bleu","Jaune","Vert"];
-  var grid=$("#px"), cells=[], data=[], cur=0, down=false, tiny=$("#px-tiny").getContext("2d"), bigc=$("#px-big").getContext("2d"), msg=$("#px-msg");
-  for(var i=0;i<N*N;i++){ var c=document.createElement("i"); grid.appendChild(c); cells.push(c); data.push(-1); }
-  if(pxData&&pxData.length===N*N) data=pxData.slice();
+  var COLS=["#18203A","#D23A26","#2343C9","#F2C230","#4CC96B"], NAMES=["Encre","Rouge","Bleu","Jaune","Vert"];
+  var FR={16:"seize",24:"vingt-quatre"}, N=16, D={16:null,24:null}, data;
+  if(Array.isArray(pxData)){ if(pxData.length===576){ D[24]=pxData.slice(); N=24; } else if(pxData.length===256) D[16]=pxData.slice(); }
+  else if(pxData&&pxData.d){ [16,24].forEach(function(k){ if(pxData.d[k]&&pxData.d[k].length===k*k) D[k]=pxData.d[k].slice(); }); if(pxData.n===24) N=24; }
+  var grid=$("#px"), cells=[], cur=0, down=false, tinyEl=$("#px-tiny"), bigEl=$("#px-big"), tiny=tinyEl.getContext("2d"), bigc=bigEl.getContext("2d"), msg=$("#px-msg");
   var pal=$("#pal");
   COLS.concat(["gomme"]).forEach(function(c,i){ var b=document.createElement("button"); b.type="button"; b.id="pal-"+i;
     if(c==="gomme"){ b.textContent="gomme"; b.style.background="var(--paper)"; b.setAttribute("aria-label","Gomme"); } else { b.style.background=c; b.setAttribute("aria-label",NAMES[i]); }
     b.setAttribute("aria-pressed",i===0?"true":"false");
     b.addEventListener("click",function(){ cur=c==="gomme"?-1:i; [].forEach.call(pal.children,function(x,j){ x.setAttribute("aria-pressed",j===i?"true":"false") }); });
     pal.appendChild(b); });
+  function blank(n){ var a=[]; for(var i=0;i<n*n;i++) a.push(-1); return a; }
+  function build(n){ N=n; if(!D[n]) D[n]=blank(n); data=D[n];
+    grid.textContent=""; cells=[]; grid.className="px n"+n; grid.style.setProperty("--n",n);
+    grid.setAttribute("aria-label","Grille de dessin de "+FR[n]+" cases sur "+FR[n]);
+    for(var i=0;i<n*n;i++){ var c=document.createElement("i"); grid.appendChild(c); cells.push(c); }
+    tinyEl.width=tinyEl.height=n; bigEl.width=bigEl.height=n; tinyEl.className="n"+n;
+    [].forEach.call($("#px-sizes").children,function(b){ var on=+b.getAttribute("data-n")===n; b.classList.toggle("on",on); b.setAttribute("aria-pressed",on?"true":"false"); });
+    paint(); }
   function paint(){ var n=0; tiny.clearRect(0,0,N,N);
     data.forEach(function(v,i){ cells[i].style.background=v<0?"":COLS[v]; if(v>=0){ n++; tiny.fillStyle=COLS[v]; tiny.fillRect(i%N,Math.floor(i/N),1,1); } });
-    bigc.clearRect(0,0,N,N); bigc.drawImage($("#px-tiny"),0,0);
-    $("#px-count").textContent=n+(n>1?" pixels utilisés":" pixel utilisé")+" sur 576"; pxData=data; }
+    bigc.clearRect(0,0,N,N); bigc.drawImage(tinyEl,0,0);
+    $("#px-count").textContent=n+(n>1?" pixels utilisés":" pixel utilisé")+" sur "+(N*N); D[N]=data; pxData={n:N,d:D}; }
   function at(e){ var r=grid.getBoundingClientRect(), x=Math.floor((e.clientX-r.left)/r.width*N), y=Math.floor((e.clientY-r.top)/r.height*N);
     if(x<0||y<0||x>=N||y>=N) return; if(data[y*N+x]!==cur){ data[y*N+x]=cur; paint(); } }
   grid.addEventListener("pointerdown",function(e){ down=true; e.preventDefault(); try{grid.setPointerCapture(e.pointerId)}catch(x){} at(e); msg.textContent="Regarde la vignette : reconnaît-on ton personnage de loin ?"; });
   grid.addEventListener("pointermove",function(e){ if(down) at(e); });
   ["pointerup","pointercancel"].forEach(function(n){ grid.addEventListener(n,function(){ down=false }) });
-  var EX=[".....r......",".....k......","...kkkkkk...","..kyyyyyyk..","..kykyykyk..","..kyyyyyyk..","..kyrrrryk..","...kkkkkk...","..bbbbbbbb..",".kbbbbbbbbk.","..bbbbbbbb..","...kk..kk..."], MAP={k:0,r:1,b:2,y:3,g:4};
-  $("#px-ex").addEventListener("click",function(){ data=[]; EX.forEach(function(row){ for(var r=0;r<2;r++) row.split("").forEach(function(ch){ var v=ch in MAP?MAP[ch]:-1; data.push(v,v); }); }); paint(); msg.textContent="Voici un robot. Il n'a ni cheveux ni nez : seulement une antenne, deux yeux et une bouche rouge. À toi de le transformer."; });
-  $("#px-clear").addEventListener("click",function(){ data=data.map(function(){return -1}); paint(); msg.textContent="Page blanche. Essaie cette fois avec moins de détails."; });
-  RESET["px-t"]=function(){ $("#px-clear").click(); };
-  paint();
+  $("#px-sizes").addEventListener("click",function(e){ var n=+(e.target.getAttribute&&e.target.getAttribute("data-n")); if(!n||n===N) return; build(n);
+    msg.textContent=n===16?"Seize cases de côté : c'est la taille du héros de Miyamoto. Chaque pixel compte.":"Vingt-quatre cases de côté : un peu plus de place, mais le même défi. Ton dessin de seize cases t'attend si tu reviens."; });
+  var R16=[".......r........",".......k........","...kkkkkkkkkk...","..kyyyyyyyyyyk..","..kyykyyyykyyk..","..kyyyyyyyyyyk..","..kyyrrrrrryyk..","...kkkkkkkkkk...","..bbbbbbbbbbbb..",".kbbbbbbbbbbbbk.","..bbbbbbbbbbbb..","..bbbbbbbbbbbb..","...kk......kk...","..kkk......kkk..",".kkk........kkk.","................"];
+  var R12=[".....r......",".....k......","...kkkkkk...","..kyyyyyyk..","..kykyykyk..","..kyyyyyyk..","..kyrrrryk..","...kkkkkk...","..bbbbbbbb..",".kbbbbbbbbk.","..bbbbbbbb..","...kk..kk..."], MAP={k:0,r:1,b:2,y:3,g:4};
+  $("#px-ex").addEventListener("click",function(){ var d=[];
+    if(N===16) R16.forEach(function(row){ row.split("").forEach(function(ch){ d.push(ch in MAP?MAP[ch]:-1); }); });
+    else R12.forEach(function(row){ for(var r=0;r<2;r++) row.split("").forEach(function(ch){ var v=ch in MAP?MAP[ch]:-1; d.push(v,v); }); });
+    data=d; paint(); msg.textContent="Voici un robot. Il n'a ni cheveux ni nez : seulement une antenne, deux yeux et une bouche rouge. À toi de le transformer."; });
+  $("#px-clear").addEventListener("click",function(){ data=blank(N); paint(); msg.textContent="Page blanche. Essaie cette fois avec moins de détails."; });
+  RESET["px-t"]=function(){ D={16:null,24:null}; build(16); msg.textContent="Choisis une couleur, puis glisse ton doigt sur la grille."; };
+  build(N);
 })();
 
 /* ---------- Chapitre 2 : la machine à mélanges ---------- */
