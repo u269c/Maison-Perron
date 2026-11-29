@@ -34,7 +34,7 @@
 // ── SAVE ────────────────────────────────────────────────────────────
 const Save = {
   key: 'patrouille-kepler',
-  d: { hi: 0, musicOff: false, sfxOff: false, invY: false, invX: false, scan: true, c1: 'power', c2: 'level', ship: 'harfang', owned: ['harfang'], credits: 0, crew: [] },
+  d: { hi: 0, invY: false, invX: false, scan: true, c1: 'power', c2: 'level', ship: 'harfang', owned: ['harfang'], credits: 0, crew: [] },
   load() { try { Object.assign(this.d, JSON.parse(localStorage.getItem(this.key) || '{}')); } catch (e) { /* defaults */ }
     for (const k of ['alm', 'trk']) { const o = this.d[k]; if (o && (typeof o !== 'object' || Array.isArray(o))) delete this.d[k]; else if (o) for (const q of Object.keys(o)) if (typeof q !== 'string' || q.length > 40 || o[q] !== 1) delete o[q]; }
     const on = this.d.trkOn; if (on && (typeof on !== 'object' || Array.isArray(on))) delete this.d.trkOn; else if (on) for (const q of Object.keys(on)) if (!['hang', 'dash'].includes(q) || (on[q] != null && typeof on[q] !== 'string')) delete on[q]; },
@@ -1084,6 +1084,15 @@ function drawInteriorLights() {
 // Same track format as BlocSauteur / Kick la Banane / Mine-Moule: { bpm, loop, layers:[{ wave|voice, gain, sus, notes } | { drum:true, notes }] }
 // in a vacuum these never reach you: other people's guns, explosions, your shots landing far away
 const SFX_OUTSIDE = { boom: 1, bigboom: 1, elaser: 1, hit: 1, rock: 1, beam: 1 };
+// the faders: five buses, each with a notch from 0 (off) to 5 (full); the curve is closer to how loud it sounds than a straight line
+const LIM_TRIM = 0.82, BUS_KEYS = ['music', 'radio', 'weap', 'ship', 'ui'], VOL_MAX = 5, VOL_CURVE = [0, 0.1, 0.22, 0.4, 0.65, 1];
+// where each sound goes. Anything not here is cockpit (interface, alarms, beeps)
+const SFX_BUS = {
+  laser: 'weap', elaser: 'weap', beam: 'weap', missile: 'weap', hit: 'weap', boom: 'weap', bigboom: 'weap', rock: 'weap', pop: 'weap',
+  creak: 'ship', strain: 'ship', heart: 'ship', hull: 'ship', shield: 'ship', boost: 'ship', spool: 'ship', pjgo: 'ship', pjoff: 'ship', dock: 'ship', clank: 'ship', thud: 'ship', whistle: 'ship', tink: 'ship', relay: 'ship', cough: 'ship',
+  static: 'radio', atc: 'radio',
+};
+const SFX_DUCK = { klaxon: [0.45, 0.6], mcaut: [0.4, 0.9], alarm: [0.45, 0.5], rwrmsl: [0.5, 0.5], rwrlock: [0.6, 0.4], static: [0.55, 1.2], atc: [0.6, 1.4], over: [0.3, 1.4] };   // [how far down, how long]
 const Audio = {
   ctx: null, master: null, sfxGain: null, musicGain: null,
   music: { key: null, playing: false, timer: null, oscs: [], ev: [], idx: 0, t0: 0, start: 0, loopDur: 1, track: null },
@@ -1091,8 +1100,7 @@ const Audio = {
     if (!this.ctx) {
       const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
       const c = this.ctx = new AC();
-      this.master = c.createGain(); this.sfxGain = c.createGain(); this.musicGain = c.createGain();
-      this.mixGain = c.createGain(); this.sfxGain.connect(this.master); this.musicGain.connect(this.mixGain); this.mixGain.connect(this.master); this.master.connect(c.destination);
+      this.build(c);
       this.ana = c.createAnalyser(); this.ana.fftSize = 512; this.ana.smoothingTimeConstant = 0.6; this.musicGain.connect(this.ana); this.anaBuf = new Float32Array(this.ana.fftSize);   // the radio's rings read the music here
       this.echoIn = c.createGain(); this.echoDelay = c.createDelay(2); this.echoDelay.delayTime.value = 0.38;
       const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2600;
@@ -1100,14 +1108,14 @@ const Audio = {
       this.echoIn.connect(this.echoDelay); this.echoDelay.connect(lp); lp.connect(fb); fb.connect(this.echoDelay); lp.connect(wet); wet.connect(this.musicGain);
       // distortion bus: pre-gain → waveshaper → cabinet low-pass → music
       this.distIn = c.createGain(); this.distIn.gain.value = 2.2;
-      const ws = c.createWaveShaper(), n = 1024, curve = new Float32Array(n), k = 60;
-      for (let i = 0; i < n; i++) { const x = i * 2 / n - 1; curve[i] = (1 + k) * x / (1 + k * Math.abs(x)); }
+      const ws = c.createWaveShaper(), n = 1025, curve = new Float32Array(n), k = 60;   // an odd length, so silence maps to silence (an even one left a DC offset)
+      for (let i = 0; i < n; i++) { const x = i * 2 / (n - 1) - 1; curve[i] = (1 + k) * x / (1 + k * Math.abs(x)); }
       ws.curve = curve; ws.oversample = '2x';
       const cab = c.createBiquadFilter(); cab.type = 'lowpass'; cab.frequency.value = 3200; const post = c.createGain(); post.gain.value = 0.32;
       this.distIn.connect(ws); ws.connect(cab); cab.connect(post); post.connect(this.musicGain);
       // light crunch bus for daytime guitars and the night lead
-      this.crunchIn = c.createGain(); this.crunchIn.gain.value = 1.4; const ws2 = c.createWaveShaper(), cv2 = new Float32Array(1024);
-      for (let i = 0; i < 1024; i++) { const x = i * 2 / 1024 - 1; cv2[i] = 7 * x / (1 + 6 * Math.abs(x)); }
+      this.crunchIn = c.createGain(); this.crunchIn.gain.value = 1.4; const ws2 = c.createWaveShaper(), cv2 = new Float32Array(1025);
+      for (let i = 0; i < 1025; i++) { const x = i * 2 / 1024 - 1; cv2[i] = 7 * x / (1 + 6 * Math.abs(x)); }
       ws2.curve = cv2; const cab2 = c.createBiquadFilter(); cab2.type = 'lowpass'; cab2.frequency.value = 4200; const post2 = c.createGain(); post2.gain.value = 0.55;
       this.crunchIn.connect(ws2); ws2.connect(cab2); cab2.connect(post2); post2.connect(this.musicGain);
       const len = (c.sampleRate * 0.6) | 0, nb = c.createBuffer(1, len, c.sampleRate), d = nb.getChannelData(0);
@@ -1117,7 +1125,46 @@ const Audio = {
     }
     if (this.ctx.state === 'suspended') this.ctx.resume();
   },
-  applyGain() { if (!this.master) return; this.master.gain.value = 0.55; this.musicGain.gain.value = Save.d.musicOff ? 0 : 0.7; this.sfxGain.gain.value = Save.d.sfxOff ? 0 : 1; },
+  // ── the mixing desk ──
+  // five buses, each on its own fader: music, radio, weapons, ship (and station), cockpit. All of them meet at the master, then a limiter
+  // so a pile of explosions cannot clip. The music path carries a duck: alarms and voices on the comms push it down for a moment.
+  // The ship, weapons and cockpit buses each send a little to a room (a hangar's echo, off in open space) through a muffle.
+  build(c) {
+    const G0 = (v = 1) => { const g = c.createGain(); g.gain.value = v; return g; };
+    // the limiter: a fast compressor near the top (the browser adds its own make-up gain, which the trim takes back off), then a soft clip
+    // that is a straight line up to 0.85 and only bends above it
+    this.master = G0(0.55); this.lim = c.createDynamicsCompressor(); this.trim = G0(LIM_TRIM);
+    const L = this.lim; L.threshold.value = -4; L.knee.value = 2; L.ratio.value = 20; L.attack.value = 0.002; L.release.value = 0.2;
+    const sc = c.createWaveShaper(), cv = new Float32Array(2049); for (let i = 0; i < 2049; i++) { const x = i / 1024 - 1, a = Math.abs(x); cv[i] = Math.sign(x) * (a < 0.85 ? a : 0.85 + 0.15 * Math.tanh((a - 0.85) / 0.15)); } sc.curve = cv;
+    this.master.connect(L); L.connect(this.trim); this.trim.connect(sc); sc.connect(c.destination);
+    this.bus = {}; for (const k of BUS_KEYS) { this.bus[k] = G0(); this.bus[k].connect(this.master); }
+    this.musicGain = G0(); this.mixGain = G0(); this.duckG = G0(); this.musicGain.connect(this.mixGain); this.mixGain.connect(this.duckG); this.duckG.connect(this.bus.music);
+    this.sfxGain = this.bus.ui;   // the old name: anything not filed on a bus lands in the cockpit
+    // the room: a made-up impulse (a hangar, 2.4 s), fed through a muffle (low-pass) from three buses
+    const len = (c.sampleRate * 2.4) | 0, ir = c.createBuffer(2, len, c.sampleRate);
+    for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); let s = 0x9e3779b9 ^ (ch * 7919); for (let i = 0; i < len; i++) { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; const tt = i / c.sampleRate; d[i] = ((s >>> 0) / 4294967296 * 2 - 1) * Math.exp(-tt * 2.6) * (tt < 0.012 ? tt / 0.012 : 1); } }
+    this.room = c.createConvolver(); this.room.buffer = ir; this.roomIn = G0(); this.roomLp = c.createBiquadFilter(); this.roomLp.type = 'lowpass'; this.roomLp.frequency.value = 2200;
+    this.roomOut = G0(0); this.roomIn.connect(this.roomLp); this.roomLp.connect(this.room); this.room.connect(this.roomOut); this.roomOut.connect(this.master);
+    this.send = {}; for (const k of ['ship', 'weap', 'ui']) { this.send[k] = G0(k === 'ui' ? 0.35 : 1); this.bus[k].connect(this.send[k]); this.send[k].connect(this.roomIn); }
+    this.roomAmt = 0; this._duckU = 0; this._duckD = 1;
+  },
+  vol(k) { const v = Save.d.vol; return v && v[k] != null ? v[k] : VOL_MAX; },   // a fader's notch, 0 (off) to VOL_MAX
+  volGain(k) { return VOL_CURVE[clamp(this.vol(k) | 0, 0, VOL_MAX)]; },
+  musicKind() { const k = String(this.music.key || this.pending || ''); return k.startsWith('radio') || k === 'pacotille' ? 'radio' : 'music'; },   // the radio in the cockpit, or the score
+  applyGain() {
+    if (!this.master) return; const t = this.ctx.currentTime;
+    for (const k of BUS_KEYS) { const p = this.bus[k].gain; p.cancelScheduledValues(t); p.setTargetAtTime(k === 'music' ? 1 : this.volGain(k), t, 0.03); }
+    const m = this.musicGain.gain; m.cancelScheduledValues(t); m.setTargetAtTime(0.7 * this.volGain(this.musicKind()), t, 0.05);
+  },
+  // the room: 0 in open space, 1 inside a hangar bay; the station's own sounds use roomTo too
+  roomTo(a, tc = 0.4) { if (!this.ctx || Math.abs(a - this.roomAmt) < 0.01) return; this.roomAmt = a; const t = this.ctx.currentTime, p = this.roomOut.gain; p.cancelScheduledValues(t); p.setTargetAtTime(a * 0.42, t, tc); },
+  // the duck: hold the music at `depth` (0..1) for `hold` seconds, then let it come back up
+  duck(depth, hold) {
+    if (!this.ctx) return; const t = this.ctx.currentTime, live = this._duckU > t;   // a duck still running: the deeper one wins, the later end wins
+    if (live && this._duckD <= depth && this._duckU >= t + hold) return;
+    this._duckD = live ? Math.min(depth, this._duckD) : depth; this._duckU = Math.max(live ? this._duckU : 0, t + hold);
+    const p = this.duckG.gain; p.cancelScheduledValues(t); p.setTargetAtTime(this._duckD, t, 0.04); p.setTargetAtTime(1, this._duckU, 0.35);
+  },
   _reg(o, end) { o.__end = end; this.music.oscs.push(o); },
   _kick(t) {
     const c = this.ctx, o = c.createOscillator(), g = c.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(160, t);
@@ -1288,6 +1335,7 @@ const Audio = {
     const track = MUSIC[key]; if (!track) return;
     const c = this._compile(track), m = this.music;
     Object.assign(m, { key, track, ev: c.ev, loopDur: c.dur, idx: 0, playing: true });
+    { const p = this.musicGain.gain, t = this.ctx.currentTime; p.cancelScheduledValues(t); p.setValueAtTime(0.7 * this.volGain(this.musicKind()), t); }   // the score or the radio: each on its own fader
     m.t0 = m.start = this.ctx.currentTime + 0.08;
     this.echoDelay.delayTime.setValueAtTime((track.echo || 0.75) * 60 / track.bpm, this.ctx.currentTime);
     this._pump();
@@ -1323,14 +1371,16 @@ const Audio = {
   },
   beat() { const m = this.music; return (m.playing && this.ctx && this.ctx.state === 'running') ? (this.ctx.currentTime - m.start) * m.track.bpm / 60 : null; },
   noteToFreq(name) { const m = String(name).match(/^([A-G])(#|b)?(\d)$/); if (!m) return 0; const semi = SEMITONE[m[1]] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0); return 440 * 2 ** ((+m[3] * 12 + semi - 57) / 12); },
-  blip(f, dur, wave, gain, t) {
+  blip(f, dur, wave, gain, t, dest) {
     const c = this.ctx, o = c.createOscillator(), g = c.createGain(); o.type = wave; o.frequency.value = f; g.gain.setValueAtTime(gain, t);
-    g.gain.exponentialRampToValueAtTime(0.001, t + Math.max(0.02, dur * 0.9)); o.connect(g); g.connect(this.sfxGain); o.start(t); o.stop(t + dur + 0.03);
+    g.gain.exponentialRampToValueAtTime(0.001, t + Math.max(0.02, dur * 0.9)); o.connect(g); g.connect(dest || this._dest || this.bus.ui); o.start(t); o.stop(t + dur + 0.03);
   },
   sfx(name, vol = 1, force) {
-    if (!this.ctx || Save.d.sfxOff) return;
+    if (!this.ctx) return; const bk = SFX_BUS[name] || 'ui';
+    if (!this.vol(bk)) return;   // that fader is all the way down: do not even build it
     if (!force && !Save.d.cineSound && (G.state === 'play' || G.state === 'jump') && SFX_OUTSIDE[name]) return;   // vacuum: you cannot hear outside
-    const n = (k) => this.noteToFreq(k), t = this.ctx.currentTime, S = this.sfxGain;
+    const dk = SFX_DUCK[name]; if (dk) this.duck(dk[0], dk[1]); else if (String(name).startsWith('promo_')) this.duck(0.25, 1.8);
+    const n = (k) => this.noteToFreq(k), t = this.ctx.currentTime, S = this._dest = this.bus[bk];
     switch (name) {
       case 'laser': this._tone(t, 1800, 380, 'square', 0.06, 0.08, S); this._tone(t, 900, 190, 'sawtooth', 0.035, 0.09, S); break;
       case 'elaser': this._tone(t, 700, 160, 'sawtooth', 0.06 * vol, 0.16, S); break;
@@ -1382,28 +1432,101 @@ const Audio = {
       case 'pop': this._noiseHit(t, 500, 0.3 * vol, 0.45, S, true); this._noiseHit(t + 0.02, 3000, 0.08 * vol, 0.3, S); break;
       case 'thud': this._noiseHit(t, 160, 0.6 * vol, 0.2, S, true); this._tone(t, 90, 40, 'sine', 0.4 * vol, 0.2, S); break;
       case 'made': ['C5', 'E5', 'G5', 'C6', 'E6'].forEach((k, i) => this.blip(n(k), 0.09, 'square', 0.16, t + i * 0.07)); break;
+      // ship presence: the metal ticking as it cools after a burn, a relay in the panel, the engine catching on a bad hull
+      case 'tink': this._tone(t, 2600 + Math.random() * 1800, 2400 + Math.random() * 1400, 'sine', 0.035 * vol, 0.09, S); this._tone(t, 5200 + Math.random() * 900, 5000, 'sine', 0.01 * vol, 0.05, S); break;
+      case 'relay': this._noiseHit(t, 3600, 0.05 * vol, 0.012, S, true); this._noiseHit(t + 0.03 + Math.random() * 0.02, 2400, 0.035 * vol, 0.01, S, true); break;
+      case 'cough': this._noiseHit(t, 300, 0.28 * vol, 0.12, S, true); this._tone(t, 70, 38, 'sawtooth', 0.09 * vol, 0.14, S); this._noiseHit(t + 0.05, 1800, 0.06 * vol, 0.08, S); break;
     }
+    this._dest = null;
   },
 };
-// engine rumble that follows the throttle
+// ── SHIP PRESENCE ──
+// the engine, in three layers that follow the throttle: the rumble (as it always was), the turbine's whine above it, the roar of the burn
+// that opens up with the boost; a slow flutter keeps it alive. Under it, the cockpit's own room tone (recycled air, the electronics' hum),
+// the frame groaning under G, the metal ticking as it cools after a long boost, a relay clicking now and then, and the engine coughing
+// when the hull is in bad shape. All of it on the SHIP fader.
 const Hum = {
   o: null,
+  _noise(c) {   // a long, dark noise loop (3 s, so the beds do not repeat where you can hear it)
+    if (Audio.noiseLong) return Audio.noiseLong; const len = c.sampleRate * 3, b = c.createBuffer(1, len, c.sampleRate), d = b.getChannelData(0);
+    let s = 0x2545f491, last = 0; for (let i = 0; i < len; i++) { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; const w = (s >>> 0) / 4294967296 * 2 - 1; last = last * 0.86 + w * 0.14; d[i] = last * 3.2; }   // a touch of low-pass: brown-ish
+    return (Audio.noiseLong = b);
+  },
   start() {
-    if (!Audio.ctx || this.o) return; const c = Audio.ctx;
+    if (!Audio.ctx || this.o) return; const c = Audio.ctx, S = Audio.bus.ship, nb = this._noise(c);
+    const G0 = (v = 0) => { const g = c.createGain(); g.gain.value = v; return g; }, F = (type, f, q) => { const b = c.createBiquadFilter(); b.type = type; b.frequency.value = f; if (q) b.Q.value = q; return b; };
+    const N = (off) => { const n = c.createBufferSource(); n.buffer = nb; n.loop = true; n.start(0, off); return n; };
+    this.eng = G0(1); this.cg = G0(1); this.eng.connect(this.cg); this.cg.connect(S);   // the engine's sum, then the cough's dips
+    // the rumble
     this.o = c.createOscillator(); this.o.type = 'sawtooth'; this.o2 = c.createOscillator(); this.o2.type = 'square';
-    this.f = c.createBiquadFilter(); this.f.type = 'lowpass'; this.f.frequency.value = 200; this.g = c.createGain(); this.g.gain.value = 0;
-    this.o.connect(this.f); this.o2.connect(this.f); this.f.connect(this.g); this.g.connect(Audio.sfxGain); this.o.start(); this.o2.start();
+    this.f = F('lowpass', 200); this.g = G0(); this.o.connect(this.f); this.o2.connect(this.f); this.f.connect(this.g); this.g.connect(this.eng); this.o.start(); this.o2.start();
+    // the whine
+    this.w = c.createOscillator(); this.w.type = 'triangle'; this.w.frequency.value = 320; this.wf = F('bandpass', 640, 5); this.wg = G0(); this.w.connect(this.wf); this.wf.connect(this.wg); this.wg.connect(this.eng); this.w.start();
+    // the roar
+    this.n = N(0); this.nf = F('bandpass', 300, 0.9); this.ng = G0(); this.n.connect(this.nf); this.nf.connect(this.ng); this.ng.connect(this.eng);
+    // the flutter on all three
+    this.lfo = c.createOscillator(); this.lfo.frequency.value = 5.3; const lg = G0(0.1); this.lfo.connect(lg); lg.connect(this.eng.gain); this.lfo.start();
+    // the cockpit: air and the electronics
+    this.rn = N(1.1); const rf = F('lowpass', 650); this.rg = G0(); this.rn.connect(rf); rf.connect(this.rg); this.rg.connect(S);
+    this.e1 = c.createOscillator(); this.e1.frequency.value = 120; this.eg = G0(); this.e1.connect(this.eg); this.eg.connect(S); this.e1.start();
+    // the frame under load
+    this.ln = N(2.2); const lf = F('bandpass', 95, 1.4); this.lg = G0(); this.ln.connect(lf); lf.connect(this.lg); this.lg.connect(S);
+    this.st = {}; this.relayT = 6 + Math.random() * 8; this.coughT = 2; this.tinkN = 0; this.tinkT = 0;
+  },
+  _to(k, p, v, tc) {   // move one param only when it really changed: piling automation up every frame chokes some audio threads
+    const st = this.st, old = st[k]; if (old != null && Math.abs(old - v) <= Math.max(1e-4, Math.abs(old) * 0.03)) return; st[k] = v;
+    const t = Audio.ctx.currentTime; p.cancelAndHoldAtTime ? p.cancelAndHoldAtTime(t) : p.cancelScheduledValues(t); p.setTargetAtTime(v, t, tc);
   },
   set(sp, boost, on) {
     if (!this.o) return; const t = Audio.ctx.currentTime;
-    // only touch the audio params when something changed: piling up automation every frame chokes some audio threads
-    const key = Math.round(sp / 4) + (boost ? 'b' : '') + (on ? 'o' : ''); if (key === this.key && t - (this.kt || 0) < 1) return; this.key = key; this.kt = t;
-    for (const pr of [this.f.frequency, this.o.frequency, this.o2.frequency, this.g.gain]) pr.cancelAndHoldAtTime ? pr.cancelAndHoldAtTime(t) : pr.cancelScheduledValues(t);
-    this.f.frequency.setTargetAtTime(140 + sp * 3.5 + (boost ? 500 : 0), t, 0.1); this.o.frequency.setTargetAtTime(38 + sp * 0.14, t, 0.2); this.o2.frequency.setTargetAtTime(38.6 + sp * 0.14, t, 0.2);
-    this.g.gain.setTargetAtTime(on ? 0.045 : 0, t, 0.15);
+    if (boost && on && !this.bOn) { this.bOn = true; this.bT0 = t; } else if ((!boost || !on) && this.bOn) { this.bOn = false; if (on && t - this.bT0 > 1.2) { this.tinkN = 3 + ((Math.random() * 4) | 0); this.tinkT = 0.5; } }   // a long burn, then the metal cools
+    this.on = on;
+    this._to('f', this.f.frequency, 140 + sp * 3.5 + (boost ? 500 : 0), 0.1); this._to('o', this.o.frequency, 38 + sp * 0.14, 0.2); this._to('o2', this.o2.frequency, 38.6 + sp * 0.14, 0.2);
+    this._to('g', this.g.gain, on ? 0.045 : 0, 0.15);
+    this._to('w', this.w.frequency, 300 + sp * 5.5 + (boost ? 260 : 0), 0.35); this._to('wf', this.wf.frequency, 2 * (300 + sp * 5.5 + (boost ? 260 : 0)), 0.35);
+    this._to('wg', this.wg.gain, on ? 0.012 + sp * 0.00012 : 0, 0.3);
+    this._to('nf', this.nf.frequency, 240 + sp * 7 + (boost ? 1300 : 0), 0.2); this._to('ng', this.ng.gain, on ? (sp > 1 ? 0.012 + sp * 0.00035 : 0) + (boost ? 0.05 : 0) : 0, boost ? 0.08 : 0.25);
+  },
+  // once a frame from the flight loop: air: the cockpit is lit; load: the G on the frame; hull: what is left of it (0..1)
+  tick(dt, air, load, hull) {
+    if (!this.o) return;
+    this._to('rg', this.rg.gain, air ? 0.014 : 0, 0.5); this._to('eg', this.eg.gain, air ? 0.004 : 0, 0.5);
+    this._to('lg', this.lg.gain, air ? clamp((load - 3.5) / 6, 0, 1) * 0.11 : 0, 0.12);
+    if (!air) return;
+    if ((this.relayT -= dt) <= 0) { this.relayT = 7 + Math.random() * 12; Audio.sfx('relay', 0.6 + Math.random() * 0.5); }
+    if (this.tinkN > 0 && (this.tinkT -= dt) <= 0) { this.tinkN--; this.tinkT = 0.25 + Math.random() * 0.6; Audio.sfx('tink', 0.5 + Math.random() * 0.6); }
+    if (this.on && hull < 0.35 && (this.coughT -= dt) <= 0) {   // a hurt engine catches: the sound drops out for a beat, a cough, then back
+      this.coughT = 0.7 + hull * 9 + Math.random() * 2.5; const t = Audio.ctx.currentTime, p = this.cg.gain, d = 0.07 + Math.random() * 0.1;
+      p.cancelScheduledValues(t); p.setTargetAtTime(0.2, t, 0.015); p.setTargetAtTime(1, t + d, 0.05); Audio.sfx('cough', 0.5 + (0.35 - hull) * 1.4);
+    }
   },
 };
-
+// ── the station: what you hear when docked, under the music. A low machine drone, the vents, and now and then something far off in the
+// hangar: a clank, a hiss of hydraulics, the PA's two-tone chime. All of it through the room (the hangar's echo), on the SHIP fader.
+const Amb = {
+  on: false,
+  start() {
+    if (!Audio.ctx || this.g) return; const c = Audio.ctx, nb = Hum._noise(c);
+    this.g = c.createGain(); this.g.gain.value = 0; this.g.connect(Audio.bus.ship); this.wet = c.createGain(); this.wet.gain.value = 0.9; this.g.connect(this.wet); this.wet.connect(Audio.roomIn);
+    for (const [f, v] of [[55, 0.016], [82.6, 0.009], [110.3, 0.004]]) { const o = c.createOscillator(); o.frequency.value = f; const gg = c.createGain(); gg.gain.value = v; o.connect(gg); gg.connect(this.g); o.start(); }
+    const n = c.createBufferSource(); n.buffer = nb; n.loop = true; const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 420; const ng = c.createGain(); ng.gain.value = 0.05;
+    n.connect(lp); lp.connect(ng); ng.connect(this.g); n.start(0, 0.4);
+    const lfo = c.createOscillator(); lfo.frequency.value = 0.07; const lg = c.createGain(); lg.gain.value = 0.02; lfo.connect(lg); lg.connect(ng.gain); lfo.start();   // the vents breathe
+    this.evT = 3 + Math.random() * 5;
+  },
+  set(on) {
+    if (!Audio.ctx) return; if (on) this.start(); if (!this.g || on === this.on) return; this.on = on;
+    const t = Audio.ctx.currentTime, p = this.g.gain; p.cancelScheduledValues(t); p.setTargetAtTime(on ? 0.3 : 0, t, on ? 1.2 : 0.3);
+  },
+  tick(dt) {
+    if (!this.on || !Audio.vol('ship')) return; if ((this.evT -= dt) > 0) return; this.evT = 7 + Math.random() * 14;
+    const c = Audio.ctx, t = c.currentTime, d = this.g, r = Math.random();
+    if (r < 0.45) { Audio._noiseHit(t, 900 + Math.random() * 1600, 0.07, 0.09, d, true); Audio._tone(t, 260 + Math.random() * 200, 140, 'square', 0.012, 0.12, d); }   // a clank, far off
+    else if (r < 0.75) Audio._noiseHit(t, 2600, 0.035, 0.9 + Math.random() * 0.8, d);   // hydraulics letting go
+    else { const pa = c.createBiquadFilter(); pa.type = 'bandpass'; pa.frequency.value = 1500; pa.Q.value = 1.3; pa.connect(d);   // the PA: two tones through a small speaker
+      Audio._tone(t, 784, 784, 'sine', 0.05, 0.55, pa); Audio._tone(t + 0.42, 622, 622, 'sine', 0.05, 0.8, pa); }
+  },
+};
 // ── MUSIC (grid notation from Kick la Banane) ───────────────────────
 const SEMITONE = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 const rep = (arr, n) => { let o = []; while (n-- > 0) o = o.concat(arr); return o; };
@@ -1862,14 +1985,14 @@ function radioWave(n) {   // n points of the music's waveform, read from the ana
 function drawInstRadio() {   // knob top left with the station beside it, the song scrolling under both, and the station's emblem pulsing with the beat
   const w = INST_BY.radio.w, h = INST_BY.radio.h, S = STATIONS[Radio.st]; ctx.clearRect(0, 0, w, h);
   ctx.fillStyle = '#0b0d16'; ctx.fillRect(0, 0, w, h); ctx.fillStyle = '#3a4058'; ctx.fillRect(0, 0, w, 1); ctx.fillStyle = '#05060a'; ctx.fillRect(0, h - 1, w, 1);
-  const on = Radio.demo || (Audio.music.playing && !Save.d.musicOff && String(Audio.music.key).startsWith('radio')), col = on ? S.col : '#4a4a5a';
+  const on = Radio.demo || (Audio.music.playing && Audio.vol('radio') > 0 && String(Audio.music.key).startsWith('radio')), col = on ? S.col : '#4a4a5a';
   // the knob: one detent per station
   const kx = 5.5, ky = 5.5; ctx.fillStyle = '#2a2e3e'; ctx.beginPath(); ctx.arc(kx, ky, 4.2, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#5a6078'; ctx.beginPath(); ctx.arc(kx, ky, 3.2, 0, Math.PI * 2); ctx.fill();
   const a = Radio.knob != null ? Radio.knob : -2; ctx.strokeStyle = '#e8ecf8'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(kx, ky); ctx.lineTo(kx + Math.cos(a) * 3.5, ky + Math.sin(a) * 3.5); ctx.stroke();
   { const nm = S.sh, room = w - 14, cl = Math.min(1, Math.max(0.5, room / (nm.length * 4 - 1))); tinyT(nm, 12, 5.5 - 2.5 * cl, col, null, cl); }   // the station, right of the knob
   // the song scrolling past, under both
   ctx.fillStyle = '#100a06'; ctx.fillRect(2, 11, w - 4, 10); ctx.save(); ctx.beginPath(); ctx.rect(3, 11, w - 6, 10); ctx.clip();
-  const t = on ? Radio.title() + '   ·   ' : Save.d.musicOff ? 'OFF   ' : 'STANDBY   ', tw = t.length * 6, off = Math.floor((G.t * 22) % tw);
+  const t = on ? Radio.title() + '   ·   ' : !Audio.vol('radio') ? 'OFF   ' : 'STANDBY   ', tw = t.length * 6, off = Math.floor((G.t * 22) % tw);
   text(t, 4 - off, 12, { color: on ? '#e8d8b8' : '#4a4a5a' }); if (tw - off < w) text(t, 4 - off + tw, 12, { color: on ? '#e8d8b8' : '#4a4a5a' });
   ctx.restore();
   // the emblem for five seconds after a change of station, then the music itself: rings of line bent by the sound wave
@@ -3229,8 +3352,9 @@ const pirateBounty = (i) => i < 8 ? Math.round([6000, 5200, 4600, 4000, 3500, 31
 // pirates roam: who is seen in which sector changes every few stardays
 const piratesAt = (id) => PIRATES.map((_, i) => i).filter((i) => seenAt(i) === id);
 function localPirate(id) { const hg = heldBy(id); if (hg >= 0 && Math.random() < 0.7) return hg; const here = piratesAt(id).filter((i) => i >= 8 || Math.random() < 0.25); return here.length ? here[(Math.random() * here.length) | 0] : 8 + ((Math.random() * (PIRATES.length - 8)) | 0); }
-const VERSION = '0.99.47';
+const VERSION = '0.99.48';
 const CHANGELOG = [
+  ['0.99.48', 'THE SOUND DESK. THE TWO SOUND SWITCHES ON THE PAUSE PANEL ARE NOW FIVE FADERS: MUSIC, RADIO, WEAPONS, SHIP, COCKPIT, EACH FROM OFF TO FULL (✕ UP A NOTCH, □ DOWN; YOUR OLD SWITCHES CARRY OVER). A LIMITER AT THE END: TEN EXPLOSIONS AT ONCE NO LONGER CLIP. ALARMS AND VOICES ON THE COMMS PUSH THE MUSIC DOWN FOR A MOMENT. THE SHIP HAS A PRESENCE: THE ENGINE GAINS A TURBINE WHINE AND A ROAR THAT OPENS WITH THE BOOST, THE CABIN HAS ITS AIR AND ELECTRONICS HUM, THE FRAME GROANS UNDER G, THE METAL TICKS AS IT COOLS AFTER A LONG BOOST, A RELAY CLICKS NOW AND THEN, AND A BADLY HURT ENGINE COUGHS. INSIDE A HANGAR BAY THE SOUND ECHOES; DOCKED AT THE TERMINAL, THE STATION HUMS UNDER THE MUSIC (FAR-OFF CLANKS, HYDRAULICS, THE PA CHIME). FIXED: A SMALL DC OFFSET IN THE MUSIC\'S DISTORTION.'],
   ['0.99.47', 'THE FRENCH IS GONE FROM THE SOURCE. THE GAME HAS BEEN ENGLISH-ONLY SINCE 0.96; NOW THE FRENCH HALF OF EVERY LINE IS DELETED TOO (ABOUT 290 KB, 8% OF THE FILE). WHAT YOU SEE IS UNCHANGED: SAME TEXT ON EVERY SCREEN, SAME NAMES (THE ONES ALREADY FRENCH ON SCREEN, LIKE BARON GIVRE, LA BROCANTE AND THE PACOTILLE LINE, STAY FRENCH). OLD SAVES STILL LOAD.'],
   ['0.99.46', 'THE MANUAL WALKS THROUGH A REAL CASE. SIX NEW POLICE PAGES (A CASE · 1 TO 6) FOLLOW THE MORAY HOOKHAND FROM HIS FILE TO THE STAKEOUT THAT CATCHES HIM: READING THE TRAIL, CHOOSING WHO TO ASK, SPOTTING THE BARTENDER\'S LIE (FITS 0%), BELIEVING THE DOCK HAND, LOOKING THREE DAYS AHEAD, FINDING EMPTY DOCKS, AND STAKING OUT THE LANE HE IS ON INSTEAD OF CHASING HIM. EVERY SHOT IS THE REAL SCREEN, AND THE NUMBERS IN THE NOTES ARE THE BOARD\'S OWN.'],
   ['0.99.45', 'LINKED CASES, AND THE BOARD GOES FULL SCREEN. ABOUT ONE WANTED NAME IN SIX IS TIED TO ANOTHER: THE SAME PILOT UNDER A SECOND NAME (CATCH HIM AND BOTH BOUNTIES PAY), A CREW THAT FLIES TOGETHER (TWO ARRESTS, A HARDER FIGHT), OR CONTACTS WHO MEET AT THE SAME STOP EVERY TEN DAYS OR SO. NEW: THE WALL (CASES > THE WALL), ALL YOUR OPEN CASES ON ONE TIMELINE, WITH MATCHES (SEEN AT THE SAME STOP AT THE SAME TIME), ALIBIS (TOO FAR APART TO BE ONE PILOT) AND THE ODDS FOR EACH PAIR. ✕ LINKS A PAIR AS ONE PILOT, A CREW OR CONTACTS, AND ✕ AGAIN SPLITS IT: LINKED FILES SHARE ONE BOARD, AND CONTACTS SHOW THEIR NEXT MEETING ONCE YOU HAVE SEEN TWO. □ CROSS-CHECKS TWO TRANSPONDER LOGS AT A STATION FOR 250 CR. RUMOURS NOW SOMETIMES SAY WHO HE FLIES WITH, AND DESKS TEND TO HAND OVER FILES TIED TO YOURS. THE BOARD AND THE WALL TAKE THE WHOLE TERMINAL: THE LEFT STICK ZOOMS (R3 STEPS), THE RIGHT STICK PANS, AS ON THE MAP; A FINGER DRAGS, A PINCH OR THE WHEEL ZOOMS. EVERY REAL SIGHTING IS KEPT FOR THE RED STRING, EVEN AFTER NEW RUMOURS PUSH IT OFF THE FILE. CASE FILES PAY 250 CR OVER THE POSTER. NEW MANUAL PAGE: POLICE > THE WALL.'],
@@ -3605,7 +3729,7 @@ const CHANGELOG = [
   ['0.10', '80 FIGHTERS, 20 STARSHIPS', 'ROOMIER DOGFIGHTS'],
   ['0.9', 'CAREER: SPACE POLICE'],
 ];
-const CHANGE_DATES = { '0.99.47': '2026-11-29', '0.99.46': '2026-11-29', '0.99.45': '2026-11-29', '0.99.44': '2026-11-29', '0.99.43': '2026-11-29', '0.99.42': '2026-11-29', '0.99.41': '2026-11-29', '0.99.40': '2026-11-29', '0.99.39': '2026-11-29', '0.99.38': '2026-11-29', '0.99.37': '2026-11-29', '0.99.36': '2026-11-29', '0.99.35': '2026-11-28', '0.99.34': '2026-11-28', '0.99.33': '2026-11-28', '0.99.32': '2026-11-28', '0.99.31': '2026-11-28', '0.99.30': '2026-11-28', '0.99.29': '2026-11-28', '0.99.28': '2026-11-28', '0.99.27': '2026-11-28', '0.99.26': '2026-11-28', '0.99.25': '2026-11-28', '0.99.24': '2026-11-28', '0.99.23': '2026-11-28', '0.99.22': '2026-11-28', '0.99.21': '2026-11-28', '0.99.20': '2026-11-28', '0.99.19': '2026-11-28', '0.99.18': '2026-11-28', '0.99.17': '2026-11-28', '0.99.16': '2026-11-28', '0.99.15': '2026-11-28', '0.99.14': '2026-11-28', '0.99.13': '2026-11-28', '0.99.12': '2026-11-28', '0.99.11': '2026-11-28', '0.99.10': '2026-11-28', '0.99.9': '2026-11-28', '0.99.8': '2026-11-28', '0.99.7': '2026-11-28', '0.99.6': '2026-11-28', '0.99.5': '2026-11-28', '0.99.4': '2026-11-28', '0.99.3': '2026-11-28', '0.99.2': '2026-11-28', '0.99.1': '2026-11-27', '0.99': '2026-11-27', '0.98': '2026-11-27', '0.97': '2026-11-27', '0.96': '2026-11-27', '0.95.11': '2026-11-27', '0.95.10': '2026-11-26', '0.95.9': '2026-11-26', '0.95.8': '2026-11-26', '0.95.7': '2026-11-26', '0.95.6': '2026-11-26', '0.95.5': '2026-11-26', '0.95.4': '2026-11-26', '0.95.3': '2026-11-26', '0.95.2': '2026-11-26', '0.95.1': '2026-11-26', '0.95': '2026-11-26', '0.94.4': '2026-11-26', '0.94.3': '2026-11-26', '0.94.2': '2026-11-26', '0.94.1': '2026-11-26', '0.94': '2026-11-26', '0.93': '2026-11-26', '0.92.1': '2026-11-26', '0.92': '2026-11-26', '0.91': '2026-11-26', '0.90': '2026-11-26', '0.89': '2026-11-26', '0.88': '2026-11-26', '0.87': '2026-11-26', '0.86': '2026-11-26', '0.85': '2026-11-26', '0.84': '2026-11-26', '0.83': '2026-11-26', '0.82': '2026-11-24', '0.81.3': '2026-11-24', '0.81.2': '2026-11-24', '0.81.1': '2026-11-24', '0.81': '2026-11-24', '0.80': '2026-11-24', '0.79': '2026-11-24', '0.78': '2026-11-24', '0.77': '2026-11-24', '0.76.5': '2026-11-24', '0.76.4': '2026-11-23', '0.76.3': '2026-11-23', '0.76.2': '2026-11-23', '0.76.1': '2026-11-23', '0.76': '2026-11-23', '0.75': '2026-11-23', '0.74': '2026-11-23', '0.73': '2026-11-23', '0.72.4': '2026-11-23', '0.72.3': '2026-11-23', '0.72.2': '2026-11-23', '0.72.1': '2026-11-21', '0.72': '2026-11-21', '0.71.1': '2026-11-21', '0.71': '2026-11-21', '0.70.1': '2026-11-21', '0.70': '2026-11-21', '0.69': '2026-11-21', '0.68': '2026-11-21', '0.67': '2026-11-21', '0.66': '2026-11-21', '0.65': '2026-11-21', '0.64': '2026-11-21', '0.63.4': '2026-11-21', '0.63.3': '2026-11-21', '0.63.2': '2026-11-21', '0.63.1': '2026-11-21', '0.63': '2026-11-20', '0.62.1': '2026-11-20', '0.62': '2026-11-20', '0.61': '2026-11-20', '0.60': '2026-11-20', '0.53': '2026-11-20', '0.52': '2026-11-20', '0.51': '2026-11-19', '0.50': '2026-11-19', '0.49': '2026-11-19', '0.48': '2026-11-19', '0.47': '2026-11-19', '0.46': '2026-11-19', '0.45': '2026-11-19', '0.44': '2026-11-19', '0.43': '2026-11-19', '0.42': '2026-11-19', '0.41': '2026-11-19', '0.40': '2026-11-19', '0.39': '2026-11-19', '0.38': '2026-11-19', '0.37': '2026-11-19', '0.36': '2026-11-19', '0.35': '2026-11-19', '0.34': '2026-11-19', '0.33': '2026-11-19', '0.32': '2026-11-19', '0.31': '2026-11-19', '0.30': '2026-11-19', '0.29': '2026-11-19', '0.28': '2026-11-19', '0.27': '2026-11-19', '0.26': '2026-11-19', '0.25': '2026-11-19', '0.24': '2026-11-19', '0.23': '2026-11-19', '0.22': '2026-11-19', '0.21': '2026-11-19', '0.20': '2026-11-19', '0.19': '2026-11-18', '0.18': '2026-11-18', '0.17': '2026-11-18', '0.16': '2026-11-18', '0.15': '2026-11-18', '0.14': '2026-11-18', '0.13': '2026-11-18', '0.12': '2026-11-18', '0.11': '2026-11-18', '0.10': '2026-11-18', '0.9': '2026-11-18' };
+const CHANGE_DATES = { '0.99.48': '2026-11-29', '0.99.47': '2026-11-29', '0.99.46': '2026-11-29', '0.99.45': '2026-11-29', '0.99.44': '2026-11-29', '0.99.43': '2026-11-29', '0.99.42': '2026-11-29', '0.99.41': '2026-11-29', '0.99.40': '2026-11-29', '0.99.39': '2026-11-29', '0.99.38': '2026-11-29', '0.99.37': '2026-11-29', '0.99.36': '2026-11-29', '0.99.35': '2026-11-28', '0.99.34': '2026-11-28', '0.99.33': '2026-11-28', '0.99.32': '2026-11-28', '0.99.31': '2026-11-28', '0.99.30': '2026-11-28', '0.99.29': '2026-11-28', '0.99.28': '2026-11-28', '0.99.27': '2026-11-28', '0.99.26': '2026-11-28', '0.99.25': '2026-11-28', '0.99.24': '2026-11-28', '0.99.23': '2026-11-28', '0.99.22': '2026-11-28', '0.99.21': '2026-11-28', '0.99.20': '2026-11-28', '0.99.19': '2026-11-28', '0.99.18': '2026-11-28', '0.99.17': '2026-11-28', '0.99.16': '2026-11-28', '0.99.15': '2026-11-28', '0.99.14': '2026-11-28', '0.99.13': '2026-11-28', '0.99.12': '2026-11-28', '0.99.11': '2026-11-28', '0.99.10': '2026-11-28', '0.99.9': '2026-11-28', '0.99.8': '2026-11-28', '0.99.7': '2026-11-28', '0.99.6': '2026-11-28', '0.99.5': '2026-11-28', '0.99.4': '2026-11-28', '0.99.3': '2026-11-28', '0.99.2': '2026-11-28', '0.99.1': '2026-11-27', '0.99': '2026-11-27', '0.98': '2026-11-27', '0.97': '2026-11-27', '0.96': '2026-11-27', '0.95.11': '2026-11-27', '0.95.10': '2026-11-26', '0.95.9': '2026-11-26', '0.95.8': '2026-11-26', '0.95.7': '2026-11-26', '0.95.6': '2026-11-26', '0.95.5': '2026-11-26', '0.95.4': '2026-11-26', '0.95.3': '2026-11-26', '0.95.2': '2026-11-26', '0.95.1': '2026-11-26', '0.95': '2026-11-26', '0.94.4': '2026-11-26', '0.94.3': '2026-11-26', '0.94.2': '2026-11-26', '0.94.1': '2026-11-26', '0.94': '2026-11-26', '0.93': '2026-11-26', '0.92.1': '2026-11-26', '0.92': '2026-11-26', '0.91': '2026-11-26', '0.90': '2026-11-26', '0.89': '2026-11-26', '0.88': '2026-11-26', '0.87': '2026-11-26', '0.86': '2026-11-26', '0.85': '2026-11-26', '0.84': '2026-11-26', '0.83': '2026-11-26', '0.82': '2026-11-24', '0.81.3': '2026-11-24', '0.81.2': '2026-11-24', '0.81.1': '2026-11-24', '0.81': '2026-11-24', '0.80': '2026-11-24', '0.79': '2026-11-24', '0.78': '2026-11-24', '0.77': '2026-11-24', '0.76.5': '2026-11-24', '0.76.4': '2026-11-23', '0.76.3': '2026-11-23', '0.76.2': '2026-11-23', '0.76.1': '2026-11-23', '0.76': '2026-11-23', '0.75': '2026-11-23', '0.74': '2026-11-23', '0.73': '2026-11-23', '0.72.4': '2026-11-23', '0.72.3': '2026-11-23', '0.72.2': '2026-11-23', '0.72.1': '2026-11-21', '0.72': '2026-11-21', '0.71.1': '2026-11-21', '0.71': '2026-11-21', '0.70.1': '2026-11-21', '0.70': '2026-11-21', '0.69': '2026-11-21', '0.68': '2026-11-21', '0.67': '2026-11-21', '0.66': '2026-11-21', '0.65': '2026-11-21', '0.64': '2026-11-21', '0.63.4': '2026-11-21', '0.63.3': '2026-11-21', '0.63.2': '2026-11-21', '0.63.1': '2026-11-21', '0.63': '2026-11-20', '0.62.1': '2026-11-20', '0.62': '2026-11-20', '0.61': '2026-11-20', '0.60': '2026-11-20', '0.53': '2026-11-20', '0.52': '2026-11-20', '0.51': '2026-11-19', '0.50': '2026-11-19', '0.49': '2026-11-19', '0.48': '2026-11-19', '0.47': '2026-11-19', '0.46': '2026-11-19', '0.45': '2026-11-19', '0.44': '2026-11-19', '0.43': '2026-11-19', '0.42': '2026-11-19', '0.41': '2026-11-19', '0.40': '2026-11-19', '0.39': '2026-11-19', '0.38': '2026-11-19', '0.37': '2026-11-19', '0.36': '2026-11-19', '0.35': '2026-11-19', '0.34': '2026-11-19', '0.33': '2026-11-19', '0.32': '2026-11-19', '0.31': '2026-11-19', '0.30': '2026-11-19', '0.29': '2026-11-19', '0.28': '2026-11-19', '0.27': '2026-11-19', '0.26': '2026-11-19', '0.25': '2026-11-19', '0.24': '2026-11-19', '0.23': '2026-11-19', '0.22': '2026-11-19', '0.21': '2026-11-19', '0.20': '2026-11-19', '0.19': '2026-11-18', '0.18': '2026-11-18', '0.17': '2026-11-18', '0.16': '2026-11-18', '0.15': '2026-11-18', '0.14': '2026-11-18', '0.13': '2026-11-18', '0.12': '2026-11-18', '0.11': '2026-11-18', '0.10': '2026-11-18', '0.9': '2026-11-18' };
 // TNG-style stardate for a real date: year 2323 is stardate 0, a thousand per year
 function toStardate(iso) { const d = new Date(iso + 'T12:00:00Z'), y = d.getUTCFullYear(), start = Date.UTC(y, 0, 1), len = (Date.UTC(y + 1, 0, 1) - start); return ((y - 2323) * 1000 + (d - start) / len * 1000).toFixed(1); }
 const DIFF = [['FACILE', 'EASY', '#5aff8a'], ['MOYEN', 'MEDIUM', '#e0e05a'], ['DIFFICILE', 'HARD', '#ffa040'], ['IMPOSSIBLE', 'IMPOSSIBLE', '#ff4a4a']];
@@ -14562,11 +14686,17 @@ function drawPoster() {
 // ── MENUS ───────────────────────────────────────────────────────────
 const Menu = { items: [], sel: 0, rects: [] };
 function setMenu(items) { Menu.items = items; Menu.sel = 0; Menu.rects = []; }   // old hit boxes die with the old menu
+// the sound plate's five faders. ✕ (or a tap) pushes one up a notch, round to OFF after the top; then a sound from that bus at the new level
+const FADERS = [['music', 'MUSIC'], ['radio', 'RADIO'], ['weap', 'WEAPONS'], ['ship', 'SHIP'], ['ui', 'COCKPIT']];
+function faderStep(k, d) {
+  Save.d.vol = Save.d.vol || {}; Save.d.vol[k] = (Audio.vol(k) + d + VOL_MAX + 1) % (VOL_MAX + 1); Save.save(); if (!Audio.ctx) return; Audio.applyGain();
+  const p = { weap: 'laser', ship: 'thud', ui: 'ding', radio: 'static' }[k]; if (p) setTimeout(() => Audio.sfx(p, 1, true), 60);
+}
 function toggle(k) { Save.d[k] = !Save.d[k]; Save.save(); if (Audio.ctx) Audio.applyGain(); if (k === 'scan' || k === 'hd') resize(); }
 // Every option is a two-position cockpit switch: up is on. lines: the label, already cut in two for the plate under the switch.
 const optionItems = () => [
-  { key: 'music', grp: 'sound', lines: ['MUSIC'], on: () => !Save.d.musicOff, act: () => toggle('musicOff') },
-  { key: 'sfx', grp: 'sound', lines: ['SOUND', 'FX'], on: () => !Save.d.sfxOff, act: () => toggle('sfxOff') },
+  ...FADERS.map(([k, name]) => ({ key: 'v_' + k, grp: 'sound', fader: k, lines: [name], lv: () => Audio.vol(k), on: () => Audio.vol(k) > 0,
+    act: () => faderStep(k, 1), state: () => Audio.vol(k) ? Math.round(VOL_CURVE[Audio.vol(k)] * 100) + '%' : 'OFF' })),
   { key: 'cine', grp: 'sound', lines: ['MOVIE', 'SOUND'], on: () => !!Save.d.cineSound, act: () => toggle('cineSound') },
   { key: 'rumble', grp: 'sound', tri: true, lines: ['RUMBLE'], lv: () => Save.d.rumbleLv == null ? 2 : Save.d.rumbleLv, on: () => (Save.d.rumbleLv == null ? 2 : Save.d.rumbleLv) > 0,
     act: () => { Save.d.rumbleLv = ((Save.d.rumbleLv == null ? 2 : Save.d.rumbleLv) + 2) % 3; Save.save(); if (Save.d.rumbleLv) setTimeout(() => rumble(0.5, 0.7, 160, 3), 30); },   // strong, soft, off, and round again: you feel the new setting
@@ -14609,6 +14739,14 @@ function drawSwitch(x, y, on, sel, mid) {   // a toggle switch 14 wide, 22 tall:
   else if (on) { ctx.fillRect(x + 6, y + 6, 3, 7); ctx.fillStyle = '#ffffff'; ctx.fillRect(x + 5, y + 5, 5, 3); } else { ctx.fillRect(x + 6, y + 13, 3, 7); ctx.fillStyle = '#8a94b8'; ctx.fillRect(x + 5, y + 18, 5, 3); }   // the lever and its tip
   if (sel) { ctx.strokeStyle = '#ffd27a'; ctx.lineWidth = 1; ctx.strokeRect(x - 2.5, y + 2.5, 19, 21); }
 }
+function drawFader(x, y, lv, sel) {   // a slide fader 14 wide, 22 tall: the cap rides a slot, six notches from OFF at the bottom to full at the top; its lamp above
+  ctx.fillStyle = lv ? '#5aff8a' : '#3a1a1a'; ctx.fillRect(x + 5, y, 4, 3); if (lv) { ctx.globalAlpha = 0.12 + lv * 0.05; ctx.fillRect(x + 4, y - 1, 6, 5); ctx.globalAlpha = 1; }
+  ctx.fillStyle = '#0b0d16'; ctx.fillRect(x + 1, y + 4, 12, 18); ctx.fillStyle = '#1a1e30'; ctx.fillRect(x + 2, y + 5, 10, 16);
+  ctx.fillStyle = '#05060c'; ctx.fillRect(x + 6, y + 6, 2, 14);   // the slot
+  for (let k = 0; k <= VOL_MAX; k++) { ctx.fillStyle = k <= lv && lv ? '#5aa870' : '#3a4262'; ctx.fillRect(x + 3, y + 19 - k * 2.6 | 0, 2, 1); ctx.fillRect(x + 9, y + 19 - k * 2.6 | 0, 2, 1); }   // the notches
+  const cy = (y + 18 - lv * 2.6) | 0; ctx.fillStyle = '#0b0d16'; ctx.fillRect(x + 2, cy - 1, 10, 5); ctx.fillStyle = '#c8d0e8'; ctx.fillRect(x + 3, cy, 8, 3); ctx.fillStyle = '#ffffff'; ctx.fillRect(x + 3, cy + 1, 8, 1);   // the cap and its line
+  if (sel) { ctx.strokeStyle = '#ffd27a'; ctx.lineWidth = 1; ctx.strokeRect(x - 2.5, y + 2.5, 19, 21); }
+}
 function drawKnob(x, y, lv, sel) {   // a rotary selector 14 wide, 22 tall: three notches (left, top, right), the pointer on the one chosen
   const cx = x + 7, cy = y + 13;
   for (let k = 0; k < 3; k++) { const a = -Math.PI / 2 + (k - 1) * 0.9, on = k === lv; ctx.fillStyle = on ? '#ffd27a' : '#4a5478'; ctx.fillRect(Math.round(cx + Math.cos(a) * 9) - (on ? 1 : 0), Math.round(cy + Math.sin(a) * 9) - (on ? 1 : 0), on ? 2 : 1, on ? 2 : 1); }   // the notches round the dial
@@ -14627,7 +14765,7 @@ function dangerTag(x, y) {   // a red card on a string, hung on a switch you may
 function drawPauseOverlay() {
   ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 0.86; ctx.fillStyle = '#05030e'; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1;
   Menu.rects = []; const items = Menu.items, idx = (it) => items.indexOf(it), sw = items.filter((it) => it.grp), keys = items.filter((it) => !it.grp);
-  const labW = (it) => Math.max(28, Math.max(...(it.tri ? [it.lines[0], ...RUMBLE_N.map((f) => f())] : it.rot ? [it.lines[0], ...TR_SIZE_N.map((f) => f())] : it.lines).map((l) => txtW(l)))), CH = 42, PH = CH + 12;   // a cell: switch, then two lines of label; a plate: its title, then the cells
+  const labW = (it) => Math.max(28, Math.max(...(it.tri ? [it.lines[0], ...RUMBLE_N.map((f) => f())] : it.fader ? [it.lines[0], '100%'] : it.rot ? [it.lines[0], ...TR_SIZE_N.map((f) => f())] : it.lines).map((l) => txtW(l)))), CH = 42, PH = CH + 12;   // a cell: switch, then two lines of label; a plate: its title, then the cells
   const avail = W - 8, plates = [], pads = new Map(), cellW = (it) => labW(it) + (pads.get(it) || 8);
   for (const grp of PAUSE_GROUPS) {   // a plate too wide closes up its gaps first; still too wide, it splits in two, the second with the same title
     const its = sw.filter((it) => it.grp === grp[0]), sum = its.reduce((a, it) => a + labW(it), 0), pad = clamp(Math.floor((avail - 8 - sum) / Math.max(1, its.length)), 3, 8);
@@ -14648,10 +14786,10 @@ function drawPauseOverlay() {
       let cx = x + 4;
       for (const it of p.its) {
         const w = cellW(it), i = idx(it), sel = i === Menu.sel, mid = !!it.tri && it.lv() === 1, on = it.tri ? it.lv() === 2 : it.rot ? false : it.on(), lk = !!(it.locked && it.locked());
-        if (lk) ctx.globalAlpha = 0.35; if (it.rot) drawKnob(cx + Math.round(w / 2) - 7, y + 12, it.lv(), sel); else drawSwitch(cx + Math.round(w / 2) - 7, y + 12, on, sel, mid); ctx.globalAlpha = 1;
+        if (lk) ctx.globalAlpha = 0.35; if (it.fader) drawFader(cx + Math.round(w / 2) - 7, y + 12, it.lv(), sel); else if (it.rot) drawKnob(cx + Math.round(w / 2) - 7, y + 12, it.lv(), sel); else drawSwitch(cx + Math.round(w / 2) - 7, y + 12, on, sel, mid); ctx.globalAlpha = 1;
         if (lk) dangerTag(cx + Math.round(w / 2) + 5, y + 15);
-        const lab = it.tri || it.rot ? [it.lines[0], it.state()] : it.lines;   // the three-way switch and the knob say where they sit
-        lab.forEach((l, k) => text(l, cx + Math.round(w / 2), y + 12 + 24 + k * 9, { color: lk ? (sel ? '#8a7a5a' : '#4a5068') : sel ? '#ffd27a' : it.rot ? (k ? '#ffd27a' : '#d8e0f8') : it.tri && k ? (on ? '#5aff8a' : mid ? '#ffb040' : '#8a94b8') : on || mid ? '#d8e0f8' : '#8a94b8', align: 'center' }));
+        const lab = it.tri || it.rot || it.fader ? [it.lines[0], it.state()] : it.lines;   // the three-way switch and the knob say where they sit
+        lab.forEach((l, k) => text(l, cx + Math.round(w / 2), y + 12 + 24 + k * 9, { color: lk ? (sel ? '#8a7a5a' : '#4a5068') : sel ? '#ffd27a' : it.rot ? (k ? '#ffd27a' : '#d8e0f8') : it.fader ? (k ? (on ? '#5aff8a' : '#8a94b8') : on ? '#d8e0f8' : '#8a94b8') : it.tri && k ? (on ? '#5aff8a' : mid ? '#ffb040' : '#8a94b8') : on || mid ? '#d8e0f8' : '#8a94b8', align: 'center' }));
         Menu.rects.push([cx, y + 11, w, CH + 1, i]); cx += w;
       }
       x += p.w + 6;
@@ -14666,7 +14804,7 @@ function drawPauseOverlay() {
     text(it.label(), kx + Math.round(w / 2), y + 4, { color: sel ? '#ffffff' : '#b4c0ec', align: 'center' }); Menu.rects.push([kx, y, w, 15, i]); kx += w + 6;
   }
   const it0 = items[Menu.sel]; if (it0 && it0.locked && it0.locked()) text('900 M/S COMES FAST: OPENS AT YOUR 4TH PROMOTION', CX, y + 22, { color: '#ff8a6a', align: 'center' });   // why it is shut
-  text('✕: FLIP / SELECT   ○: RESUME', 8, H - 12, { color: '#5a6488' });
+  text(it0 && it0.fader ? '✕: UP   □: DOWN   ○: RESUME' : '✕: FLIP / SELECT   ○: RESUME', 8, H - 12, { color: '#5a6488' });
   text('V' + VERSION + (pilotName() && G.mode === 'career' ? '  ·  ' + pilotName() : ''), W - 8, H - 12, { color: '#5a6488', align: 'right' });
   text(clockLine(), W - 8, 8, { color: sessionMin() >= 120 ? '#ffb040' : '#5a6488', align: 'right' });   // the real time, and how long you have been at it
 }
@@ -14679,6 +14817,7 @@ function pauseInput(E) {   // the cursor walks the board: it goes to the nearest
     if (best) { Menu.sel = best[4]; Audio.sfx('move'); }
   } else if (dir && !R0) Menu.sel = 0;
   if (E.confirm && Menu.items[Menu.sel]) { Audio.sfx('click'); Menu.items[Menu.sel].act(); }
+  else if (E.c1 && Menu.items[Menu.sel] && Menu.items[Menu.sel].fader) { Audio.sfx('click'); faderStep(Menu.items[Menu.sel].fader, -1); }   // □ takes a fader down a notch
 }
 function menuInput(E) {
   if (E.up) { Menu.sel = (Menu.sel + Menu.items.length - 1) % Menu.items.length; Audio.sfx('move'); }
@@ -14702,7 +14841,7 @@ function drawFlag(x, y) {
   }
   ctx.fillStyle = '#0a0614'; ctx.fillRect(x, y + 10, 16, 1);
 }
-function menuTap(x, y) { for (const [rx, ry, rw, rh, i] of Menu.rects) if (Menu.items[i] && x >= rx && x <= rx + rw && y >= ry && y <= ry + rh) { Menu.sel = i; Audio.sfx('click'); Menu.items[i].act(); return true; } return false; }
+function menuTap(x, y) { for (const [rx, ry, rw, rh, i] of Menu.rects) if (Menu.items[i] && x >= rx && x <= rx + rw && y >= ry && y <= ry + rh) { Menu.sel = i; Audio.sfx('click'); const it = Menu.items[i]; if (it.fader && y > ry + 13 && y < ry + 24) faderStep(it.fader, -1); else it.act(); return true; } return false; }
 
 
 // ── VISION MODES ────────────────────────────────────────────────────
@@ -16573,12 +16712,19 @@ const MANUAL = [
   { t: 'PAUSE', pages: [
     { shot: 'pause', t: 'THE PAUSE PANEL', i: 'TIME IS STOPPED. LEVER UP, GREEN LAMP: IT IS ON.', n: (A) => {
       const m = A.menu, at = (k, dx = 0) => m[k] && [m[k][0] + m[k][2] / 2 + dx, m[k][1] + 12]; return [
-      at('music') && N(at('music'), 'MUSIC AND SOUND FX', 'TWO SEPARATE SWITCHES.'),
+      at('v_music') && N(at('v_music'), 'FIVE SOUND FADERS', '✕ PUSHES ONE UP A NOTCH, □ PULLS IT DOWN. NEXT PAGE.'),
       at('cine') && N(at('cine'), 'MOVIE SOUND', 'OFF: THE REAL SILENCE OF SPACE.'),
       at('rumble') && N(at('rumble'), 'CONTROLLER RUMBLE', 'THREE NOTCHES: STRONG, SOFT, OFF. ✕ STEPS THROUGH THEM.'),
       at('scan') && N(at('scan'), 'CRT LINES', 'THE RETRO SCANLINES.'),
       at('hd') && N(at('hd'), 'PERFORMANCE GRAPHICS', 'A FINER PICTURE. HEAVIER ON THE MACHINE.'),
       m.resume && N([m.resume[0] + m.resume[2] / 2, m.resume[1] + 7], 'THE KEYS', 'RESUME, THIS MANUAL, QUIT.')].filter(Boolean); } },
+    { shot: 'pause', t: 'THE SOUND DESK', i: 'FIVE FADERS, OFF TO FULL. A TAP: TOP HALF UP, BOTTOM HALF DOWN.', n: (A) => {
+      const m = A.menu, at = (k) => m[k] && [m[k][0] + m[k][2] / 2, m[k][1] + 12]; return [
+      at('v_music') && N(at('v_music'), 'MUSIC', 'THE SCORE: MENUS, THE TERMINAL, THE BIG MOMENTS.'),
+      at('v_radio') && N(at('v_radio'), 'RADIO', 'THE COCKPIT RADIO AND THE COMMS. THE MUSIC DIPS WHEN SOMEONE TALKS.'),
+      at('v_weap') && N(at('v_weap'), 'WEAPONS', 'GUNS, MISSILES, HITS, EXPLOSIONS.'),
+      at('v_ship') && N(at('v_ship'), 'SHIP', 'ENGINE, FRAME, CABIN AIR. DOCKED: THE STATION AROUND YOU.'),
+      at('v_ui') && N(at('v_ui'), 'COCKPIT', 'BEEPS, SCREENS, ALARMS. AN ALARM PUSHES THE MUSIC DOWN.')].filter(Boolean); } },
     { shot: 'pause', t: 'THE FLIGHT SWITCHES', i: 'THE BOTTOM ROW OF THE PAUSE PANEL.', n: (A) => {
       const m = A.menu, at = (k) => m[k] && [m[k][0] + m[k][2] / 2, m[k][1] + 12]; return [
       at('invY') && N(at('invY'), 'UP/DOWN INVERTED', 'FOR OLD-SCHOOL PILOTS.'),
@@ -16759,6 +16905,10 @@ function validCareer(c) {
 }
 function sanitizeSave() {   // called once at start-up, after every catalogue exists
   const d = Save.d;
+  { // the two old sound switches became five faders: music off silenced the score and the radio, sound off the other three
+    const v = d.vol && typeof d.vol === 'object' && !Array.isArray(d.vol) ? d.vol : null, m = d.musicOff ? 0 : VOL_MAX, f = d.sfxOff ? 0 : VOL_MAX, o = {};
+    for (const k of BUS_KEYS) { const x = v ? v[k] : null; o[k] = Number.isInteger(x) && x >= 0 && x <= VOL_MAX ? x : (k === 'music' || k === 'radio' ? m : f); }
+    d.vol = o; delete d.musicOff; delete d.sfxOff; }
   const careers = (o) => { const out = {}; if (o && typeof o === 'object' && !Array.isArray(o)) for (const k in o) { const c = validCareer(o[k]); if (c && c.persona === k) out[k] = c; } return out; };
   d.car = validCareer(d.car); d.careers = careers(d.careers);
   if (d.slots != null) {
@@ -17058,8 +17208,19 @@ function frameInner(now) {
   const I = readInput();
   (STEP[G.state] || STEP.title)(dt, I, I.e); mouseTick();
   TQ = (G.state === 'play' || G.state === 'pause' || G.state === 'over' || G.state === 'jump') ? 4 : 2;   // HUD and gauges get the finest text
-  (DRAW[G.state] || DRAW.title)(); drawSaveIcon();
+  (DRAW[G.state] || DRAW.title)(); drawSaveIcon(); soundTick(dt);
   if (G.tut && (G.state === 'term' || G.state === 'play' || G.state === 'jump')) { tutTick(dt); drawTut(); }
+}
+// the sound director, once a frame: the cockpit's room tone while you fly, the station while you sit at the terminal, the hangar's
+// echo inside a bay, and the music held down while someone talks on the comms
+function soundTick(dt) {
+  if (!Audio.ctx) return; const fly = (G.state === 'play' || G.state === 'jump') && P.alive, Q = G.port;
+  if (fly && !Hum.o) Hum.start();   // the first flight of a session can start from a dock
+  Hum.tick(dt, fly, fly ? (P.g || 0) : 0, P.hullMax ? clamp(P.hull / P.hullMax, 0, 1) : 1);
+  Amb.set(G.state === 'term' && !G.dash); Amb.tick(dt);
+  Audio.roomTo(fly && Q && (Q.phase === 'dock' || (Q.phase === 'launch' && (Q.lt || 0) < 3.5)) ? 1 : 0);
+  const talk = (fly && Air.cur) || (fly && Q && Q.radio && Q.radio.some((r) => r.age < 3));
+  if (talk && !(Audio._duckU > Audio.ctx.currentTime + 0.4)) Audio.duck(0.6, 1);
 }
 // ══════════════════════════════════════════════════════════════════
 //  SALVAGER CAREER — find wrecks, send bots, haul it home, identify, sell.
