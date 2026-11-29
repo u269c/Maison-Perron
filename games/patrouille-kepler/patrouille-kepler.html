@@ -3253,6 +3253,7 @@ const WNEWS = {
   stash: '{G} EMPTIED A STASH BELONGING TO {B} AT {P}. THE TIP WAS GOOD.',
   mraid: 'THE MILITIA HIT {G} HARD AT {P} AFTER AN ANONYMOUS CALL.',
   broker: '{G} AND {B} SHOOK HANDS. A GO-BETWEEN NOBODY WILL NAME SET IT UP.',
+  manipCaught: 'THE POLICE ARRESTED WHOEVER WAS PLAYING THE {K} MARKET AT {P}. PRICES ARE SETTLING.',
   strike: 'STRIKE AT {P}: THE {K} LINES HAVE STOPPED. NOBODY KNOWS WHO IS PAYING THE STRIKERS.',
   supplycut: '{K} SHIPMENTS TO {P} KEEP GOING MISSING. THE BEACONS ARE ACTING UP.',
   quarantine: 'QUARANTINE AT {P}: A HEALTH NOTICE BANS FOOD IMPORTS. SHELVES ARE EMPTYING.',
@@ -3317,7 +3318,7 @@ function worldDay(w) {
     if (h[0] < 0) { if (h[1] < (p.station ? 4 : 3) && wR(w) < 0.14 * WORLD_PACE * K.law) h[1] += 1; continue; }
     if (wR(w) < (p.station ? 0.07 : 0.045) * (1 + lost * 0.12) * WORLD_PACE * K.law) { if (5 + wR(w) * 5 > h[1] * 1.1 + w.gang[h[0]].s * 0.5 + wR(w) * 5) { h[1] -= 1; if (h[1] <= 0) worldFlip(w, p.id, -1); } }
   }
-  mkModTick(w); ecoDay(w); ecoShock(w); ecoRecord(w);
+  mkModTick(w); ecoDay(w); ecoShock(w); ecoManip(w); ecoRecord(w);
 }
 function worldTick(c) {   // catch up on the days that went by
   const w = world(c); if (!w || G.tut) return; const today = Math.floor(c.date || 0); if (today < w.day) { w.day = today; return; }
@@ -3391,13 +3392,14 @@ function worldRoad(c, k, s, f) {   // on the way: a gang that likes you waves yo
     return f;
   }
   if (!f) { const g = heldBy(s.to, c); if (g >= 0 && c.wst[g] <= -25 && Math.random() < 0.35) { logLine(gangName(g) + ' WAS WAITING FOR YOU.'); return { diff: clamp(1 + (w.hold[s.to][1] >> 1), 1, 3), pirate: g }; } }
+  if (!f && (c.markers || []).some((q) => q.stage >= 4) && Math.random() < 0.2) { logLine('BOUNTY HUNTERS: SOMEONE IS COLLECTING THE PRICE ON YOUR HEAD.'); return { diff: 3, pirate: 8 + ((Math.random() * 90) | 0) }; }
   if (!f && c.mark) { const mk = Object.keys(c.mark).map(Number).filter((g) => c.mark[g] > c.date && gangAlive(w, g)); if (mk.length && Math.random() < 0.25) { const g = mk[(Math.random() * mk.length) | 0];   // marked: they hunt you anywhere, not just on their ground
     logLine(gangName(g) + ' FOUND YOU. THEY SAID THEY WOULD.'); achBump('hunted', 1, c); return { diff: clamp(2 + (w.gang[g].s > 5 ? 1 : 0), 1, 3), pirate: g }; } }
   return f;
 }
 function worldToll(c, to) {   // whoever holds the place takes a cut on the way in
   const w = world(c); if (!w || G.tut || to === c.loc) return; const g = heldBy(to, c); if (g < 0) return; const st = c.wst[g]; if (st >= 40 || st <= -25) return; if (c.take && (c.take.src || []).some((q) => q.k === 'piece' && q.p === to && q.g === g && takeOn(c, q))) { logLine(gangName(g) + ' WAVES YOU IN: YOUR PIECE OF ' + placeShort(to) + '.'); return; }
-  const fee = Math.min(Math.max(0, c.credits), Math.round(30 * Math.ceil(w.hold[to][1]) * (place(to).station ? 2 : 1) / 10) * 10); if (fee <= 0) return;
+  const mkM = (c.markers || []).find((q) => q.g === g && q.stage >= 1), fee = Math.min(Math.max(0, c.credits), Math.round(30 * Math.ceil(w.hold[to][1]) * (place(to).station ? 2 : 1) * (mkM ? 2 : 1) / 10) * 10); if (fee <= 0) return;
   if (c.persona === 'smuggler' && c.heat > 0) c.heat = Math.max(0, c.heat - 4);   // nobody checks papers under a black flag
   c.credits -= fee; achBump('toll'); logLine('TOLL TO ' + gangName(g) + ' AT ' + placeShort(to) + ': -' + fmtCr(fee));
 }
@@ -3558,12 +3560,19 @@ function ecoHist(w) {   // the books, backfilled once so a new world already has
 }
 function ecoRecord(w) { const H = ecoHist(w), E0 = ecoOf(w), n = w.day - H.d0 + 1; for (const p of PLACES) for (const k of ECO) { const a = H.v[p.id][k]; while (a.length < n) a.push(Math.round(E0[p.id][k] * 100)); a[n - 1] = Math.round(E0[p.id][k] * 100); }
   const cut = Math.max(0, n - MK_DAYS); if (cut > 0) { for (const p of PLACES) for (const k of ECO) H.v[p.id][k].splice(0, cut); H.d0 += cut; } }
+function ecoManip(w) {   // now and then someone else plays a market: the police can make a case of it
+  if (wR(w) > 0.03) return; const kinds = ['strike', 'recall', 'harvest', 'supplycut', 'counterfeit'], kd = kinds[(wR(w) * kinds.length) | 0], M = MPLAY[kd], q = PLACES[(wR(w) * PLACES.length) | 0], g0 = M.goods ? M.goods[(wR(w) * M.goods.length) | 0] : null, pi = 8 + ((wR(w) * 90) | 0);
+  const was = (w.mods || []).length, mm = { strike: [1.6, 7, 'strike'], recall: [0.6, 5, 'recall'], harvest: [0.7, 5, 'harvest'], supplycut: [1.45, 6, 'supplycut'], counterfeit: [0.6, 8, 'fakes'] }[kd];
+  mkMod(w, mm[2], q.id, g0 || 'food', mm[0], mm[1]); if (kd === 'recall') mkMod(w, 'recallOut', q.id, g0, 1.15, 3, 5, 'recallOut'); for (let i = was; i < (w.mods || []).length; i++) w.mods[i].by = pi;
+  { const n = worldNews(w, mm[2], w.hold[q.id] ? w.hold[q.id][0] : -1, -1, q.id); n.g = g0; } wEvent(w, 'shock', q.id, g0, M.n + ' (SOMEONE ELSE)');
+  w.manip = (w.manip || []).concat([{ pi, p: q.id, d: w.day, kind: kd, g: g0 }]).slice(-8);
+}
 function ecoShock(w) {   // now and then something happens that no chart could see: a strike, a recall, a glut
   if (wR(w) > 0.05) return; const p = PLACES[(wR(w) * PLACES.length) | 0], k = ECO[(wR(w) * ECO.length) | 0], up = wR(w) < 0.55, e = ecoOf(w)[p.id];
   e[k] = +clamp(e[k] + (up ? 1 : -1) * (0.25 + wR(w) * 0.25), 0.5, 2.5).toFixed(3); const n = worldNews(w, up ? 'shockUp' : 'shockDn', -1, -1, p.id); n.g = k; wEvent(w, 'shock', p.id, k, (up ? 'SHORTAGE: ' : 'GLUT: ') + ECO_N[k]);
 }
 // the events layer: what you did (and what the world did) that touched a market, to lay over the chart
-const MK_EVK = { buy: ['B', '#5aff8a'], sell: ['S', '#ff6a6a'], case: ['C', '#7ab0ff'], arrest: ['A', '#7ab0ff'], dead: ['K', '#7ab0ff'], bounty: ['$', '#7ab0ff'], plant: ['P', '#ff78ff'], play: ['*', '#ff78ff'], salv: ['S', '#ffd27a'], shock: ['!', '#ffb040'], flip: ['F', '#c0c0c0'] };
+const MK_EVK = { prom: ['F', '#ffd27a'], buy: ['B', '#5aff8a'], sell: ['S', '#ff6a6a'], case: ['C', '#7ab0ff'], arrest: ['A', '#7ab0ff'], dead: ['K', '#7ab0ff'], bounty: ['$', '#7ab0ff'], plant: ['P', '#ff78ff'], play: ['*', '#ff78ff'], salv: ['S', '#ffd27a'], shock: ['!', '#ffb040'], flip: ['F', '#c0c0c0'] };
 function mkEvent(c, kind, p, g, t) { if (!c || G.tut || !p) return; const w = world(c); if (!w) return; c.mkEv = (c.mkEv || []).concat([{ d: w.day, p, g: g || null, k: kind, t: String(t || '').slice(0, 40) }]).slice(-150); }
 function wEvent(w, kind, p, g, t) { if (!w || !p) return; w.evs = (w.evs || []).concat([{ d: w.day, p, g: g || null, k: kind, t: String(t || '').slice(0, 40) }]).slice(-80); }
 const pirGang = (pi) => pi < 8 ? pi : pi % 8;   // the eight bosses, and everyone else runs with one of them
@@ -3608,6 +3617,122 @@ function mkLinesTick(c) {   // at each dock: did a price cross one of your lines
   for (const L of c.lines) { const S = mkSeries(c, L.p, L.k), v = S.a[S.a.length - 1], at = L.v1 + (L.v2 - L.v1) * (S.kd - L.d1) / Math.max(1, L.d2 - L.d1), sd = Math.sign(v - at) || 1;
     if (L.s && sd !== L.s && L.al) { mailAdd(c, 'JOBS', 'KEPLER EXCHANGE · ALERTS', ECO_N[L.k] + ' AT ' + placeShort(L.p) + ' CROSSED YOUR LINE', 'IT IS NOW ' + (sd > 0 ? 'ABOVE' : 'BELOW') + ' THE LINE YOU DREW (' + Math.round(v * TR_BASE[L.k]) + '/T AGAINST ' + Math.round(at * TR_BASE[L.k]) + '). AS OF DAY ' + S.kd + '.'); logLine('ALERT: ' + ECO_N[L.k] + ' AT ' + placeShort(L.p) + ' CROSSED YOUR LINE.'); }
     L.s = sd; }
+}
+// ── MARKERS: what you owe a gang. A promise you could not cover, or a loan from a fixer. Interest every day (cheaper the more they like you), and
+//    a collector who climbs: a letter, double tolls on their ground, cargo taken at their docks, their ships hunting you, then a contract on your
+//    head. Pay it, work it off (half of what you earn), sell it to a rival, or watch the creditor fall. Lose your ship while they are hunting you
+//    and they take what is left of it: you start again in a wreck. ──
+const MK_STG = ['A LETTER', 'DOUBLE TOLLS', 'CARGO TAKEN', 'HUNTED', 'A PRICE ON YOUR HEAD'];
+const mkRate = (c, g) => c.wst[g] >= 20 ? 0.015 : c.wst[g] >= 0 ? 0.025 : 0.04;
+function markerAdd(c, g, owe, why) {
+  c.markers = c.markers || []; let M = c.markers.find((q) => q.g === g); if (!M) { M = { g, owe: 0, d0: +c.date.toFixed(1), last: +c.date.toFixed(1), stage: 0, work: false }; c.markers.push(M); }
+  M.owe = Math.round(M.owe + owe); mkEvent(c, 'prom', c.loc, null, 'MARKER: ' + gangName(g) + ' +' + owe);
+  mailAdd(c, 'GANGS', fixerOf(world(c), g), 'YOU OWE US', (why || 'A DEBT') + '. ' + fmtCr(Math.round(owe)) + ' ON YOUR MARKER, NOW ' + fmtCr(M.owe) + '. INTEREST: ' + (mkRate(c, g) * 100).toFixed(1) + '% A DAY. WE ARE PATIENT. FOR A WHILE.'); Save.save();
+}
+const markerOf = (c, g) => (c.markers || []).find((q) => q.g === g);
+function markerTick(c) {   // at each dock: interest, the collector's next step, a gang that is gone takes its books with it
+  if (!Array.isArray(c.markers) || !c.markers.length || G.tut) return; const w = world(c);
+  for (const M of c.markers.slice()) { if (!gangAlive(w, M.g) || w.gang[M.g].succ > 0) { c.markers = c.markers.filter((q) => q !== M); mailAdd(c, 'GANGS', 'A FRIEND', 'YOUR MARKER IS GONE', gangName(M.g) + (w.gang[M.g].succ > 0 ? ' HAS NO BOSS, AND NOBODY CAN FIND THE BOOKS.' : ' IS FINISHED. NOBODY IS COLLECTING.') + ' YOU OWE NOTHING.'); continue; }
+    const days = Math.max(0, c.date - M.last); M.last = +c.date.toFixed(1); M.owe = Math.round(M.owe * Math.pow(1 + mkRate(c, M.g), days));
+    const age = c.date - M.d0, st = M.work ? Math.min(M.stage, 1) : age >= 30 ? 4 : age >= 21 ? 3 : age >= 14 ? 2 : age >= 7 ? 1 : 0;
+    if (st > M.stage) { M.stage = st; mailAdd(c, 'GANGS', fixerOf(w, M.g), 'ABOUT YOUR MARKER · ' + MK_STG[st], ['', 'FROM NOW ON YOU PAY DOUBLE ON OUR GROUND.', 'NEXT TIME YOU DOCK ON OUR GROUND, WE TAKE WHAT IS IN YOUR HOLD.', 'OUR SHIPS ARE LOOKING FOR YOU. EVERYWHERE.', 'THERE IS A PRICE ON YOUR HEAD. EVERY HUNGRY PILOT IN KEPLER KNOWS YOUR SHIP.'][st] + ' YOU OWE ' + fmtCr(M.owe) + '.');
+      if (st >= 3) { c.mark = c.mark || {}; c.mark[M.g] = +(c.date + 40).toFixed(1); } }
+    if (M.stage >= 2 && heldBy(c.loc, c) === M.g && goodsT(c) > 0) { let v = 0; for (const k of ECO) if (c.goods[k]) { v += Math.round(c.goods[k] * TR_BASE[k] * ecoAt(c, c.loc, k) * 0.7); } c.goods = {}; c.gcost = {}; M.owe = Math.max(0, M.owe - v); logLine(gangName(M.g) + ' EMPTIED YOUR HOLD: ' + fmtCr(v) + ' OFF YOUR MARKER.'); }
+    if (M.owe <= 0) markerClear(c, M, 'PAID IN FULL'); }
+}
+function markerClear(c, M, why) { c.markers = (c.markers || []).filter((q) => q !== M); if (c.mark && M.stage >= 3) delete c.mark[M.g]; mailAdd(c, 'GANGS', fixerOf(world(c), M.g), 'YOUR MARKER · ' + why, 'WE ARE SQUARE. FOR NOW.'); Save.save(); }
+function markerPay(c, g, amt) { const M = markerOf(c, g); if (!M) return { err: 'YOU OWE THEM NOTHING.' }; const v = Math.min(amt, M.owe, Math.max(0, c.credits)); if (v <= 0) return { err: 'NOT A CREDIT TO GIVE.' };
+  c.credits -= v; M.owe -= v; if (M.owe <= 0) { markerClear(c, M, 'PAID IN FULL'); return { say: 'PAID IN FULL. ' + gangName(g) + ' LETS IT GO.' }; } if (v >= M.owe * 0.5) { M.d0 = +c.date.toFixed(1); M.stage = 0; if (c.mark) delete c.mark[g]; } Save.save(); return { say: 'PAID ' + fmtCr(v) + '. YOU STILL OWE ' + fmtCr(M.owe) + '.' }; }
+function markerSell(c, g, h) {   // a rival buys your marker: you owe them instead, at their rate, and the two gangs like each other a little less
+  const M = markerOf(c, g), w = world(c), R0 = wRel(w); if (!M) return { err: 'NOTHING TO SELL.' }; if (c.wst[h] < 20) return { err: gangName(h) + ' DOES NOT TRUST YOU ENOUGH (STANDING 20+).' };
+  if (markerOf(c, h)) return { err: 'YOU ALREADY OWE ' + gangName(h) + '.' }; c.markers = c.markers.filter((q) => q !== M); if (c.mark) delete c.mark[g]; R0[g][h] = R0[h][g] = clamp(R0[g][h] - 15, -100, 100);
+  markerAdd(c, h, Math.round(M.owe * 1.05), gangName(h) + ' BOUGHT YOUR MARKER FROM ' + gangName(g)); return { say: gangName(h) + ' PAID OFF ' + gangName(g) + '. NOW YOU OWE THEM.' };
+}
+function markerBorrow(c, g) { const w = world(c), amt = webCost(c, 2000); if (c.wst[g] < 20) return { err: fixerOf(w, g) + ' DOES NOT LEND TO STRANGERS (STANDING 20+).' }; if (markerOf(c, g)) return { err: 'PAY WHAT YOU OWE FIRST.' };
+  earn(c, amt); markerAdd(c, g, Math.round(amt * 1.1), 'A LOAN OF ' + fmtCr(amt)); return { say: fixerOf(w, g) + ' COUNTS OUT ' + fmtCr(amt) + '. YOU OWE ' + fmtCr(Math.round(amt * 1.1)) + ', PLUS THE DAYS.' }; }
+function markerSeize(c) {   // lost your ship while they were hunting you: they take what is left
+  const M = (c.markers || []).find((q) => q.stage >= 3); if (!M) return false; const lost = c.ship;
+  if (lost !== 'harfang') { c.owned = (c.owned || []).filter((q) => q !== lost); if (c.fleet) delete c.fleet[lost]; if (!c.owned.includes('harfang')) c.owned.push('harfang'); c.ship = 'harfang'; }
+  c.credits = 0; c.markers = c.markers.filter((q) => q !== M); if (c.mark) delete c.mark[M.g];
+  mailAdd(c, 'GANGS', gangName(M.g), 'WE TOOK WHAT WAS LEFT', 'YOUR SHIP, YOUR CREDITS, YOUR CARGO. CALL IT SQUARE. YOU CAN HAVE THE OLD HARFANG. TRY NOT TO OWE ANYONE AGAIN.'); logLine(gangName(M.g) + ' SEIZED YOUR SHIP AND YOUR CREDITS. YOU START OVER.'); achBump('seizedShip', 1, c); return true;
+}
+// ── PROMISES: forwards for every career. PRE-SELL: you promise tons of a good at a place by a day, at a price locked today (a short: you win
+//    if it falls, buying cheap to deliver). PRE-BUY: you promise to take them at today's price (a long). Deliver in person any time before the
+//    day, at that place, from your hold (or into it); what is left on the day settles in cash against that day's price, and a fee comes off any
+//    gain. You post margin up front. The exchange is open to all; a smuggler can use a gang's fixer instead: bigger, cheaper margin, and if
+//    you cannot cover a loss, the gang holds your marker. ──
+const PR_DAYS = [5, 10, 15];
+const prVenues = (c) => c.persona === 'smuggler' ? ['exch', 'fix'] : ['exch'];
+function prFixer(c, p) { const w = world(c), g = heldBy(p, c); if (g >= 0 && c.wst[g] >= 10) return g; let best = -1; for (let q = 0; q < 8; q++) if (gangAlive(w, q) && c.wst[q] >= 10 && (best < 0 || c.wst[q] > c.wst[best])) best = q; return best; }
+function prQuote(c, f) {   // the counterparty's price: from the exchange's own books, two days old, with its edge
+  const w = world(c), H = ecoHist(w), a = H.v[f.p][f.k], lv = a[Math.max(0, a.length - 1 - MK_EXC)] / 100, mid = TR_BASE[f.k] * lv * (f.k === 'arms' && trBlack(c, f.p) ? 1.25 : 1);
+  const L = Math.round(mid * (f.t === 'sell' ? 0.98 : 1.02)), fix = f.venue === 'fix', notional = L * f.n, cap = Math.max(4, Math.round(salvStats(c.ship).cargo * (fix ? 3 : 1.5)));
+  return { L, notional, margin: Math.round(notional * (fix ? 0.1 : 0.25)), fee: Math.round(notional * (fix ? 0.02 : 0.01)), cap, g: fix ? prFixer(c, f.p) : -1 };
+}
+function prOpen(c, f) {
+  const Q = prQuote(c, f); if (f.k === 'arms' && !trBlack(c, f.p) && f.venue !== 'fix') return { err: 'THE EXCHANGE DOES NOT DEAL IN ARMS ON LEGAL GROUND.' };
+  if (f.n > Q.cap) return { err: 'TOO BIG FOR YOU: ' + Q.cap + ' T AT MOST.' }; if (f.venue === 'fix' && Q.g < 0) return { err: 'NO FIXER WILL BACK YOU (STANDING 10+ WITH A GANG).' };
+  if ((c.proms || []).length >= 4) return { err: 'FOUR PROMISES OPEN: THAT IS THE LIMIT.' }; if (c.credits < Q.margin + Q.fee) return { err: 'NOT ENOUGH CREDITS FOR THE MARGIN: ' + fmtCr(Q.margin + Q.fee) };
+  c.credits -= Q.margin + Q.fee; const pr = { id: c.rid = (c.rid || 1) + 1, t: f.t, p: f.p, k: f.k, n: f.n, done: 0, L: Q.L, d0: +c.date.toFixed(1), due: +(c.date + f.days).toFixed(1), venue: f.venue, g: Q.g, margin: Q.margin, fee: Q.fee };
+  c.proms = (c.proms || []).concat([pr]); mkEvent(c, 'prom', f.p, f.k, (f.t === 'sell' ? 'PRE-SOLD ' : 'PRE-BOUGHT ') + f.n + ' T AT ' + Q.L); achBump('promises', 1, c); Save.save();
+  return { say: (f.t === 'sell' ? 'PRE-SOLD ' : 'PRE-BOUGHT ') + f.n + ' T ' + ECO_N[f.k] + ' AT ' + placeShort(f.p) + ', ' + Q.L + '/T, BY DAY ' + Math.floor(pr.due) + '. MARGIN ' + fmtCr(Q.margin) + ' POSTED.' };
+}
+const prMark = (c, pr) => { const S = mkSeries(c, pr.p, pr.k); return TR_BASE[pr.k] * S.a[S.a.length - 1] * (pr.k === 'arms' && trBlack(c, pr.p) ? 1.25 : 1); };   // what it is worth, as far as you know
+const prPnl = (c, pr, M) => Math.round((pr.t === 'sell' ? pr.L - M : M - pr.L) * (pr.n - pr.done));
+function prDock(c) {   // at the promised place: deliver from your hold (pre-sell) or take delivery into it (pre-buy)
+  if (!Array.isArray(c.proms) || G.tut) return; const G0 = goodsOf(c);
+  for (const pr of c.proms) { if (pr.p !== c.loc || pr.done >= pr.n) continue; const left = pr.n - pr.done;
+    if (pr.t === 'sell') { const m = Math.min(left, G0[pr.k] | 0); if (m > 0) { G0[pr.k] -= m; const prof = (pr.L - (c.gcost[pr.k] || 0)) * m; if (!G0[pr.k]) delete c.gcost[pr.k]; earn(c, pr.L * m); pr.done += m; mkEvent(c, 'prom', pr.p, pr.k, 'DELIVERED ' + m + ' T AT ' + pr.L); logLine('PROMISE: DELIVERED ' + m + ' T ' + ECO_N[pr.k] + ' AT ' + pr.L + '/T (' + (prof >= 0 ? '+' : '') + fmtCr(Math.round(prof)) + ').'); } }
+    else { const room = goodsCap(c) - goodsT(c), m = Math.min(left, room, Math.floor(c.credits / pr.L)); if (m > 0) { c.credits -= pr.L * m; const had = G0[pr.k] | 0; c.gcost[pr.k] = Math.round(((c.gcost[pr.k] || 0) * had + pr.L * m) / (had + m)); G0[pr.k] = had + m; pr.done += m; mkEvent(c, 'prom', pr.p, pr.k, 'TOOK ' + m + ' T AT ' + pr.L); logLine('PROMISE: TOOK DELIVERY OF ' + m + ' T ' + ECO_N[pr.k] + ' AT ' + pr.L + '/T.'); } } }
+  prSettle(c);
+}
+function prSettle(c) {   // the day comes: what is left settles in cash against today's real price at that place
+  if (!Array.isArray(c.proms)) return; const keep = [];
+  for (const pr of c.proms) { if (pr.done < pr.n && c.date < pr.due) { keep.push(pr); continue; }
+    const M = TR_BASE[pr.k] * ecoAt(c, pr.p, pr.k) * (pr.k === 'arms' && trBlack(c, pr.p) ? 1.25 : 1), raw = prPnl(c, pr, M), pnl = raw > 0 ? Math.round(raw * 0.9) : raw, back = pr.margin + pnl;
+    if (back >= 0) earn(c, back); else { const owe = -back, pay = Math.min(Math.max(0, c.credits), owe); c.credits -= pay; if (owe > pay) prOwe(c, pr, owe - pay); }
+    c.prBook = c.prBook || { n: 0, net: 0 }; c.prBook.n++; c.prBook.net += pnl - pr.fee; mkEvent(c, 'prom', pr.p, pr.k, 'SETTLED ' + (pnl >= 0 ? '+' : '') + pnl);
+    mailAdd(c, 'JOBS', pr.venue === 'fix' ? fixerOf(world(c), pr.g) : 'KEPLER EXCHANGE', 'PROMISE SETTLED · ' + ECO_N[pr.k] + ' AT ' + placeShort(pr.p),
+      (pr.done ? pr.done + ' T DELIVERED IN PERSON. ' : '') + (pr.n - pr.done ? (pr.n - pr.done) + ' T SETTLED IN CASH AT ' + Math.round(M) + '/T AGAINST ' + pr.L + '/T: ' + (pnl >= 0 ? '+' : '') + fmtCr(pnl) + (raw > 0 ? ' (AFTER A 10% FEE)' : '') + '. ' : '') + 'YOUR MARGIN OF ' + fmtCr(pr.margin) + ' IS ' + (back >= pr.margin ? 'BACK.' : back > 0 ? 'PARTLY BACK.' : 'GONE.'));
+    if (pnl > 0) achBump('promWon', pnl, c); }
+  c.proms = keep;
+}
+function prOwe(c, pr, owe) {   // a loss you cannot cover: the exchange adds it to your debt; a fixer's gang holds your marker
+  if (pr.venue === 'fix' && pr.g >= 0) { markerAdd(c, pr.g, owe, 'A PROMISE YOU COULD NOT COVER'); return; }
+  c.debt = (c.debt || 0) + owe; logLine('THE EXCHANGE ADDS ' + fmtCr(owe) + ' TO YOUR DEBT.');
+}
+const PS = () => { const T0 = G.term; return T0.ps || (T0.ps = { row: 0, t: 'sell', p: null, k: 'tech', n: 10, days: 10, venue: 'exch', say: null }); };
+function drawDeals(px, y, pw, bottom) {
+  const c = car(), F = PS(), T1 = G.term; if (!F.p) F.p = c.loc; if (!prVenues(c).includes(F.venue)) F.venue = 'exch'; const bk = c.prBook;
+  mkHead(c, px, y, pw, 'PROMISES · PRE-SELL AND PRE-BUY'); y += 11; if (bk && bk.n) { text('SETTLED ' + bk.n + ' · NET ' + (bk.net >= 0 ? '+' : '') + fmtCr(bk.net), px, y, { color: TD }); y += 10; }
+  const P = c.proms || []; text('OPEN · ' + P.length + '/4', px, y, { color: '#e0e05a' }); y += 10;
+  if (!P.length) { text('NONE. A PROMISE LOCKS A PRICE TODAY FOR A DELIVERY LATER.', px, y, { color: TF }); y += 9; }
+  for (const pr of P) { const M = prMark(c, pr), pl = prPnl(c, pr, M), span = Math.max(0.1, pr.due - pr.d0), f0 = clamp((c.date - pr.d0) / span, 0, 1);
+    text((pr.t === 'sell' ? 'SELL ' : 'BUY  ') + ECO_N[pr.k], px, y, { color: pr.t === 'sell' ? '#ff9a6a' : '#7affe0' }); text(pr.done + '/' + pr.n + ' T AT ' + pr.L, px + 74, y, { color: TG }); text(fitText(placeShort(pr.p), 66), px + 170, y, { color: TG });
+    ctx.fillStyle = TK; ctx.fillRect(px + 240, y + 2, 80, 4); ctx.fillStyle = f0 > 0.8 ? '#ff6a6a' : '#ffd27a'; ctx.fillRect(px + 240, y + 2, Math.round(80 * f0), 4); text(Math.max(0, pr.due - c.date).toFixed(1) + ' D', px + 352, y, { color: TD, align: 'right' });
+    text((pl >= 0 ? '+' : '') + fmtCr(pl) + (pr.venue === 'fix' ? ' · FIXER' : ''), px + pw, y, { color: pl >= 0 ? '#5aff8a' : '#ff6a6a', align: 'right' }); y += 9; }
+  y += 4; ctx.fillStyle = TK; ctx.fillRect(px, y, pw, 1); y += 5; text('NEW PROMISE', px, y, { color: '#e0e05a' }); y += 11;
+  const Q = prQuote(c, F), kn = ecoKnown(c, F.p), now = kn ? Math.round(TR_BASE[F.k] * kn.p[F.k] * (F.k === 'arms' && trBlack(c, F.p) ? 1.25 : 1)) : null;
+  const rows = [['TYPE', F.t === 'sell' ? 'PRE-SELL (A SHORT: YOU WIN IF IT FALLS)' : 'PRE-BUY (A LONG: YOU WIN IF IT RISES)'], ['PLACE', placeShort(F.p) + (trBlack(c, F.p) ? ' · BLACK' : ' · LEGAL')], ['GOOD', ECO_N[F.k] + (now ? ' · NOW ~' + now + '/T (' + mkTier(c, F.p)[0] + ')' : '')], ['TONS', F.n + ' T  (AT MOST ' + Q.cap + ')'], ['DAYS', F.days + ' D'], ['WITH', F.venue === 'fix' ? (Q.g >= 0 ? 'FIXER · ' + fixerOf(world(c), Q.g) + ' (10% MARGIN)' : 'FIXER · NOBODY WILL BACK YOU') : 'KEPLER EXCHANGE (25% MARGIN)']];
+  if (prVenues(c).length < 2) rows.pop(); F.row = clamp(F.row, 0, rows.length);
+  rows.forEach((r, i) => { const on = F.row === i; bRow(px, y, pw, fitText(r[0].padEnd(7) + '◄ ' + r[1] + ' ►', pw - 4), on); T1.rects.push([px - 2, y - 1, pw + 4, 9, 'prow', i]); y += 9; });
+  bRow(px, y, pw, 'SIGN IT', F.row === rows.length, null, '#5aff8a'); T1.rects.push([px - 2, y - 1, pw + 4, 9, 'prow', rows.length]); y += 12;
+  text('LOCKED ' + Q.L + '/T · WORTH ' + fmtCr(Q.notional) + ' · MARGIN ' + fmtCr(Q.margin) + ' · FEE ' + fmtCr(Q.fee), px, y, { color: TG }); y += 9;
+  text('IF THE PRICE MOVES 10% YOUR WAY: +' + fmtCr(Math.round(Q.notional * 0.1 * 0.9)) + ' · THE OTHER WAY: -' + fmtCr(Math.round(Q.notional * 0.1)), px, y, { color: TD }); y += 9;
+  if (F.say) { for (const l of wrapT(F.say.t, Math.floor(pw / 6))) { if (y > bottom - 24) break; text(l, px, y, { color: F.say.col }); y += 9; } }
+  else for (const l of wrapT('DELIVER IN PERSON BEFORE THE DAY, AT THAT PLACE: FROM YOUR HOLD (PRE-SELL) OR INTO IT (PRE-BUY). WHAT IS LEFT SETTLES IN CASH ON THE DAY. A LOSS YOU CANNOT COVER GOES ON YOUR DEBT, OR ON A GANG MARKER.', Math.floor(pw / 6))) { if (y > bottom - 24) break; text(l, px, y, { color: TF }); y += 9; }
+  text('▲ ▼ ROW  ◄ ► CHANGE  ✕ SIGN  □ CHART IT', px, bottom - 14, { color: TD });
+}
+function dealsInput(E) {
+  const c = car(), F = PS(); if (!c || G.tut) return false; const nrow = prVenues(c).length < 2 ? 5 : 6, ids = PLACES.filter((q) => isOpen(q.id)).map((q) => q.id);
+  if (E.up || E.down) { F.row = (F.row + nrow + 1 + (E.down ? 1 : -1)) % (nrow + 1); Audio.sfx('move'); return true; }
+  if (E.left || E.right) { const d = E.right ? 1 : -1;
+    if (F.row === 0) F.t = F.t === 'sell' ? 'buy' : 'sell'; else if (F.row === 1) F.p = ids[(Math.max(0, ids.indexOf(F.p)) + ids.length + d) % ids.length]; else if (F.row === 2) F.k = ECO[(ECO.indexOf(F.k) + 5 + d) % 5];
+    else if (F.row === 3) F.n = clamp(F.n + d * (F.n >= 20 ? 5 : 1), 1, 999); else if (F.row === 4) F.days = PR_DAYS[(PR_DAYS.indexOf(F.days) + 3 + d) % 3]; else if (F.row === 5) { const V = prVenues(c); F.venue = V[(V.indexOf(F.venue) + V.length + d) % V.length]; }
+    F.say = null; Audio.sfx('move'); return true; }
+  if (E.confirm) { const R = prOpen(c, F); F.say = R.err ? { t: R.err, col: '#ff6a6a' } : { t: R.say, col: '#5aff8a' }; Audio.sfx(R.err ? 'empty' : 'made'); return true; }
+  if (E.c1) { const B = MKS(); B.p = F.p; B.k = F.k; goPage(TABS.indexOf('chart')); Audio.sfx('click'); return true; }
+  return false;
 }
 const MKS = () => { const T0 = G.term; return T0.mk || (T0.mk = { good: 1, run: 0, p: null, k: 'tech', fc: false, draw: null, sr: 0, sc: 0, say: null, style: Save.d.mkStyle === 'line' ? 'line' : 'candle' }); };
 const mkHead = (c, px, y, pw, t) => { const on = mkFeedOn(c); text(t, px, y, { color: '#e0e05a' }); text(on ? 'EXCHANGE FEED · ' + Math.ceil(c.feed.until - c.date) + ' D LEFT' : 'PUBLIC FEED · ' + MK_PUB + ' D BEHIND', px + pw, y, { color: on ? '#7ab0ff' : TD, align: 'right' }); };
@@ -3671,6 +3796,7 @@ function drawMkChart(px, y, pw, bottom, full) {
   const drawL = (d1, v1, d2, v2, col, open) => { const x1 = X(d1 - S.d0), y1 = Y(v1), x2 = X(d2 - S.d0), y2 = Y(v2), ex = cx0 + cw, ey = x2 === x1 ? y2 : y1 + (y2 - y1) * (ex - x1) / (x2 - x1); ctx.strokeStyle = col; ctx.setLineDash(open ? [2, 2] : []); ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(open ? x2 : ex, open ? y2 : ey); ctx.stroke(); ctx.setLineDash([]);
     for (const [hx, hy] of [[x1, y1], [x2, y2]]) { ctx.fillStyle = col; ctx.fillRect(hx - 2, hy - 2, 5, 5); ctx.fillStyle = TB; ctx.fillRect(hx - 1, hy - 1, 3, 3); } };
   LS.forEach((L, i) => drawL(L.d1, L.v1, L.d2, L.v2, ['#7affe0', '#ffd27a', '#ff9aff'][i % 3], false));
+  for (const pr of (c.proms || []).filter((q) => q.p === p && q.k === k)) { const yy = Math.round(Y(pr.L / base / (k === 'arms' && trBlack(c, p) ? 1.25 : 1))); ctx.strokeStyle = '#ffd27a'; ctx.setLineDash([5, 3]); ctx.beginPath(); ctx.moveTo(cx0, yy + 0.5); ctx.lineTo(cx0 + cw, yy + 0.5); ctx.stroke(); ctx.setLineDash([]); text((pr.t === 'sell' ? 'PRE-SOLD ' : 'PRE-BOUGHT ') + (pr.n - pr.done) + 'T AT ' + pr.L + (k === 'arms' && trBlack(c, p) ? ' (BLACK)' : ''), cx0 + cw - 2, Math.max(y0 + 1, yy - 9), { color: '#ffd27a', align: 'right' }); }
   if (B.ev !== false) {   // the events layer: your trades, cases, plays, and the world's shocks and flips, at this place
     const EV = (c.mkEv || []).concat(world(c).evs || []).filter((e) => e.p === p && (!e.g || e.g === k) && e.d - S.d0 >= from && e.d - S.d0 < end + gap), seenD = {};
     for (const e of EV) { const xx = Math.round(X(e.d - S.d0)), kk = MK_EVK[e.k] || ['?', TG], st0 = seenD[e.d] = (seenD[e.d] || 0) + 1; ctx.fillStyle = kk[1]; ctx.globalAlpha = 0.35; for (let yy = y0 + 10; yy < y0 + chH; yy += 4) ctx.fillRect(xx, yy, 1, 2); ctx.globalAlpha = 1; text(kk[0], xx, y0 + 1 + (st0 - 1) * 8, { color: kk[1], align: 'center' }); }
@@ -3693,7 +3819,7 @@ function drawMkChart(px, y, pw, bottom, full) {
   if (full && B.ev !== false && (B._ev || []).length) { yy += 3; text('EVENTS IN VIEW', rx, yy, { color: '#e0e05a' }); yy += 10; for (const e of (B._ev || []).slice(-9).reverse()) { if (yy > bottom - 80) break; const kk = MK_EVK[e.k] || ['?', TG]; text(kk[0], rx, yy, { color: kk[1] }); text(fitText((S.today - e.d) + 'D ' + e.t, rw - 10), rx + 9, yy, { color: TG }); yy += 9; } }
   yy += 3; const sayT = dr ? (dr.p1 ? 'NOW THE SECOND POINT. ✕ SETS IT; THE LINE RUNS ON TO TODAY.' : 'MOVE TO THE FIRST POINT WITH THE D-PAD. ✕ SETS IT.') : (B.say ? B.say.t : live ? mkSay(a, I, gap) : 'LOOKING BACK: DAY ' + (S.d0 + end - 1) + '. ' + view + ' DAYS IN VIEW. R3 BACK TO TODAY.');
   for (const l of wrapT(sayT, Math.floor(rw / 6))) { if (yy > bottom - 24) break; text(l, rx, yy, { color: dr ? '#e0e05a' : B.say ? B.say.col : TG }); yy += 9; }
-  text(dr ? 'D-PAD MOVE  ✕ SET POINT  R3 CLEAR LINES HERE (' + LS.length + ')  ○ CANCEL' : fitText(full ? '◄►▲▼ PICK  ✕ FORECAST  □ LINE  L1 STYLE  R1 EVENTS  R3 RESET  L3/○ EXIT' : '◄ ► PLACE  ▲ ▼ GOOD  STICKS ZOOM / SCROLL  ✕ FORECAST  □ LINE  R3 RESET  L3 FULL SCREEN', pw), px, bottom - 14, { color: TD });
+  text(dr ? 'D-PAD MOVE  ✕ SET POINT  R3 CLEAR LINES HERE (' + LS.length + ')  ○ CANCEL' : fitText(full ? '◄►▲▼ PICK  ✕ FORECAST  □ LINE  L1 STYLE  R1 EVENTS  R3 RESET  L3/○ EXIT' : '◄ ► PLACE  ▲ ▼ GOOD  STICKS ZOOM  ✕ FORECAST  □ LINE  R3 RESET  L3 FULL SCREEN', pw), px, bottom - 14, { color: TD });
 }
 const standFullOn = () => { const T0 = G.term, B = T0.bn; return !!(B && B.full && B.mode === 'stand' && TABS[T0.tab] === 'bench' && car() && car().persona === 'salvager' && !G.tut); };
 function drawStandFull(sx, sy, sw, sh) {
@@ -3780,8 +3906,9 @@ const pirateBounty = (i) => i < 8 ? Math.round([6000, 5200, 4600, 4000, 3500, 31
 // pirates roam: who is seen in which sector changes every few stardays
 const piratesAt = (id) => PIRATES.map((_, i) => i).filter((i) => seenAt(i) === id);
 function localPirate(id) { const hg = heldBy(id); if (hg >= 0 && Math.random() < 0.7) return hg; const here = piratesAt(id).filter((i) => i >= 8 || Math.random() < 0.25); return here.length ? here[(Math.random() * here.length) | 0] : 8 + ((Math.random() * (PIRATES.length - 8)) | 0); }
-const VERSION = '0.99.68';
+const VERSION = '0.99.69';
 const CHANGELOG = [
+  ['0.99.69', 'PROMISES, MARKERS AND MARKET WATCH. SECTOR > PROMISES, FOR EVERY CAREER: PRE-SELL (A SHORT: LOCK TODAY\'S PRICE, WIN IF IT FALLS) OR PRE-BUY (A LONG: WIN IF IT RISES), FOR 5, 10 OR 15 DAYS. DELIVER IN PERSON AT THAT PLACE BEFORE THE DAY, FROM YOUR HOLD OR INTO IT; WHAT IS LEFT SETTLES IN CASH ON THE DAY. THE EXCHANGE WANTS 25% MARGIN; A SMUGGLER CAN USE A GANG\'S FIXER INSTEAD (10% MARGIN, TWICE THE SIZE). YOUR PROMISES SHOW ON THE CHART AS DASHED LINES. A LOSS YOU CANNOT COVER GOES ON YOUR DEBT, OR, WITH A FIXER, ON A GANG MARKER. MARKERS: INTEREST EVERY DAY (CHEAPER IF THEY LIKE YOU) AND A COLLECTOR WHO CLIMBS: A LETTER, DOUBLE TOLLS, CARGO TAKEN AT THEIR DOCKS, THEIR SHIPS HUNTING YOU, THEN A PRICE ON YOUR HEAD. PAY IT, WORK IT OFF (HALF OF WHAT YOU EARN), SELL IT TO A RIVAL GANG, OR BORROW FROM A FIXER ON PURPOSE. LOSE YOUR SHIP WHILE THEY HUNT YOU AND THEY TAKE IT, AND YOUR CREDITS: YOU START OVER IN THE OLD HARFANG. MARKET WATCH: OTHER PEOPLE PLAY THE MARKETS TOO NOW; THE POLICE DESK OFFERS THEIR CASES (+40% BOUNTY), AND AN ARREST ENDS WHAT THEY STARTED. A SMUGGLER\'S PLAY ON LEGAL GROUND WARMS YOUR FILE.'],
   ['0.99.68', 'TEN NEW MARKET PLAYS FOR THE SMUGGLER (THE WEB > YOU > START A PLAY). PUSH PRICES UP: THE STRIKE (A GOOD STOPS FLOWING FOR A WEEK), THE SUPPLY CUT (SHIPMENTS GO MISSING), THE QUARANTINE (FOOD SPIKES, THEN CRASHES WHEN THE FORGERY COMES OUT), THE BLOCKADE (A GANG CLOSES A PLACE; EVERYTHING GETS SCARCE), THE PROCUREMENT LEAK (YOUR CAPTAIN TIPS YOU OFF ABOUT A MILITIA BULK BUY; COSTS A FAVOR). PUSH THEM DOWN: THE RECALL SCARE (TECH OR PARTS CRASH, THEN REBOUND), THE COUNTERFEIT FLOOD (PARTS COLLAPSE, AND A SALVAGER\'S GENUINE PARTS FETCH 25% MORE THERE), THE BUMPER HARVEST (FOOD DIPS). BEND THE RULES: THE CUSTOMS BRIBE (A LEGAL MARKET TAKES ARMS FOR SIX DAYS, NO INSPECTIONS), THE PRICE CAP (A LEGAL BOARD STUCK AT 100, EMPTY SHELVES, DESPERATE PRIVATE BUYERS, AND A JUMP WHEN IT ENDS). EACH ONE SHOWS ITS ODDS, MAKES THE NEWS IN GOLD, AND MARKS THE CHART\'S EVENTS LAYER. THEY WORK BY MOVING WHERE A PRICE IS HEADED FOR A WHILE, SO THE CHART SHOWS IT COMING, AND THE PRICE CATCHES UP DAY BY DAY. THE PLAYS NOW SIT IN ONE START A PLAY MENU.'],
   ['0.99.67', 'FULL SCREEN WORKBENCHES ON L3: THE MARKET CHART (EVERY CAREER), THE TUNING STAND (SALVAGER) AND THE WEB (SMUGGLER), LIKE THE POLICE BOARD. THE CHART GETS AN EVENTS LAYER (R1 IN FULL SCREEN): YOUR BUYS AND SELLS, SALVAGE SALES, CASES OPENED, BOUNTIES RAISED, ARRESTS, PLANTS, PLAYS STARTED, WON AND LOST, AND THE WORLD\'S SHOCKS AND CHANGES OF HANDS, MARKED ON THE DAY THEY HAPPENED AND LISTED BESIDE THE CHART. IN FULL SCREEN, L1 SWITCHES CANDLES AND LINE; ✕ IS THE FORECAST EVERYWHERE. RSI LINES NOW AT 80 / 20, AND THE RSI PANEL IS TALLER. A REOPENED COLD FILE (BOUNTY UP) MAKES THE GANG\'S DOCKS NERVOUS TOO.'],
   ['0.99.66', 'THE CHART MOVES LIKE THE MAP: THE LEFT STICK ZOOMS (12 TO 90 DAYS), THE RIGHT STICK SCROLLS BACK AND FORTH IN TIME, R3 RETURNS TO TODAY. CLEARING YOUR LINES MOVED INTO THE DRAWING MODE (□ THEN R3).'],
@@ -4177,7 +4304,7 @@ const CHANGELOG = [
   ['0.10', '80 FIGHTERS, 20 STARSHIPS', 'ROOMIER DOGFIGHTS'],
   ['0.9', 'CAREER: SPACE POLICE'],
 ];
-const CHANGE_DATES = { '0.99.68': '2026-11-29', '0.99.67': '2026-11-29', '0.99.66': '2026-11-29', '0.99.65': '2026-11-29', '0.99.64': '2026-11-29', '0.99.63': '2026-11-29', '0.99.62': '2026-11-29', '0.99.61': '2026-11-29', '0.99.60': '2026-11-29', '0.99.59': '2026-11-29', '0.99.58': '2026-11-29', '0.99.57': '2026-11-29', '0.99.56': '2026-11-29', '0.99.55': '2026-11-29', '0.99.54': '2026-11-29', '0.99.53': '2026-11-29', '0.99.52': '2026-11-29', '0.99.51': '2026-11-29', '0.99.50': '2026-11-29', '0.99.49': '2026-11-29', '0.99.48': '2026-11-29', '0.99.47': '2026-11-29', '0.99.46': '2026-11-29', '0.99.45': '2026-11-29', '0.99.44': '2026-11-29', '0.99.43': '2026-11-29', '0.99.42': '2026-11-29', '0.99.41': '2026-11-29', '0.99.40': '2026-11-29', '0.99.39': '2026-11-29', '0.99.38': '2026-11-29', '0.99.37': '2026-11-29', '0.99.36': '2026-11-29', '0.99.35': '2026-11-28', '0.99.34': '2026-11-28', '0.99.33': '2026-11-28', '0.99.32': '2026-11-28', '0.99.31': '2026-11-28', '0.99.30': '2026-11-28', '0.99.29': '2026-11-28', '0.99.28': '2026-11-28', '0.99.27': '2026-11-28', '0.99.26': '2026-11-28', '0.99.25': '2026-11-28', '0.99.24': '2026-11-28', '0.99.23': '2026-11-28', '0.99.22': '2026-11-28', '0.99.21': '2026-11-28', '0.99.20': '2026-11-28', '0.99.19': '2026-11-28', '0.99.18': '2026-11-28', '0.99.17': '2026-11-28', '0.99.16': '2026-11-28', '0.99.15': '2026-11-28', '0.99.14': '2026-11-28', '0.99.13': '2026-11-28', '0.99.12': '2026-11-28', '0.99.11': '2026-11-28', '0.99.10': '2026-11-28', '0.99.9': '2026-11-28', '0.99.8': '2026-11-28', '0.99.7': '2026-11-28', '0.99.6': '2026-11-28', '0.99.5': '2026-11-28', '0.99.4': '2026-11-28', '0.99.3': '2026-11-28', '0.99.2': '2026-11-28', '0.99.1': '2026-11-27', '0.99': '2026-11-27', '0.98': '2026-11-27', '0.97': '2026-11-27', '0.96': '2026-11-27', '0.95.11': '2026-11-27', '0.95.10': '2026-11-26', '0.95.9': '2026-11-26', '0.95.8': '2026-11-26', '0.95.7': '2026-11-26', '0.95.6': '2026-11-26', '0.95.5': '2026-11-26', '0.95.4': '2026-11-26', '0.95.3': '2026-11-26', '0.95.2': '2026-11-26', '0.95.1': '2026-11-26', '0.95': '2026-11-26', '0.94.4': '2026-11-26', '0.94.3': '2026-11-26', '0.94.2': '2026-11-26', '0.94.1': '2026-11-26', '0.94': '2026-11-26', '0.93': '2026-11-26', '0.92.1': '2026-11-26', '0.92': '2026-11-26', '0.91': '2026-11-26', '0.90': '2026-11-26', '0.89': '2026-11-26', '0.88': '2026-11-26', '0.87': '2026-11-26', '0.86': '2026-11-26', '0.85': '2026-11-26', '0.84': '2026-11-26', '0.83': '2026-11-26', '0.82': '2026-11-24', '0.81.3': '2026-11-24', '0.81.2': '2026-11-24', '0.81.1': '2026-11-24', '0.81': '2026-11-24', '0.80': '2026-11-24', '0.79': '2026-11-24', '0.78': '2026-11-24', '0.77': '2026-11-24', '0.76.5': '2026-11-24', '0.76.4': '2026-11-23', '0.76.3': '2026-11-23', '0.76.2': '2026-11-23', '0.76.1': '2026-11-23', '0.76': '2026-11-23', '0.75': '2026-11-23', '0.74': '2026-11-23', '0.73': '2026-11-23', '0.72.4': '2026-11-23', '0.72.3': '2026-11-23', '0.72.2': '2026-11-23', '0.72.1': '2026-11-21', '0.72': '2026-11-21', '0.71.1': '2026-11-21', '0.71': '2026-11-21', '0.70.1': '2026-11-21', '0.70': '2026-11-21', '0.69': '2026-11-21', '0.68': '2026-11-21', '0.67': '2026-11-21', '0.66': '2026-11-21', '0.65': '2026-11-21', '0.64': '2026-11-21', '0.63.4': '2026-11-21', '0.63.3': '2026-11-21', '0.63.2': '2026-11-21', '0.63.1': '2026-11-21', '0.63': '2026-11-20', '0.62.1': '2026-11-20', '0.62': '2026-11-20', '0.61': '2026-11-20', '0.60': '2026-11-20', '0.53': '2026-11-20', '0.52': '2026-11-20', '0.51': '2026-11-19', '0.50': '2026-11-19', '0.49': '2026-11-19', '0.48': '2026-11-19', '0.47': '2026-11-19', '0.46': '2026-11-19', '0.45': '2026-11-19', '0.44': '2026-11-19', '0.43': '2026-11-19', '0.42': '2026-11-19', '0.41': '2026-11-19', '0.40': '2026-11-19', '0.39': '2026-11-19', '0.38': '2026-11-19', '0.37': '2026-11-19', '0.36': '2026-11-19', '0.35': '2026-11-19', '0.34': '2026-11-19', '0.33': '2026-11-19', '0.32': '2026-11-19', '0.31': '2026-11-19', '0.30': '2026-11-19', '0.29': '2026-11-19', '0.28': '2026-11-19', '0.27': '2026-11-19', '0.26': '2026-11-19', '0.25': '2026-11-19', '0.24': '2026-11-19', '0.23': '2026-11-19', '0.22': '2026-11-19', '0.21': '2026-11-19', '0.20': '2026-11-19', '0.19': '2026-11-18', '0.18': '2026-11-18', '0.17': '2026-11-18', '0.16': '2026-11-18', '0.15': '2026-11-18', '0.14': '2026-11-18', '0.13': '2026-11-18', '0.12': '2026-11-18', '0.11': '2026-11-18', '0.10': '2026-11-18', '0.9': '2026-11-18' };
+const CHANGE_DATES = { '0.99.69': '2026-11-29', '0.99.68': '2026-11-29', '0.99.67': '2026-11-29', '0.99.66': '2026-11-29', '0.99.65': '2026-11-29', '0.99.64': '2026-11-29', '0.99.63': '2026-11-29', '0.99.62': '2026-11-29', '0.99.61': '2026-11-29', '0.99.60': '2026-11-29', '0.99.59': '2026-11-29', '0.99.58': '2026-11-29', '0.99.57': '2026-11-29', '0.99.56': '2026-11-29', '0.99.55': '2026-11-29', '0.99.54': '2026-11-29', '0.99.53': '2026-11-29', '0.99.52': '2026-11-29', '0.99.51': '2026-11-29', '0.99.50': '2026-11-29', '0.99.49': '2026-11-29', '0.99.48': '2026-11-29', '0.99.47': '2026-11-29', '0.99.46': '2026-11-29', '0.99.45': '2026-11-29', '0.99.44': '2026-11-29', '0.99.43': '2026-11-29', '0.99.42': '2026-11-29', '0.99.41': '2026-11-29', '0.99.40': '2026-11-29', '0.99.39': '2026-11-29', '0.99.38': '2026-11-29', '0.99.37': '2026-11-29', '0.99.36': '2026-11-29', '0.99.35': '2026-11-28', '0.99.34': '2026-11-28', '0.99.33': '2026-11-28', '0.99.32': '2026-11-28', '0.99.31': '2026-11-28', '0.99.30': '2026-11-28', '0.99.29': '2026-11-28', '0.99.28': '2026-11-28', '0.99.27': '2026-11-28', '0.99.26': '2026-11-28', '0.99.25': '2026-11-28', '0.99.24': '2026-11-28', '0.99.23': '2026-11-28', '0.99.22': '2026-11-28', '0.99.21': '2026-11-28', '0.99.20': '2026-11-28', '0.99.19': '2026-11-28', '0.99.18': '2026-11-28', '0.99.17': '2026-11-28', '0.99.16': '2026-11-28', '0.99.15': '2026-11-28', '0.99.14': '2026-11-28', '0.99.13': '2026-11-28', '0.99.12': '2026-11-28', '0.99.11': '2026-11-28', '0.99.10': '2026-11-28', '0.99.9': '2026-11-28', '0.99.8': '2026-11-28', '0.99.7': '2026-11-28', '0.99.6': '2026-11-28', '0.99.5': '2026-11-28', '0.99.4': '2026-11-28', '0.99.3': '2026-11-28', '0.99.2': '2026-11-28', '0.99.1': '2026-11-27', '0.99': '2026-11-27', '0.98': '2026-11-27', '0.97': '2026-11-27', '0.96': '2026-11-27', '0.95.11': '2026-11-27', '0.95.10': '2026-11-26', '0.95.9': '2026-11-26', '0.95.8': '2026-11-26', '0.95.7': '2026-11-26', '0.95.6': '2026-11-26', '0.95.5': '2026-11-26', '0.95.4': '2026-11-26', '0.95.3': '2026-11-26', '0.95.2': '2026-11-26', '0.95.1': '2026-11-26', '0.95': '2026-11-26', '0.94.4': '2026-11-26', '0.94.3': '2026-11-26', '0.94.2': '2026-11-26', '0.94.1': '2026-11-26', '0.94': '2026-11-26', '0.93': '2026-11-26', '0.92.1': '2026-11-26', '0.92': '2026-11-26', '0.91': '2026-11-26', '0.90': '2026-11-26', '0.89': '2026-11-26', '0.88': '2026-11-26', '0.87': '2026-11-26', '0.86': '2026-11-26', '0.85': '2026-11-26', '0.84': '2026-11-26', '0.83': '2026-11-26', '0.82': '2026-11-24', '0.81.3': '2026-11-24', '0.81.2': '2026-11-24', '0.81.1': '2026-11-24', '0.81': '2026-11-24', '0.80': '2026-11-24', '0.79': '2026-11-24', '0.78': '2026-11-24', '0.77': '2026-11-24', '0.76.5': '2026-11-24', '0.76.4': '2026-11-23', '0.76.3': '2026-11-23', '0.76.2': '2026-11-23', '0.76.1': '2026-11-23', '0.76': '2026-11-23', '0.75': '2026-11-23', '0.74': '2026-11-23', '0.73': '2026-11-23', '0.72.4': '2026-11-23', '0.72.3': '2026-11-23', '0.72.2': '2026-11-23', '0.72.1': '2026-11-21', '0.72': '2026-11-21', '0.71.1': '2026-11-21', '0.71': '2026-11-21', '0.70.1': '2026-11-21', '0.70': '2026-11-21', '0.69': '2026-11-21', '0.68': '2026-11-21', '0.67': '2026-11-21', '0.66': '2026-11-21', '0.65': '2026-11-21', '0.64': '2026-11-21', '0.63.4': '2026-11-21', '0.63.3': '2026-11-21', '0.63.2': '2026-11-21', '0.63.1': '2026-11-21', '0.63': '2026-11-20', '0.62.1': '2026-11-20', '0.62': '2026-11-20', '0.61': '2026-11-20', '0.60': '2026-11-20', '0.53': '2026-11-20', '0.52': '2026-11-20', '0.51': '2026-11-19', '0.50': '2026-11-19', '0.49': '2026-11-19', '0.48': '2026-11-19', '0.47': '2026-11-19', '0.46': '2026-11-19', '0.45': '2026-11-19', '0.44': '2026-11-19', '0.43': '2026-11-19', '0.42': '2026-11-19', '0.41': '2026-11-19', '0.40': '2026-11-19', '0.39': '2026-11-19', '0.38': '2026-11-19', '0.37': '2026-11-19', '0.36': '2026-11-19', '0.35': '2026-11-19', '0.34': '2026-11-19', '0.33': '2026-11-19', '0.32': '2026-11-19', '0.31': '2026-11-19', '0.30': '2026-11-19', '0.29': '2026-11-19', '0.28': '2026-11-19', '0.27': '2026-11-19', '0.26': '2026-11-19', '0.25': '2026-11-19', '0.24': '2026-11-19', '0.23': '2026-11-19', '0.22': '2026-11-19', '0.21': '2026-11-19', '0.20': '2026-11-19', '0.19': '2026-11-18', '0.18': '2026-11-18', '0.17': '2026-11-18', '0.16': '2026-11-18', '0.15': '2026-11-18', '0.14': '2026-11-18', '0.13': '2026-11-18', '0.12': '2026-11-18', '0.11': '2026-11-18', '0.10': '2026-11-18', '0.9': '2026-11-18' };
 // TNG-style stardate for a real date: year 2323 is stardate 0, a thousand per year
 function toStardate(iso) { const d = new Date(iso + 'T12:00:00Z'), y = d.getUTCFullYear(), start = Date.UTC(y, 0, 1), len = (Date.UTC(y + 1, 0, 1) - start); return ((y - 2323) * 1000 + (d - start) / len * 1000).toFixed(1); }
 const DIFF = [['FACILE', 'EASY', '#5aff8a'], ['MOYEN', 'MEDIUM', '#e0e05a'], ['DIFFICILE', 'HARD', '#ffa040'], ['IMPOSSIBLE', 'IMPOSSIBLE', '#ff4a4a']];
@@ -4772,6 +4899,7 @@ function careerRescue() {
     if (G.salv && G.tut.site) { const st0 = G.tut.site; G.salv = null; startSalvage(st0); again(); return; } if (c0.active) { runStep(); again(); return; } }
   const c = car(); if ((c.debt || 0) > 0) { careerDeath(); return; }   // destroyed again with the debt unpaid: this time nobody comes
   goodsLose(c, 'SPILLED INTO SPACE');
+  if (markerSeize(c)) { /* they took the ship: the rest of the rescue goes on in the old harfang */ }
   const st = PLACES.filter((p) => p.station && isOpen(p.id)).sort((a, b) => Math.abs(a.i - place(c.loc).i) - Math.abs(b.i - place(c.loc).i))[0];
   const hm = shipStats(c.ship).hull, tow = Math.round(200 + (SHIPS[c.ship].price || 0) * 0.03), fix = Math.round(hm * 0.7 * 5), fee = tow + fix;   // towing, then the repairs you cannot skip
   if (c.credits >= fee) c.credits -= fee; else {
@@ -10483,7 +10611,7 @@ function toTerm(tab) {
   { const c = car(); if (c && c.persona === 'salvager') tjReports(c); }   // the clients' verdicts, and ships left too long
   { const c = car(); if (c && c.persona === 'police') policeTick(c); }   // hearings, cold files, tips, the leak
   { const c = car(); if (c && c.persona === 'smuggler') { worldTick(c); webTick(c); } }   // the web: plants come due, THE TAKE pays
-  { const c = car(); if (c) { tradeDock(c); mkLinesTick(c); } }   // customs, private buyers, your chart lines
+  { const c = car(); if (c) { tradeDock(c); mkLinesTick(c); prDock(c); markerTick(c); } }   // customs, private buyers, chart lines, promises, markers
   { const c = car(); if (c && !G.tut) { storyTick(c); Save.save(); }
     if (G.recapPending) { G.recapPending = false; const S = c && c.story; G.term.recap = !!(S && !G.tut && S.inbox.length && S.b > 2 && !S.over); } }
 }
@@ -10645,6 +10773,7 @@ function termInput(E) {
   if (TABS[T0.tab] === 'markets' && tradeInput(E)) return;
   if (TABS[T0.tab] === 'chart' && !(MKS().draw)) { const I = G.termI; if (I && Math.abs(I.pitch || 0) > 0.3 && !E.nup && !E.ndown) E.up = E.down = false; if (I && Math.abs(I.lookX || 0) > 0.3 && !E.nleft && !E.nright) E.left = E.right = false; }   // the sticks zoom and scroll the chart; the D-pad picks
   if (['board', 'chart', 'scan'].includes(TABS[T0.tab]) && mkInput(E, TABS[T0.tab])) return;
+  if (TABS[T0.tab] === 'deals' && dealsInput(E)) return;
   if (tab === 'cases' && huntFullOn()) { const I = G.termI; if (I && Math.abs(I.pitch || 0) > 0.3 && !E.nup && !E.ndown) E.up = E.down = false; if (I && Math.abs(I.lookX || 0) > 0.3 && !E.nleft && !E.nright) E.left = E.right = false; if (E.r3) { const B = CS(); huntZoomStep(B.mode === 'wall' ? (B.vW || (B.vW = { zoom: 1 })) : (B.vB || (B.vB = { zoom: 1 }))); } }   // the left stick zooms, the D-pad picks
   if (tab === 'bench' && isSalv() && benchInput(E)) return;
   if (tab === 'cases' && isPolice() && casesInput(E)) return;
@@ -10738,6 +10867,7 @@ function termTap(x, y) {
     else if (r[4] === 'dashclose') dashClose();
     else if (r[4] === 'tutskip') termInput({ erase: true });
     else if (r[4] === 'csback') casesInput({ back: true });
+    else if (r[4] === 'prow') { const F = PS(); if (F.row === r[5]) dealsInput({ confirm: true }); else { F.row = r[5]; Audio.sfx('move'); } }
     else if (r[4] === 'mkfx') { MKS().full = false; Audio.sfx('click'); }
     else if (r[4] === 'fsx') { if (G.term.bn) G.term.bn.full = false; if (G.term.wb) G.term.wb.full = false; Audio.sfx('click'); }
     else if (r[4] === 'mkg') { MKS().good = r[5]; MKS().run = 0; Audio.sfx('move'); }
@@ -11065,6 +11195,7 @@ function drawTerm0() {
   } else if (tab === 'bench') { drawBench(px, y, pw, bottom);
   } else if (tab === 'web') { drawWeb(px, y, pw, bottom);
   } else if (tab === 'cases') { drawCases(px, y, pw, bottom);
+  } else if (tab === 'deals') { drawDeals(px, y, pw, bottom);
   } else if (tab === 'board' || tab === 'chart' || tab === 'scan') { (tab === 'board' ? drawMkBoard : tab === 'chart' ? drawMkChart : drawMkScan)(px, y, pw, bottom);
   } else if (tab === 'world') { text('WORLD ' + worldCode(world(c)), px + pw, y, { color: TF, align: 'right' }); y += 11; if (T0.wpage) drawEco(px, y, pw, bottom); else drawWorld(px, y, pw, bottom);
   } else if (tab === 'crew') { drawCrew(px, y, pw, bottom, row);
@@ -11975,12 +12106,14 @@ function leadMake(c, k, s) {   // what this source would tell you, true or not
 }
 const leadT = (c, l) => l.k === 'link' ? (l.rel === 'same' ? 'ALSO FLIES AS ' + LN(PIRATES[l.mp].n) : l.rel === 'crew' ? 'FLIES WITH ' + LN(PIRATES[l.mp].n) : 'MEETS ' + LN(PIRATES[l.mp].n) + ' NOW AND THEN') : l.k === 'was' ? 'WAS AT ' + placeShort(l.p) + ' ' + Math.max(0, Math.round(c.date - l.d)) + ' D AGO' : l.k === 'at' ? 'HIDING AT ' + placeShort(l.p) : placeShort(l.p) + ' ► ' + placeShort(l.p2) + ' AROUND DAY ' + Math.round(l.d);
 const caseTrail = (c, k) => { const a = k.leads.length ? c.date - Math.max(...k.leads.map((l) => l.got)) : 99; return a <= 2 ? 2 : a <= 6 ? 1 : 0; };
-const caseBounty = (k) => Math.round((pirateBounty(k.pi) + 250) * (k.coldB ? 1.5 : 1) / 50) * 50;   // a cold file reopened pays half again   // a case file pays a little over the poster: the desk covers part of the legwork
+const caseBounty = (k) => Math.round((pirateBounty(k.pi) + 250) * (k.coldB ? 1.5 : 1) * (mkManipOf(k.pi) ? 1.4 : 1) / 50) * 50;
+const mkManipOf = (pi) => { const c = car(), w = c && world(c); return w && (w.manip || []).find((m) => m.pi === pi && w.day - m.d <= 30); };   // a cold file reopened pays half again   // a case file pays a little over the poster: the desk covers part of the legwork
 const TEMPER = ['A BRAWLER: HE TURNS AND FIGHTS', 'A RUNNER: HE BOLTS THE MOMENT HE SEES YOU', 'AN EEL: HIS ESCORT FIGHTS WHILE HE SLIPS AWAY'];
 const temperOf = (pi) => { const l0 = linkOf(pi); if (l0 && l0.kind === 'same') pi = l0.a; const h = hash1(pi * 13 + 7); return h < 0.4 ? 0 : h < 0.75 ? 1 : 2; };
 function caseOffers(c) {   // what the desk has on file here
   if (!c || c.persona !== 'police' || G.tut) return; if (c.coAt === c.loc && c.date - (c.coDate || 0) < 3 && Array.isArray(c.caseOff)) return; c.coAt = c.loc; c.coDate = c.date;
   const open = casesOf(c).map((k) => k.pi), caught = c.caught || []; c.caseOff = stStage(c.loc, c) >= 3 || !place(c.loc).station ? [] : policeWanted().filter((w) => !caught.includes(w.i) && !open.includes(w.i) && c.rank >= huntRank(w.pos)).sort(() => Math.random() - 0.5).slice(0, 3).map((w) => w.i); linkOffer(c);
+  { const w = world(c), open0 = casesOf(c).map((k) => k.pi); const mp = (w && w.manip || []).filter((m) => w.day - m.d <= 20 && !open0.includes(m.pi) && !(c.caseOff || []).includes(m.pi)); if (mp.length && place(c.loc).station) c.caseOff = (c.caseOff || []).concat([mp[mp.length - 1].pi]).slice(-4); }   // market watch: someone played a market; the desk wants a name
 }
 function caseOpen(c, pi) {
   const cs = casesOf(c); if (cs.some((k) => k.pi === pi)) return cs.find((k) => k.pi === pi); if (cs.length >= CASE_MAX) { termMsg('FOUR OPEN CASES: THAT IS THE LIMIT.'); Audio.sfx('empty'); return null; }
@@ -12023,6 +12156,7 @@ function caseDeed(c, m, res, pay) {   // an assignment ends: the days it really 
   const inf = q.leads.filter((l) => l.s === 'inf'); c.inf = c.inf && typeof c.inf === 'object' ? c.inf : { ok: 0, n: 0 }; c.inf.n += inf.length; c.inf.ok += inf.filter((l) => l.ok).length;
   { achBump('caseClosed'); c.st.caseStreak = (c.st.caseStreak | 0) + 1; achMax('caseStreakMax', c.st.caseStreak); if (alive) { achBump('caught'); c.st.got = c.st.got || {}; c.st.got[q.pi] = (c.st.got[q.pi] | 0) + 1; if (days <= 2) achBump('fastCatch'); } }
   mkPolice(c, q.pi, alive ? 'arrest' : 'dead');
+  { const w = world(c), m = mkManipOf(q.pi); if (m && w) { w.mods = (w.mods || []).filter((x) => x.by !== q.pi); w.manip = (w.manip || []).filter((x) => x.pi !== q.pi); const n = worldNews(w, 'manipCaught', -1, -1, m.p); n.g = m.g; n.you = 1; mkEvent(c, 'arrest', m.p, m.g, 'MANIPULATOR CAUGHT: ' + LN(PIRATES[q.pi].n)); achBump('manipCaught', 1, c); } }
   const S0 = c.caseStats = c.caseStats && typeof c.caseStats === 'object' ? c.caseStats : { n: 0, net: 0 }; S0.n++; S0.net += paid + bonus - q.spent;
   mechNote(c, 'CASE CLOSED · ' + LN(PIRATES[q.pi].n), ['BOUNTY ' + fmtCr(paid), alive ? 'TAKEN ALIVE: +' + fmtCr(bonus) + ' IF THE HEARING CONVICTS (CASES TAB)' : 'DEAD, NOT ARRESTED: REDUCED BOUNTY', 'LEADS AND BARTENDERS  -' + fmtCr(q.spent), 'NET  ' + fmtCr(paid - q.spent) + ' IN ' + days + ' DAYS' + (alive ? ', BEFORE THE HEARING' : '')].concat(caseLinkPay(c, q, alive)), placeShort(k.at));
 }
@@ -12335,7 +12469,7 @@ function drawCases(px, y, pw, bottom) {
     hint('✕ OPEN');
   } else if (B.mode === 'off') {
     text('NEW CASES · ' + placeShort(c.loc), px, yy, { color: Yc }); yy += 12;
-    (c.caseOff || []).forEach((pi, i) => { const w = policeWanted()[pi], on = i === B.sel2; bRow(px, yy, pw, fitText(LN(w.p.n), 200), on, fmtCr(w.bounty) + ' · SEEN AT ' + placeShort(seenAt(pi))); tap(i); yy += 9; });
+    (c.caseOff || []).forEach((pi, i) => { const w = policeWanted()[pi], on = i === B.sel2; const mm0 = mkManipOf(pi); bRow(px, yy, pw, fitText(LN(w.p.n) + (mm0 ? ' · PLAYED THE ' + (mm0.g ? ECO_N[mm0.g] : '') + ' MARKET AT ' + placeShort(mm0.p) : ''), mm0 ? 330 : 200), on, fmtCr(w.bounty) + ' · SEEN AT ' + placeShort(seenAt(pi)), mm0 ? '#ffd27a' : null); tap(i); yy += 9; });
     hint('✕ TAKE THE CASE  ○ BACK');
   } else if (B.mode === 'hear') {   // his alibi against your file
     const h = (c.hear || []).find((x) => x.id === B.hid), R = B.res;
@@ -17197,6 +17331,7 @@ const SHOTS = {
   sw3: () => termShot('smuggler', 'web', (c) => webWalk(c, 3)),
   mkb: () => termShot('smuggler', 'board', (c) => { c.credits = 6000; for (let d = 0; d < 20; d++) { c.date += 1; worldTick(c); } Object.assign(MKS(), { good: 1, run: 0, say: null }); }),
   mkc: () => termShot('smuggler', 'chart', (c) => { for (let d = 0; d < 20; d++) { c.date += 1; worldTick(c); } const w = world(c); c.lines = [{ p: 'e', k: 'arms', d1: w.day - 40, v1: ecoHist(w).v.e.arms[ecoHist(w).v.e.arms.length - 41] / 100, d2: w.day - 20, v2: ecoHist(w).v.e.arms[ecoHist(w).v.e.arms.length - 21] / 100, al: 1, s: 0 }]; Object.assign(MKS(), { p: 'e', k: 'arms', fc: true, draw: null, say: null }); }),
+  mkd: () => termShot('smuggler', 'deals', (c) => { c.credits = 9000; c.done = 300; webInit(c); for (let g = 0; g < 8; g++) c.wst[g] = 25; prOpen(c, { t: 'sell', p: 'e', k: 'tech', n: 30, days: 10, venue: 'fix' }); prOpen(c, { t: 'buy', p: c.loc, k: 'fuel', n: 12, days: 5, venue: 'exch' }); Object.assign(PS(), { row: 0, t: 'sell', p: 'e', k: 'tech', n: 20, days: 10, venue: 'fix', say: null }); }),
   mks: () => termShot('smuggler', 'scan', (c) => { for (let d = 0; d < 20; d++) { c.date += 1; worldTick(c); } Object.assign(MKS(), { sr: 2, sc: 1 }); }),
   trade: () => termShot('smuggler', 'markets', (c) => { c.credits = 9000; ecoSee(c); const w = world(c); for (const q of PLACES) c.know[q.id] = { d: w.day - ((q.i || 1) % 6), p: Object.assign({}, ecoOf(w)[q.id]) }; goodsOf(c).food = 6; c.gcost.food = 96; goodsOf(c).tech = 4; c.gcost.tech = 268; c.trOffer = { k: 'tech', p: 420, loc: c.loc, until: c.date + 1, who: 'ANOTHER SMUGGLER' }; c.trBook = { n: 18, net: 1340 }; TS().sel = 1; G.term.wpage = 1; }),
   sctl: () => termShot('smuggler', 'control', (c) => { webInit(c); const w = world(c); w.hold.halte = [2, 3]; rumMake(c, 'fixer', { g: 2, k: 'stash', p: 'halte' }); conStart(c, 'skim', 'halte'); c.take.src.push({ k: 'piece', g: 2, p: 'halte', cr: 50, until: c.date + 30 }); worldNews(w, 'raid', 1, 6, 'c').you = 1; worldNews(w, 'shortage', -1, -1, 'b').you = 1; G.term.wpage = 0; }),
@@ -17361,6 +17496,10 @@ const MANUAL = [
       N([A.px + 150, A.listY + 128], 'MACD AND RSI', 'MACD 7 28 9: MOMENTUM, AND WHERE IT TURNS. RSI 14: OVER 80 (RED) STRETCHED, UNDER 20 (BLUE) BEATEN DOWN. L3: FULL SCREEN.'),
       N([A.px + 330, A.listY + 30], 'THE GAP · THE CONE', 'THE AMBER STRIP IS WHAT YOUR FEED HAS NOT SEEN YET. ✕: A FORECAST. PRICES DRIFT BACK TO THEIR MEAN, AND THE CONE WIDENS WITH THE GAP.'),
       N([A.px + 60, A.sy + A.sh - 18], 'LINES · FULL SCREEN', '□ DRAWS A LINE; THE EXCHANGE MAILS YOU WHEN THE PRICE CROSSES IT. STICKS ZOOM AND SCROLL. L3: FULL SCREEN, WITH THE EVENTS LAYER (R1): YOUR TRADES, CASES, ARRESTS, PLAYS, AND THE WORLD\'S SHOCKS, ON THE DAYS THEY HAPPENED.')] },
+    { shot: 'mkd', t: 'PROMISES', i: 'SECTOR > PROMISES: LOCK A PRICE TODAY FOR A DELIVERY LATER. EVERY CAREER.', n: (A) => { const r = A.rects.filter((q) => q[4] === 'prow'); return [
+      N([A.px + 200, A.listY + 30], 'OPEN PROMISES', 'WHAT YOU PROMISED, HOW MUCH IS DONE, THE DAYS LEFT, AND WHAT IT IS WORTH AT THE PRICE YOU KNOW.'),
+      N(r[0] ? [r[0][0] + 150, r[0][1] + 4] : [A.px + 200, A.listY + 80], 'PRE-SELL · PRE-BUY', 'PRE-SELL WINS IF THE PRICE FALLS (BUY CHEAP, DELIVER AT THE LOCKED PRICE). PRE-BUY WINS IF IT RISES. DELIVER IN PERSON, OR IT SETTLES IN CASH ON THE DAY.'),
+      N(r[5] ? [r[5][0] + 150, r[5][1] + 4] : [A.px + 200, A.listY + 120], 'EXCHANGE OR FIXER', 'THE EXCHANGE WANTS 25% MARGIN. A SMUGGLER\'S FIXER WANTS 10% AND LETS YOU GO BIGGER. A LOSS YOU CANNOT COVER: DEBT, OR A GANG MARKER, WITH INTEREST AND A COLLECTOR WHO CLIMBS.')]; } },
     { shot: 'mks', t: 'THE SCAN', i: 'SECTOR > SCAN: EVERYTHING AT ONCE. CHEAP OR DEAR, AGAINST ITS OWN 21 DAYS.', n: (A) => [
       N([A.px + 150, A.listY + 50], 'THE GRID', 'HOW MANY STANDARD DEVIATIONS FROM ITS 21-DAY MEAN. GREEN: CHEAP. RED: DEAR. THE ARROW: MACD MOMENTUM.'),
       N([A.px + 400, A.listY + 30], 'SIGNALS', 'WHAT STANDS OUT TODAY. BUT A STRIKE, A GLUT, A WAR OR AN ARREST CAN MOVE A PRICE BEFORE ANY CHART SEES IT. THE NEWS SEES IT FIRST.')] },
@@ -18694,6 +18833,7 @@ function goToSite() {
 // ── debt and death, for every career ─────────────────────────────
 function earn(c, amt) {
   if (!c) return; if (amt > 0 && !G.tut) achBump('earned', amt, c);
+  if (amt > 0 && Array.isArray(c.markers)) { const M = c.markers.find((q) => q.work && q.owe > 0); if (M) { const half = Math.min(M.owe, Math.round(amt / 2)); M.owe -= half; amt -= half; if (M.owe <= 0) markerClear(c, M, 'WORKED OFF'); } }
   if ((c.debt || 0) > 0 && amt > 0) {
     const half = Math.round(amt / 2), pay = Math.min(c.debt, half); c.debt -= pay; c.credits += amt - pay;
     if (c.debt <= 0) { c.debt = 0; logLine('DEBT PAID OFF!'); }
@@ -18777,7 +18917,7 @@ function drawHomeButton(cx, cy) {   // a little house, covered in stickers
 // The terminal in six sections, each holding its pages: L1 / R1 move between sections, L2 / R2 between the pages of one,
 // ◄ ► between the pages of a page (the shop's aisles, a ship's blueprint pages, the almanac's kinds, the workshop's two benches).
 // TABS stays the flat list of pages, so everything that looks a page up by name keeps working.
-const ME_PAGES = ['file', 'album', 'almanac', 'journal', 'locker', 'medals', 'ach', 'quit'], SECTOR_PAGES = ['map', 'control', 'markets', 'board', 'chart', 'scan'];
+const ME_PAGES = ['file', 'album', 'almanac', 'journal', 'locker', 'medals', 'ach', 'quit'], SECTOR_PAGES = ['map', 'control', 'markets', 'deals', 'board', 'chart', 'scan'];
 const TERM_GRP = {
   smug: [['home', ['home']], ['jobs', ['contracts', 'mission', 'wanted', 'web']], ['port', ['yard', 'ships', 'shop', 'crew']], ['comms', ['comms', 'news']], ['sector', SECTOR_PAGES], ['me', ME_PAGES]],
   cop: [['home', ['home']], ['duty', ['cases', 'jobs', 'mission', 'bounties']], ['port', ['yard', 'ships', 'shop', 'crew']], ['comms', ['comms', 'news']], ['sector', SECTOR_PAGES], ['me', ME_PAGES]],
@@ -19238,6 +19378,7 @@ function mplayResolve(c, k, win) {
   const M = MPLAY[k.kind], w = world(c), g = w.hold[k.p] ? w.hold[k.p][0] : -1;
   if (win) { const nk = M.win(c, k, w); if (nk) { const n = worldNews(w, nk, k.kind === 'blockade' ? k.a : g, -1, k.p); n.g = k.good || null; n.you = 1; wEvent(w, 'shock', k.p, k.good || null, M.n); }
     mailAdd(c, 'GANGS', 'A FRIEND', M.n + ' WORKED', k.kind === 'customs' ? 'FOR SIX DAYS, ' + placeShort(k.p) + ' TAKES ARMS ON ITS LEGAL BOARD, AND NOBODY LOOKS IN YOUR HOLD THERE.' : 'IT IS IN THE NEWS. THE PRICE OF ' + (k.good ? ECO_N[k.good] : 'EVERYTHING') + ' AT ' + placeShort(k.p) + ' IS MOVING. YOU KNOW WHERE IT IS HEADED; NOBODY ELSE DOES. YET.');
+    if (g < 0) c.heat = (c.heat || 0) + 8;   // the militia notices markets that move on their own
     conLog(c, k, true, M.n + ' AT ' + placeShort(k.p)); }
   else { if (g >= 0) exposeAdd(c, g, 25, 'SOMEONE TRIED TO PLAY OUR MARKET.'); else c.heat = (c.heat || 0) + 20; if (k.kind === 'blockade' && k.a >= 0) worldStand(c, k.a, -8);
     conLog(c, k, false, M.n + ' DID NOT TAKE'); mailAdd(c, 'GANGS', 'A FRIEND', M.n + ' FIZZLED', g >= 0 ? 'NOBODY BIT, AND ' + gangName(g) + ' NOTICED SOMEONE TRYING.' : 'NOBODY BIT. THE MILITIA HAS QUESTIONS; YOUR FILE GOT HEAVIER.'); }
@@ -19364,6 +19505,8 @@ function webActs(c, n) {   // what you can do with this node
   if (n === 8) return [['bribe', 'BRIBE ' + captainOf(w), fmtCr(webCost(c, 600))], ['tip', 'TIP THE MILITIA ABOUT...', (c.capt | 0) + ' FAVOR' + ((c.capt | 0) === 1 ? '' : 'S')]];
   const nr = (c.rum || []).filter((r) => r.g !== n && !r.told.includes(n)).length;
   const mk = c.mark && c.mark[n] > c.date ? [['amends', 'MAKE AMENDS · THEY MARKED YOU', fmtCr(webCost(c, 1200))]] : [];
+  const M0 = markerOf(c, n), others = (c.markers || []).filter((q) => q.g !== n); if (M0) mk.push(['mpay', 'PAY YOUR MARKER · ' + MK_STG[M0.stage], fmtCr(M0.owe)], ['mwork', M0.work ? 'STOP WORKING IT OFF' : 'WORK IT OFF (HALF YOUR EARNINGS)', '']); else mk.push(['mloan', 'BORROW FROM ' + fixerOf(w, n), fmtCr(webCost(c, 2000))]);
+  for (const q of others) mk.push(['msell:' + q.g, 'SELL THEM YOUR MARKER WITH ' + gangName(q.g).split(' ').slice(-1)[0], fmtCr(q.owe)]);
   return mk.concat([['buy', 'BUY A STORY FROM ' + fixerOf(w, n), fmtCr(webCost(c, 150))], ['plant', 'PLANT A STORY WITH THEM', nr + ' TO TELL'], ['forge', 'FORGE A STORY ABOUT THEM', fmtCr(webCost(c, 150))], ['broker', 'BROKER A TRUCE WITH...', '']]);
 }
 function webPicks(c, n, k) {   // the second choice: which story, which lie, which gang
@@ -19390,6 +19533,8 @@ function webAct() {   // ✕ on an action, or on a pick
   if (B.mode === 'pick') { const P = webPicks(c, B.sel, k)[B.pk]; if (!P) return; B.mode = 'acts';
     say(k === 'plant' ? webPlant(c, P.v, B.sel) : k === 'forge' ? webForge(c, B.sel, P.v) : k === 'broker' ? webBroker(c, B.sel, P.v) : webTip(c, P.v)); return; }
   if (k === 'amends') return say(webAmends(c, B.sel));
+  if (k === 'mpay') return say(markerPay(c, B.sel, c.credits)); if (k === 'mloan') return say(markerBorrow(c, B.sel)); if (k === 'mwork') { const M = markerOf(c, B.sel); if (M) { M.work = !M.work; Save.save(); } return say({ say: M && M.work ? 'HALF OF EVERYTHING YOU EARN NOW GOES TO ' + gangName(B.sel) + ', UNTIL YOU ARE SQUARE. THE COLLECTOR STEPS BACK.' : 'BACK ON YOUR OWN.' }); }
+  if (k.startsWith('msell:')) return say(markerSell(c, +k.slice(6), B.sel));
   if (k === 'buy') return say(webBuy(c, B.sel)); if (k === 'bribe') return say(webBribe(c));
   if (!webPicks(c, B.sel, k).length) return say({ err: k === 'plant' ? 'NO STORY TO TELL. BUY ONE, FORGE ONE, OR LISTEN IN A BAR.' : k === 'broker' ? 'NOBODY THEY NEED TO MAKE PEACE WITH.' : 'NOBODY TO TIP THEM ABOUT.' });
   B.mode = 'pick'; B.pk = 0; B.say = null; Audio.sfx('click');
@@ -19898,6 +20043,8 @@ function homeRows(c) {
     if (tr > 0 || pn) add('THE TAKE', fmtCr(tr) + '/DAY' + (pn ? ' · ' + pn + ' PLANT' + (pn > 1 ? 'S' : '') + ' PLAYING OUT' : ''), 'web', '#5aff8a'); else if (c.rum.length) add('THE WEB', c.rum.length + ' STOR' + (c.rum.length > 1 ? 'IES' : 'Y') + ' TO PLANT', 'web');
     for (const k of c.cons || []) { const q = k.st[k.i]; if (q) add(conT(c, k) + ' · ' + q.t, (q.k === 'wait' ? 'WAIT ' : 'IN ') + Math.max(0, q.due - c.date).toFixed(1) + ' D', 'web', q.k !== 'wait' && q.due - c.date < 1.5 ? '#ff6a6a' : '#ff78ff'); }
     for (const g of mk) add('MARKED · ' + gangName(+g), 'FOR ' + Math.ceil(c.mark[g] - c.date) + ' D', 'web', '#ff6a6a'); }
+  for (const M of c.markers || []) add('MARKER · ' + gangName(M.g), fmtCr(M.owe) + ' · ' + MK_STG[M.stage], 'web', M.stage >= 2 ? '#ff6a6a' : '#ffb040');
+  for (const pr of c.proms || []) add((pr.t === 'sell' ? 'PRE-SOLD ' : 'PRE-BOUGHT ') + (pr.n - pr.done) + ' T ' + ECO_N[pr.k] + ' · ' + placeShort(pr.p), 'DUE IN ' + Math.max(0, pr.due - c.date).toFixed(1) + ' D', 'deals', pr.due - c.date < 2 ? '#ff6a6a' : '#ffd27a');
   if (c.goods && goodsT(c)) add('HOLD · TRADE GOODS', ECO.filter((k) => c.goods[k]).map((k) => c.goods[k] + ' T ' + ECO_N[k]).join(' · '), 'markets', (c.goods.arms | 0) && !trBlack(c, c.loc) ? '#ffb040' : null);
   { const ob = storyObjective(c); if (ob) add('* ' + ob, 'STORY', 'comms', '#ffd27a'); }
   for (const pc of c.parcels || []) { const t = SPAM_T.find((q) => q.id === pc.id); if (t) add('PARCEL · ' + LN(t.n), 'AT ' + placeShort(pc.p), 'map'); }
@@ -19935,7 +20082,7 @@ function drawHome(px, y, pw, bottom, row) {
   }
   text('✕ GO THERE · L1 R1 SECTIONS · L2 R2 PAGES', px, bottom - 22, { color: TD });
 }
-Object.assign(TAB_NAMES, { sites: 'WRECKS', hold: 'HOLD', market: 'MARKET', home: 'HOME', ships: 'SHIPS', control: 'CONTROL', markets: 'MARKETS', board: 'BOARD', chart: 'CHART', scan: 'SCAN', album: 'ALBUM', almanac: 'ALMANAC', journal: 'JOURNAL', news: 'NEWS', ach: 'ACHIEVEMENTS', locker: 'LOCKER', medals: 'MEDALS', yard: 'HANGAR', crew: 'WINGS-4-HIRE', map: 'SYSTEM', file: 'RECORD', comms: 'INBOX' });
+Object.assign(TAB_NAMES, { sites: 'WRECKS', hold: 'HOLD', market: 'MARKET', home: 'HOME', ships: 'SHIPS', control: 'CONTROL', markets: 'MARKETS', deals: 'PROMISES', board: 'BOARD', chart: 'CHART', scan: 'SCAN', album: 'ALBUM', almanac: 'ALMANAC', journal: 'JOURNAL', news: 'NEWS', ach: 'ACHIEVEMENTS', locker: 'LOCKER', medals: 'MEDALS', yard: 'HANGAR', crew: 'WINGS-4-HIRE', map: 'SYSTEM', file: 'RECORD', comms: 'INBOX' });
 function drawSalvFile(px, y, pw, bottom) {
   const c = car(), r = salvRank(c), nx = SALV_SCORE[r + 1];
   text('SALVAGER FILE', px, y, { color: TD }); y += 12;
