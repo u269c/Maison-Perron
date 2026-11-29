@@ -266,7 +266,7 @@ function update(dt) {
   if (CAM.slow > 0) { CAM.slow -= dt; dt *= .35; }
   time += dt; INK_STRONG = false; WORLD.noir = Math.max(0, (WORLD.noir || 0) - dt * 4); inkCD -= dt; accCD -= dt; SPECIAL_T = Math.max(0, SPECIAL_T - dt);
   if (pressed.has('Escape') && !DLG.blocking) paused = !paused;
-  assignPads(); const inputs = [readInput(0), readInput(1)]; if (inputs.some(x => x.start) || pressed.has('Enter')) { if (DLG.blocking) skipDialog(); else paused = !paused; }
+  assignPads(); const inputs = STATE === 'attract' ? [demoInput(0), demoInput(1)] : [readInput(0), readInput(1)]; if (STATE !== 'attract' && (inputs.some(x => x.start) || pressed.has('Enter'))) { if (DLG.blocking) skipDialog(); else paused = !paused; }   // the attract demo plays itself (demo.js)
   if (CPU && players[1]) { if (inputs[0].cmd && !paused) buddyOrder(inputs[0].cmd); inputs[1] = buddyInput(players[1], inputs[1], paused ? 0 : dt); }
   updateDialog(dt, inputs); updateQuips(dt);
   if (paused) { pauseMenuInput(inputs[0]); if (pressed.has('KeyL')) toggleLang(); if (pressed.has('KeyB')) { DIM = DIM >= 1 ? .5 : Math.round((DIM + .125) * 1000) / 1000; try { localStorage.setItem('bp-dim', DIM); } catch (e) {} } pressed.clear(); return; }
@@ -278,7 +278,8 @@ function update(dt) {
   // both down: restart the screen
   const soloDown = false;   // solo plays like two: the computer partner comes to revive player 1; the screen restarts only when both are down
   if (soloDown || players.every(p => p.ko > 0 || (p.fall > 0 && !scr.sky && p.hp <= 2))) /* a fall that won't knock you out is not "down": two warriors in the same hole come back up */ { wipeT += dt; if (wipeT > .2 && wipeT - dt <= .2) banner(soloDown ? T[LANG].wipe1 : T[LANG].wipe, -1, true, '#ff8a6a'); if (wipeT > 2.5) { wipeT = 0; loadScreen(scrIdx); } } else wipeT = 0;
-  for (const p of players) {
+  duoTick(); if (DUO.on) { duoUpdate(dt); if (DUO.t < 2.4 || DUO.t > 8.6) { camTick(dt); pressed.clear(); return; } }   // the pair combo drives both heroes; frozen world at its start and end
+  if (!DUO.on) for (const p of players) {
     if (p.ko <= 0 && p.fall <= 0 && statusTick(p, dt)) { p.vy -= GRAV * dt; p.y = Math.max(Math.max(0, ground(p.x, p.z)), p.y + p.vy * dt); if (p.y <= Math.max(0, ground(p.x, p.z))) p.vy = 0; continue; }
     const inp = statusInput(p, inputs[p.i]);
     p.inv = Math.max(0, p.inv - dt); p.hurtT = Math.max(0, (p.hurtT || 0) - dt); p.rage = Math.max(0, (p.rage || 0) - dt); p.comboT = Math.max(0, p.comboT - dt); if (p.comboT <= 0) p.combo = 0;
@@ -327,7 +328,7 @@ function update(dt) {
     if (gnd <= -900 && p.y <= (scr.sky ? -6 : 0) && p.state !== 'fly' && !(p.hopT > 0)) { p.fall = .7; RUM.fall(p.i); pop(p.x, p.z, 20, scr.sky ? (LANG === 'fr' ? 'AAAAAH !' : 'AAAAAH!') : T[LANG].fell, '#9fd8ff'); noise(.4, .08); if (scr.sky) SFX.voice(p.w.id, 'hurt', p.x); }
     if (p.atk > 0) { p.atk -= dt; if (p.cs && !p.lunged && p.atkDur - p.atk >= p.cs.charge) { p.lunged = true; p.vx += p.face * (p.cs.lunge || 0); if (p.cs.hop && p.y <= Math.max(0, ground(p.x, p.z)) + .5) p.vy = p.cs.hop; } if (!p.hitDone && p.cs && p.atk < p.atkDur * (1 - (p.cs.hitF ?? p.cs.hit))) { p.hitDone = true; strike(p); } }
     if (p.state === 'special') {} else if (inp.a && p.atk <= 0 && p.state !== 'roll' && p.frozen <= 0 && carryAction(p)) {} else if (inp.a && p.atk <= 0 && p.state !== 'roll' && p.frozen <= 0 && !p.hold) { p.combo = p.comboT > 0 && p.combo > 0 && p.combo < 4 ? p.combo + 1 : 1; comboStart(p); }
-    if (inp.s && p.hold) carryThrow(p); else if (inp.s && p.sp <= 0 && p.frozen <= 0) special(p);
+    if (inp.s && p.hold) carryThrow(p); else if (inp.s && p.sp <= 0 && p.frozen <= 0 && !p.duoWait) { if (!duoPress(p)) special(p); }   // both full and close: it may be a duo (duo.js)
   }
   if (scr.sky) skyPost(dt);
   for (const p of players) if (p.ko <= 0 && p.fall <= 0 && !p.hold && !scr.sky) unstick(p);

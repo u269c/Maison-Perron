@@ -83,13 +83,14 @@ function drawWarriorRig(p) {
   if (p.inv > 0 && p.ko <= 0 && !p.hurtT && Math.floor(t * 20) % 2 && p.sp <= 0) g.globalAlpha = .45;
   shadow(p.x, p.z, p.y, NONRIG[id] ? 16 : 12);
   const J = stepJig(p, FRAME_DT, p.face);
-  if (p.dash > 0) { g.fillStyle = 'rgba(255,240,200,.75)'; for (let k = 0; k < 5; k++) g.fillRect(x - p.face * (16 + k * 8), y - 14 - k * 9, 12, 1.5); }
+  if (p.dash > 0 || (p.duo && p.duo.dash)) { g.fillStyle = 'rgba(255,240,200,.75)'; for (let k = 0; k < 5; k++) g.fillRect(x - p.face * (16 + k * 8), y - 14 - k * 9, 12, 1.5); }
   if (p.rage > 0) { g.fillStyle = 'rgba(255,60,30,.3)'; g.beginPath(); g.ellipse(x, y - 34, 24, 42, 0, 0, 7); g.fill(); }
   let pose, o = { flow: -(p.vx || 0) / 200 }; { const M = motionFor(p, J.spd, p.face, p.vy || 0, air, FRAME_DT); o.hs = M.hs; o.hy = M.hy; } let moving = (p.walkPrev !== undefined && Math.abs(p.walk - p.walkPrev) > 0);
   p.walkPrev = p.walk; p.landT = Math.max(0, (p.landT || 0) - FRAME_DT);
   if (p.wasAir && !air) { p.landT = .16; jolt(p, 2.6, -3.2); puff(p.x, p.z, 3, 0, 1.1); SFX.land(id, p.x, Math.min(1, (p.airT || .4) / .8)); } p.airT = air ? (p.airT || 0) + FRAME_DT : 0; p.wasAir = air;
   if (moving || air || p.atk > 0) p.idleT = 0; else p.idleT = (p.idleT || 0) + FRAME_DT;
-  if (p.ko > 0) pose = POSES.down(t, p.i * 3 + 1);
+  if (p.duo) { pose = showPose(id, p.duo.sc, t, o); if (p.duo.dash) pose = POSES.charge(t); }   // the pair combo (duo.js) drives the pose
+  else if (p.ko > 0) pose = POSES.down(t, p.i * 3 + 1);
   else if (p.fall > 0) pose = POSES.flail(t);
   else if (p.state === 'special' && p.spec) { const SP = SPECIALS[id], s = specS(p); pose = SP.pose ? SP.pose(s) : POSES.idle(t, 0); o.ss = s; o.prop = SP.prop; if (SP.swing) o.swing = 1; if (SP.nonrig) o.spec = { k: SP.nonrig, s }; }
   else if (p.catchT > 0) pose = PZ({ ry: 1, sp: -.1, nk: -.35, aF: [2.6, .5], aB: [2.4, .6], lF: [.2, -.1], lB: [-.2, -.1] });

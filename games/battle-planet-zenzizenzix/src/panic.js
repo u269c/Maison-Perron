@@ -258,7 +258,7 @@ surpriseBreak = function (b) { if (b.k === 'beaker') return _sbW5({ ...b, k: 'fi
 BK.cheese.surprise = 1; BK.cheese.food = .3;
 // ---- darkness: the protactinium (pitch black, 15 s) and the vampires' lab (dim). Only glowing things light it --------
 const DKC = document.createElement('canvas');
-function darkLevel() { let k = 0; if (WORLD.dark > 0) { const T0 = WORLD.darkT || 15, el = T0 - WORLD.dark; k = Math.min(1, el / .25, WORLD.dark / 1.2) * .992; } if (scr && scr.dim && STATE === 'play') k = Math.max(k, scr.dim); return k; }
+function darkLevel() { let k = 0; if (WORLD.dark > 0) { const T0 = WORLD.darkT || 15, el = T0 - WORLD.dark; k = Math.min(1, el / .25, WORLD.dark / 1.2) * .992; } if (scr && scr.dim && (STATE === 'play' || STATE === 'attract')) k = Math.max(k, scr.dim); return k; }
 function w5Tick(dt) { if (WORLD.dark > 0) { WORLD.dark = Math.max(0, WORLD.dark - dt); if (WORLD.darkBy && (WORLD.darkBy.dead || WORLD.darkBy.state === 'kneel')) WORLD.dark = Math.min(WORLD.dark, 1); }
   for (const p of players) { p.glowT = Math.max(0, (p.glowT || 0) - dt); p.shoeT = Math.max(0, (p.shoeT || 0) - dt); } }
 // silhouettes that glow: a glowing warrior (or Dr PaNIC, during the dark) is drawn once into its own canvas, then copied onto the
