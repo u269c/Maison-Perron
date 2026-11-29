@@ -389,10 +389,10 @@ function txt(t, x, y, size, col, al = 'left', stroke = true) { out.font = `800 $
 // its flames, drawn before the hearts so they burn behind them: two layers of tongues with a comic outline, and sparks
 function specialFlames(x, y, w, h, v, pi) { const t = time, n = 11; out.save(); out.lineJoin = 'round';
   for (const [col, sc, ln] of [['#d8280c', 1, true], ['#ff8a1a', .72, false], ['#ffe45a', .42, false]]) for (let k = 0; k < n; k++) {
-    const cx = x + (k + .5) / n * w, ph = t * 8 + k * 2.1 + pi * 3, fh = (h * 1.3 + h * .9 * (.5 + .5 * Math.sin(ph) * Math.sin(ph * .43 + 1))) * sc, sway = Math.sin(t * 6 + k * 1.3) * .8 * v * sc, hw = w / n * .62 * (sc * .6 + .4), by = y + h * .5;
+    const cx = x + (k + .5) / n * w, ph = t * 8 + k * 2.1 + pi * 3, fh = (h * .9 + h * .6 * (.5 + .5 * Math.sin(ph) * Math.sin(ph * .43 + 1))) * sc, sway = Math.sin(t * 6 + k * 1.3) * .8 * v * sc, hw = w / n * .62 * (sc * .6 + .4), by = y + h * .5;
     out.beginPath(); out.moveTo(cx - hw, by); out.bezierCurveTo(cx - hw, by - fh * .45, cx - hw * .2 + sway, by - fh * .7, cx + sway * 1.8, by - fh); out.bezierCurveTo(cx + hw * .2 + sway, by - fh * .7, cx + hw, by - fh * .45, cx + hw, by); out.closePath();
     out.fillStyle = col; out.fill(); if (ln) { out.strokeStyle = '#3a0a06'; out.lineWidth = .45 * v; out.stroke(); } }
-  for (let k = 0; k < 7; k++) { const q = t * 1.4 + k / 7 + pi * .5, ph = q % 1, sx = x + ((k * 37 + Math.floor(q) * 53) % 100) / 100 * w; out.fillStyle = `rgba(255,${190 + 65 * (1 - ph)},90,${1 - ph})`; out.fillRect(sx + Math.sin(ph * 9 + k) * v, y - h - ph * 9 * v, .8 * v, .8 * v); }
+  for (let k = 0; k < 7; k++) { const q = t * 1.4 + k / 7 + pi * .5, ph = q % 1, sx = x + ((k * 37 + Math.floor(q) * 53) % 100) / 100 * w; out.fillStyle = `rgba(255,${190 + 65 * (1 - ph)},90,${1 - ph})`; out.fillRect(sx + Math.sin(ph * 9 + k) * v, y - h * .6 - ph * 5 * v, .8 * v, .8 * v); }
   out.restore(); }
 // the special meter: dark red → bright yellow as it fills; full, it throbs, glows and burns
 function specialBar(x, y, w, h, f, right, v, pi) { f = Math.max(0, Math.min(1, f)); const full = f >= 1, t = time;
@@ -412,9 +412,9 @@ function hud(ox, oy, sc) {
   const K = TVUI.hud, v = u * K;   // v: one HUD pixel, TV-sized (3× the old HUD)
   for (const p of players) { const right = p.i === 1, bx = right ? ox + (VW - 6) * u : ox + 6 * u, by = oy + 5 * u, al = right ? 'right' : 'left', col = right ? '#8ad8ff' : '#ffb0d0';
     txt(`${right ? (buddyOn() ? L.cpu : L.p2) : L.p1} · ${p.w.name}`, bx, by, 5.2 * v, col, al);   // the name a bit under 3×, so two long names still fit side by side
-    if (p.meter >= 100) { const mw = 62 * v; specialFlames(right ? bx - mw : bx, by + 14.5 * v, mw, 4 * v, v, p.i); }   // the full meter burns behind the hearts
+    if (p.meter >= 100) { const mw = 62 * v; specialFlames(right ? bx - mw : bx, by + 18 * v, mw, 4 * v, v, p.i); }   // the full meter burns behind the hearts
     const n = hpMax(p.w) / 2, hs = Math.max(1, v * 1.1); for (let k = 0; k < n; k++) heart(right ? bx - (k + 1) * 9 * hs : bx + k * 9 * hs, by + 7 * v, hs, Math.max(0, Math.min(2, p.hp - k * 2)));
-    const mw = 62 * v, mh = 4 * v, mx = right ? bx - mw : bx, my = by + 14.5 * v; specialBar(mx, my, mw, mh, p.meter / 100, right, v, p.i);
+    const mw = 62 * v, mh = 4 * v, mx = right ? bx - mw : bx, my = by + 18 * v; specialBar(mx, my, mw, mh, p.meter / 100, right, v, p.i);
     { const full = p.meter >= 100, pu = full ? 1 + Math.sin(time * 9) * .08 : 1; txt(full ? `${L.special} ${L.ready} · ${p.w.sp}` : `${L.special} · ${p.w.sp}`, bx, my + 5 * v, 4.2 * v * pu, full ? (Math.floor(time * 8) % 2 ? '#fff36a' : '#ff8a2a') : '#d8ccf0', al); }
     if (p.ff) txt(`${L.ffc} : ${p.ff}`, bx, my + 10 * v, 3.4 * v, '#ffd23f', al);
     if (right && buddyOn()) { txt((LANG === 'fr' ? '🤖 ordre : ' : '🤖 order: ') + ORDER_NAME[BUDDY.mode][LANG === 'en' ? 1 : 0] + (LANG === 'fr' ? ' · L1 à moi · R1 fonce · L2 tiens bon · R2 libre (1 2 3 4)' : ' · L1 to me · R1 charge · L2 hold · R2 free (1 2 3 4)'), bx, my + 14.5 * v, 2.6 * v, '#8ad8ff', al); continue; } }
