@@ -3378,7 +3378,7 @@ const jurK = (k) => k && k.handoff ? PC_HANDOFF : 1;
 const jurTxt = (c, k) => ['YOURS: ' + precName(precHome(c)), 'WARRANT: ' + precName(precOf(k.at || k.to)) + ' (7 H TO FILE)', 'HAND-OFF: ' + precName(precOf(k.at || k.to)) + ' KEEPS 40%'][jurOf(c, k)];
 function jurAccept(c, k) {   // taking an assignment outside your precinct
   const j = jurOf(c, k); if (!j) return; const nm = precName(precOf(k.at || k.to));
-  if (j === 1) { k.warrant = 1; advanceTime(c, PC_WARRANT_D, 'warrant'); logLine('CROSS-PRECINCT WARRANT FILED WITH ' + nm + ' (7 H).'); }
+  if (j === 1) { k.warrant = 1; achBump('warrant', 1, c); advanceTime(c, PC_WARRANT_D, 'warrant'); logLine('CROSS-PRECINCT WARRANT FILED WITH ' + nm + ' (7 H).'); }
   else { k.handoff = 1; logLine('OUTSIDE YOUR PRECINCT: ' + nm + ' WILL TAKE THE SUSPECT, AND 40% OF THE PAY. INVESTIGATORS FILE WARRANTS.'); }
 }
 function precDone(c, k) { if (!c || c.persona !== 'police' || !k || k.tut) return; const p = precOf(k.at || k.to); if (p < 0) return; c.pcLog = (Array.isArray(c.pcLog) ? c.pcLog : []).filter((q) => c.date - q.d < 60); c.pcLog.push({ d: +c.date.toFixed(1), p }); }
@@ -3397,7 +3397,7 @@ function precSalK(c) {   // the budget follows the ranking; the hottest ground p
 }
 function precTransfer(c, k) {
   if (!(c.xfer > 0)) return { err: 'NO TRANSFER IN HAND: EACH PROMOTION EARNS ONE.' }; if (k === c.prec) return { err: 'YOU ARE ALREADY IN ' + precName(k) + '.' };
-  c.xfer--; const was = precName(c.prec); c.prec = k; mailAdd(c, 'PROMOTIONS', 'PERSONNEL', 'TRANSFER APPROVED: ' + precName(k), 'FROM ' + was + ' TO ' + precName(k) + '. REPORT TO THE PRECINCT HQ AT ' + placeShort(XGEN.pcs[k].hq) + '. YOUR CASES COME WITH YOU.', { col: '#7ab0ff' });
+  c.xfer--; const was = precName(c.prec); c.prec = k; achBump('xfer', 1, c); mailAdd(c, 'PROMOTIONS', 'PERSONNEL', 'TRANSFER APPROVED: ' + precName(k), 'FROM ' + was + ' TO ' + precName(k) + '. REPORT TO THE PRECINCT HQ AT ' + placeShort(XGEN.pcs[k].hq) + '. YOUR CASES COME WITH YOU.', { col: '#7ab0ff' });
   Save.save(); return { say: 'TRANSFERRED TO ' + precName(k) + '.' };
 }
 function drawPrecinct(px, y, pw, bottom) {
@@ -3896,7 +3896,7 @@ function trSell(c, k, n) {
   const G0 = goodsOf(c); n = Math.min(n, G0[k] | 0); if (n <= 0) return { err: 'NONE IN YOUR HOLD.' }; let gotCr = 0, sold = 0;
   for (let i = 0; i < n; i++) { const m = trMkt(c, c.loc, k); if (m.no) return { err: 'NOBODY HERE WILL TOUCH ARMS. NOT OPENLY.' }; gotCr += m.sell; sold++; ecoMove(c, c.loc, k, -trPush(c.loc)); }
   c.trLog = (c.trLog || []).concat([{ d: world(c).day, p: c.loc, k, b: 0, n: sold }]).slice(-40); G0[k] -= sold; const prof = gotCr - (c.gcost[k] || 0) * sold; if (!G0[k]) delete c.gcost[k]; earn(c, gotCr); achBump('tradeSell', sold, c); if (prof > 0) achBump('tradeProfit', Math.round(prof), c);
-  mkEvent(c, 'sell', c.loc, k, 'SOLD ' + sold + ' T ' + ECO_N[k]); c.trBook = c.trBook || { n: 0, net: 0 }; c.trBook.n += sold; c.trBook.net = Math.round(c.trBook.net + prof); ecoSee(c); Save.save();
+  mkEvent(c, 'sell', c.loc, k, 'SOLD ' + sold + ' T ' + ECO_N[k]); if (k === 'lux' && !G.tut) achBump('luxSold', sold, c); c.trBook = c.trBook || { n: 0, net: 0 }; c.trBook.n += sold; c.trBook.net = Math.round(c.trBook.net + prof); ecoSee(c); Save.save();
   return { say: 'SOLD ' + sold + ' T ' + ECO_N[k] + ' FOR ' + fmtCr(gotCr) + ' (' + (prof >= 0 ? '+' : '') + fmtCr(Math.round(prof)) + ').' };
 }
 function tradeDock(c) {   // a private buyer, sometimes; and on legal ground with arms aboard, the militia may look
@@ -4309,8 +4309,9 @@ const pirateBounty = (i) => i < 8 ? Math.round([6000, 5200, 4600, 4000, 3500, 31
 // pirates roam: who is seen in which sector changes every few stardays
 const piratesAt = (id) => PIRATES.map((_, i) => i).filter((i) => seenAt(i) === id);
 function localPirate(id) { const hg = heldBy(id); if (hg >= 0 && Math.random() < 0.7) return hg; const here = piratesAt(id).filter((i) => i >= 8 || Math.random() < 0.25); return here.length ? here[(Math.random() * here.length) | 0] : 8 + ((Math.random() * (PIRATES.length - 8)) | 0); }
-const VERSION = '0.99.79';
+const VERSION = '0.99.80';
 const CHANGELOG = [
+  ['0.99.80', 'ACHIEVEMENTS, STILL 186 (KEPLER-186F). FOURTEEN OF THE THINNEST (A CAMERA, A MENU, A REFUEL, A REPAIR, A FIRST PURCHASE, DUPLICATED CREW AND WING ONES...) MAKE WAY FOR THE NEW SYSTEMS: THE WIDER SYSTEM (KNOW 30 PLACES, KNOW EVERY ONE, DOCK AT THE CAPITAL, BUY THREE WORLDS\' CHARTS, TEN HOPS ROUND A PLANET, 20 T OF LUXURY SOLD), THE PLAY BENCH (WIN A GREASED PLAY, WALK AWAY FROM ONE), THE CELL (FISHED OUT OF A WRECK BY THE MILITIA), PRECINCTS (A TRANSFER, FIVE WARRANTS, PAID WHILE YOUR PRECINCT TOPS COMPSTAT) AND RELAYS (ONE REPAIRED, TEN). ONES YOU EARNED THAT WERE RETIRED STAY IN YOUR SAVE BUT NO LONGER COUNT TOWARD KEPLER-186F.'],
   ['0.99.79', 'BALANCE, SECOND PASS. SMUGGLERS: THE RISK IS REAL NOW. DESTROYED WITH ILLEGAL CARGO ABOARD, WITH A HOT WARRANT (HEAT OVER 50), OR BY THE POLICE THEMSELVES, YOU MAY BE FISHED OUT OF THE WRECK AND JAILED (A PRISON MOON, TWENTY YEARS): THE CAREER ENDS, AND AS WITH A DEATH YOU MAY START AGAIN FROM YOUR LAST PROMOTION. ABOUT ONE SMUGGLER CAREER IN SEVEN ENDS THAT WAY IN THE SIMULATIONS. POLICE: THE DAYS ON EACH ASSIGNMENT ARE SHORTER (A STORY IN ~500 DAYS, NOT ~680), AND PRECINCT DISPATCH SENDS YOU MOSTLY ROUND YOUR OWN GROUND. THE GANGS REACH FURTHER INTO THE WIDER SYSTEM (ABOUT A QUARTER OF ITS PLACES, AS IN THE CORE), SPREADING THROUGH THE PRECINCTS WHERE THEY ALREADY HOLD GROUND.'],
   ['0.99.78', 'BALANCE, FIRST PASS: MARKETS ROUND ONE WORLD. WITH THE WIDER SYSTEM, HOPPING BETWEEN MOONS A FEW HOURS APART HAD BECOME THE BEST JOB IN KEPLER-90 (A TRADER BOT THAT KNEW EVERY PLACE MADE ~260 CR A DAY AS A SMUGGLER, MORE THAN A POLICE CAREER PAID). NOW THE PLACES ROUND ONE WORLD SHARE PART OF ITS PRICES AND DRIFT WITH IT, AND THE SMALL ONES HAVE THIN MARKETS: EVERY TON YOU BUY OR SELL AT A MOON COLONY OR A MINE MOVES ITS PRICE MORE THAN AT A PLANET OR THE CAPITAL. TRADING IS BACK TO A SIDE INCOME (THE SAME BOT: ~85-125 CR A DAY AS A SMUGGLER, ~30-40 FOR THE OTHERS).'],
   ['0.99.77', 'THE WIDER SYSTEM ON EVERY SCREEN, AND WAYS TO FIND IT. THE MARKET PAGES (MARKETS, BOARD, SCAN, AND THE CHART\'S ◄►) NOW SHOW, ON L3: THE TEN WORLDS, HERE (THIS WORLD AND THE PLACES YOU KNOW ROUND IT), OR EVERY PLACE YOU KNOW (THE SCAN SCROLLS). THE BEST RUNS LOOK AT EVERY PLACE YOU KNOW. SECTOR > CONTROL ADDS THE WIDER SYSTEM: FOR EACH WORLD, HOW MANY OF ITS PLACES YOU KNOW, WHICH OF THEM ARE GANG GROUND, ITS PRECINCT, AND A STAR ON THE CAPITAL\'S WORLD. FINDING PLACES: BUY A WORLD\'S CHARTS (SECTOR > SYSTEM, SELECT THE WORLD, L3) AT ANY STATION OR AT THE CAPITAL, EVERY PLACE ROUND IT, LISTED OR NOT; NOW AND THEN A JOB COMES FROM SOMEWHERE YOU HAVE NEVER HEARD OF (TAKE IT AND THE CLIENT SENDS THE COORDINATES); AND AT THE BAR, SOMEONE SWEARS BY A PLACE FAR AWAY.'],
@@ -4717,7 +4718,7 @@ const CHANGELOG = [
   ['0.10', '80 FIGHTERS, 20 STARSHIPS', 'ROOMIER DOGFIGHTS'],
   ['0.9', 'CAREER: SPACE POLICE'],
 ];
-const CHANGE_DATES = { '0.99.79': '2026-11-29', '0.99.78': '2026-11-29', '0.99.77': '2026-11-29', '0.99.76': '2026-11-29', '0.99.75': '2026-11-29', '0.99.74': '2026-11-29', '0.99.73': '2026-11-29', '0.99.72': '2026-11-29', '0.99.71': '2026-11-29', '0.99.70': '2026-11-29', '0.99.69': '2026-11-29', '0.99.68': '2026-11-29', '0.99.67': '2026-11-29', '0.99.66': '2026-11-29', '0.99.65': '2026-11-29', '0.99.64': '2026-11-29', '0.99.63': '2026-11-29', '0.99.62': '2026-11-29', '0.99.61': '2026-11-29', '0.99.60': '2026-11-29', '0.99.59': '2026-11-29', '0.99.58': '2026-11-29', '0.99.57': '2026-11-29', '0.99.56': '2026-11-29', '0.99.55': '2026-11-29', '0.99.54': '2026-11-29', '0.99.53': '2026-11-29', '0.99.52': '2026-11-29', '0.99.51': '2026-11-29', '0.99.50': '2026-11-29', '0.99.49': '2026-11-29', '0.99.48': '2026-11-29', '0.99.47': '2026-11-29', '0.99.46': '2026-11-29', '0.99.45': '2026-11-29', '0.99.44': '2026-11-29', '0.99.43': '2026-11-29', '0.99.42': '2026-11-29', '0.99.41': '2026-11-29', '0.99.40': '2026-11-29', '0.99.39': '2026-11-29', '0.99.38': '2026-11-29', '0.99.37': '2026-11-29', '0.99.36': '2026-11-29', '0.99.35': '2026-11-28', '0.99.34': '2026-11-28', '0.99.33': '2026-11-28', '0.99.32': '2026-11-28', '0.99.31': '2026-11-28', '0.99.30': '2026-11-28', '0.99.29': '2026-11-28', '0.99.28': '2026-11-28', '0.99.27': '2026-11-28', '0.99.26': '2026-11-28', '0.99.25': '2026-11-28', '0.99.24': '2026-11-28', '0.99.23': '2026-11-28', '0.99.22': '2026-11-28', '0.99.21': '2026-11-28', '0.99.20': '2026-11-28', '0.99.19': '2026-11-28', '0.99.18': '2026-11-28', '0.99.17': '2026-11-28', '0.99.16': '2026-11-28', '0.99.15': '2026-11-28', '0.99.14': '2026-11-28', '0.99.13': '2026-11-28', '0.99.12': '2026-11-28', '0.99.11': '2026-11-28', '0.99.10': '2026-11-28', '0.99.9': '2026-11-28', '0.99.8': '2026-11-28', '0.99.7': '2026-11-28', '0.99.6': '2026-11-28', '0.99.5': '2026-11-28', '0.99.4': '2026-11-28', '0.99.3': '2026-11-28', '0.99.2': '2026-11-28', '0.99.1': '2026-11-27', '0.99': '2026-11-27', '0.98': '2026-11-27', '0.97': '2026-11-27', '0.96': '2026-11-27', '0.95.11': '2026-11-27', '0.95.10': '2026-11-26', '0.95.9': '2026-11-26', '0.95.8': '2026-11-26', '0.95.7': '2026-11-26', '0.95.6': '2026-11-26', '0.95.5': '2026-11-26', '0.95.4': '2026-11-26', '0.95.3': '2026-11-26', '0.95.2': '2026-11-26', '0.95.1': '2026-11-26', '0.95': '2026-11-26', '0.94.4': '2026-11-26', '0.94.3': '2026-11-26', '0.94.2': '2026-11-26', '0.94.1': '2026-11-26', '0.94': '2026-11-26', '0.93': '2026-11-26', '0.92.1': '2026-11-26', '0.92': '2026-11-26', '0.91': '2026-11-26', '0.90': '2026-11-26', '0.89': '2026-11-26', '0.88': '2026-11-26', '0.87': '2026-11-26', '0.86': '2026-11-26', '0.85': '2026-11-26', '0.84': '2026-11-26', '0.83': '2026-11-26', '0.82': '2026-11-24', '0.81.3': '2026-11-24', '0.81.2': '2026-11-24', '0.81.1': '2026-11-24', '0.81': '2026-11-24', '0.80': '2026-11-24', '0.79': '2026-11-24', '0.78': '2026-11-24', '0.77': '2026-11-24', '0.76.5': '2026-11-24', '0.76.4': '2026-11-23', '0.76.3': '2026-11-23', '0.76.2': '2026-11-23', '0.76.1': '2026-11-23', '0.76': '2026-11-23', '0.75': '2026-11-23', '0.74': '2026-11-23', '0.73': '2026-11-23', '0.72.4': '2026-11-23', '0.72.3': '2026-11-23', '0.72.2': '2026-11-23', '0.72.1': '2026-11-21', '0.72': '2026-11-21', '0.71.1': '2026-11-21', '0.71': '2026-11-21', '0.70.1': '2026-11-21', '0.70': '2026-11-21', '0.69': '2026-11-21', '0.68': '2026-11-21', '0.67': '2026-11-21', '0.66': '2026-11-21', '0.65': '2026-11-21', '0.64': '2026-11-21', '0.63.4': '2026-11-21', '0.63.3': '2026-11-21', '0.63.2': '2026-11-21', '0.63.1': '2026-11-21', '0.63': '2026-11-20', '0.62.1': '2026-11-20', '0.62': '2026-11-20', '0.61': '2026-11-20', '0.60': '2026-11-20', '0.53': '2026-11-20', '0.52': '2026-11-20', '0.51': '2026-11-19', '0.50': '2026-11-19', '0.49': '2026-11-19', '0.48': '2026-11-19', '0.47': '2026-11-19', '0.46': '2026-11-19', '0.45': '2026-11-19', '0.44': '2026-11-19', '0.43': '2026-11-19', '0.42': '2026-11-19', '0.41': '2026-11-19', '0.40': '2026-11-19', '0.39': '2026-11-19', '0.38': '2026-11-19', '0.37': '2026-11-19', '0.36': '2026-11-19', '0.35': '2026-11-19', '0.34': '2026-11-19', '0.33': '2026-11-19', '0.32': '2026-11-19', '0.31': '2026-11-19', '0.30': '2026-11-19', '0.29': '2026-11-19', '0.28': '2026-11-19', '0.27': '2026-11-19', '0.26': '2026-11-19', '0.25': '2026-11-19', '0.24': '2026-11-19', '0.23': '2026-11-19', '0.22': '2026-11-19', '0.21': '2026-11-19', '0.20': '2026-11-19', '0.19': '2026-11-18', '0.18': '2026-11-18', '0.17': '2026-11-18', '0.16': '2026-11-18', '0.15': '2026-11-18', '0.14': '2026-11-18', '0.13': '2026-11-18', '0.12': '2026-11-18', '0.11': '2026-11-18', '0.10': '2026-11-18', '0.9': '2026-11-18' };
+const CHANGE_DATES = { '0.99.80': '2026-11-29', '0.99.79': '2026-11-29', '0.99.78': '2026-11-29', '0.99.77': '2026-11-29', '0.99.76': '2026-11-29', '0.99.75': '2026-11-29', '0.99.74': '2026-11-29', '0.99.73': '2026-11-29', '0.99.72': '2026-11-29', '0.99.71': '2026-11-29', '0.99.70': '2026-11-29', '0.99.69': '2026-11-29', '0.99.68': '2026-11-29', '0.99.67': '2026-11-29', '0.99.66': '2026-11-29', '0.99.65': '2026-11-29', '0.99.64': '2026-11-29', '0.99.63': '2026-11-29', '0.99.62': '2026-11-29', '0.99.61': '2026-11-29', '0.99.60': '2026-11-29', '0.99.59': '2026-11-29', '0.99.58': '2026-11-29', '0.99.57': '2026-11-29', '0.99.56': '2026-11-29', '0.99.55': '2026-11-29', '0.99.54': '2026-11-29', '0.99.53': '2026-11-29', '0.99.52': '2026-11-29', '0.99.51': '2026-11-29', '0.99.50': '2026-11-29', '0.99.49': '2026-11-29', '0.99.48': '2026-11-29', '0.99.47': '2026-11-29', '0.99.46': '2026-11-29', '0.99.45': '2026-11-29', '0.99.44': '2026-11-29', '0.99.43': '2026-11-29', '0.99.42': '2026-11-29', '0.99.41': '2026-11-29', '0.99.40': '2026-11-29', '0.99.39': '2026-11-29', '0.99.38': '2026-11-29', '0.99.37': '2026-11-29', '0.99.36': '2026-11-29', '0.99.35': '2026-11-28', '0.99.34': '2026-11-28', '0.99.33': '2026-11-28', '0.99.32': '2026-11-28', '0.99.31': '2026-11-28', '0.99.30': '2026-11-28', '0.99.29': '2026-11-28', '0.99.28': '2026-11-28', '0.99.27': '2026-11-28', '0.99.26': '2026-11-28', '0.99.25': '2026-11-28', '0.99.24': '2026-11-28', '0.99.23': '2026-11-28', '0.99.22': '2026-11-28', '0.99.21': '2026-11-28', '0.99.20': '2026-11-28', '0.99.19': '2026-11-28', '0.99.18': '2026-11-28', '0.99.17': '2026-11-28', '0.99.16': '2026-11-28', '0.99.15': '2026-11-28', '0.99.14': '2026-11-28', '0.99.13': '2026-11-28', '0.99.12': '2026-11-28', '0.99.11': '2026-11-28', '0.99.10': '2026-11-28', '0.99.9': '2026-11-28', '0.99.8': '2026-11-28', '0.99.7': '2026-11-28', '0.99.6': '2026-11-28', '0.99.5': '2026-11-28', '0.99.4': '2026-11-28', '0.99.3': '2026-11-28', '0.99.2': '2026-11-28', '0.99.1': '2026-11-27', '0.99': '2026-11-27', '0.98': '2026-11-27', '0.97': '2026-11-27', '0.96': '2026-11-27', '0.95.11': '2026-11-27', '0.95.10': '2026-11-26', '0.95.9': '2026-11-26', '0.95.8': '2026-11-26', '0.95.7': '2026-11-26', '0.95.6': '2026-11-26', '0.95.5': '2026-11-26', '0.95.4': '2026-11-26', '0.95.3': '2026-11-26', '0.95.2': '2026-11-26', '0.95.1': '2026-11-26', '0.95': '2026-11-26', '0.94.4': '2026-11-26', '0.94.3': '2026-11-26', '0.94.2': '2026-11-26', '0.94.1': '2026-11-26', '0.94': '2026-11-26', '0.93': '2026-11-26', '0.92.1': '2026-11-26', '0.92': '2026-11-26', '0.91': '2026-11-26', '0.90': '2026-11-26', '0.89': '2026-11-26', '0.88': '2026-11-26', '0.87': '2026-11-26', '0.86': '2026-11-26', '0.85': '2026-11-26', '0.84': '2026-11-26', '0.83': '2026-11-26', '0.82': '2026-11-24', '0.81.3': '2026-11-24', '0.81.2': '2026-11-24', '0.81.1': '2026-11-24', '0.81': '2026-11-24', '0.80': '2026-11-24', '0.79': '2026-11-24', '0.78': '2026-11-24', '0.77': '2026-11-24', '0.76.5': '2026-11-24', '0.76.4': '2026-11-23', '0.76.3': '2026-11-23', '0.76.2': '2026-11-23', '0.76.1': '2026-11-23', '0.76': '2026-11-23', '0.75': '2026-11-23', '0.74': '2026-11-23', '0.73': '2026-11-23', '0.72.4': '2026-11-23', '0.72.3': '2026-11-23', '0.72.2': '2026-11-23', '0.72.1': '2026-11-21', '0.72': '2026-11-21', '0.71.1': '2026-11-21', '0.71': '2026-11-21', '0.70.1': '2026-11-21', '0.70': '2026-11-21', '0.69': '2026-11-21', '0.68': '2026-11-21', '0.67': '2026-11-21', '0.66': '2026-11-21', '0.65': '2026-11-21', '0.64': '2026-11-21', '0.63.4': '2026-11-21', '0.63.3': '2026-11-21', '0.63.2': '2026-11-21', '0.63.1': '2026-11-21', '0.63': '2026-11-20', '0.62.1': '2026-11-20', '0.62': '2026-11-20', '0.61': '2026-11-20', '0.60': '2026-11-20', '0.53': '2026-11-20', '0.52': '2026-11-20', '0.51': '2026-11-19', '0.50': '2026-11-19', '0.49': '2026-11-19', '0.48': '2026-11-19', '0.47': '2026-11-19', '0.46': '2026-11-19', '0.45': '2026-11-19', '0.44': '2026-11-19', '0.43': '2026-11-19', '0.42': '2026-11-19', '0.41': '2026-11-19', '0.40': '2026-11-19', '0.39': '2026-11-19', '0.38': '2026-11-19', '0.37': '2026-11-19', '0.36': '2026-11-19', '0.35': '2026-11-19', '0.34': '2026-11-19', '0.33': '2026-11-19', '0.32': '2026-11-19', '0.31': '2026-11-19', '0.30': '2026-11-19', '0.29': '2026-11-19', '0.28': '2026-11-19', '0.27': '2026-11-19', '0.26': '2026-11-19', '0.25': '2026-11-19', '0.24': '2026-11-19', '0.23': '2026-11-19', '0.22': '2026-11-19', '0.21': '2026-11-19', '0.20': '2026-11-19', '0.19': '2026-11-18', '0.18': '2026-11-18', '0.17': '2026-11-18', '0.16': '2026-11-18', '0.15': '2026-11-18', '0.14': '2026-11-18', '0.13': '2026-11-18', '0.12': '2026-11-18', '0.11': '2026-11-18', '0.10': '2026-11-18', '0.9': '2026-11-18' };
 // TNG-style stardate for a real date: year 2323 is stardate 0, a thousand per year
 function toStardate(iso) { const d = new Date(iso + 'T12:00:00Z'), y = d.getUTCFullYear(), start = Date.UTC(y, 0, 1), len = (Date.UTC(y + 1, 0, 1) - start); return ((y - 2323) * 1000 + (d - start) / len * 1000).toFixed(1); }
 const DIFF = [['FACILE', 'EASY', '#5aff8a'], ['MOYEN', 'MEDIUM', '#e0e05a'], ['DIFFICILE', 'HARD', '#ffa040'], ['IMPOSSIBLE', 'IMPOSSIBLE', '#ff4a4a']];
@@ -5083,6 +5084,7 @@ function careerTravel(to, fight, opts = {}) {
   if (pjEligible(c, to, opts)) return pjDepart(to, fight, opts);   // you fly it: the propellant burns when the drive fires
   c.fuel = +Math.max(0, c.fuel - f).toFixed(1); if (!local && !G.tut) { c.jumps = (c.jumps || 0) + 1; almUnlock('x:brachi'); almUnlock('x:rocket'); if (c.jumps >= 10) almUnlock('x:relativity'); } Save.save();
   const hop = !local && !!clusterHost(c.loc) && clusterHost(c.loc) === clusterHost(to);   // round the same planet: a few hours' ride, not a jump
+  if (hop && !G.tut) achBump('hops', 1, c);
   G.jump = { from: c.loc, to, t: 0, dur: local ? 2 : hop ? 5 : fight && !G.tut ? 1.9 : 2.6, dt: local ? 0.3 : tr.t, trip: tr, fight, opts, d0: c.date, local, hop, interdict: !!fight && !G.tut && !local && !hop };
   if (!local && !opts.visit && !G.tut) G.jump.paco = pacoRoll(c, c.loc, to, tr, fight);   // Pacotille may be on your path
   if (G.port) portLeave();
@@ -15474,6 +15476,7 @@ function promoCheck() {
 function policeArrive() {
   const c = car(); if (!place(c.loc).station) return;
   const owed = Math.round((c.duty || 0) * SALARY[c.rank] * SALARY_K * precSalK(c));   // assignment days only, at your precinct's budget
+  if (owed > 0 && precHome(c) != null) { const me = compstat(c).find((r) => r.k === c.prec); if (me && me.rank === 1) { stOf(c).cs1 = 1; } }
   if (owed > 0) { c.duty = 0; achBump('salaryN'); achBump('salary', owed); earn(c, owed); c.lastPay = c.date; logLine('SALARY PAID: ' + fmtCr(owed)); }
 }
 // the EMP arrest missile: D-pad up (Z on the keyboard), police only
@@ -19310,7 +19313,7 @@ function careerDeath(why) {
   const c = car(), name = pilotName(); let rk = null; try { rk = c.snap ? JSON.parse(c.snap) : null; } catch (e) { rk = null; }
   DeathUI = { t: 0, sel: 0, rects: [], name, title: c.persona === 'police' ? LN(RANKS[c.rank || 0]) : c.persona === 'salvager' ? LN(SALV_RANKS[salvRank(c)]) : careerTitle(c), date: c.date, done: c.done, persona: c.persona, restarts: c.restarts || 0,
     back: rk ? rankLabel(careerRank(rk), rk) : null, backDate: rk ? rk.date : null, why: why || null, jail: why ? (() => { const P0 = XGEN.list.filter((x) => x.gen.t === 'prison'); return P0.length ? P0.sort((a, b) => (b.gen.big ? 1 : 0) - (a.gen.big ? 1 : 0))[why === 'warrant' ? 0 : P0.length - 1].name : 'A PRISON MOON'; })() : null };
-  if (c.deadAt == null) { c.deadAt = c.date; Save.save(); Audio.playMusic('title', true); Audio.sfx('over'); }   // the dead career stays on file until you choose (closing the game is not a way out)
+  if (c.deadAt == null) { if (why) achBump('jailed', 1, c); c.deadAt = c.date; Save.save(); Audio.playMusic('title', true); Audio.sfx('over'); }   // the dead career stays on file until you choose (closing the game is not a way out)
   G.state = 'dead'; G.salv = null; G.port = null; G.scene = null;
 }
 function careerRestart() {
@@ -19915,7 +19918,7 @@ function conFail0(c, k, why) {   // a window missed: the play falls apart, and l
   c.cons = c.cons.filter((q) => q !== k); const ex = 15 + 8 * k.i; if (k.a >= 0) exposeAdd(c, k.a, ex, 'A PLAY WENT SOUR, AND YOUR NAME CAME UP.'); else c.heat = (c.heat || 0) + ex / 2; if (k.b >= 0) exposeAdd(c, k.b, ex / 2);
   conLog(c, k, false, why); mailAdd(c, 'GANGS', 'A FRIEND', conT(c, k) + ' FELL APART', why + ' WHATEVER YOU PUT IN IS GONE. PEOPLE ARE ASKING QUESTIONS.'); logLine(conT(c, k) + ' FELL APART.');
 }
-function conLog(c, k, ok, t) { mkEvent(c, 'play', k.p, k.good, conT(c, k) + (ok ? ' · WON' : ' · LOST')); c.conLog = [{ n: conT(c, k), ok: ok ? 1 : 0, t, d: +c.date.toFixed(1), net: (k.got | 0) - (k.spent | 0) }].concat(c.conLog || []).slice(0, 6); achBump(ok ? 'conWon' : 'conLost', 1, c); }
+function conLog(c, k, ok, t) { if (ok && k.gr) achBump('greasedWin', 1, c); mkEvent(c, 'play', k.p, k.good, conT(c, k) + (ok ? ' · WON' : ' · LOST')); c.conLog = [{ n: conT(c, k), ok: ok ? 1 : 0, t, d: +c.date.toFixed(1), net: (k.got | 0) - (k.spent | 0) }].concat(c.conLog || []).slice(0, 6); achBump(ok ? 'conWon' : 'conLost', 1, c); }
 function conResolve(c, k) { G.conCover = k.cover ? 0.5 : 0; try { conResolve0(c, k); } finally { G.conCover = 0; } }
 function conResolve0(c, k) {   // the last roll
   const w = world(c), R0 = wRel(w), win = Math.random() < conOdds(c, k), you = (n) => { if (n) n.you = 1; return n; }; c.cons = c.cons.filter((q) => q !== k);
@@ -20053,7 +20056,7 @@ function conBuyDay(c, k) { const q = k.st[k.i]; if (!q) return { err: 'NOTHING L
 function conCover(c, k) { if (k.cover) return { err: 'YOU ALREADY HAVE A COVER STORY.' }; if (!(c.capt > 0)) return { err: 'NOBODY OWES YOU A COVER STORY. THE CAPTAIN WOULD: PAY HIM IN THE WEB (MILITIA).' };
   c.capt--; k.cover = 1; Save.save(); return { say: 'THE CAPTAIN WILL SWEAR YOU WERE ELSEWHERE: IF IT SOURS, HALF THE SMELL.' }; }
 function conWalk(c, k) { c.cons = c.cons.filter((q) => q !== k); const ex = Math.round((15 + 8 * k.i) / 2 * (k.cover ? 0.5 : 1));
-  if (k.a >= 0) exposeAdd(c, k.a, ex, 'A PLAY STOPPED HALFWAY. PEOPLE TALK.'); else c.heat = (c.heat || 0) + ex / 2; conLog(c, k, false, 'YOU WALKED AWAY'); Save.save(); return { say: 'YOU WALKED AWAY FROM ' + conT(c, k) + '. WHAT YOU PUT IN STAYS PUT IN.' }; }
+  if (k.a >= 0) exposeAdd(c, k.a, ex, 'A PLAY STOPPED HALFWAY. PEOPLE TALK.'); else c.heat = (c.heat || 0) + ex / 2; conLog(c, k, false, 'YOU WALKED AWAY'); achBump('walked', 1, c); Save.save(); return { say: 'YOU WALKED AWAY FROM ' + conT(c, k) + '. WHAT YOU PUT IN STAYS PUT IN.' }; }
 function benchLevers(c, k) {
   const q = k.st[k.i], out = [];
   if (q && (q.k === 'pay' || q.k === 'tell')) out.push(['do', q.k === 'pay' ? (q.favor ? 'CALL THE FAVOR' : 'PAY ' + fmtCr(q.cr)) : 'SEE ' + gShort(q.h), '#ff78ff']);
@@ -20364,8 +20367,8 @@ const ACH = [
   ['s_keys', 'S', 0, 'KEYS TO THE COCKPIT', 'MAKE YOUR FIRST CAREER JUMP.', 1, (c) => (c && c.jumps) || gst('jumps')],
   ['s_rocket', 'S', 0, 'IT\'S ONLY ROCKET SCIENCE', 'FLY A WHOLE JUMP YOURSELF WITH PLAJE.', 1, () => gst('pj')],
   ['s_traffic', 'S', 0, 'HELLO, TRAFFIC', 'FLASH AND HONK AT PORT TRAFFIC AND GET AN ANSWER.', 1, () => gst('horn')],
-  ['s_shoulder', 'S', 0, 'OVER THE SHOULDER', 'SWITCH TO THE CAMERA BEHIND YOUR SHIP (HOLD ✕).', 1, () => gst('chase')],
-  ['s_dash', 'S', 0, 'HEADS DOWN', 'OPEN THE DASHBOARD TERMINAL IN FLIGHT (□).', 1, () => gst('dash')],
+  ['s_wide', 'S', 0, 'THE WIDER SYSTEM', 'KNOW 30 PLACES IN ONE CAREER.', 30, (c) => c && c.known ? Object.keys(c.known).length + 10 : 0],
+  ['s_hop', 'S', 0, 'SHORT HOP', 'FLY 10 HOPS ROUND ONE PLANET.', 10, (c) => cst(c, 'hops')],
   ['s_ring', 'S', 0, 'RING ROOKIE', 'FINISH ANY RING COURSE.', 1, () => Object.keys(Save.d.races || {}).length],
   ['s_bronzer', 'S', 0, 'BRONZE RINGS', 'EARN A BRONZE MEDAL ON ANY RING COURSE.', 1, () => medalN(1)],
   ['s_sights', 'S', 0, 'SIGHTSEER', 'VISIT 5 DIFFERENT PLACES IN ONE CAREER.', 5, (c) => Object.keys((c && c.seen) || {}).length],
@@ -20373,11 +20376,11 @@ const ACH = [
   ['s_fox', 'S', 0, 'FOX TWO', 'DESTROY A SHIP WITH A MISSILE.', 1, () => gst('mkills')],
   ['s_dog', 'S', 0, 'DOGFIGHTER', 'WIN 10 FIGHTS.', 10, () => gst('wins')],
   ['s_fumes', 'S', 0, 'FUMES ARE A FUEL, RIGHT?', 'ARRIVE SOMEWHERE WITH UNDER 1 T OF FUEL.', 1, () => gst('fumes')],
-  ['s_topup', 'S', 0, 'TOP IT UP', 'REFUEL AT A HANGAR.', 1, () => gst('refuel')],
-  ['s_patch', 'S', 0, 'PATCH JOB', 'REPAIR HULL DAMAGE AT A HANGAR.', 1, (c) => Math.max(gst('fix'), (c && c.fixes) || 0)],
-  ['s_toys', 'S', 0, 'NEW TOYS', 'BUY ANYTHING AT THE SHOP OR ARMOURY.', 1, (c) => Math.max(gst('buy'), (c && c.bought) || 0)],
+  ['s_charts', 'S', 0, 'CARTOGRAPHER', 'BUY THE CHARTS OF 3 WORLDS.', 3, (c) => cst(c, 'charts')],
+  ['s_capital', 'S', 0, 'ALL ROADS LEAD THERE', 'DOCK AT THE CAPITAL.', 1, (c) => c && XGEN.cap && (c.visited || []).includes(XGEN.cap) ? 1 : 0],
+  ['s_champ', 'S', 0, 'CHAMPAGNE PROBLEMS', 'SELL 20 T OF LUXURY.', 20, (c) => cst(c, 'luxSold')],
   ['s_space', 'S', 0, 'NEED MORE SPACE', 'OWN TWO SHIPS AT ONCE.', 2, (c) => ((c && c.owned) || []).length],
-  ['s_rise', 'S', 0, 'METEORIC RISE', 'GET YOUR FIRST PROMOTION, IN ANY CAREER.', 1, (c) => Math.max(gst('promo'), c ? careerRank(c) : 0)],
+  ['s_every', 'S', 2, 'EVERY LAST ROCK', 'KNOW EVERY PLACE OF YOUR SYSTEM IN ONE CAREER.', 1, (c) => c && XGEN.list.length && XGEN.list.every((x) => c.known && c.known[x.id]) ? 1 : 0],
   ['s_mail', 'S', 0, 'YOU\'VE GOT MAIL', 'READ 10 MAILS.', 10, () => gst('read')],
   ['s_inbox', 'S', 0, 'FILED WITH PREJUDICE', 'EMPTY YOUR INBOX AFTER RECEIVING 20 OR MORE MAILS.', 1, () => gst('inbox0')],
   ['s_news', 'S', 0, 'READ ALL ABOUT IT', 'OPEN NEWS AT 5 DIFFERENT PLACES.', 5, () => Object.keys(achS().newsAt || {}).length],
@@ -20411,7 +20414,7 @@ const ACH = [
   // shared · platinum
   ['s_rings', 'S', 3, 'EVERY RING, GOLD', 'EARN GOLD ON EVERY RING COURSE.', RING_N_PORTS, () => medalN(3)],
   ['s_cockpit', 'S', 3, 'FULL COCKPIT', 'OWN EVERY COCKPIT TRINKET THAT ISN\'T AN ACHIEVEMENT PRIZE.', 1, () => (TRK.filter((t) => !t.ach).every((t) => trkHas(t.id)) ? 1 : 0)],
-  ['s_186', 'S', 3, 'KEPLER-186F', 'EARN THE OTHER 185.', 185, () => Object.keys(Save.d.ach || {}).filter((k) => k !== 's_186').length],
+  ['s_186', 'S', 3, 'KEPLER-186F', 'EARN THE OTHER 185.', 185, () => Object.keys(Save.d.ach || {}).filter((k) => k !== 's_186' && ACH.some((a) => (a.id || a[0]) === k)).length],
   // smuggler · bronze
   ['m_first', 'M', 0, 'FIRST RUN', 'COMPLETE YOUR FIRST CONTRACT.', 1, (c) => jobsOk(c)],
   ['m_clock', 'M', 0, 'ON THE CLOCK', 'DELIVER 10 CONTRACTS ON TIME.', 10, (c) => jobsBy(c, 'ok')],
@@ -20435,7 +20438,7 @@ const ACH = [
   ['m_yoink', 'M', 0, 'YOINK', 'WATCH A RIVAL TAKE A CONTRACT OFF YOUR BOARD.', 1, (c) => cst(c, 'yoinked')],
   ['m_air', 'M', 0, 'ON AIR', 'GET CALLED OUT BY NAME ON RADIO KEPLER.', 1, (c) => cst(c, 'calledOut')],
   ['m_wing', 'M', 0, 'WINGMATE', 'HIRE A WING FROM WINGS-4-HIRE.', 1, (c) => cst(c, 'hire')],
-  ['m_crew', 'M', 0, 'FULL CREW', 'FLY WITH BOTH GUNNER SEATS FILLED.', 1, (c) => cst(c, 'fullCrew')],
+  ['m_grease', 'M', 0, 'GREASED WHEELS', 'WIN A PLAY YOU GREASED ON THE PLAY BENCH.', 1, (c) => cst(c, 'greasedWin')],
   ['m_long', 'M', 0, 'THE LONG WAY', 'DELIVER A CONTRACT THAT TAKES 3 DAYS OR MORE TO FLY.', 1, (c) => cst(c, 'far')],
   ['m_heavy', 'M', 0, 'HEAVY LIFTER', 'DELIVER A LOAD OF 6 T OR MORE.', 1, (c) => cst(c, 'heavy')],
   ['m_care', 'M', 0, 'HANDLE WITH CARE', 'DELIVER TRICKY (HAZARDOUS) CARGO.', 1, (c) => cst(c, 'haz')],
@@ -20475,14 +20478,14 @@ const ACH = [
   ['p_r1', 'P', 0, 'OFFICER', 'REACH OFFICER.', 1, (c) => careerRank(c)],
   ['p_r2', 'P', 0, 'INVESTIGATOR', 'REACH INVESTIGATOR.', 2, (c) => careerRank(c)],
   ['p_r3', 'P', 0, 'INQUISITOR', 'REACH INQUISITOR.', 3, (c) => careerRank(c)],
-  ['p_backup', 'P', 0, 'BACKUP', 'HIRE A WING FROM WINGS-4-HIRE.', 1, (c) => cst(c, 'hire')],
-  ['p_crew', 'P', 0, 'FULL CREW', 'FLY WITH BOTH GUNNER SEATS FILLED.', 1, (c) => cst(c, 'fullCrew')],
+  ['p_warrant', 'P', 0, 'PAPERWORK', 'FILE 5 CROSS-PRECINCT WARRANTS.', 5, (c) => cst(c, 'warrant')],
+  ['p_beat', 'P', 0, 'NEW BEAT', 'TRANSFER TO ANOTHER PRECINCT.', 1, (c) => cst(c, 'xfer')],
   ['p_stellar', 'P', 0, 'STELLAR CONDUCT', 'COMPLETE 10 ASSIGNMENTS.', 10, (c) => jobsOk(c)],
   ['p_road', 'P', 0, 'ROADBLOCK', 'STOP A SMUGGLER ON THE ROAD.', 1, (c) => cst(c, 'roadblock')],
-  ['p_mug', 'P', 0, 'MUGSHOTS', 'OPEN 5 PIRATE PROFILES IN BOUNTIES.', 5, (c) => Object.keys((c && c.st && c.st.prof) || {}).length],
+  ['p_top', 'P', 1, 'TOP OF THE CHARTS', 'BE PAID WHILE YOUR PRECINCT RANKS FIRST ON COMPSTAT.', 1, (c) => cst(c, 'cs1')],
   ['p_bag', 'P', 0, 'EVIDENCE BAG', 'COLLECT 10 CLUES ACROSS YOUR CASES.', 10, (c) => cst(c, 'clue')],
   ['p_effort', 'P', 0, 'THE CASE OF THE MISSING EFFORT', 'LET A CASE GO COLD.', 1, (c) => cst(c, 'cold'), 1],
-  ['p_sat', 'P', 0, 'SATELLITE OFFICE', 'DOCK AT BOTH HALTE-PERRON AND FERRAILLE-7.', 2, (c) => (c && c.seen ? (c.seen.halte ? 1 : 0) + (c.seen.ferraille ? 1 : 0) : 0)],
+  ['m_walk', 'M', 0, 'NOT TODAY', 'WALK AWAY FROM A PLAY BEFORE IT GOES WRONG.', 1, (c) => cst(c, 'walked')],
   ['p_inter', 'P', 0, 'INTERCEPT', 'WIN A FIGHT AGAINST A GANG THAT STOPS YOU ON DUTY.', 1, (c) => cst(c, 'intercept')],
   ['p_two', 'P', 0, 'TWO ON THE DESK', 'HAVE 2 OPEN CASES AT ONCE.', 2, (c) => cst(c, 'casesMax')],
   ['p_desk', 'P', 0, 'FULL DESK', 'HAVE 4 OPEN CASES AT ONCE.', 4, (c) => cst(c, 'casesMax')],
@@ -20525,11 +20528,11 @@ const ACH = [
   ['v_r1', 'V', 0, 'SCROUNGER', 'REACH SCROUNGER.', 1, (c) => careerRank(c)],
   ['v_r2', 'V', 0, 'RECLAIMER', 'REACH RECLAIMER.', 2, (c) => careerRank(c)],
   ['v_r3', 'V', 0, 'WRECK HUNTER', 'REACH WRECK HUNTER.', 3, (c) => careerRank(c)],
-  ['v_bot', 'V', 0, 'NEW BOT', 'BUY A SALVAGE BOT.', 2, (c) => ((c && c.bots) || []).length],
-  ['v_mk2', 'V', 0, 'MK-II', 'OWN A MK-II BOT OR BETTER.', 1, (c) => (((c && c.bots) || []).some((id) => /[1-4]$/.test(id)) ? 1 : 0)],
+  ['v_relay', 'V', 0, 'CAN YOU HEAR ME NOW', 'REPAIR A COMMS RELAY.', 1, (c) => cst(c, 'relays')],
+  ['v_relay10', 'V', 1, 'SIGNAL BOOST', 'REPAIR 10 COMMS RELAYS.', 10, (c) => cst(c, 'relays')],
   ['v_fam', 'V', 0, 'BOT FAMILY', 'OWN BOTS FROM 3 DIFFERENT FAMILIES.', 3, (c) => new Set(((c && c.bots) || []).map((id) => id.replace(/\d$/, ''))).size],
   ['v_bench', 'V', 0, 'BENCH TIME', 'REPAIR SOMETHING ON THE BENCH.', 1, (c) => cst(c, 'bench')],
-  ['v_home', 'V', 0, 'HOMEWORK', 'READ A MECHANIC\'S BOOK.', 1, (c) => (c && c.mech ? c.mech.books | 0 : 0)],
+  ['m_jail', 'M', 1, 'SEE YOU IN TWENTY', 'GET FISHED OUT OF A WRECK BY THE MILITIA.', 1, () => gst('jailed')],
   ['v_lvl', 'V', 0, 'LEVEL UP', 'REACH MECHANIC LEVEL 2, WHICH UNLOCKS WORKSHOP CONTRACTS.', 2, (c) => Math.max(0, mechLv(c))],
   ['v_client', 'V', 0, 'FIRST CLIENT', 'FINISH A WORKSHOP CONTRACT.', 1, (c) => cst(c, 'wjob')],
   ['v_parts', 'V', 0, 'PARTS LIST', 'STRIP EVERY PART TYPE AT LEAST ONCE.', SALV_PART.length, (c) => Object.keys((c && c.st && c.st.parts) || {}).length],
@@ -20640,10 +20643,10 @@ function achEarn(a, c, quiet) {
 // the page: ◄ ► set · △ filter · ▲ ▼ rows · ✕ go where you'd earn it
 const ACH_FILT = ['NEXT UP', 'ALL', 'EARNED', 'LOCKED'];
 const ACH_GO = { s_ring: 'map', s_bronzer: 'map', s_silver: 'map', s_leader: 'map', s_rings: 'map', s_traffic: 'map', s_world: 'map', s_sights: 'map', s_mail: 'comms', s_inbox: 'comms', s_prince: 'comms', s_filter: 'comms', s_authentic: 'comms', s_moon: 'comms', s_stop: 'comms', s_news: 'news',
-  s_knick: 'file', s_shelf: 'file', s_cockpit: 'file', s_worth: 'home', s_notes: 'almanac', s_galaxy: 'almanac', s_star: 'album', s_toys: 'shop', s_topup: 'yard', s_patch: 'yard', s_fumes: 'yard', s_space: 'ships',
+  s_knick: 'file', s_shelf: 'file', s_cockpit: 'file', s_worth: 'home', s_notes: 'almanac', s_galaxy: 'almanac', s_star: 'album', s_champ: 'markets', s_charts: 'map', s_wide: 'map', s_hop: 'map', s_every: 'map', s_capital: 'map', s_fumes: 'yard', s_space: 'ships',
   m_gravity: 'wanted', m_top10: 'wanted', m_fixed: 'wanted', m_wiped: 'wanted', m_snitch: 'wanted', m_eclipse: 'wanted', m_economy: 'wanted', m_waiting: 'wanted', m_pass: 'control', m_know: 'control', m_friend: 'control', m_eight: 'control', m_king: 'control', m_toll: 'control',
-  m_wing: 'crew', m_crew: 'crew', p_backup: 'crew', p_crew: 'crew', p_mug: 'bounties', p_safe: 'control', p_back: 'control', p_clean: 'control', p_sat: 'map',
-  v_bot: 'shop', v_mk2: 'shop', v_fam: 'shop', v_mk5: 'shop', v_bay: 'shop', v_bench: 'bench', v_home: 'bench', v_lvl: 'bench', v_client: 'bench', v_shop: 'bench', v_grease: 'bench', v_master: 'bench',
+  m_wing: 'crew', m_grease: 'web', p_warrant: 'jobs', p_beat: 'precinct', p_top: 'precinct', p_safe: 'control', p_back: 'control', p_clean: 'control', m_walk: 'web',
+  v_relay: 'sites', v_relay10: 'sites', v_fam: 'shop', v_mk5: 'shop', v_bay: 'shop', v_bench: 'bench', m_jail: 'home', v_lvl: 'bench', v_client: 'bench', v_shop: 'bench', v_grease: 'bench', v_master: 'bench',
   v_sold: 'market', v_junkie: 'market', v_haul: 'market', v_trash: 'market', v_crash: 'market', v_mil: 'market', v_hold: 'hold', v_hoard: 'hold', v_load: 'hold' };
 const achGo = (a) => ACH_GO[a.id] || (/_a\d$|_r\d$/.test(a.id) ? 'home' : { S: 'home', M: 'contracts', P: 'cases', V: 'sites' }[a.set]);
 function achRows(c) {
