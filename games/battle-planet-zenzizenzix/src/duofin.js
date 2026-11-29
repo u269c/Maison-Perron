@@ -148,23 +148,24 @@ function finDraw(dt) { const D = DUO; if (!D.fin0) return; const t = D.t, kind =
   finFusion(t);
   if (FINX.cap && FINX.cap.t < 1.1) { const c = FINX.cap, s = c.t < .12 ? easeOutBack(c.t / .12) : 1; c.t += dt; out.save(); out.translate(480, 150); out.rotate(-.06); out.scale(s, s); fitText(c.txt, 0, 0, 46, 760, c.col === '#f4ead8' || c.col === '#2a3a7a' || c.col === '#4a5a2e' ? '#ffd23f' : c.col); out.restore(); }
 }
-// ---- DUO READY: a ghostly blue corridor forms between the two heroes — dim at first, then it flares up and stays alive ----
-let DUO_RDY = 0;
-function duoReadyHint() { const [a, b] = players; const ok = !DUO.on && STATE === 'play' && !paused && a && b && duoReady(a); if (!ok) { DUO_RDY = 0; return; }
-  DUO_RDY += FRAME_DT; const r = DUO_RDY, t = time, grow = Math.min(1, r / .35), flare = r < .5 ? Math.max(0, 1 - Math.abs(r - .38) / .14) : 0, live = .75 + .25 * Math.sin(t * 7);
-  const [x1, y1] = W2S(a.x, a.z, 36), [x2, y2] = W2S(b.x, b.z, 36), dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy) || 1, ang = Math.atan2(dy, dx);
-  out.setTransform(2, 0, 0, 2, 0, 0); out.save(); out.globalCompositeOperation = 'lighter'; out.translate(x1, y1); out.rotate(ang);
-  const A = (grow * .75 + flare * .6) * (r > .5 ? live : 1), half = 26 * (.4 + grow * .6) + flare * 30;
-  // the corridor: wide soft haze, then a narrower band, then a white core
-  for (const [w, al, col] of [[half * 1.8, .18, '90,160,255'], [half, .35, '120,190,255'], [half * .35, .7, '210,235,255']]) { const g = out.createLinearGradient(0, -w, 0, w); g.addColorStop(0, `rgba(${col},0)`); g.addColorStop(.5, `rgba(${col},${al * A})`); g.addColorStop(1, `rgba(${col},0)`); out.fillStyle = g;
-    out.beginPath(); out.moveTo(0, -w * .5); out.quadraticCurveTo(len / 2, -w * 1.1, len, -w * .5); out.lineTo(len, w * .5); out.quadraticCurveTo(len / 2, w * 1.1, 0, w * .5); out.closePath(); out.fill(); }
-  // wisps flowing both ways along it
-  for (let k = 0; k < 14; k++) { const u = ((t * (k % 2 ? .7 : -.7) + k / 14) % 1 + 1) % 1, x = u * len, yy = Math.sin(u * 9 + k) * half * .5, al = Math.sin(u * Math.PI) * A; out.fillStyle = `rgba(200,230,255,${al})`; out.beginPath(); out.ellipse(x, yy, 9, 2.2, 0, 0, 7); out.fill(); }
-  // a glow ring around each hero
-  out.rotate(-ang); for (const [px, py] of [[0, 0], [dx, dy]]) { const g = out.createRadialGradient(px, py, 4, px, py, 46 + flare * 40); g.addColorStop(0, `rgba(200,230,255,${.6 * A})`); g.addColorStop(1, 'rgba(90,160,255,0)'); out.fillStyle = g; out.beginPath(); out.arc(px, py, 46 + flare * 40, 0, 7); out.fill(); }
-  // the flare: a ring bursting from the middle when it locks in
-  if (r > .25 && r < .75) { const u = (r - .25) / .5; out.strokeStyle = `rgba(220,240,255,${(1 - u) * .9})`; out.lineWidth = 8 * (1 - u) + 1; out.beginPath(); out.ellipse(dx / 2, dy / 2, 20 + u * 160, (20 + u * 160) * .45, 0, 0, 7); out.stroke(); }
-  out.restore();
-  if (r > .3) { const s = Math.min(1, (r - .3) / .15), mx = (x1 + x2) / 2, my = Math.min(y1, y2) - 64; out.save(); out.translate(mx, my); out.scale(easeOutBack(s), easeOutBack(s)); out.globalAlpha = .9;
-    out.font = '900 24px Impact, "Arial Black", sans-serif'; out.textAlign = 'center'; out.textBaseline = 'middle'; out.lineWidth = 6; out.strokeStyle = '#0a1a3a'; const txt = LANG === 'fr' ? 'DUO ! ○ + ○' : 'DUO! ○ + ○'; out.strokeText(txt, 0, 0); out.shadowColor = '#7ab8ff'; out.shadowBlur = 14; out.fillStyle = '#e8f4ff'; out.fillText(txt, 0, 0); out.restore(); }
-  out.setTransform(1, 0, 0, 1, 0, 0); }
+// ---- DUO READY: a faint haze between the two heroes (hard to spot). One presses ○: the link lights up from that hero's end
+// and races to the other — who has 0.2 s to press too. Too late: it SNAPS, with a spark (and the first one's special fires alone).
+let DUO_SNAP = null;
+function duoLinkPts(a, b) { const [x1, y1] = W2S(a.x, a.z, 36), [x2, y2] = W2S(b.x, b.z, 36); return [x1, y1, x2, y2]; }
+function duoBand(x1, y1, x2, y2, w, col, al) { const dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy) || 1; out.save(); out.translate(x1, y1); out.rotate(Math.atan2(dy, dx));
+  const g = out.createLinearGradient(0, -w, 0, w); g.addColorStop(0, `rgba(${col},0)`); g.addColorStop(.5, `rgba(${col},${al})`); g.addColorStop(1, `rgba(${col},0)`); out.fillStyle = g;
+  out.beginPath(); out.moveTo(0, -w * .5); out.quadraticCurveTo(len / 2, -w * .9, len, -w * .5); out.lineTo(len, w * .5); out.quadraticCurveTo(len / 2, w * .9, 0, w * .5); out.closePath(); out.fill(); out.restore(); }
+function duoReadyHint() { const [a, b] = players; if (!a || !b || STATE !== 'play' || paused || DUO.on) return; out.setTransform(2, 0, 0, 2, 0, 0); out.save(); out.globalCompositeOperation = 'lighter';
+  if (duoReady(a) || a.duoWait || b.duoWait) { const [x1, y1, x2, y2] = duoLinkPts(a, b), breathe = .5 + .5 * Math.sin(time * 2.2);
+    duoBand(x1, y1, x2, y2, 30, '110,170,255', .07 + breathe * .05);   // the haze: barely there
+    const pr = a.duoWait ? a : b.duoWait ? b : null;
+    if (pr) { const u = Math.min(1, (time - pr.duoT) / DUO_WIN), [sx, sy0, ex, ey] = pr === a ? [x1, y1, x2, y2] : [x2, y2, x1, y1], hx = sx + (ex - sx) * u, hy = sy0 + (ey - sy0) * u;   // it lights up from the presser's end
+      duoBand(sx, sy0, hx, hy, 34, '130,190,255', .45); duoBand(sx, sy0, hx, hy, 10, '230,245,255', .9);
+      const g = out.createRadialGradient(hx, hy, 2, hx, hy, 30); g.addColorStop(0, 'rgba(240,250,255,.95)'); g.addColorStop(1, 'rgba(120,180,255,0)'); out.fillStyle = g; out.beginPath(); out.arc(hx, hy, 30, 0, 7); out.fill(); }
+    out.globalCompositeOperation = 'source-over'; const mx = (x1 + x2) / 2, my = Math.min(y1, y2) - 62, hot = !!pr;
+    out.font = `900 ${hot ? 26 : 20}px Impact, "Arial Black", sans-serif`; out.textAlign = 'center'; out.textBaseline = 'middle'; out.globalAlpha = hot ? 1 : .35 + breathe * .15; out.lineWidth = 5; out.strokeStyle = '#0a1a3a'; out.strokeText('DUO+○+○!', mx, my); out.fillStyle = hot ? '#ffffff' : '#bcd8ff'; out.fillText('DUO+○+○!', mx, my); out.globalAlpha = 1; }
+  if (DUO_SNAP) { const u = (time - DUO_SNAP.t) / .6; if (u > 1) DUO_SNAP = null; else { const S = DUO_SNAP, [x1, y1, x2, y2] = duoLinkPts(S.a, S.b), mx = (x1 + x2) / 2, my = (y1 + y2) / 2, k = 1 - u;   // the snap: two halves whip back, a spark at the break
+    out.globalCompositeOperation = 'lighter'; duoBand(x1, y1, mx - (mx - x1) * u * .8, my - (my - y1) * u * .8 + u * 20, 10, '200,230,255', .8 * k); duoBand(x2, y2, mx + (x2 - mx) * u * .8, my + (y2 - my) * u * .8 + u * 20, 10, '200,230,255', .8 * k);
+    out.strokeStyle = `rgba(255,250,220,${k})`; out.lineWidth = 3; for (let i = 0; i < 10; i++) { const an = i / 10 * Math.PI * 2 + S.seed, r0 = 6 + u * 10, r1 = r0 + 18 * k + 8; out.beginPath(); out.moveTo(mx + Math.cos(an) * r0, my + Math.sin(an) * r0); out.lineTo(mx + Math.cos(an) * r1, my + Math.sin(an) * r1); out.stroke(); }
+    out.globalCompositeOperation = 'source-over'; out.globalAlpha = k; bigText(LANG === 'fr' ? 'CLAC !' : 'SNAP!', mx, my - 30 - u * 20, 26, '#bcd8ff'); out.globalAlpha = 1; } }
+  out.restore(); out.setTransform(1, 0, 0, 1, 0, 0); }

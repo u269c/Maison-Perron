@@ -60,7 +60,7 @@ function duoPress(p) { if (!duoReady(p)) return false; const q = players[1 - p.i
   return true; }
 // every frame: a lone press past the window becomes the normal special; the computer partner's answer
 function duoTick() { if (DUO.on) return; for (const p of players) { if (p.duoJoin && time >= p.duoJoin) { p.duoJoin = 0; const q = players[1 - p.i]; if (q.duoWait && time - q.duoT <= DUO_WIN + .2 && duoReady(p)) { q.duoWait = false; duoStart(players[0], players[1]); return; } }
-  if (p.duoWait && time - p.duoT > DUO_WIN) { p.duoWait = false; if (p.meter >= 100 && p.state !== 'special' && p.ko <= 0) special(p); } } }
+  if (p.duoWait && time - p.duoT > DUO_WIN) { p.duoWait = false; DUO_SNAP = { t: time, a: players[0], b: players[1], seed: Math.random() * 6 }; try { beep(2400, .07, 'square', .05, -1800); noise(.12, .06); } catch (e) {} if (p.meter >= 100 && p.state !== 'special' && p.ko <= 0) special(p); } } }   // too late: the link snaps
 function duoStart(a, b) { const tg = duoTargets(a, b); if (!tg.length) return; a.duoWait = b.duoWait = false; a.duoT = b.duoT = 0;
   const key = duoKey(a.w.id, b.w.id), P = DUO_PAIRS[key];
   Object.assign(DUO, { on: true, t: 0, a, b, tg, hits: 0, words: [], fin: false, fin0: false, P, mv: DUO_MOVES[key] || [['DOUBLE', 'IMPACT !'], ['DOUBLE', 'IMPACT!']], c: Math.max(camX + 130, Math.min(camX + VW - 130, tg.reduce((s, e) => s + e.x, 0) / tg.length)), cz: tg.reduce((s, e) => s + e.z, 0) / tg.length,
