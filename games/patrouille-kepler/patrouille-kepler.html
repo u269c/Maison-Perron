@@ -2901,7 +2901,7 @@ const PLACES = [
   { id: 'g', name: 'KEPLER-90g', nick: 'AMBER', i: 6, station: false },
   { id: 'h', name: 'KEPLER-90h', nick: 'GLACIER', i: 7, station: false },
 ];
-const place = (id) => PLACES.find((p) => p.id === id) || hidPlace(id) || PLACES[3];
+const place = (id) => PLACES.find((p) => p.id === id) || genP(id) || hidPlace(id) || PLACES[3];
 // ── sector access ───────────────────────────────────────────────────
 // Some sectors are closed. A smuggler needs the local lord's laissez-passer, earned by doing them favours.
 // For the Space Police (persona to come) the same sectors need official patrol permits: some come with a
@@ -2910,11 +2910,11 @@ const LORDS = {
   e: { n: 'ADMIRAL MUSSEL', need: 2, police: { rank: 1 } }, f: { n: 'GRANDPA APPLE', need: 2, police: { price: 1500 } },
   ferraille: { n: 'THE BOLT KING', need: 2, police: { price: 2500 } }, b: { n: 'COUNTESS EMBER', need: 3, police: { rank: 2 } },
   g: { n: 'THE AMBER DUCHESS', need: 3, police: { price: 6000 } }, h: { n: 'BARON GIVRE', need: 4, police: { rank: 4 } } };
-const isOpen = (id) => !LORDS[id] || !!(car() && car().permits && car().permits[id]);
+const isOpen = (id) => { const s0 = sectOf(id); if (XGEN.cap && (id === XGEN.cap || s0 === XGEN.by[XGEN.cap].gen.host)) return true; return !LORDS[s0] || !!(car() && car().permits && car().permits[s0]); };   // the capital, and its whole world, are open to all: no lord gates the lanes round the seat of government
 const lockedOf = (k) => [k.from, k.to, k.at].filter(Boolean).find((id) => !isOpen(id));
-const lordName = (id) => LORDS[id] ? LN(LORDS[id].n) : '';
+const lordName = (id) => LORDS[sectOf(id)] ? LN(LORDS[sectOf(id)].n) : '';
 const placeName = (id) => { const p = place(id); return p.name + ' ' + LN(p.nick); };
-const placeShort = (id) => LN(place(id).nick) === 'STATION' || LN(place(id).nick) === 'DEPOT' ? place(id).name : LN(place(id).nick);
+const placeShort = (id) => genP(id) || LN(place(id).nick) === 'STATION' || LN(place(id).nick) === 'DEPOT' ? place(id).name : LN(place(id).nick);
 // ── REAL ORBITS ─────────────────────────────────────────────────────
 // Kepler-90 is a real system: eight planets found by the Kepler telescope (90i by a Google neural network, 2017).
 // Radii are the real semi-major axes (AU) and the periods the real ones, run ORB_K times faster so launch windows
@@ -2942,9 +2942,147 @@ function hidPos(h, date) { if (h.kep) return kepXY(h.kep, date); const a = orbAn
 function hidPlace(id) { const h = HID[id]; return h ? { id, name: h.name, nick: h.nick, i: 99, station: false, hidden: h } : null; }
 const hiddenOpen = (c) => HIDDEN.filter((h) => h.kind === 'visit' && h.found(c));   // only visits are wired for now; places you dock at come with the stations
 const BURNS = [{ g: 0.2, n: 'ECO' }, { g: 0.4, n: 'STANDARD' }, { g: 1.0, n: 'FAST' }];
-const orbHost = (id) => LAGR[id] ? LAGR[id][0] : id;
+const orbHost = (id) => LAGR[id] ? LAGR[id][0] : XGEN.by[id] ? XGEN.by[id].gen.host : id;
 function orbAng(id, date) { const lg = LAGR[id], o = ORB[orbHost(id)]; return o[2] + 2 * Math.PI * (date - ORB_EPOCH) * ORB_K / o[1] + (lg ? lg[1] : 0); }
-function orbPos(id, date) { if (HID[id]) return hidPos(HID[id], date); const a = orbAng(id, date), r = ORB[orbHost(id)][0]; return [r * Math.cos(a), r * Math.sin(a)]; }
+function orbPos(id, date) { if (HID[id]) return hidPos(HID[id], date); const xg = genP(id); if (xg) return genPos(xg, date); const a = orbAng(id, date), r = ORB[orbHost(id)][0]; return [r * Math.cos(a), r * Math.sin(a)]; }
+// ── THE WIDER SYSTEM: round the ten places everybody knows, every game draws its own moons, transit ports, mines, markets and resorts,
+//    colonies (more than half of them poor or rough), prisons, shipyards and oddities from the world's seed, 50 to 65 places in all,
+//    and a capital that is somewhere new every game. They stay off your map until you find them: come near and the local charts show
+//    the listed ones; the rest you hear about. The planets fall into four or five precincts; the capital's is CENTRAL. ──
+const PLANETS = ['b', 'c', 'i', 'd', 'e', 'f', 'g', 'h'];
+const MOONS = { b: ['SLAG', 'CLINKER'], c: ['ASH', 'SOOT'], i: ['FLAKE', 'BOLT'], d: ['VEIL', 'HAZE', 'DEW'], e: ['BRINE', 'KELP', 'FOAM', 'SURF'],
+  f: ['PIP', 'CIDER', 'BLOSSOM', 'GRAFT'], g: ['RESIN', 'HONEY', 'SAP', 'TOPAZ', 'MOTH'], h: ['FROST', 'RIME', 'SLEET', 'FLOE', 'HAIL', 'THAW'] };
+const MOON_N = { b: [0, 1], c: [0, 1], i: [1, 1], d: [1, 2], e: [1, 3], f: [2, 3], g: [3, 5], h: [3, 6] };
+const SURFACE = { b: 1, c: 1, i: 1, d: 1, e: 1, f: 1 };   // the two giants have no ground to build on
+const XWORDS = ['BEAUBIEN', 'MAISONNEUVE', 'HOCHELAGA', 'ROSEMONT', 'VERDUN', 'OUTREMONT', 'CHAMBLY', 'BERTHIER', 'SOREL', 'JOLIETTE', 'RIMOUSKI', 'GASPE',
+  'TADOUSSAC', 'MIRABEL', 'BELLEVUE', 'BEAUREGARD', 'MONTCALM', 'CHAMPLAIN', 'FRONTENAC', 'CARTIER', 'PAPINEAU', 'VIGER', 'DORION', 'SAINT-ROCH', 'LIMOILOU',
+  'LACHINE', 'REPENTIGNY', 'TERREBONNE', 'VARENNES', 'CONTRECOEUR', 'KAMOURASKA', 'MATANE', 'PERCE', 'CHICOUTIMI', 'ROBERVAL', 'MAGOG', 'COATICOOK',
+  'ZENITH', 'NADIR', 'APOGEE', 'AZIMUT', 'EQUINOXE', 'SOLSTICE', 'BOREALE', 'AURORE', 'SEPTENTRION'];
+const XCAPS = ['MONT-ROYAL', 'NOUVEAU-PERRON', 'BELLE-RIVE', 'HAUTE-VILLE', 'SAINT-KEPLER', 'VILLE-MARIE', 'PORT-ROYAL', 'BEAUPORT'];
+const XFUN = [['ABBAYE SAINTE-', 'ABBEY', ['FOY', 'CLAIRE', 'ANNE', 'ROSE', 'AGATHE', 'LUCE']], ['OBSERVATOIRE ', 'OBSERVATORY'], ['MENAGERIE ', 'ZOO'], ['CIRQUE ', 'CIRCUS'],
+  ['MUSEE ', 'MUSEUM'], ['EPAVE DU ', 'WRECK', ['TITAN', 'NAUTILUS', 'ALBATROS', 'GRAND-DUC', 'SAINT-LAURENT']], ['PHARE ', 'LIGHTHOUSE'], ['LABO ', 'LAB'],
+  ['CIMETIERE ', 'GRAVEYARD'], ['CASINO ', 'CASINO'], ['HIPPODROME ', 'RACETRACK'], ['CABANE A SUCRE ', 'SUGAR SHACK'], ['SERRES ', 'GREENHOUSE'], ['MONASTERE ', 'MONASTERY']];
+// what each kind is short of or long on (food, tech, arms, fuel, parts): the colony row is by how well off it is, poor to prosperous
+const XECO = { transit: [1, 1, 1, 0.85, 0.95], mining: [1.25, 1.1, 1, 0.75, 0.8], hub: [0.95, 0.85, 1.1, 1.05, 1], resort: [1.1, 0.95, 1.2, 1.1, 1.05],
+  colony: [[1.3, 1.25, 1.15, 1.1, 1.15], [1.25, 1.2, 0.95, 1.1, 1.1], [0.9, 1.1, 1.05, 1, 1], [0.85, 1.05, 1.1, 1, 0.95]], prison: [1.2, 1.2, 1, 1, 1.1],
+  yard: [1.05, 1.15, 1, 0.9, 1.25], capital: [1, 0.9, 1.3, 1, 1], fun: [1.1, 1.05, 1.05, 1.05, 1.05] };
+const XCOL = { transit: '#9ac8ff', mining: '#c8a060', hub: '#ffd27a', resort: '#ffb0d0', colony: '#b0d890', slum: '#c08060', prison: '#7ab0ff', yard: '#7affe0', capital: '#ffffff', fun: '#ff9ae0' };
+const XORDER = ['capital', 'transit', 'hub', 'resort', 'yard', 'mining', 'colony', 'prison', 'fun'];
+function genWorld(seed, no) {
+  const R = mulberry(((seed >>> 0) ^ Math.imul((no | 0) + 7, 0x2545F491)) >>> 0), ri = (a, b) => a + Math.floor(R() * (b - a + 1)), pick = (a) => a[Math.floor(R() * a.length)];
+  const wpick = (ws) => { const ks = Object.keys(ws).filter((k) => ws[k] > 0), t = ks.reduce((s, k) => s + ws[k], 0); let r = R() * t; for (const k of ks) { r -= ws[k]; if (r <= 0) return k; } return ks[ks.length - 1]; };
+  const shuf = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const nick = (h) => LN(PLACES.find((p) => p.id === h).nick);
+  // the moons: a couple round the small worlds, a crowd round the giants
+  const moons = {}; for (const h of PLANETS) { const [lo, hi] = MOON_N[h], big = ORB[h][3] > 5; moons[h] = shuf(MOONS[h].slice()).slice(0, ri(lo, hi)).map((nm, k) => ({ nm, k, r: (big ? 0.003 : 0.0015) * (1 + k * 0.8) * (0.85 + R() * 0.3), per: 6 + k * 9 + R() * 6, ph: R() * Math.PI * 2, n: 0 })); }
+  // the precincts: the eight planets cut into four or five runs of neighbours
+  const P = R() < 0.5 ? 4 : 5; let cuts; do cuts = shuf([1, 2, 3, 4, 5, 6, 7]).slice(0, P - 1).sort((a, b) => a - b); while (cuts.concat([8]).some((ct, k) => ct - (k ? cuts[k - 1] : 0) > 3));   // no precinct over three worlds
+  const pcs = []; let s0 = 0;
+  for (const ct of cuts.concat([8])) { pcs.push({ planets: PLANETS.slice(s0, ct), n: '', hq: null }); s0 = ct; }
+  const pcOf = (h) => pcs.findIndex((pc) => pc.planets.includes(h));
+  // how many of each: the capital, a few prisons and shipyards, the rest by the mix (with some wiggle)
+  const N = 50 + ri(0, 15), G = N - 10, prisons = ri(2, 3), yards = ri(2, 3);
+  const cnt = { transit: Math.round(G * (0.2 + R() * 0.05)), mining: Math.round(G * (0.16 + R() * 0.04)), hub: Math.round(G * (0.16 + R() * 0.04)), colony: Math.round(G * (0.21 + R() * 0.05)) };
+  let fun = G - 1 - prisons - yards - cnt.transit - cnt.mining - cnt.hub - cnt.colony; while (fun < 1) { const k = pick(['transit', 'colony', 'hub', 'mining']); if (cnt[k] > 4) { cnt[k]--; fun++; } }
+  while (fun > Math.ceil(G * 0.1)) { cnt[pick(['transit', 'colony'])]++; fun--; }
+  const used = new Set(['HALTE-PERRON', 'FERRAILLE-7', 'LA BROCANTE', 'PORT-SABORD']), out = [], lUsed = new Set(['dL4', 'gL5', 'gL4']);
+  const word = () => { for (let k = 0; k < 40; k++) { const w0 = pick(XWORDS); if (!used.has('W:' + w0)) { used.add('W:' + w0); return w0; } } return String(ri(10, 99)); };
+  const uniq = (nm) => { let n0 = nm, k = 2; while (used.has(n0)) n0 = nm + ' ' + (k++); used.add(n0); return n0; };
+  const add = (t, host, at, nm, nk, o = {}) => {
+    const mo = at === 'moon' ? o.moon : null, id = 'x' + String(out.length).padStart(2, '0');
+    const g = { t, host, at, q: o.q != null ? o.q : 2, big: !!o.big, pc: pcOf(host), lst: o.lst != null ? o.lst : 1, moon: mo ? mo.nm : null, hq: -1 };
+    if (mo) { g.r = mo.r + 0.00004 * mo.n; g.per = mo.per; g.ph = mo.ph + mo.n * 0.02; g.slot = 1 + mo.k; mo.n++; }
+    else if (at === 'orbit') { g.r = 0.0004 + R() * 0.0006; g.per = 0.6 + R() * 0.8; g.ph = R() * Math.PI * 2; g.slot = 0.5; }
+    else if (at === 'surface') { g.r = 0.00003; g.per = 1 + R(); g.ph = R() * Math.PI * 2; g.slot = 0; }
+    else if (at === 'L1' || at === 'L2') { g.r = (ORB[host][3] > 5 ? 0.012 : 0.007) * (0.9 + R() * 0.2); g.slot = 0; }
+    out.push({ id, name: uniq(nm), nick: nk, i: PLACES.find((p) => p.id === host).i + 0.2 + out.length * 0.001, station: at !== 'surface', gen: g }); return out[out.length - 1];
+  };
+  const moonOf = (h) => moons[h].length ? pick(moons[h]) : null;
+  const where = (h, wM, wO, wS) => { const ws = { moon: moons[h].length ? wM : 0, orbit: wO, surface: SURFACE[h] ? wS : 0 }; return wpick(ws); };
+  const site = (h, wM, wO, wS) => { const at = where(h, wM, wO, wS); return { at, moon: at === 'moon' ? moonOf(h) : null }; };
+  // the capital: a city on (or over) a world in the middle of the system
+  const capH = wpick({ d: 3, e: 4, f: 4, g: 1.5, i: 1 }), capAt = SURFACE[capH] ? 'surface' : 'orbit', cap = add('capital', capH, capAt, pick(XCAPS), 'CAPITAL', { big: true });
+  pcs[pcOf(capH)].n = 'CENTRAL'; pcs[pcOf(capH)].hq = cap.id; cap.gen.hq = pcOf(capH);
+  // transit ports: one per precinct first, then anywhere; free Lagrange points, the L1/L2 points, high orbits
+  const tPre = ['HALTE', 'ESCALE', 'QUAI', 'GARE', 'CARREFOUR', 'JONCTION', 'PASSAGE', 'BORNE'];
+  for (let k = 0; k < cnt.transit; k++) {
+    const h = k < pcs.length ? pick(pcs[k].planets) : wpick({ b: 0.6, c: 0.8, i: 1, d: 1.4, e: 1.4, f: 1.4, g: 1.6, h: 1.2 });
+    const lFree = ['L4', 'L5'].filter((L) => !lUsed.has(h + L)), r = R(); let at;
+    if (lFree.length && r < 0.35) { at = pick(lFree); lUsed.add(h + at); } else at = r < 0.6 ? pick(['L1', 'L2']) : 'orbit';
+    const pre = pick(tPre), t0 = add('transit', h, at, at === 'L4' || at === 'L5' ? pre + ' ' + nick(h) + '-' + at : pre + '-' + word(), 'PORT');
+    if (k < pcs.length && pcs[k].hq == null) { pcs[k].hq = t0.id; t0.gen.hq = k; }
+  }
+  // the big prison sits by the capital; the others out on the cold, far moons
+  for (let k = 0; k < prisons; k++) { const h = k === 0 ? capH : wpick({ h: 3, b: 2, c: 2, g: 1, i: 1 }), s = site(h, 4, 2, k === 0 ? 0 : 1);
+    add('prison', h, s.at, k === 0 ? 'LA CENTRALE' : pick(['PENITENCIER ', 'BAGNE ', 'FORT ']) + (s.moon ? s.moon.nm : word()), 'PRISON', { big: k === 0, moon: s.moon }); }
+  // markets and resorts: cheap, middling, and the kind with a dress code
+  const hubAt = {}; for (let k = 0; k < cnt.hub; k++) {
+    const res = R() < 0.4, h = wpick(res ? { e: 3, f: 3, g: 3, d: 1, h: 1, i: 0.5 } : { d: 3, e: 3, f: 3, g: 2, i: 1, c: 1, b: 0.5, h: 1 }), q = wpick({ 1: 35, 2: 40, 3: 25 }) | 0, s = site(h, 1.5, 6, 2.5);
+    hubAt[h] = (hubAt[h] || 0) + 1; const X = s.moon && R() < 0.5 ? s.moon.nm : word();
+    if (res) add('resort', h, s.at, [null, pick(['MOTEL ', 'CAMPING ']), pick(['THERMES ', 'BELVEDERE ']), pick(['GRAND HOTEL ', 'CHATEAU ', 'RIVIERA '])][q] + X, ['', 'MOTEL', 'RESORT', 'PALACE'][q], { q, moon: s.moon, lst: q >= 2 ? 1 : 0.7 });
+    else add('hub', h, s.at, [null, pick(['BAZAR ', 'COMPTOIR ']), pick(['MARCHE ', 'HALLES ', 'GALERIES ']), pick(['EMPORIUM ', 'PLACE '])][q] + X, ['', 'BAZAAR', 'MARKET', 'EMPORIUM'][q], { q, moon: s.moon, lst: q >= 2 ? 1 : 0.7 });
+  }
+  // shipyards: the biggest where the markets crowd (not always the capital's world)
+  const hubH = Object.keys(hubAt).sort((a, b) => hubAt[b] - hubAt[a])[0] || capH;
+  for (let k = 0; k < yards; k++) { const h = k === 0 ? hubH : wpick({ g: 2, d: 1, e: 1, f: 1, i: 1, h: 1, c: 0.5 });
+    add('yard', h, 'orbit', k === 0 ? 'GRANDS CHANTIERS ' + nick(h) : pick(['CHANTIER ', 'CALE SECHE ', 'ARSENAL ']) + word(), k === 0 ? 'SHIPYARD' : pick(['SHIPYARD', 'DRYDOCK']), { big: k === 0 }); }
+  // mines on the moons: the hot inner rocks and the giants' crowds give most
+  for (let k = 0; k < cnt.mining; k++) { const h = wpick({ b: moons.b.length ? 2 : 0, c: moons.c.length ? 2 : 0, i: 2, d: 1, e: 1, f: 1, g: 3, h: 3 }), s = site(h, 8, 1, 1);
+    add('mining', h, s.at, pick(['PUITS-', 'CARRIERE ', 'FORAGE ', 'FOSSE ', 'GISEMENT ']) + (s.moon ? s.moon.nm : nick(h) + '-' + ri(2, 9)), 'MINE', { moon: s.moon, lst: 0.6 }); }
+  // colonies: more than half of them poor or rough, the ground the gangs recruit from
+  for (let k = 0; k < cnt.colony; k++) { const q = wpick({ 0: 40, 1: 20, 2: 30, 3: 10 }) | 0, h = wpick({ b: 0.5, c: 0.7, i: 1, d: 1.5, e: 1.5, f: 1.5, g: 2, h: 2 }), s = site(h, 7, 1, 3), X = s.moon && R() < 0.6 ? s.moon.nm : word();
+    const nm = [pick(['BIDONVILLE-', 'TAUDIS ', 'CAMP ']), pick(['FAUBOURG ', 'LES BAS-', 'BARAQUES ']), pick(['CITE ', 'COLONIE ']), pick(['CITE-JARDIN ', 'VILLAGE '])][q] + X;
+    add('colony', h, s.at, nm, ['SLUMS', 'COLONY', 'COLONY', 'TOWN'][q], { q, moon: s.moon, lst: [0.35, 0.5, 0.9, 1][q] }); }
+  // and whatever else a system grows: an abbey, a zoo, a ship graveyard, a sugar shack
+  const funs = shuf(XFUN.slice()); for (let k = 0; k < fun; k++) { const F0 = funs[k % funs.length], h = pick(PLANETS), s = site(h, 3, 3, 1);
+    add('fun', h, s.at, F0[0] + (F0[2] ? pick(F0[2]) : s.moon && R() < 0.5 ? s.moon.nm : word()), F0[1], { moon: s.moon, lst: 0.5 }); }
+  // listed or not is drawn once: a listed place shows up on the local charts, the others you hear of
+  for (const x of out) x.gen.lst = R() < x.gen.lst ? 1 : 0;
+  pcs.forEach((pc, k) => { if (!pc.n) pc.n = pc.planets.length <= 2 ? pc.planets.map(nick).join('-') : nick(pc.planets[0]) + '-' + nick(pc.planets[pc.planets.length - 1]); if (pc.hq == null) pc.hq = pc.planets[0]; });
+  const by = {}; for (const x of out) by[x.id] = x;
+  return { list: out, by, all: PLACES.concat(out), pcs, cap: cap.id, moons, n: N };
+}
+const XGEN = { key: '', list: [], by: {}, all: PLACES, pcs: [], cap: null, moons: {} }, XCACHE = {};
+function genOf(w) { const k = (w.seed >>> 0) + ':' + (w.no | 0); return XCACHE[k] || (XCACHE[k] = Object.assign(genWorld(w.seed >>> 0, w.no | 0), { key: k })); }
+function genUse(X) { if (XGEN.key !== X.key) Object.assign(XGEN, X); }
+const genP = (id) => XGEN.by[id] || (typeof id === 'string' && id[0] === 'x' && /^x\d\d$/.test(id) && !XGEN.key && car() ? (world(), XGEN.by[id]) : null);
+const isGen = (id) => !!genP(id);
+const validPid = (id) => typeof id === 'string' && (PLACES.some((q) => q.id === id) || /^x\d\d$/.test(id));
+const sectOf = (id) => { const x = genP(id); return x ? x.gen.host : id; };   // a moon base sits in its planet's sector, under the same lord
+const allPlaces = () => XGEN.all;
+const xKnown = (c, id) => !genP(id) || !!(c && c.known && c.known[id]);
+const xKnownList = (c) => XGEN.list.filter((x) => c && c.known && c.known[x.id]);
+const precOf = (id) => { const x = genP(id); if (x) return x.gen.pc; const h = HID[id] ? (HID[id].lagr ? HID[id].lagr[0] : 'd') : orbHost(id); return XGEN.pcs.findIndex((pc) => pc.planets.includes(h)); };
+const precName = (k) => XGEN.pcs[k] ? XGEN.pcs[k].n : '';
+const clusterHost = (id) => { const x = genP(id); if (x) return /^(moon|orbit|surface|L1|L2)$/.test(x.gen.at) ? x.gen.host : null; return ORB[id] ? id : null; };   // a planet and what circles close to it
+const xKind = (x) => x.gen.t === 'colony' && x.gen.q === 0 ? 'slum' : x.gen.t;
+function genPos(x, date) {
+  const g = x.gen, h = g.host;
+  if (g.at === 'L4' || g.at === 'L5') { const a = orbAng(h, date) + (g.at === 'L4' ? 1 : -1) * Math.PI / 3, r = ORB[h][0]; return [r * Math.cos(a), r * Math.sin(a)]; }
+  const hp = orbPos(h, date);
+  if (g.at === 'L1' || g.at === 'L2') { const r0 = Math.hypot(hp[0], hp[1]) || 1, s = g.at === 'L1' ? -1 : 1; return [hp[0] * (1 + s * g.r / r0), hp[1] * (1 + s * g.r / r0)]; }
+  const a = g.ph + 2 * Math.PI * (date - ORB_EPOCH) * ORB_K / g.per; return [hp[0] + g.r * Math.cos(a), hp[1] + g.r * Math.sin(a)];
+}
+function genWhere(id) {   // where a place of the wider system sits, in words
+  const x = genP(id); if (!x) return ''; const g = x.gen, hn = LN(place(g.host).nick);
+  return (g.at === 'moon' ? 'MOON ' + g.moon + ' OF ' + hn : g.at === 'orbit' ? 'IN ORBIT OF ' + hn : g.at === 'surface' ? 'ON ' + hn : 'POINT ' + g.at + ' OF ' + hn) + (precName(g.pc) ? ' · PRECINCT ' + precName(g.pc) : '');
+}
+function xReveal(c, ids, how) {   // new places on your map
+  if (!c || !ids.length) return; c.known = c.known && typeof c.known === 'object' && !Array.isArray(c.known) ? c.known : {};
+  const fresh = ids.filter((id) => genP(id) && !c.known[id]); if (!fresh.length) return; for (const id of fresh) c.known[id] = 1;
+  if (how && !G.tut) logLine(how + ': ' + fresh.map((id) => placeShort(id)).join(', '));
+  const w = world(c); if (w) ecoHist(w);
+}
+function xArrive(c, to) {   // the local charts: the listed places round this world, and now and then a word about one that is not listed
+  if (!c || G.tut) return; const h = sectOf(LAGR[to] ? LAGR[to][0] : to), near = XGEN.list.filter((x) => x.gen.host === h && !xKnown(c, x.id));
+  xReveal(c, near.filter((x) => x.gen.lst).map((x) => x.id), 'LOCAL CHARTS');
+  const hush = near.filter((x) => !x.gen.lst && !xKnown(c, x.id)); if (hush.length && Math.random() < 0.35) xReveal(c, [hush[(Math.random() * hush.length) | 0].id], 'A DOCKHAND MENTIONS');
+}
+function xStart(c) {   // a new pilot knows the capital, the big shipyard and the big prison, and what the charts list round home
+  c.known = {}; const X = XGEN; if (!X.list.length) return; c.known[X.cap] = 1;
+  for (const x of X.list) if (x.gen.big) c.known[x.id] = 1;
+  const h = sectOf(LAGR[c.loc] ? LAGR[c.loc][0] : c.loc); for (const x of X.list) if (x.gen.host === h && x.gen.lst) c.known[x.id] = 1;
+}
 function pathAU(p, q) {   // a straight line, or round the star when the line would graze it
   const dx = q[0] - p[0], dy = q[1] - p[1], L2 = dx * dx + dy * dy, t = clamp(-(p[0] * dx + p[1] * dy) / (L2 || 1), 0, 1);
   if (Math.hypot(p[0] + dx * t, p[1] + dy * t) >= KEEP_OUT) return Math.sqrt(L2);
@@ -2962,7 +3100,8 @@ function tripOf(a, b, o = {}) {
   const m0 = dry + cargo + tank / 2, gMax = std ? 9 : driveG(ship) * (dry + tank / 2) / m0, g = Math.min(BURNS[prof].g, gMax), acc = g * 9.81;
   if (a === b) return { t: 0.3, d: 0, dv: 0, fuel: 0.4, g, gWant: BURNS[prof].g, prof, local: true, m0, cargo };
   let t = 0, d = 0;
-  for (let k = 0; k < 3; k++) { d = pathAU(orbPos(a, date), orbPos(b, date + t)); t = 2 * Math.sqrt(d * AU_M / acc) / 86400 + 0.25; }   // aim where the target will be when you get there
+  const ha = clusterHost(a), hb = clusterHost(b), rel = (id, dt) => { const p = orbPos(id, dt), h = orbPos(ha, dt); return [p[0] - h[0], p[1] - h[1]]; };   // round the same planet you ride along with it
+  for (let k = 0; k < 3; k++) { d = ha && ha === hb ? Math.max(1e-6, Math.hypot(rel(b, date + t)[0] - rel(a, date)[0], rel(b, date + t)[1] - rel(a, date)[1])) : pathAU(orbPos(a, date), orbPos(b, date + t)); t = 2 * Math.sqrt(d * AU_M / acc) / 86400 + 0.25; }   // aim where the target will be when you get there
   const dv = 2 * Math.sqrt(acc * d * AU_M), fuel = m0 * (1 - Math.exp(-dv / VE_MS));
   return { t: +t.toFixed(1), d, dv: dv / 1000, fuel: Math.max(0.3, Math.ceil(fuel * 10) / 10), g, gWant: BURNS[prof].g, prof, limited: g < BURNS[prof].g - 1e-6, m0, cargo };
 }
@@ -3025,6 +3164,7 @@ function drawSystemMap(cx, cy, R, o) {
     if (here && blink(1.5)) { ctx.strokeStyle = pal.hi; ctx.strokeRect(x - 4.5, y - 4.5, 9, 9); }
     if (o.labels) text(pl.station ? (pl.id === 'halte' ? 'HP' : 'F7') : pl.id, x + 4, y - 3, { color: dest ? pal.path : here ? pal.hi : pal.faint });
   }
+  for (const id of [o.from, o.to]) { if (!id || !genP(id)) continue; const q = sysXY(orbPos(id, date), cx, cy, R), x = Math.round(q[0]), y = Math.round(q[1]), dest = id === o.to; ctx.fillStyle = dest ? pal.path : pal.hi; ctx.fillRect(x + 2, y - 3, 2, 2); if (o.labels) text(placeShort(id), x + 5, y - 9, { color: dest ? pal.path : pal.hi }); }   // a moon base or port of the wider system: a tick by its planet
   const cc = car(); if (cc && G.mode === 'career') for (const h of hiddenOpen(cc)) {   // hidden places you have found: his ellipse, and where he is now
     if (h.kep && o.labels) { const k = h.kep, bb = k.a * Math.sqrt(1 - k.e * k.e), cw = Math.cos(k.w), sw = Math.sin(k.w); ctx.strokeStyle = h.col; ctx.globalAlpha = 0.35; ctx.beginPath();
       for (let j = 0; j <= 48; j++) { const E = j / 48 * Math.PI * 2, x0 = k.a * (Math.cos(E) - k.e), y0 = bb * Math.sin(E), q = sysXY([x0 * cw - y0 * sw, x0 * sw + y0 * cw], cx, cy, R); if (j) ctx.lineTo(q[0], q[1]); else ctx.moveTo(q[0], q[1]); }
@@ -3098,12 +3238,19 @@ function drawOrbitMap(x, y, w, h, o) {
     for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { g.beginPath(); g.moveTo(ex + sx * sz, ey + sy * sz * 0.4); g.lineTo(ex + sx * sz, ey + sy * sz); g.lineTo(ex + sx * sz * 0.4, ey + sy * sz); g.stroke(); }
   }
   // the places, back to front: shaded globes, stations as diamonds, found secrets as crosses
-  const items = PLACES.map((pl) => ({ pl, id: pl.id })).concat(hid.map((hd) => ({ hd, id: hd.id })));
-  for (const it of items) { const pp = orbPlane(orbPos(it.id, date)); it.p = P(pp[0], pp[1]); }
+  const items = PLACES.map((pl) => ({ pl, id: pl.id })).concat(hid.map((hd) => ({ hd, id: hd.id })), cc && G.mode === 'career' ? xKnownList(cc).map((x) => ({ x, id: x.id })) : []);
+  for (const it of items) { if (it.x && /^(moon|orbit|surface)$/.test(it.x.gen.at)) {   // moons and orbits are too small to see at this scale: drawn spread round their planet
+      const g0 = it.x.gen, hp = orbPlane(orbPos(g0.host, date)), a = g0.ph + 2 * Math.PI * (date - ORB_EPOCH) * ORB_K / g0.per, rv = g0.at === 'surface' ? 0.004 : 0.016 + 0.007 * g0.slot; it.p = P(hp[0] + rv * Math.cos(a), hp[1] + rv * Math.sin(a)); continue; }
+    const pp = orbPlane(orbPos(it.id, date)); it.p = P(pp[0], pp[1]); }
   items.sort((a, b) => b.p[3] - a.p[3]);
   const labels = [];
   for (const it of items) {
     const [px0, py0, s] = it.p, here = it.id === o.from, dest = it.id === o.to;
+    if (it.x) { const xc = dest ? pal.path : here ? pal.hi : !isOpen(it.id) ? pal.faint : XCOL[xKind(it.x)], r2 = q * (it.x.gen.big || it.x.gen.t === 'capital' ? 1.5 : 1.05) * s * Math.sqrt(V.zoom); g.fillStyle = xc; g.fillRect(px0 - r2, py0 - r2, r2 * 2, r2 * 2);
+      if (dest) { const pr = q * (5 + 1.5 * Math.sin(G.t * 5)) * s; g.strokeStyle = rgba(pal.path, 0.9); g.lineWidth = q; g.beginPath(); g.arc(px0, py0, pr, 0, PI2); g.stroke(); }
+      if (here && blink(1.5)) { const b2 = q * 4 * s; g.strokeStyle = pal.hi; g.lineWidth = q; g.strokeRect(px0 - b2, py0 - b2, b2 * 2, b2 * 2); }
+      const selx = (o.list || [])[G.term.sel], showL = dest || here || (selx && selx.id === it.id) || V.zoom > 2.4 || it.x.gen.t === 'capital';
+      if (showL) labels.push({ it, t: it.x.name, col: dest ? pal.path : here ? pal.hi : XCOL[xKind(it.x)], pri: dest ? 3 : here ? 2 : it.x.gen.t === 'capital' ? 0.8 : 0.4 }); continue; }
     if (it.hd) { g.fillStyle = dest ? pal.path : it.hd.col; const r2 = q * 2.2 * s; g.fillRect(px0 - r2, py0 - q * 0.5, r2 * 2, q); g.fillRect(px0 - q * 0.5, py0 - r2, q, r2 * 2); labels.push({ it, t: it.hd.sym, col: dest ? pal.path : it.hd.col, pri: dest ? 3 : 1 }); continue; }
     const pl = it.pl, shut = !isOpen(pl.id), big = ORB[pl.id] && ORB[pl.id][3] > 5, col = dest ? pal.path : here ? pal.hi : shut ? pal.faint : pal.body;
     if (pl.station) { const r2 = q * 2.4 * s; g.beginPath(); g.moveTo(px0, py0 - r2); g.lineTo(px0 + r2, py0); g.lineTo(px0, py0 + r2); g.lineTo(px0 - r2, py0); g.closePath(); g.fillStyle = col; g.fill(); g.lineWidth = q * 0.6; g.strokeStyle = 'rgba(0,0,0,0.5)'; g.stroke(); }
@@ -3220,9 +3367,11 @@ function world(cc) {
   if (bad) {
     const live = new Set([Save.d.car].concat(Object.values(Save.d.careers && typeof Save.d.careers === 'object' ? Save.d.careers : {})).filter((q) => q && typeof q === 'object').map((q) => q.wid));
     for (const k of Object.keys(Save.d.worlds)) if (!live.has(k)) delete Save.d.worlds[k];   // systems nobody flies in any more
-    w = worldNew(c); c.wid = 'w' + w.no + '-' + ((Math.random() * 1e6) | 0); Save.d.worlds[c.wid] = w; c.wst = null; c.wAired = 0; c.wHead = 0;
+    w = worldNew(c); c.wid = 'w' + w.no + '-' + ((Math.random() * 1e6) | 0); Save.d.worlds[c.wid] = w; c.wst = null; c.wAired = 0; c.wHead = 0; c.known = null;
   }
-  for (const p of PLACES) { const h = w.hold[p.id]; if (!Array.isArray(h) || !(h[0] >= -1 && h[0] < 8) || !(h[1] > 0 && h[1] <= 5)) w.hold[p.id] = [-1, p.station ? 4 : 3]; else h[0] |= 0; }
+  if (!(w.seed >= 0)) w.seed = worldSeed(); const X = genOf(w); if (!cc || cc === car()) genUse(X);   // the wider system this pilot flies in
+  for (const p of X.all) { const h = w.hold[p.id]; if (!Array.isArray(h) || !(h[0] >= -1 && h[0] < 8) || !(h[1] > 0 && h[1] <= 5)) w.hold[p.id] = [-1, p.gen && p.gen.t === 'capital' ? 5 : p.station ? 4 : 3]; else h[0] |= 0; }
+  if ((!cc || cc === car()) && (!c.known || typeof c.known !== 'object' || Array.isArray(c.known))) xStart(c);
   if (!Array.isArray(c.wst) || c.wst.length !== 8) c.wst = [0, 0, 0, 0, 0, 0, 0, 0]; for (let g = 0; g < 8; g++) c.wst[g] = clamp(+c.wst[g] || 0, -100, 100);
   if (!(c.cid > 0)) c.cid = 1 + ((Math.random() * 1e9) | 0); if (!(c.wAired >= 0)) c.wAired = 0; if (!(c.wHead >= 0)) c.wHead = 0;
   if (!(w.rs >= 0)) w.rs = (worldSeed() ^ 0x51ED270B) >>> 0; if (!(w.seed >= 0)) w.seed = worldSeed(); if (!(w.nid >= 0)) w.nid = 0; if (!Array.isArray(w.deeds)) w.deeds = [];
@@ -3449,7 +3598,8 @@ function smugTraces(c, id) {   // the smuggler's marks on the control map: a sto
 //    wars, and by what you bring in, buy up or sell off. Away from a place you only know what you last saw there. ──
 const ECO = ['food', 'tech', 'arms', 'fuel', 'parts'], ECO_N = { food: 'FOOD', tech: 'TECH', arms: 'ARMS', fuel: 'FUEL', parts: 'PARTS' };
 const ECO_LAW = ['food', 'food', 'tech', 'arms'];   // what a cargo is, by how legal it is
-const ecoBase = (w, id, gi) => { const pi = Math.max(0, PLACES.findIndex((p) => p.id === id)); return 0.8 + 0.4 * hash1((w.seed % 9973) + pi * 31 + gi * 7 + 1) + (id === 'ferraille' && gi === 4 ? -0.15 : 0) + (id === 'halte' && gi === 3 ? -0.1 : 0); };
+const ecoBase = (w, id, gi) => { const xg = genOf(w).by[id]; if (xg) { const t = xg.gen.t, pr = t === 'colony' ? XECO.colony[xg.gen.q | 0] : XECO[t] || XECO.fun; return pr[gi] * (0.88 + 0.24 * hash1((w.seed % 9973) + parseInt(id.slice(1), 10) * 53 + gi * 11 + 977)); }   // the wider system: priced by what each place is
+  const pi = Math.max(0, PLACES.findIndex((p) => p.id === id)); return 0.8 + 0.4 * hash1((w.seed % 9973) + pi * 31 + gi * 7 + 1) + (id === 'ferraille' && gi === 4 ? -0.15 : 0) + (id === 'halte' && gi === 3 ? -0.1 : 0); };
 function ecoTarget(w, id, gi) {
   const h = w.hold[id] || [-1, 3], g = h[0], war = g >= 0 && w.gang[g].war >= 0; let t = ecoBase(w, id, gi) * mkModMul(w, id, ECO[gi]);
   if (g >= 0) t *= [1.5, 1.2, 0.8, 1.4, 1.3][gi];   // under a black flag: short of everything except guns
@@ -3459,18 +3609,19 @@ function ecoTarget(w, id, gi) {
 }
 function ecoOf(w) {
   if (!w.eco || typeof w.eco !== 'object' || Array.isArray(w.eco)) w.eco = {};
-  for (const p of PLACES) { let e = w.eco[p.id]; if (!e || typeof e !== 'object') e = w.eco[p.id] = {}; ECO.forEach((k, gi) => { if (!(e[k] >= 0.3 && e[k] <= 3)) e[k] = +ecoTarget(w, p.id, gi).toFixed(3); }); }
+  for (const p of genOf(w).all) { let e = w.eco[p.id]; if (!e || typeof e !== 'object') e = w.eco[p.id] = {}; ECO.forEach((k, gi) => { if (!(e[k] >= 0.3 && e[k] <= 3)) e[k] = +ecoTarget(w, p.id, gi).toFixed(3); }); }
   return w.eco;
 }
-function ecoDay(w) { const E0 = ecoOf(w); for (const p of PLACES) ECO.forEach((k, gi) => { const e = E0[p.id]; e[k] = +clamp(e[k] + (ecoTarget(w, p.id, gi) - e[k]) * 0.08 + (wR(w) - 0.5) * 0.05, 0.5, 2.5).toFixed(3); }); }
+function ecoDay(w) { const E0 = ecoOf(w); for (const p of genOf(w).all) ECO.forEach((k, gi) => { const e = E0[p.id]; e[k] = +clamp(e[k] + (ecoTarget(w, p.id, gi) - e[k]) * 0.08 + (wR(w) - 0.5) * 0.05, 0.5, 2.5).toFixed(3); }); }
 const ecoAt = (c, id, k) => { const w = world(c); if (!w) return 1; const e = ecoOf(w)[id]; return e && e[k] > 0 ? e[k] : 1; };   // the true level, for whoever is standing there
 const ecoHere = (k) => { const c = car(); return c && !G.tut ? ecoAt(c, c.loc, k) : 1; };
 function ecoMove(c, id, k, d) { const w = world(c); if (!w || G.tut) return; const e = ecoOf(w)[id]; if (e && e[k] > 0) e[k] = +clamp(e[k] + d, 0.5, 2.5).toFixed(3); }   // your own trade moves the market
 function ecoSee(c) {   // docked: you read the boards, and remember them
-  const w = world(c); if (!w || G.tut || !w.hold[c.loc]) return; if (!c.know || typeof c.know !== 'object' || Array.isArray(c.know)) c.know = {};
+  const w = world(c); if (!w || G.tut || !ecoOf(w)[c.loc]) return; if (!c.know || typeof c.know !== 'object' || Array.isArray(c.know)) c.know = {};
   c.know[c.loc] = { d: w.day, p: Object.assign({}, ecoOf(w)[c.loc]) };
-  const i = PLACES.findIndex((p) => p.id === c.loc);   // and the bar talks about next door, a few days behind
-  for (const d of [-1, 1]) { const q = PLACES[i + d], k = q && c.know[q.id]; if (q && (!k || !(w.day - k.d < 6))) c.know[q.id] = { d: Math.max(0, w.day - 3), p: Object.assign({}, ecoOf(w)[q.id]) }; }
+  const i = PLACES.findIndex((p) => p.id === c.loc), xg = genP(c.loc);   // and the bar talks about next door, a few days behind
+  const nb = xg ? [place(xg.gen.host)].concat(xKnownList(c).filter((x) => x.gen.host === xg.gen.host && x.id !== c.loc).slice(0, 2)) : [PLACES[i - 1], PLACES[i + 1]];
+  for (const q of nb) { const k = q && c.know[q.id]; if (q && (!k || !(w.day - k.d < 6))) c.know[q.id] = { d: Math.max(0, w.day - 3), p: Object.assign({}, ecoOf(w)[q.id]) }; }
 }
 const ecoKnown = (c, id) => { const w = world(c); if (!w || G.tut) return null; const H = ecoHist(w), kd = mkKnownDay(c, id), i = clamp(kd - H.d0, 0, H.v[id] ? H.v[id].food.length - 1 : 0); if (!H.v[id]) return null; const p0 = {}; ECO.forEach((k) => { p0[k] = H.v[id][k][i] / 100; }); return { p: p0, age: Math.max(0, w.day - (H.d0 + i)) }; };   // what you know of a place: your last visit, or a feed, whichever is newer
 const ecoPay = (c, to, law) => { const w = world(c), k = ECO_LAW[law == null ? 1 : clamp(law, 0, 3)]; if (!w || G.tut) return 1; const E0 = ecoOf(w), avg = PLACES.reduce((a, p) => a + E0[p.id][k], 0) / PLACES.length; return clamp(ecoAt(c, to, k) / avg, 0.65, 1.7); };   // a delivery pays more where they are shorter of it than elsewhere
@@ -3551,15 +3702,25 @@ function drawTrade(c, px, yy, pw, bottom) {   // the market where you are standi
 //    Live where you are docked. Elsewhere: the newest of your own last visit, the free public feed (5 days behind), or the paid exchange
 //    feed (2 days behind). What you know before any feed (your own plays, your stories) is the insider's edge. ──
 const MK_DAYS = 90, MK_PUB = 5, MK_EXC = 2, MK_FEED = { cost: 400, days: 30 };
-function ecoHist(w) {   // the books, backfilled once so a new world already has a past
-  if (w.ecoH && w.ecoH.v && w.ecoH.d0 != null) return w.ecoH; const E0 = ecoOf(w), v = {}, d0 = w.day - (MK_DAYS - 1);
-  PLACES.forEach((p, pi) => { v[p.id] = {}; ECO.forEach((k, gi) => { let s0 = ((w.seed >>> 0) % 9973) * 13 + pi * 101 + gi * 17, x = ecoTarget(w, p.id, gi); const tg = x, a = [];
-    for (let d = 0; d < MK_DAYS; d++) { s0 = (s0 * 9301 + 49297) % 233280; x = clamp(x + (tg - x) * 0.08 + (s0 / 233280 - 0.5) * 0.05, 0.5, 2.5); a.push(x); }
-    const off = E0[p.id][k] - a[MK_DAYS - 1]; v[p.id][k] = a.map((q, d) => Math.round(clamp(q + off * d / (MK_DAYS - 1), 0.5, 2.5) * 100)); }); });
-  return (w.ecoH = { d0, v });
+function ecoBack(w, p, E0, n) {   // a place's past, made up once: a drift round what it is like, landing on today's price
+  const v = {}, pi = genOf(w).all.indexOf(p); ECO.forEach((k, gi) => { let s0 = ((w.seed >>> 0) % 9973) * 13 + pi * 101 + gi * 17, x = ecoTarget(w, p.id, gi); const tg = x, a = [];
+    for (let d = 0; d < n; d++) { s0 = (s0 * 9301 + 49297) % 233280; x = clamp(x + (tg - x) * 0.08 + (s0 / 233280 - 0.5) * 0.05, 0.5, 2.5); a.push(x); }
+    const off = E0[p.id][k] - a[n - 1]; v[k] = a.map((q, d) => Math.round(clamp(q + off * d / Math.max(1, n - 1), 0.5, 2.5) * 100)); }); return v;
 }
-function ecoRecord(w) { const H = ecoHist(w), E0 = ecoOf(w), n = w.day - H.d0 + 1; for (const p of PLACES) for (const k of ECO) { const a = H.v[p.id][k]; while (a.length < n) a.push(Math.round(E0[p.id][k] * 100)); a[n - 1] = Math.round(E0[p.id][k] * 100); }
-  const cut = Math.max(0, n - MK_DAYS); if (cut > 0) { for (const p of PLACES) for (const k of ECO) H.v[p.id][k].splice(0, cut); H.d0 += cut; } }
+// the books are saved packed: one character per day for the day-to-day move, '~' and two base-36 digits for a jump (60 places × 5 goods × 90 days)
+const ECZ = (() => { let a = ''; for (let i = 35; i < 126; i++) if (i !== 92) a += String.fromCharCode(i); return a; })();
+function ecoZip(a) { let s0 = '', p = null; for (const v0 of a) { const v = clamp(Math.round(v0), 0, 1295), d = p == null ? 999 : v - p; s0 += d >= -44 && d <= 45 ? ECZ[d + 44] : '~' + v.toString(36).padStart(2, '0'); p = v; } return s0; }
+function ecoUnzip(s0) { const a = []; let p = 100; for (let i = 0; i < s0.length; i++) { const ch = s0[i]; if (ch === '~') { p = parseInt(s0.substr(i + 1, 2), 36) || 100; i += 2; } else p += ECZ.indexOf(ch) - 44; a.push(p); } return a; }
+const ecoHZip = (H) => { const z = {}; for (const id of Object.keys(H.v)) { const r = H.v[id]; if (r && r.food) z[id] = ECO.map((k) => ecoZip(r[k] || [])).join(','); } return { d0: H.d0, z }; };
+function ecoHist(w) {   // the books, backfilled once so a new world already has a past (and a place found later gets one too)
+  if (w.ecoH && w.ecoH.z && !w.ecoH.v) { const v = {}; for (const id of Object.keys(w.ecoH.z)) { const parts = String(w.ecoH.z[id]).split(','); if (parts.length === ECO.length) { v[id] = {}; ECO.forEach((k, gi) => { v[id][k] = ecoUnzip(parts[gi]); }); } } w.ecoH = { d0: w.ecoH.d0, v }; }
+  const E0 = ecoOf(w), all = genOf(w).all;
+  if (!(w.ecoH && w.ecoH.v && w.ecoH.d0 != null)) { const v = {}, d0 = w.day - (MK_DAYS - 1); for (const p of PLACES) v[p.id] = ecoBack(w, p, E0, MK_DAYS); w.ecoH = { d0, v }; }
+  const H = w.ecoH; if (H.miss !== all.length) { const n = Math.max(1, w.day - H.d0 + 1); for (const p of all) if (!H.v[p.id] || !H.v[p.id].food) H.v[p.id] = ecoBack(w, p, E0, n); H.miss = all.length; }
+  return H;
+}
+function ecoRecord(w) { const H = ecoHist(w), E0 = ecoOf(w), n = w.day - H.d0 + 1, all = genOf(w).all; for (const p of all) for (const k of ECO) { const a = H.v[p.id][k]; while (a.length < n) a.push(Math.round(E0[p.id][k] * 100)); a[n - 1] = Math.round(E0[p.id][k] * 100); }
+  const cut = Math.max(0, n - MK_DAYS); if (cut > 0) { for (const p of all) for (const k of ECO) H.v[p.id][k].splice(0, cut); H.d0 += cut; } }
 function ecoManip(w) {   // now and then someone else plays a market: the police can make a case of it
   if (wR(w) > 0.03) return; const kinds = ['strike', 'recall', 'harvest', 'supplycut', 'counterfeit'], kd = kinds[(wR(w) * kinds.length) | 0], M = MPLAY[kd], q = PLACES[(wR(w) * PLACES.length) | 0], g0 = M.goods ? M.goods[(wR(w) * M.goods.length) | 0] : null, pi = 8 + ((wR(w) * 90) | 0);
   const was = (w.mods || []).length, mm = { strike: [1.6, 7, 'strike'], recall: [0.6, 5, 'recall'], harvest: [0.7, 5, 'harvest'], supplycut: [1.45, 6, 'supplycut'], counterfeit: [0.6, 8, 'fakes'] }[kd];
@@ -3906,8 +4067,9 @@ const pirateBounty = (i) => i < 8 ? Math.round([6000, 5200, 4600, 4000, 3500, 31
 // pirates roam: who is seen in which sector changes every few stardays
 const piratesAt = (id) => PIRATES.map((_, i) => i).filter((i) => seenAt(i) === id);
 function localPirate(id) { const hg = heldBy(id); if (hg >= 0 && Math.random() < 0.7) return hg; const here = piratesAt(id).filter((i) => i >= 8 || Math.random() < 0.25); return here.length ? here[(Math.random() * here.length) | 0] : 8 + ((Math.random() * (PIRATES.length - 8)) | 0); }
-const VERSION = '0.99.70';
+const VERSION = '0.99.71';
 const CHANGELOG = [
+  ['0.99.71', 'THE WIDER SYSTEM, PART ONE. ROUND THE TEN PLACES EVERYBODY KNOWS, EVERY GAME NOW DRAWS 40 TO 55 MORE FROM ITS SEED (50 TO 65 IN ALL): MOONS FOR EVERY WORLD (A CROWD ROUND THE GIANTS), TRANSIT PORTS AT THE LAGRANGE POINTS AND IN HIGH ORBIT, MINES ON THE MOONS, MARKETS AND RESORTS FROM BAZAAR TO PALACE, COLONIES (MORE THAN HALF OF THEM POOR OR ROUGH), TWO OR THREE PRISONS (LA CENTRALE BY THE CAPITAL), TWO OR THREE SHIPYARDS (THE GRANDS CHANTIERS WHERE THE MARKETS CROWD), AND ODDITIES: AN ABBEY, A ZOO, A SHIP GRAVEYARD, A SUGAR SHACK. AND A CAPITAL, ON A DIFFERENT WORLD EVERY GAME: OPEN TO ALL, AND SO IS ITS WHOLE WORLD, WHATEVER THE LORD SAYS. THEY STAY OFF YOUR MAP UNTIL FOUND: YOU START KNOWING THE CAPITAL, THE BIG YARD, THE BIG PRISON AND WHAT THE CHARTS LIST ROUND HOME; ARRIVE NEAR A WORLD AND THE LOCAL CHARTS ADD ITS LISTED PLACES, AND NOW AND THEN A DOCKHAND MENTIONS ONE THAT IS NOT. THE MAP LISTS THEM UNDER THEIR PLANET IN THEIR KIND\'S COLOUR AND SCROLLS. HOPS ROUND ONE PLANET TAKE HOURS (YOU RIDE ALONG WITH IT). EACH HAS A MARKET PRICED BY WHAT IT IS (MINES SELL FUEL AND PARTS CHEAP, SLUMS PAY FOR FOOD), A PRICE HISTORY, AND THE JOBS BOARD SENDS WORK THERE. THE PLANETS NOW FALL INTO FOUR OR FIVE PRECINCTS (THE CAPITAL\'S IS CENTRAL), SHOWN ON THE MAP: THE POLICE GET THEIR PRECINCTS IN A LATER PART. SAVES PACK THE PRICE BOOKS (ABOUT 2.5 TIMES SMALLER).'],
   ['0.99.70', 'THE WEB MOVES MARKETS TOO: A CONVOY HIT ON YOUR TIP LEAVES ITS ROUTE SHORT OF WHAT IT CARRIED FOR FIVE DAYS (AND YOU KNEW FIRST); AN EMPTIED STASH FLOODS ITS PLACE WITH CHEAP ARMS. WARS ALREADY PUSH ARMS UP ON THE GANGS\' GROUND, AND A TAKEOVER CHANGES WHAT A PLACE IS SHORT OF.'],
   ['0.99.69', 'PROMISES, MARKERS AND MARKET WATCH. SECTOR > PROMISES, FOR EVERY CAREER: PRE-SELL (A SHORT: LOCK TODAY\'S PRICE, WIN IF IT FALLS) OR PRE-BUY (A LONG: WIN IF IT RISES), FOR 5, 10 OR 15 DAYS. DELIVER IN PERSON AT THAT PLACE BEFORE THE DAY, FROM YOUR HOLD OR INTO IT; WHAT IS LEFT SETTLES IN CASH ON THE DAY. THE EXCHANGE WANTS 25% MARGIN; A SMUGGLER CAN USE A GANG\'S FIXER INSTEAD (10% MARGIN, TWICE THE SIZE). YOUR PROMISES SHOW ON THE CHART AS DASHED LINES. A LOSS YOU CANNOT COVER GOES ON YOUR DEBT, OR, WITH A FIXER, ON A GANG MARKER. MARKERS: INTEREST EVERY DAY (CHEAPER IF THEY LIKE YOU) AND A COLLECTOR WHO CLIMBS: A LETTER, DOUBLE TOLLS, CARGO TAKEN AT THEIR DOCKS, THEIR SHIPS HUNTING YOU, THEN A PRICE ON YOUR HEAD. PAY IT, WORK IT OFF (HALF OF WHAT YOU EARN), SELL IT TO A RIVAL GANG, OR BORROW FROM A FIXER ON PURPOSE. LOSE YOUR SHIP WHILE THEY HUNT YOU AND THEY TAKE IT, AND YOUR CREDITS: YOU START OVER IN THE OLD HARFANG. MARKET WATCH: OTHER PEOPLE PLAY THE MARKETS TOO NOW; THE POLICE DESK OFFERS THEIR CASES (+40% BOUNTY), AND AN ARREST ENDS WHAT THEY STARTED. A SMUGGLER\'S PLAY ON LEGAL GROUND WARMS YOUR FILE.'],
   ['0.99.68', 'TEN NEW MARKET PLAYS FOR THE SMUGGLER (THE WEB > YOU > START A PLAY). PUSH PRICES UP: THE STRIKE (A GOOD STOPS FLOWING FOR A WEEK), THE SUPPLY CUT (SHIPMENTS GO MISSING), THE QUARANTINE (FOOD SPIKES, THEN CRASHES WHEN THE FORGERY COMES OUT), THE BLOCKADE (A GANG CLOSES A PLACE; EVERYTHING GETS SCARCE), THE PROCUREMENT LEAK (YOUR CAPTAIN TIPS YOU OFF ABOUT A MILITIA BULK BUY; COSTS A FAVOR). PUSH THEM DOWN: THE RECALL SCARE (TECH OR PARTS CRASH, THEN REBOUND), THE COUNTERFEIT FLOOD (PARTS COLLAPSE, AND A SALVAGER\'S GENUINE PARTS FETCH 25% MORE THERE), THE BUMPER HARVEST (FOOD DIPS). BEND THE RULES: THE CUSTOMS BRIBE (A LEGAL MARKET TAKES ARMS FOR SIX DAYS, NO INSPECTIONS), THE PRICE CAP (A LEGAL BOARD STUCK AT 100, EMPTY SHELVES, DESPERATE PRIVATE BUYERS, AND A JUMP WHEN IT ENDS). EACH ONE SHOWS ITS ODDS, MAKES THE NEWS IN GOLD, AND MARKS THE CHART\'S EVENTS LAYER. THEY WORK BY MOVING WHERE A PRICE IS HEADED FOR A WHILE, SO THE CHART SHOWS IT COMING, AND THE PRICE CATCHES UP DAY BY DAY. THE PLAYS NOW SIT IN ONE START A PLAY MENU.'],
@@ -4305,7 +4467,7 @@ const CHANGELOG = [
   ['0.10', '80 FIGHTERS, 20 STARSHIPS', 'ROOMIER DOGFIGHTS'],
   ['0.9', 'CAREER: SPACE POLICE'],
 ];
-const CHANGE_DATES = { '0.99.70': '2026-11-29', '0.99.69': '2026-11-29', '0.99.68': '2026-11-29', '0.99.67': '2026-11-29', '0.99.66': '2026-11-29', '0.99.65': '2026-11-29', '0.99.64': '2026-11-29', '0.99.63': '2026-11-29', '0.99.62': '2026-11-29', '0.99.61': '2026-11-29', '0.99.60': '2026-11-29', '0.99.59': '2026-11-29', '0.99.58': '2026-11-29', '0.99.57': '2026-11-29', '0.99.56': '2026-11-29', '0.99.55': '2026-11-29', '0.99.54': '2026-11-29', '0.99.53': '2026-11-29', '0.99.52': '2026-11-29', '0.99.51': '2026-11-29', '0.99.50': '2026-11-29', '0.99.49': '2026-11-29', '0.99.48': '2026-11-29', '0.99.47': '2026-11-29', '0.99.46': '2026-11-29', '0.99.45': '2026-11-29', '0.99.44': '2026-11-29', '0.99.43': '2026-11-29', '0.99.42': '2026-11-29', '0.99.41': '2026-11-29', '0.99.40': '2026-11-29', '0.99.39': '2026-11-29', '0.99.38': '2026-11-29', '0.99.37': '2026-11-29', '0.99.36': '2026-11-29', '0.99.35': '2026-11-28', '0.99.34': '2026-11-28', '0.99.33': '2026-11-28', '0.99.32': '2026-11-28', '0.99.31': '2026-11-28', '0.99.30': '2026-11-28', '0.99.29': '2026-11-28', '0.99.28': '2026-11-28', '0.99.27': '2026-11-28', '0.99.26': '2026-11-28', '0.99.25': '2026-11-28', '0.99.24': '2026-11-28', '0.99.23': '2026-11-28', '0.99.22': '2026-11-28', '0.99.21': '2026-11-28', '0.99.20': '2026-11-28', '0.99.19': '2026-11-28', '0.99.18': '2026-11-28', '0.99.17': '2026-11-28', '0.99.16': '2026-11-28', '0.99.15': '2026-11-28', '0.99.14': '2026-11-28', '0.99.13': '2026-11-28', '0.99.12': '2026-11-28', '0.99.11': '2026-11-28', '0.99.10': '2026-11-28', '0.99.9': '2026-11-28', '0.99.8': '2026-11-28', '0.99.7': '2026-11-28', '0.99.6': '2026-11-28', '0.99.5': '2026-11-28', '0.99.4': '2026-11-28', '0.99.3': '2026-11-28', '0.99.2': '2026-11-28', '0.99.1': '2026-11-27', '0.99': '2026-11-27', '0.98': '2026-11-27', '0.97': '2026-11-27', '0.96': '2026-11-27', '0.95.11': '2026-11-27', '0.95.10': '2026-11-26', '0.95.9': '2026-11-26', '0.95.8': '2026-11-26', '0.95.7': '2026-11-26', '0.95.6': '2026-11-26', '0.95.5': '2026-11-26', '0.95.4': '2026-11-26', '0.95.3': '2026-11-26', '0.95.2': '2026-11-26', '0.95.1': '2026-11-26', '0.95': '2026-11-26', '0.94.4': '2026-11-26', '0.94.3': '2026-11-26', '0.94.2': '2026-11-26', '0.94.1': '2026-11-26', '0.94': '2026-11-26', '0.93': '2026-11-26', '0.92.1': '2026-11-26', '0.92': '2026-11-26', '0.91': '2026-11-26', '0.90': '2026-11-26', '0.89': '2026-11-26', '0.88': '2026-11-26', '0.87': '2026-11-26', '0.86': '2026-11-26', '0.85': '2026-11-26', '0.84': '2026-11-26', '0.83': '2026-11-26', '0.82': '2026-11-24', '0.81.3': '2026-11-24', '0.81.2': '2026-11-24', '0.81.1': '2026-11-24', '0.81': '2026-11-24', '0.80': '2026-11-24', '0.79': '2026-11-24', '0.78': '2026-11-24', '0.77': '2026-11-24', '0.76.5': '2026-11-24', '0.76.4': '2026-11-23', '0.76.3': '2026-11-23', '0.76.2': '2026-11-23', '0.76.1': '2026-11-23', '0.76': '2026-11-23', '0.75': '2026-11-23', '0.74': '2026-11-23', '0.73': '2026-11-23', '0.72.4': '2026-11-23', '0.72.3': '2026-11-23', '0.72.2': '2026-11-23', '0.72.1': '2026-11-21', '0.72': '2026-11-21', '0.71.1': '2026-11-21', '0.71': '2026-11-21', '0.70.1': '2026-11-21', '0.70': '2026-11-21', '0.69': '2026-11-21', '0.68': '2026-11-21', '0.67': '2026-11-21', '0.66': '2026-11-21', '0.65': '2026-11-21', '0.64': '2026-11-21', '0.63.4': '2026-11-21', '0.63.3': '2026-11-21', '0.63.2': '2026-11-21', '0.63.1': '2026-11-21', '0.63': '2026-11-20', '0.62.1': '2026-11-20', '0.62': '2026-11-20', '0.61': '2026-11-20', '0.60': '2026-11-20', '0.53': '2026-11-20', '0.52': '2026-11-20', '0.51': '2026-11-19', '0.50': '2026-11-19', '0.49': '2026-11-19', '0.48': '2026-11-19', '0.47': '2026-11-19', '0.46': '2026-11-19', '0.45': '2026-11-19', '0.44': '2026-11-19', '0.43': '2026-11-19', '0.42': '2026-11-19', '0.41': '2026-11-19', '0.40': '2026-11-19', '0.39': '2026-11-19', '0.38': '2026-11-19', '0.37': '2026-11-19', '0.36': '2026-11-19', '0.35': '2026-11-19', '0.34': '2026-11-19', '0.33': '2026-11-19', '0.32': '2026-11-19', '0.31': '2026-11-19', '0.30': '2026-11-19', '0.29': '2026-11-19', '0.28': '2026-11-19', '0.27': '2026-11-19', '0.26': '2026-11-19', '0.25': '2026-11-19', '0.24': '2026-11-19', '0.23': '2026-11-19', '0.22': '2026-11-19', '0.21': '2026-11-19', '0.20': '2026-11-19', '0.19': '2026-11-18', '0.18': '2026-11-18', '0.17': '2026-11-18', '0.16': '2026-11-18', '0.15': '2026-11-18', '0.14': '2026-11-18', '0.13': '2026-11-18', '0.12': '2026-11-18', '0.11': '2026-11-18', '0.10': '2026-11-18', '0.9': '2026-11-18' };
+const CHANGE_DATES = { '0.99.71': '2026-11-29', '0.99.70': '2026-11-29', '0.99.69': '2026-11-29', '0.99.68': '2026-11-29', '0.99.67': '2026-11-29', '0.99.66': '2026-11-29', '0.99.65': '2026-11-29', '0.99.64': '2026-11-29', '0.99.63': '2026-11-29', '0.99.62': '2026-11-29', '0.99.61': '2026-11-29', '0.99.60': '2026-11-29', '0.99.59': '2026-11-29', '0.99.58': '2026-11-29', '0.99.57': '2026-11-29', '0.99.56': '2026-11-29', '0.99.55': '2026-11-29', '0.99.54': '2026-11-29', '0.99.53': '2026-11-29', '0.99.52': '2026-11-29', '0.99.51': '2026-11-29', '0.99.50': '2026-11-29', '0.99.49': '2026-11-29', '0.99.48': '2026-11-29', '0.99.47': '2026-11-29', '0.99.46': '2026-11-29', '0.99.45': '2026-11-29', '0.99.44': '2026-11-29', '0.99.43': '2026-11-29', '0.99.42': '2026-11-29', '0.99.41': '2026-11-29', '0.99.40': '2026-11-29', '0.99.39': '2026-11-29', '0.99.38': '2026-11-29', '0.99.37': '2026-11-29', '0.99.36': '2026-11-29', '0.99.35': '2026-11-28', '0.99.34': '2026-11-28', '0.99.33': '2026-11-28', '0.99.32': '2026-11-28', '0.99.31': '2026-11-28', '0.99.30': '2026-11-28', '0.99.29': '2026-11-28', '0.99.28': '2026-11-28', '0.99.27': '2026-11-28', '0.99.26': '2026-11-28', '0.99.25': '2026-11-28', '0.99.24': '2026-11-28', '0.99.23': '2026-11-28', '0.99.22': '2026-11-28', '0.99.21': '2026-11-28', '0.99.20': '2026-11-28', '0.99.19': '2026-11-28', '0.99.18': '2026-11-28', '0.99.17': '2026-11-28', '0.99.16': '2026-11-28', '0.99.15': '2026-11-28', '0.99.14': '2026-11-28', '0.99.13': '2026-11-28', '0.99.12': '2026-11-28', '0.99.11': '2026-11-28', '0.99.10': '2026-11-28', '0.99.9': '2026-11-28', '0.99.8': '2026-11-28', '0.99.7': '2026-11-28', '0.99.6': '2026-11-28', '0.99.5': '2026-11-28', '0.99.4': '2026-11-28', '0.99.3': '2026-11-28', '0.99.2': '2026-11-28', '0.99.1': '2026-11-27', '0.99': '2026-11-27', '0.98': '2026-11-27', '0.97': '2026-11-27', '0.96': '2026-11-27', '0.95.11': '2026-11-27', '0.95.10': '2026-11-26', '0.95.9': '2026-11-26', '0.95.8': '2026-11-26', '0.95.7': '2026-11-26', '0.95.6': '2026-11-26', '0.95.5': '2026-11-26', '0.95.4': '2026-11-26', '0.95.3': '2026-11-26', '0.95.2': '2026-11-26', '0.95.1': '2026-11-26', '0.95': '2026-11-26', '0.94.4': '2026-11-26', '0.94.3': '2026-11-26', '0.94.2': '2026-11-26', '0.94.1': '2026-11-26', '0.94': '2026-11-26', '0.93': '2026-11-26', '0.92.1': '2026-11-26', '0.92': '2026-11-26', '0.91': '2026-11-26', '0.90': '2026-11-26', '0.89': '2026-11-26', '0.88': '2026-11-26', '0.87': '2026-11-26', '0.86': '2026-11-26', '0.85': '2026-11-26', '0.84': '2026-11-26', '0.83': '2026-11-26', '0.82': '2026-11-24', '0.81.3': '2026-11-24', '0.81.2': '2026-11-24', '0.81.1': '2026-11-24', '0.81': '2026-11-24', '0.80': '2026-11-24', '0.79': '2026-11-24', '0.78': '2026-11-24', '0.77': '2026-11-24', '0.76.5': '2026-11-24', '0.76.4': '2026-11-23', '0.76.3': '2026-11-23', '0.76.2': '2026-11-23', '0.76.1': '2026-11-23', '0.76': '2026-11-23', '0.75': '2026-11-23', '0.74': '2026-11-23', '0.73': '2026-11-23', '0.72.4': '2026-11-23', '0.72.3': '2026-11-23', '0.72.2': '2026-11-23', '0.72.1': '2026-11-21', '0.72': '2026-11-21', '0.71.1': '2026-11-21', '0.71': '2026-11-21', '0.70.1': '2026-11-21', '0.70': '2026-11-21', '0.69': '2026-11-21', '0.68': '2026-11-21', '0.67': '2026-11-21', '0.66': '2026-11-21', '0.65': '2026-11-21', '0.64': '2026-11-21', '0.63.4': '2026-11-21', '0.63.3': '2026-11-21', '0.63.2': '2026-11-21', '0.63.1': '2026-11-21', '0.63': '2026-11-20', '0.62.1': '2026-11-20', '0.62': '2026-11-20', '0.61': '2026-11-20', '0.60': '2026-11-20', '0.53': '2026-11-20', '0.52': '2026-11-20', '0.51': '2026-11-19', '0.50': '2026-11-19', '0.49': '2026-11-19', '0.48': '2026-11-19', '0.47': '2026-11-19', '0.46': '2026-11-19', '0.45': '2026-11-19', '0.44': '2026-11-19', '0.43': '2026-11-19', '0.42': '2026-11-19', '0.41': '2026-11-19', '0.40': '2026-11-19', '0.39': '2026-11-19', '0.38': '2026-11-19', '0.37': '2026-11-19', '0.36': '2026-11-19', '0.35': '2026-11-19', '0.34': '2026-11-19', '0.33': '2026-11-19', '0.32': '2026-11-19', '0.31': '2026-11-19', '0.30': '2026-11-19', '0.29': '2026-11-19', '0.28': '2026-11-19', '0.27': '2026-11-19', '0.26': '2026-11-19', '0.25': '2026-11-19', '0.24': '2026-11-19', '0.23': '2026-11-19', '0.22': '2026-11-19', '0.21': '2026-11-19', '0.20': '2026-11-19', '0.19': '2026-11-18', '0.18': '2026-11-18', '0.17': '2026-11-18', '0.16': '2026-11-18', '0.15': '2026-11-18', '0.14': '2026-11-18', '0.13': '2026-11-18', '0.12': '2026-11-18', '0.11': '2026-11-18', '0.10': '2026-11-18', '0.9': '2026-11-18' };
 // TNG-style stardate for a real date: year 2323 is stardate 0, a thousand per year
 function toStardate(iso) { const d = new Date(iso + 'T12:00:00Z'), y = d.getUTCFullYear(), start = Date.UTC(y, 0, 1), len = (Date.UTC(y + 1, 0, 1) - start); return ((y - 2323) * 1000 + (d - start) / len * 1000).toFixed(1); }
 const DIFF = [['FACILE', 'EASY', '#5aff8a'], ['MOYEN', 'MEDIUM', '#e0e05a'], ['DIFFICILE', 'HARD', '#ffa040'], ['IMPOSSIBLE', 'IMPOSSIBLE', '#ff4a4a']];
@@ -4362,7 +4524,7 @@ function wantedList() {
 }
 // ── contracts ───────────────────────────────────────────────────────
 // the home sectors are gentle; the lords' sectors further out get rough
-const sectorTier = (id) => !LORDS[id] ? 0 : LORDS[id].need <= 2 ? 1 : LORDS[id].need === 3 ? 2 : 3;
+const sectorTier = (id0) => { const id = sectOf(id0); return !LORDS[id] ? 0 : LORDS[id].need <= 2 ? 1 : LORDS[id].need === 3 ? 2 : 3; };
 const TIER_W = [[0.52, 0.38, 0.09, 0.01], [0.25, 0.4, 0.27, 0.08], [0.12, 0.33, 0.35, 0.2], [0.05, 0.25, 0.4, 0.3]];
 function pickDiff(tier, rep) {
   const w = TIER_W[clamp(tier, 0, 3)].map((v, i) => Math.max(0.005, v + (i >= 2 ? 0.012 : -0.012) * (rep || 0) * (tier ? 1 : 0.4)));
@@ -4383,7 +4545,8 @@ function manifestOf(cargoN) {
 const cargoLim = (k) => k && k.lim != null ? k.lim : k && k.haz === 'live' ? 6 : 0.65, cargoWarn = (k) => k && k.haz === 'live' ? cargoLim(k) - 1 : cargoLim(k) - 0.08;
 const condPay = (m) => m && m.k && m.k.haz ? 0.4 + 0.6 * clamp(m.cond != null ? m.cond : 1, 0, 1) : 1;   // damaged goods: the client pays for what arrives
 function genContract(c) {
-  const all = PLACES.filter((p) => p.id !== c.loc), open = all.filter((p) => isOpen(p.id)), pick = (a) => a[(Math.random() * a.length) | 0];
+  const xs = xKnownList(c).filter((x) => x.id !== c.loc).sort(() => Math.random() - 0.5).slice(0, 4);   // up to four places of the wider system you have found
+  const all = PLACES.filter((p) => p.id !== c.loc).concat(xs), open = all.filter((p) => isOpen(p.id)), pick = (a) => a[(Math.random() * a.length) | 0];
   const others = Math.random() < 0.82 && open.length >= 2 ? open : all;   // mostly jobs you can do, a few to make you want the passes
   const id = c.nextId++;
   const locked = Object.keys(LORDS).filter((k) => !isOpen(k));
@@ -4750,7 +4913,7 @@ function expireMissions(c) {   // past the deadline (plus a short grace), the cl
   if (!c.active && c.missions && c.missions.length) c.active = c.missions.shift();
 }
 function arrive(to) {
-  const c = car(), was = c.loc; c.loc = to; logLine('ARRIVED: ' + placeName(to)); if (was !== to) { wearJump(c); const sg = G.tut ? 0 : stStage(to, c); if (sg) logLine(placeShort(to) + ' : ' + LN(ST_N[sg]) + '. REDUCED SERVICES.'); } c.visited = c.visited || []; if (!c.visited.includes(to)) c.visited.push(to); almUnlock('p:' + to);
+  const c = car(), was = c.loc; c.loc = to; logLine('ARRIVED: ' + placeName(to)); if (was !== to) { wearJump(c); const sg = G.tut ? 0 : stStage(to, c); if (sg) logLine(placeShort(to) + ' : ' + LN(ST_N[sg]) + '. REDUCED SERVICES.'); } c.visited = c.visited || []; if (!c.visited.includes(to)) c.visited.push(to); if (!genP(to)) almUnlock('p:' + to); xArrive(c, to);
   c.heat = Math.max(0, c.heat - (G.jump && G.jump.to === to ? G.jump.dt : travelTime(was, to)) * 1.2);   // the police slowly forget you
   collectOrdersHere(); fuelNag(); c.seen = c.seen || {}; c.seen[to] = 1; if (place(to).station && c.st) c.st.trip = 0; if (!G.tut && c.fuel < 1) achBump('fumes'); if (!G.tut) { try { achCheck(!G.achInit); } catch (e) { /* a bad save must not stop an arrival */ } G.achInit = 1; parcelsHere(c, to); if (place(to).station || Math.random() < 0.4) spamArrive(c); } if (isPolice()) policeArrive();
   { const mm = c.active; if (mm && mm.steps[mm.step] && mm.steps[mm.step].t === 'travel' && mm.steps[mm.step].to === to) mm.step++; }   // only the job you are flying moves; the others wait their turn
@@ -10183,7 +10346,11 @@ function pacoHome(J) {   // after the visit, the trip back
   G.jump = { from: J.to, to: J.from, t: 0, dur: 2.6, dt: tr.t, trip: tr, fight: null, opts: { back: true }, d0: c.date, local: false };
   G.state = 'jump'; Audio.sfx('boost'); Hum.set(160, true, true); Save.save();
 }
-const mapList = (c) => PLACES.concat(hiddenOpen(c).map((h) => place(h.id)));
+const mapList = (c) => {   // every planet with the places you have found round it, the two stations, then the secrets
+  const out = [], xs = xKnownList(c).sort((a, b) => XORDER.indexOf(a.gen.t) - XORDER.indexOf(b.gen.t) || a.name.localeCompare(b.name));
+  for (const p of PLACES) { out.push(p); if (!p.station) for (const x of xs) if (x.gen.host === p.id) out.push(x); }
+  return out.concat(hiddenOpen(c).map((h) => place(h.id)));
+};
 const hidOrbitTxt = (h) => h.kep ? 'ELLIPSE E ' + h.kep.e.toFixed(2) + ' · ' + (h.kep.a * (1 - h.kep.e)).toFixed(2) + '-' + (h.kep.a * (1 + h.kep.e)).toFixed(2) + ' ' + 'AU' + ' · ' + (h.kep.P / ORB_K).toFixed(1) + ' D. ORBIT'
   : 'POINT ' + h.lagr[2] + ' OF ' + place(h.lagr[0]).name;
 
@@ -10961,7 +11128,7 @@ function drawTerm0() {
   const px = sx + 5, pw = sw - 10; let y = sy + 4;
   text(fitText((isSalv() ? 'SCRAP-NET // ' + LN(SALV_RANKS[salvRank(c)]) : isPolice() ? 'SPACE POLICE // ' + LN(RANKS[c.rank]) : 'KEPLER-NET V3') + (pilotName() ? ' // ' + pilotName() : ''), pw - 150), px, y, { color: TG });
   text('STARDATE ' + c.date.toFixed(1), px + pw, y, { color: TG, align: 'right' }); y += 10;
-  text(fitText((G.dash ? 'IN FLIGHT: ' : place(c.loc).station ? 'DOCKED: ' : 'IN ORBIT: ') + placeName(c.loc), pw - 80), px, y, { color: G.dash ? '#7affe0' : TD });
+  text(fitText((G.dash ? 'IN FLIGHT: ' : place(c.loc).station ? 'DOCKED: ' : genP(c.loc) ? 'LANDED: ' : 'IN ORBIT: ') + placeName(c.loc), pw - 80), px, y, { color: G.dash ? '#7affe0' : TD });
   text(fmtCr(c.credits) + (c.debt > 0 ? '  DEBT ' + fmtCr(c.debt) : ''), px + pw, y, { color: c.debt > 0 ? '#ff6a6a' : '#e0e05a', align: 'right' }); y += 12;
   // the bar: the six sections on top, the pages of the open one in a black drawer under them, and the pages of the open page hanging from it
   syncPage(); { const gs = grpSet(), gi = grpOfPage(TABS[T0.tab]), gw = Math.floor((pw + 2) / gs.length), tint = isPolice() ? '#06122a' : isSalv() ? '#2a1806' : TK;
@@ -11092,31 +11259,34 @@ function drawTerm0() {
   } else if (tab === 'map') {
     // the orbital plot on the left, destinations on the right, the burn to the selected one underneath
     almUnlock('x:orbits'); const ML = mapList(c); T0.sel = clamp(T0.sel, 0, ML.length - 1); const sel = ML[T0.sel], S0 = Math.max(80, bottom - y - (G.tut ? 44 : 54)), go = sel.id !== c.loc;
-    const rowL = (p) => { const shut = !isOpen(p.id), ord = c.orders.some((o) => o.at === p.id), rp = srep(c, p.id); return (p.hidden ? p.hidden.sym + ' ' : '') + (shut ? 'X ' : '') + LN(p.nick) + (ord ? ' *' : '') + (rp ? ' ' + (rp > 0 ? '+' : '') + rp : ''); };
-    const rowR = (p) => p.id === c.loc ? 'HERE' : !isOpen(p.id) ? (isPolice() ? 'PERMIT' : ((c.favors || {})[p.id] || 0) + '/' + LORDS[p.id].need) : (() => { const tr = tripOf(c.loc, p.id), k = p.hidden ? 2 : 1; return (p.hidden ? 'RT ' : '') + (tr.t * k).toFixed(1) + 'D ' + (tr.fuel * k).toFixed(1) + 'T'; })();
+    const rowL = (p) => { const shut = !isOpen(p.id), ord = c.orders.some((o) => o.at === p.id), rp = srep(c, p.id); return (p.hidden ? p.hidden.sym + ' ' : '') + (shut ? 'X ' : '') + (p.gen ? p.name : LN(p.nick)) + (ord ? ' *' : '') + (rp ? ' ' + (rp > 0 ? '+' : '') + rp : ''); };
+    const rowR = (p) => p.id === c.loc ? 'HERE' : !isOpen(p.id) ? (isPolice() ? 'PERMIT' : ((c.favors || {})[sectOf(p.id)] || 0) + '/' + LORDS[sectOf(p.id)].need) : (() => { const tr = tripOf(c.loc, p.id), k = p.hidden ? 2 : 1; return (p.hidden ? 'RT ' : '') + (tr.t * k).toFixed(1) + 'D ' + (tr.fuel * k).toFixed(1) + 'T'; })();
     const lw = clamp(Math.max(...ML.map((p) => (rowL(p).length + rowR(p).length) * 6 + 14)), 118, Math.floor(pw * 0.44)), mw = pw - lw - 8;   // the table only as wide as its names: the rest is map
     drawOrbitMap(px, y, mw, S0 - 12, { date: c.date, from: c.loc, to: go ? sel.id : null, list: ML, hold: true, pal: { ring: TF, body: TG, dim: TD, faint: TD, hi: '#e0e05a', path: '#ffd27a' } });
     { const sc = 'ROOT SCALE', room = mw - sc.length * 6 - 12;   // the scale on the left, how to turn it on the right, whichever fits
       const hs = G.tut ? [] : Input.last === 'touch' ? ['DRAG: TURN · PINCH: ZOOM', 'DRAG · PINCH'] : Input.last === 'pad' ? ['RIGHT STICK: TURN · LEFT: ZOOM', 'R-STICK TURN · L-STICK ZOOM', 'R3: ZOOM'] : ['DRAG: TURN · WHEEL: ZOOM', 'DRAG · WHEEL'];
       const hint = hs.find((t) => t.length * 6 <= room); text(sc, px, y + S0 - 10, { color: TF }); if (hint) text(hint, px + mw, y + S0 - 10, { color: TF, align: 'right' }); }
-    const lx = px + mw + 8, rh = clamp(Math.floor((S0 - 2) / ML.length), 8, 10); let ly = y;   // rows close up a little on a short screen
-    ML.forEach((p, i) => {
+    const lx = px + mw + 8, rh = clamp(Math.floor((S0 - 2) / ML.length), 8, 10), vis0 = Math.max(3, Math.floor((S0 - 2) / rh)), vis = ML.length > vis0 ? vis0 - 1 : vis0; let ly = y;   // rows close up a little on a short screen
+    { let tp = T0.mapTop | 0; if (T0.sel < tp + 1) tp = T0.sel - 1; if (T0.sel > tp + vis - 2) tp = T0.sel - vis + 2; T0.mapTop = clamp(tp, 0, Math.max(0, ML.length - vis)); }   // a long list scrolls with the selection
+    if (T0.mapTop > 0) text('▲', lx + lw - 2, y - 9, { color: TD, align: 'right' }); if (T0.mapTop + vis < ML.length) text('▼ ' + (ML.length - T0.mapTop - vis) + ' MORE', lx + lw, y + vis * rh, { color: TD, align: 'right' });
+    ML.forEach((p, i) => { if (i < T0.mapTop || i >= T0.mapTop + vis) return;
       const on = i === T0.sel, here = p.id === c.loc, shut = !isOpen(p.id), ord = c.orders.some((o) => o.at === p.id);
       if (on) { ctx.fillStyle = isPolice() ? '#0d1c3a' : isSalv() ? '#3a240d' : '#0d3a1c'; ctx.fillRect(lx - 2, ly - 1 - (rh > 8 ? 1 : 0), lw + 2, rh); ctx.fillStyle = TG; ctx.fillRect(lx - 2, ly - 1 - (rh > 8 ? 1 : 0), 2, rh); }
       T0.rects.push([lx - 2, ly - 2, lw + 2, rh, 'row', i]);
       const right = rowR(p);
-      if (!p.hidden) { const gc = here ? '#e0e05a' : shut ? TF : TG, hb = heldBy(p.id, c), gx0 = lx + 3, gy0 = ly + 3; ctx.fillStyle = gc;   // the map's own marks: a dot for a planet, a diamond for a station; the holding gang's colour beside it
+      const ind = p.gen ? 6 : 0; if (p.gen) { ctx.fillStyle = here ? '#e0e05a' : shut ? TF : XCOL[xKind(p)]; ctx.fillRect(lx + 4, ly + 2, 3, 3); if (p.gen.big || p.gen.t === 'capital') ctx.fillRect(lx + 3, ly + 1, 1, 1); ctx.fillStyle = TF; ctx.fillRect(lx + 1, ly + 3, 2, 1); }   // a place of the wider system: tucked under its planet, in its kind's colour
+      else if (!p.hidden) { const gc = here ? '#e0e05a' : shut ? TF : TG, hb = heldBy(p.id, c), gx0 = lx + 3, gy0 = ly + 3; ctx.fillStyle = gc;   // the map's own marks: a dot for a planet, a diamond for a station; the holding gang's colour beside it
         if (p.station) { ctx.fillRect(gx0, gy0 - 2, 1, 1); ctx.fillRect(gx0 - 1, gy0 - 1, 3, 1); ctx.fillRect(gx0 - 2, gy0, 5, 1); ctx.fillRect(gx0 - 1, gy0 + 1, 3, 1); ctx.fillRect(gx0, gy0 + 2, 1, 1); }
         else { ctx.fillRect(gx0 - 1, gy0 - 2, 3, 5); ctx.fillRect(gx0 - 2, gy0 - 1, 5, 3); }
         if (hb >= 0) { ctx.fillStyle = GANG_COL[hb]; ctx.fillRect(lx + 7, ly, 2, 7); } }
-      text(fitText(rowL(p), lw - right.length * 6 - 6 - (p.hidden ? 0 : 10)), lx + 1 + (p.hidden ? 0 : 10), ly, { color: p.hidden ? (on ? '#ffffff' : p.hidden.col) : here ? '#e0e05a' : shut ? TF : ord ? '#ffa040' : on ? '#ffffff' : TG });
+      text(fitText(rowL(p), lw - right.length * 6 - 6 - (p.hidden ? 0 : 10) - ind), lx + 1 + (p.hidden ? 0 : 10) + ind, ly, { color: p.hidden ? (on ? '#ffffff' : p.hidden.col) : here ? '#e0e05a' : shut ? TF : ord ? '#ffa040' : on ? '#ffffff' : TG });
       text(right, lx + lw, ly, { color: shut ? '#c080ff' : here ? '#e0e05a' : c.fuel < tripOf(c.loc, p.id).fuel ? '#ff6a6a' : TD, align: 'right' }); ly += rh;
     });
     // the selected destination: status, the burn now, the best window
     let dy = y + S0 + 2; ctx.fillStyle = TF; ctx.fillRect(px, dy - 2, pw, 1); dy += 1;
-    const status = !isOpen(sel.id) ? (isPolice() ? (() => { const rl = LORDS[sel.id].police; return rl.rank != null ? 'PERMIT AT RANK ' + LN(RANKS[rl.rank]) : 'PERMIT: ' + fmtCr(rl.price); })() : 'CLOSED: ' + LN(LORDS[sel.id].n) + ' ' + ((c.favors || {})[sel.id] || 0) + '/' + LORDS[sel.id].need)
+    const sS = sectOf(sel.id), status = !isOpen(sel.id) ? (isPolice() ? (() => { const rl = LORDS[sS].police; return rl.rank != null ? 'PERMIT AT RANK ' + LN(RANKS[rl.rank]) : 'PERMIT: ' + fmtCr(rl.price); })() : 'CLOSED: ' + LN(LORDS[sS].n) + ' ' + ((c.favors || {})[sS] || 0) + '/' + LORDS[sS].need)
       : isPolice() && c.rank >= 1 && go && !sel.hidden ? (() => { const th = sectorThreat(sel.id), seen = c.rank >= 3 ? policeWanted().find((w) => !w.caught && seenAt(w.i) === sel.id) : null; return ['QUIET', 'BUSY', 'DANGEROUS'][th] + (seen ? ' · ' + LN(seen.p.n) : ''); })() : '';
-    const orbit = sel.hidden ? hidOrbitTxt(sel.hidden) : LAGR[sel.id] ? 'POINT ' + LAGR[sel.id][2] + ' OF ' + place(LAGR[sel.id][0]).name : ORB[sel.id][0].toFixed(3) + ' ' + 'AU' + ' · ' + (ORB[sel.id][1] / ORB_K).toFixed(1) + ' D. ORBIT';
+    const orbit = sel.hidden ? hidOrbitTxt(sel.hidden) : sel.gen ? genWhere(sel.id) : LAGR[sel.id] ? 'POINT ' + LAGR[sel.id][2] + ' OF ' + place(LAGR[sel.id][0]).name : ORB[sel.id][0].toFixed(3) + ' ' + 'AU' + ' · ' + (ORB[sel.id][1] / ORB_K).toFixed(1) + ' D. ORBIT' + (!sel.hidden && precName(precOf(sel.id)) ? ' · PRECINCT ' + precName(precOf(sel.id)) : '');
     text(fitText(placeName(sel.id) + ' · ' + orbit + (go ? ' · LIGHT ' + fmtLag(lightSec(c.loc, sel.id, c.date)) : '') + (status ? ' · ' + status : '') + (heldBy(sel.id, c) >= 0 ? ' · HELD BY ' + gangName(heldBy(sel.id, c)) : ''), pw), px, dy, { color: !isOpen(sel.id) ? '#c080ff' : heldBy(sel.id, c) >= 0 ? GANG_COL[heldBy(sel.id, c)] : '#e0e05a' }); dy += 10;
     if (go && sel.hidden) { const tr = tripOf(c.loc, sel.id), bk = tripOf(sel.id, c.loc, { date: c.date + tr.t + 0.3 });
       text(fitText('ROUND TRIP: ' + (tr.t + bk.t).toFixed(1) + ' D · ' + fmtT(tr.fuel + bk.fuel) + ' · ✕ GO', pw), px, dy, { color: c.fuel < tr.fuel + bk.fuel ? '#ff6a6a' : sel.hidden.col }); dy += 10;
@@ -17600,10 +17770,12 @@ const MANUAL = [
       N(A.vr ? [A.vr[0] + A.vr[2] * 0.3, A.vr[1] + A.vr[3] * 0.45] : [A.px + 40, A.listY + 40], 'THE ORBIT PLOT', 'THE YELLOW LINE AIMS AT THE TARGET. RIGHT STICK: TURN, LEFT: ZOOM.'),
       burn && N([burn[0] + 20, burn[1] + 4], '□ BURN', 'ECO 0.2 G, STANDARD 0.4 G, FAST 1 G: FASTER BURNS MORE.'),
       wt && N([wt[0] + 30, wt[1] + 4], 'HOLD □: WINDOW', 'WAIT FOR THE PLANETS TO LINE UP: LESS FUEL, BUT TIME PASSES.'),
-      rows[3] && N([rows[3][0] + 14, rows[3][1] + 4], '# STATION', 'REPAIRS AND FUEL.'),
-      rows[0] && N([rows[0][0] + 14, rows[0][1] + 4], 'X CLOSED', 'NEEDS THE LORD\'S PASS: DO THEM FAVOURS.'),
-      rows[1] && N([rows[1][0] + rows[1][2] - 30, rows[1][1] + 4], 'TRIP', 'FLIGHT DAYS AND TONNES OF PROPELLANT. RED: TANK TOO LOW.'),
-      rows[5] && N([rows[5][0] + rows[5][2] - 50, rows[5][1] + 4], 'FAVOURS', 'FAVOURS DONE / NEEDED.')].filter(Boolean); } },
+      (() => { const ML = car() ? mapList(car()) : [], of = (f) => rows.find((r) => ML[r[5]] && f(ML[r[5]])), st = of((p) => p.station && !p.gen), sh = of((p) => !isOpen(p.id)), op = of((p) => isOpen(p.id) && p.id !== car().loc && !p.gen), xg = of((p) => p.gen); return [
+        st && N([st[0] + 14, st[1] + 4], '# STATION', 'REPAIRS AND FUEL.'),
+        sh && N([sh[0] + 14, sh[1] + 4], 'X CLOSED', 'NEEDS THE LORD\'S PASS: DO THEM FAVOURS.'),
+        op && N([op[0] + op[2] - 30, op[1] + 4], 'TRIP', 'FLIGHT DAYS AND TONNES OF PROPELLANT. RED: TANK TOO LOW.'),
+        sh && N([sh[0] + sh[2] - 50, sh[1] + 4], 'FAVOURS', 'FAVOURS DONE / NEEDED.'),
+        xg && N([xg[0] + 20, xg[1] + 4], 'UNDER A PLANET', 'THE WIDER SYSTEM: MOON BASES, PORTS, MARKETS AND COLONIES YOU HAVE FOUND. HOPS ROUND ONE PLANET TAKE HOURS.')]; })()].flat().filter(Boolean); } },
     { shot: 'shop', t: 'THE SHOP', i: 'ORDER HERE, PICK UP AT A STATION. EVERY PROMOTION OPENS BIGGER SHIPS AND MORE WEAPONS.', n: (A) => {
       const cats = A.rects.filter((r) => r[4] === 'cat'), cards = A.rects.filter((r) => r[4] === 'card'); return [
       cats[0] && N([cats[0][0] + cats[0][2] / 2, cats[0][1] + 4], 'AISLES', 'SHIPS, WEAPONS, UPGRADES, CELLS, INSTRUMENTS (THE RIGHT SCREEN). < > TO CHANGE AISLE.'),
@@ -17956,7 +18128,7 @@ function validCareer(c) {
   for (const k of ['credits', 'date', 'hull']) if (typeof c[k] !== 'number') return null;   // the bare minimum
   const def = { fuel: 10, heat: 0, honor: 0, done: 0, rep: 0, bought: 0, nextId: 1, missiles: 0, sinceBounty: 0, boardDate: -99, boardAt: '', owned: ['harfang'], weapons: ['pico0'], orders: [], board: [], rivals: [], log: [], fleet: {}, permits: {}, favors: {} };
   for (const k in def) if (c[k] == null) c[k] = JSON.parse(JSON.stringify(def[k]));
-  if (!PLACES.some((q) => q.id === c.loc)) c.loc = 'halte';
+  if (!validPid(c.loc)) c.loc = 'halte'; if (c.known != null && (typeof c.known !== 'object' || Array.isArray(c.known))) c.known = null;
   if (c.trip != null && c.trip !== 'plaje' && c.trip !== 'auto') delete c.trip;   // the PlaJE or the autopilot
   if (c.promos != null) c.promos = Array.isArray(c.promos) ? c.promos.filter((p) => p && isFinite(p.r) && isFinite(p.d) && p.r >= 1 && p.r <= 5).map((p) => ({ r: p.r | 0, d: +p.d, b: isFinite(p.b) ? Math.max(0, p.b | 0) : 0 })).slice(0, 6) : [];
   for (const k of ['pjN', 'pjBest', 'pjEsc']) if (c[k] != null && !(isFinite(c[k]) && c[k] >= 0)) delete c[k];
@@ -17995,10 +18167,10 @@ function validCareer(c) {
       && ['ok', 'late', 'lost', 'down', 'aband', 'part', 'esc', 'dead', 'run'].includes(e.res) && e.pay >= 0 && e.pay < 1e8).slice(0, 300); }
   if (c.album) { const nm = (v) => v == null || (typeof v === 'string' && v.length < 60) || (Array.isArray(v) && v.length === 2 && v.every((q) => typeof q === 'string' && q.length < 60));
     c.album = c.album.filter((e) => shape(e, { k: 's', no: 'n', d: 'n', b: 'n', pi: 'n?', seed: 'n?', law: 'n?', r: 'n?' }) && ['arrest', 'bounty', 'job', 'sale'].includes(e.k) && e.b >= 0 && e.b < 1e8
-      && nm(e.n) && nm(e.p) && (e.pi == null || e.pi === -1 || !!PIRATES[e.pi]) && (e.law == null || !!LAW[e.law]) && (e.r == null || !!RARITY[e.r]) && (e.k !== 'job' || (PLACES.some((q) => q.id === e.f) && PLACES.some((q) => q.id === e.t)))).slice(-300); }
-  const jobOK = (k) => shape(k, { id: 'n', kind: 's', diff: 'n', budget: 'n', deadline: 'n?', law: 'n?', pirate: 'n?', suspects: 'n?', escorts: 'n?' }) && k.diff >= 0 && k.diff <= 3 && k.budget >= 0 && k.budget < 1e7 && !(k.suspects > 6) && !(k.escorts > 8) && (k.pirate == null || !!PIRATES[k.pirate]) && (k.law == null || !!LAW[k.law]) && [k.from, k.to, k.at].every((q) => q == null || PLACES.some((pl) => pl.id === q))
+      && nm(e.n) && nm(e.p) && (e.pi == null || e.pi === -1 || !!PIRATES[e.pi]) && (e.law == null || !!LAW[e.law]) && (e.r == null || !!RARITY[e.r]) && (e.k !== 'job' || (validPid(e.f) && validPid(e.t)))).slice(-300); }
+  const jobOK = (k) => shape(k, { id: 'n', kind: 's', diff: 'n', budget: 'n', deadline: 'n?', law: 'n?', pirate: 'n?', suspects: 'n?', escorts: 'n?' }) && k.diff >= 0 && k.diff <= 3 && k.budget >= 0 && k.budget < 1e7 && !(k.suspects > 6) && !(k.escorts > 8) && (k.pirate == null || !!PIRATES[k.pirate]) && (k.law == null || !!LAW[k.law]) && [k.from, k.to, k.at].every((q) => q == null || validPid(q))
     && (k.cargoN == null || (Array.isArray(k.cargoN) && k.cargoN.length === 2 && k.cargoN.every((t) => typeof t === 'string'))) && (k.kind !== 'haul' || (!!k.cargoN && !!k.from && !!k.to));
-  const missionOK = (m) => shape(m, { step: 'n', steps: 'a', fee: 'n?' }) && jobOK(m.k) && m.step >= 0 && m.step < m.steps.length && m.steps.every((st) => shape(st, { t: 's' }) && (st.to == null || PLACES.some((pl) => pl.id === st.to)));
+  const missionOK = (m) => shape(m, { step: 'n', steps: 'a', fee: 'n?' }) && jobOK(m.k) && m.step >= 0 && m.step < m.steps.length && m.steps.every((st) => shape(st, { t: 's' }) && (st.to == null || validPid(st.to)));
   if (!c.board.every(jobOK)) { c.board = []; c.boardDate = -99; }
   if (c.active && !missionOK(c.active)) c.active = null;
   c.missions = (c.missions || []).filter(missionOK);
@@ -18052,7 +18224,7 @@ function sanitizeSave() {   // called once at start-up, after every catalogue ex
 })();
 Save.save = function () {
   const d = this.d; if (Array.isArray(d.slots) && d.slot != null && d.slots[d.slot]) { d.slots[d.slot].car = d.car || null; d.slots[d.slot].careers = d.careers || {}; }
-  try { localStorage.setItem(this.key, JSON.stringify(d)); } catch (e) { /* private mode */ }
+  try { localStorage.setItem(this.key, JSON.stringify(d, function (k, v) { return k === 'ecoH' && v && v.v && v.d0 != null ? ecoHZip(v) : v; })); } catch (e) { /* private mode */ }   // the price books go in packed
 };
 function loadSlot(i) { const d = Save.d, S = d.slots[i]; d.slot = i; d.car = S ? S.car || null : null; d.careers = S ? S.careers || {} : {}; }
 const pilotName = () => { const S = Save.d.slots && Save.d.slots[Save.d.slot]; return S ? S.name : ''; };
