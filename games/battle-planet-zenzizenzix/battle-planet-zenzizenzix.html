@@ -995,18 +995,38 @@ function drawFx(f) {
 }
 function heart(x, y, s, amt) { const P2 = [[1, 0], [2, 0], [4, 0], [5, 0], [0, 1], [1, 1], [2, 1], [3, 1], [4, 1], [5, 1], [6, 1], [0, 2], [1, 2], [2, 2], [3, 2], [4, 2], [5, 2], [6, 2], [1, 3], [2, 3], [3, 3], [4, 3], [5, 3], [2, 4], [3, 4], [4, 4], [3, 5]]; for (const [a, b] of P2) { out.fillStyle = amt >= (a < 1.5 ? .5 : a < 3.5 ? 1 : a < 5 ? 1.5 : 2) ? '#ff4f6a' : '#3a1a2a'; out.fillRect(x + a * s, y + b * s, s, s); } }
 function txt(t, x, y, size, col, al = 'left', stroke = true) { out.font = `800 ${Math.round(size)}px system-ui,sans-serif`; out.textAlign = al; out.textBaseline = 'top'; if (stroke) { out.lineWidth = Math.max(2, size / 5); out.strokeStyle = '#0a0710'; out.strokeText(t, x, y); } out.fillStyle = col; out.fillText(t, x, y); }
+// its flames, drawn before the hearts so they burn behind them: two layers of tongues with a comic outline, and sparks
+function specialFlames(x, y, w, h, v, pi) { const t = time, n = 11; out.save(); out.lineJoin = 'round';
+  for (const [col, sc, ln] of [['#d8280c', 1, true], ['#ff8a1a', .72, false], ['#ffe45a', .42, false]]) for (let k = 0; k < n; k++) {
+    const cx = x + (k + .5) / n * w, ph = t * 8 + k * 2.1 + pi * 3, fh = (h * 1.3 + h * .9 * (.5 + .5 * Math.sin(ph) * Math.sin(ph * .43 + 1))) * sc, sway = Math.sin(t * 6 + k * 1.3) * .8 * v * sc, hw = w / n * .62 * (sc * .6 + .4), by = y + h * .5;
+    out.beginPath(); out.moveTo(cx - hw, by); out.bezierCurveTo(cx - hw, by - fh * .45, cx - hw * .2 + sway, by - fh * .7, cx + sway * 1.8, by - fh); out.bezierCurveTo(cx + hw * .2 + sway, by - fh * .7, cx + hw, by - fh * .45, cx + hw, by); out.closePath();
+    out.fillStyle = col; out.fill(); if (ln) { out.strokeStyle = '#3a0a06'; out.lineWidth = .45 * v; out.stroke(); } }
+  for (let k = 0; k < 7; k++) { const q = t * 1.4 + k / 7 + pi * .5, ph = q % 1, sx = x + ((k * 37 + Math.floor(q) * 53) % 100) / 100 * w; out.fillStyle = `rgba(255,${190 + 65 * (1 - ph)},90,${1 - ph})`; out.fillRect(sx + Math.sin(ph * 9 + k) * v, y - h - ph * 9 * v, .8 * v, .8 * v); }
+  out.restore(); }
+// the special meter: dark red → bright yellow as it fills; full, it throbs, glows and burns
+function specialBar(x, y, w, h, f, right, v, pi) { f = Math.max(0, Math.min(1, f)); const full = f >= 1, t = time;
+  out.save();
+  if (full) { const pu = 1 + Math.sin(t * 9) * .07; out.translate(x + w / 2, y + h / 2); out.scale(pu, pu); out.translate(-(x + w / 2), -(y + h / 2));
+    out.shadowColor = Math.sin(t * 9) > 0 ? '#ffb020' : '#ff4a10'; out.shadowBlur = 6 * v; }
+  out.fillStyle = '#1a0a10'; out.fillRect(x - .6 * v, y - .6 * v, w + 1.2 * v, h + 1.2 * v); out.shadowBlur = 0;   // the dark frame
+  const g = out.createLinearGradient(right ? x + w : x, 0, right ? x : x + w, 0); g.addColorStop(0, '#5a0606'); g.addColorStop(.35, '#c81e10'); g.addColorStop(.65, '#ff7a14'); g.addColorStop(.88, '#ffc828'); g.addColorStop(1, '#fff36a');
+  const fw = w * f, fx = right ? x + w - fw : x; out.fillStyle = g; out.fillRect(fx, y, fw, h);
+  out.fillStyle = 'rgba(255,255,255,.35)'; out.fillRect(fx, y + h * .12, fw, h * .22);   // gloss
+  if (!full && f > 0) { const sx = fx + ((t * .6) % 1) * fw; out.fillStyle = 'rgba(255,255,220,.35)'; out.fillRect(sx, y, 1.2 * v, h); }   // a glint running along the fill
+  for (let k = 1; k < 4; k++) { out.fillStyle = 'rgba(26,10,16,.55)'; out.fillRect(x + w * k / 4 - .25 * v, y, .5 * v, h); }   // quarter notches
+  out.strokeStyle = full ? '#fff36a' : '#0a0710'; out.lineWidth = full ? .5 * v : .35 * v; out.strokeRect(x, y, w, h);
+  out.restore(); }
 function hud(ox, oy, sc) {
   const L = T[LANG], u = sc;
   const K = TVUI.hud, v = u * K;   // v: one HUD pixel, TV-sized (3× the old HUD)
   for (const p of players) { const right = p.i === 1, bx = right ? ox + (VW - 6) * u : ox + 6 * u, by = oy + 5 * u, al = right ? 'right' : 'left', col = right ? '#8ad8ff' : '#ffb0d0';
     txt(`${right ? (buddyOn() ? L.cpu : L.p2) : L.p1} · ${p.w.name}`, bx, by, 5.2 * v, col, al);   // the name a bit under 3×, so two long names still fit side by side
+    if (p.meter >= 100) { const mw = 62 * v; specialFlames(right ? bx - mw : bx, by + 14.5 * v, mw, 4 * v, v, p.i); }   // the full meter burns behind the hearts
     const n = hpMax(p.w) / 2, hs = Math.max(1, v * 1.1); for (let k = 0; k < n; k++) heart(right ? bx - (k + 1) * 9 * hs : bx + k * 9 * hs, by + 7 * v, hs, Math.max(0, Math.min(2, p.hp - k * 2)));
-    const mw = 62 * v, mx = right ? bx - mw : bx, my = by + 14.5 * v; out.fillStyle = '#1a1228'; out.fillRect(mx, my, mw, 3 * v); out.fillStyle = p.meter >= 100 ? (Math.floor(time * 6) % 2 ? '#ffd23f' : '#fff4b0') : '#b08c00'; out.fillRect(right ? mx + mw * (1 - p.meter / 100) : mx, my, mw * p.meter / 100, 3 * v);
-    out.strokeStyle = '#0a0710'; out.lineWidth = u; out.strokeRect(mx, my, mw, 3 * v);
-    txt(p.meter >= 100 ? `${L.special} ${L.ready} · ${p.w.sp}` : `${L.special} · ${p.w.sp}`, bx, my + 4 * v, 4.2 * v, p.meter >= 100 ? '#ffd23f' : '#d8ccf0', al);
-    if (p.ff) txt(`${L.ffc} : ${p.ff}`, bx, my + 9 * v, 3.4 * v, '#ffd23f', al);
-    if (right && buddyOn()) { txt((LANG === 'fr' ? '🤖 ordre : ' : '🤖 order: ') + ORDER_NAME[BUDDY.mode][LANG === 'en' ? 1 : 0] + (LANG === 'fr' ? ' · L1 à moi · R1 fonce · L2 tiens bon · R2 libre (1 2 3 4)' : ' · L1 to me · R1 charge · L2 hold · R2 free (1 2 3 4)'), bx, my + 13.5 * v, 2.6 * v, '#8ad8ff', al); continue; }
-    const pd = padOf(p.i); if (!pd) txt(LANG === 'fr' ? '⌨ clavier · appuie sur un bouton de manette' : '⌨ keyboard · press a controller button', bx, my + 13.5 * v, 2.6 * v, '#8a7ea8', al); }
+    const mw = 62 * v, mh = 4 * v, mx = right ? bx - mw : bx, my = by + 14.5 * v; specialBar(mx, my, mw, mh, p.meter / 100, right, v, p.i);
+    { const full = p.meter >= 100, pu = full ? 1 + Math.sin(time * 9) * .08 : 1; txt(full ? `${L.special} ${L.ready} · ${p.w.sp}` : `${L.special} · ${p.w.sp}`, bx, my + 5 * v, 4.2 * v * pu, full ? (Math.floor(time * 8) % 2 ? '#fff36a' : '#ff8a2a') : '#d8ccf0', al); }
+    if (p.ff) txt(`${L.ffc} : ${p.ff}`, bx, my + 10 * v, 3.4 * v, '#ffd23f', al);
+    if (right && buddyOn()) { txt((LANG === 'fr' ? '🤖 ordre : ' : '🤖 order: ') + ORDER_NAME[BUDDY.mode][LANG === 'en' ? 1 : 0] + (LANG === 'fr' ? ' · L1 à moi · R1 fonce · L2 tiens bon · R2 libre (1 2 3 4)' : ' · L1 to me · R1 charge · L2 hold · R2 free (1 2 3 4)'), bx, my + 14.5 * v, 2.6 * v, '#8ad8ff', al); continue; } }
   // level and screen, in the middle
   txt(`${L.level} · ${scrIdx + 1}/${SCREENS.length}`, ox + VW * u / 2, oy + 5 * u, 4 * v, 'rgba(255,240,220,.9)', 'center');
   for (let k = 0; k < SCREENS.length; k++) { out.fillStyle = k < scrIdx ? '#ffd23f' : k === scrIdx ? '#fff' : 'rgba(255,255,255,.25)'; out.fillRect(ox + VW * u / 2 + (k - SCREENS.length / 2) * 7 * v + v, oy + 5 * u + 5 * v, 5 * v, 1.4 * v); }
