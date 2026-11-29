@@ -1139,7 +1139,8 @@ const Audio = {
     const sc = c.createWaveShaper(), cv = new Float32Array(2049); for (let i = 0; i < 2049; i++) { const x = i / 1024 - 1, a = Math.abs(x); cv[i] = Math.sign(x) * (a < 0.85 ? a : 0.85 + 0.15 * Math.tanh((a - 0.85) / 0.15)); } sc.curve = cv;
     this.master.connect(L); L.connect(this.trim); this.trim.connect(sc); sc.connect(c.destination);
     this.bus = {}; for (const k of BUS_KEYS) { this.bus[k] = G0(); this.bus[k].connect(this.master); }
-    this.musicGain = G0(); this.mixGain = G0(); this.duckG = G0(); this.musicGain.connect(this.mixGain); this.mixGain.connect(this.duckG); this.duckG.connect(this.bus.music);
+    this.musicGain = G0(); this.mixGain = G0(); this.duckG = G0(); this.musLp = c.createBiquadFilter(); this.musLp.type = 'lowpass'; this.musLp.frequency.value = 20000; this.musLp.Q.value = 0.5;
+    this.musicGain.connect(this.mixGain); this.mixGain.connect(this.duckG); this.duckG.connect(this.musLp); this.musLp.connect(this.bus.music);   // the low-pass: the music muffles when the hull is nearly gone
     this.sfxGain = this.bus.ui;   // the old name: anything not filed on a bus lands in the cockpit
     // the room: a made-up impulse (a hangar, 2.4 s), fed through a muffle (low-pass) from three buses
     const len = (c.sampleRate * 2.4) | 0, ir = c.createBuffer(2, len, c.sampleRate);
@@ -1149,6 +1150,7 @@ const Audio = {
     this.send = {}; for (const k of ['ship', 'weap', 'ui']) { this.send[k] = G0(k === 'ui' ? 0.35 : 1); this.bus[k].connect(this.send[k]); this.send[k].connect(this.roomIn); }
     this.roomAmt = 0; this._duckU = 0; this._duckD = 1;
   },
+  muffle(on) { if (!this.ctx || on === !!this._muf) return; this._muf = on; const t = this.ctx.currentTime, p = this.musLp.frequency; p.cancelScheduledValues(t); p.setTargetAtTime(on ? 650 : 20000, t, on ? 0.6 : 0.4); },
   vol(k) { const v = Save.d.vol; return v && v[k] != null ? v[k] : VOL_MAX; },   // a fader's notch, 0 (off) to VOL_MAX
   volGain(k) { return VOL_CURVE[clamp(this.vol(k) | 0, 0, VOL_MAX)]; },
   musicKind() { const k = String(this.music.key || this.pending || ''); return k.startsWith('radio') || k === 'pacotille' ? 'radio' : 'music'; },   // the radio in the cockpit, or the score
@@ -2045,7 +2047,7 @@ function drawInstRadio() {   // knob top left with the station beside it, the so
   { const nm = S.sh, room = w - 14, cl = Math.min(1, Math.max(0.5, room / (nm.length * 4 - 1))); tinyT(nm, 12, 5.5 - 2.5 * cl, col, null, cl); }   // the station, right of the knob
   // the song scrolling past, under both
   ctx.fillStyle = '#100a06'; ctx.fillRect(2, 11, w - 4, 10); ctx.save(); ctx.beginPath(); ctx.rect(3, 11, w - 6, 10); ctx.clip();
-  const t = on ? Radio.title() + '   ·   ' : !Audio.vol('radio') ? 'OFF   ' : 'STANDBY   ', tw = t.length * 6, off = Math.floor((G.t * 22) % tw);
+  const t = on ? Radio.title() + '   ·   ' : !Audio.vol('radio') ? 'OFF   ' : Audio.music.key === 'battle' ? 'MUTED: COMBAT   ' : 'STANDBY   ', tw = t.length * 6, off = Math.floor((G.t * 22) % tw);
   text(t, 4 - off, 12, { color: on ? '#e8d8b8' : '#4a4a5a' }); if (tw - off < w) text(t, 4 - off + tw, 12, { color: on ? '#e8d8b8' : '#4a4a5a' });
   ctx.restore();
   // the emblem for five seconds after a change of station, then the music itself: rings of line bent by the sound wave
@@ -2316,6 +2318,7 @@ function explode(pos, scale, debris, vel = [0, 0, 0]) {
 }
 function hurt(d, from) {
   if (!P.alive) return;
+  P.hitAt = G.t;   // the music director reads it
   P.shieldT = 4; pjJolt(d); hitFrom(from, d, P.shield > d * 0.5);
   const lg = G.mode === 'career' && car() && !G.tut ? shipLog(car().ship) : null; if (lg && car().active) car().active.dmg = (car().active.dmg || 0) + d;
   if (P.shield > 0) { const s = Math.min(P.shield, d); P.shield -= s; d -= s; G.flashS = 0.25; Audio.sfx('shield'); rumble(0.3, 0.1, 90); if (lg) lg.shd += s; }
@@ -3405,8 +3408,9 @@ const pirateBounty = (i) => i < 8 ? Math.round([6000, 5200, 4600, 4000, 3500, 31
 // pirates roam: who is seen in which sector changes every few stardays
 const piratesAt = (id) => PIRATES.map((_, i) => i).filter((i) => seenAt(i) === id);
 function localPirate(id) { const hg = heldBy(id); if (hg >= 0 && Math.random() < 0.7) return hg; const here = piratesAt(id).filter((i) => i >= 8 || Math.random() < 0.25); return here.length ? here[(Math.random() * here.length) | 0] : 8 + ((Math.random() * (PIRATES.length - 8)) | 0); }
-const VERSION = '0.99.50';
+const VERSION = '0.99.51';
 const CHANGELOG = [
+  ['0.99.51', 'FIGHT MUSIC. WHEN A FIGHT STARTS (SOMEONE HAS YOU LINED UP, A MISSILE IS ON YOU, OR YOU TAKE A HIT) THE RADIO STEPS ASIDE: A CRASH, AND THE SCORE COMES IN, CEINTURE DE KEPLER, A DRIVING OUTRUN TRACK THAT WAS WRITTEN LONG AGO AND NEVER PLAYED OUTSIDE THE RADIO. THE RADIO\'S SCREEN SAYS MUTED: COMBAT. WHEN IT IS OVER (8 S QUIET, OR 2.5 S WITH NOBODY LEFT ON THE THREAT RING) THE RADIO COMES BACK WITH ITS NEXT SONG. A STORY\'S OWN MUSIC IS NEVER INTERRUPTED. NEW SWITCH ON THE SOUND PLATE: FIGHT MUSIC (ON BY DEFAULT). AND WITH THE HULL UNDER A THIRD, THE MUSIC GOES MUFFLED, AS IF FROM FAR AWAY, UNTIL YOU PATCH IT UP.'],
   ['0.99.50', 'SOUNDS, REDONE. EACH CAREER\'S TERMINAL HAS ITS OWN VOICE: THE POLICE GET CRISP OFFICIAL BEEPS AND A DESK-PHONE TRILL, THE SMUGGLER WARM LOW ANALOG TONES WITH A BLUE NOTE AND A TAPE TICK, THE SALVAGER RELAYS, A RATCHET AND STRUCK METAL (ARCADE KEEPS THE CLASSIC BEEPS). IN THE FIGHT: YOUR GUNS HAVE A BRIGHT EDGE AND THE EMITTER\'S CLICK, THEIRS ARE LOWER AND BUZZIER, HITS RING ON ARMOUR, EXPLOSIONS CRACKLE WITH DEBRIS (THE BIG ONES RUMBLE ON), THE SHIELD CHIMES AND SHIMMERS, THE HULL CLANGS, A MISSILE THUMPS THEN RUSHES AWAY, THE BOOST CLIMBS, THE JUMP DRIVE LETS GO WITH A FALLING RUSH, DOCKING CLAMPS RING THEN THE SEALS HISS. REPEATED SOUNDS VARY A LITTLE IN PITCH SO A BURST OF FIRE NO LONGER SOUNDS LIKE A MACHINE. LEVELS MATCHED TO THE OLD ONES WITHIN A FEW DB. THE DANGER STREAMER\'S STRING IS THREE TIMES LONGER.'],
   ['0.99.49', 'SPACE PHYSICS IS OPEN TO EVERYONE: NO MORE WAITING FOR THE 4TH PROMOTION. THE DANGER TAG STAYS ON THE SWITCH, NOW A REMOVE-BEFORE-FLIGHT STREAMER: A LONG RED RIBBON TIED BY ITS END TO THE LEVER\'S TIP, HANGING STRAIGHT DOWN (NO MORE INVISIBLE WIND). FLIP THE SWITCH UP AND THE LEVER THROWS IT UP AND ROUND, THE STRING GOES SLACK, THE RIBBON BENDS, TWISTS AND UNWINDS, THEN SETTLES; FLIP IT DOWN AND IT DROPS UNTIL THE STRING CATCHES IT. A LITTLE PHYSICS SIMULATION: THREE WEIGHTS ON A STRING, A LEVER THAT SNAPS IN 70 MS.'],
   ['0.99.48', 'THE SOUND DESK. THE TWO SOUND SWITCHES ON THE PAUSE PANEL ARE NOW FIVE FADERS: MUSIC, RADIO, WEAPONS, SHIP, COCKPIT, EACH FROM OFF TO FULL (✕ UP A NOTCH, □ DOWN; YOUR OLD SWITCHES CARRY OVER). A LIMITER AT THE END: TEN EXPLOSIONS AT ONCE NO LONGER CLIP. ALARMS AND VOICES ON THE COMMS PUSH THE MUSIC DOWN FOR A MOMENT. THE SHIP HAS A PRESENCE: THE ENGINE GAINS A TURBINE WHINE AND A ROAR THAT OPENS WITH THE BOOST, THE CABIN HAS ITS AIR AND ELECTRONICS HUM, THE FRAME GROANS UNDER G, THE METAL TICKS AS IT COOLS AFTER A LONG BOOST, A RELAY CLICKS NOW AND THEN, AND A BADLY HURT ENGINE COUGHS. INSIDE A HANGAR BAY THE SOUND ECHOES; DOCKED AT THE TERMINAL, THE STATION HUMS UNDER THE MUSIC (FAR-OFF CLANKS, HYDRAULICS, THE PA CHIME). FIXED: A SMALL DC OFFSET IN THE MUSIC\'S DISTORTION.'],
@@ -3784,7 +3788,7 @@ const CHANGELOG = [
   ['0.10', '80 FIGHTERS, 20 STARSHIPS', 'ROOMIER DOGFIGHTS'],
   ['0.9', 'CAREER: SPACE POLICE'],
 ];
-const CHANGE_DATES = { '0.99.50': '2026-11-29', '0.99.49': '2026-11-29', '0.99.48': '2026-11-29', '0.99.47': '2026-11-29', '0.99.46': '2026-11-29', '0.99.45': '2026-11-29', '0.99.44': '2026-11-29', '0.99.43': '2026-11-29', '0.99.42': '2026-11-29', '0.99.41': '2026-11-29', '0.99.40': '2026-11-29', '0.99.39': '2026-11-29', '0.99.38': '2026-11-29', '0.99.37': '2026-11-29', '0.99.36': '2026-11-29', '0.99.35': '2026-11-28', '0.99.34': '2026-11-28', '0.99.33': '2026-11-28', '0.99.32': '2026-11-28', '0.99.31': '2026-11-28', '0.99.30': '2026-11-28', '0.99.29': '2026-11-28', '0.99.28': '2026-11-28', '0.99.27': '2026-11-28', '0.99.26': '2026-11-28', '0.99.25': '2026-11-28', '0.99.24': '2026-11-28', '0.99.23': '2026-11-28', '0.99.22': '2026-11-28', '0.99.21': '2026-11-28', '0.99.20': '2026-11-28', '0.99.19': '2026-11-28', '0.99.18': '2026-11-28', '0.99.17': '2026-11-28', '0.99.16': '2026-11-28', '0.99.15': '2026-11-28', '0.99.14': '2026-11-28', '0.99.13': '2026-11-28', '0.99.12': '2026-11-28', '0.99.11': '2026-11-28', '0.99.10': '2026-11-28', '0.99.9': '2026-11-28', '0.99.8': '2026-11-28', '0.99.7': '2026-11-28', '0.99.6': '2026-11-28', '0.99.5': '2026-11-28', '0.99.4': '2026-11-28', '0.99.3': '2026-11-28', '0.99.2': '2026-11-28', '0.99.1': '2026-11-27', '0.99': '2026-11-27', '0.98': '2026-11-27', '0.97': '2026-11-27', '0.96': '2026-11-27', '0.95.11': '2026-11-27', '0.95.10': '2026-11-26', '0.95.9': '2026-11-26', '0.95.8': '2026-11-26', '0.95.7': '2026-11-26', '0.95.6': '2026-11-26', '0.95.5': '2026-11-26', '0.95.4': '2026-11-26', '0.95.3': '2026-11-26', '0.95.2': '2026-11-26', '0.95.1': '2026-11-26', '0.95': '2026-11-26', '0.94.4': '2026-11-26', '0.94.3': '2026-11-26', '0.94.2': '2026-11-26', '0.94.1': '2026-11-26', '0.94': '2026-11-26', '0.93': '2026-11-26', '0.92.1': '2026-11-26', '0.92': '2026-11-26', '0.91': '2026-11-26', '0.90': '2026-11-26', '0.89': '2026-11-26', '0.88': '2026-11-26', '0.87': '2026-11-26', '0.86': '2026-11-26', '0.85': '2026-11-26', '0.84': '2026-11-26', '0.83': '2026-11-26', '0.82': '2026-11-24', '0.81.3': '2026-11-24', '0.81.2': '2026-11-24', '0.81.1': '2026-11-24', '0.81': '2026-11-24', '0.80': '2026-11-24', '0.79': '2026-11-24', '0.78': '2026-11-24', '0.77': '2026-11-24', '0.76.5': '2026-11-24', '0.76.4': '2026-11-23', '0.76.3': '2026-11-23', '0.76.2': '2026-11-23', '0.76.1': '2026-11-23', '0.76': '2026-11-23', '0.75': '2026-11-23', '0.74': '2026-11-23', '0.73': '2026-11-23', '0.72.4': '2026-11-23', '0.72.3': '2026-11-23', '0.72.2': '2026-11-23', '0.72.1': '2026-11-21', '0.72': '2026-11-21', '0.71.1': '2026-11-21', '0.71': '2026-11-21', '0.70.1': '2026-11-21', '0.70': '2026-11-21', '0.69': '2026-11-21', '0.68': '2026-11-21', '0.67': '2026-11-21', '0.66': '2026-11-21', '0.65': '2026-11-21', '0.64': '2026-11-21', '0.63.4': '2026-11-21', '0.63.3': '2026-11-21', '0.63.2': '2026-11-21', '0.63.1': '2026-11-21', '0.63': '2026-11-20', '0.62.1': '2026-11-20', '0.62': '2026-11-20', '0.61': '2026-11-20', '0.60': '2026-11-20', '0.53': '2026-11-20', '0.52': '2026-11-20', '0.51': '2026-11-19', '0.50': '2026-11-19', '0.49': '2026-11-19', '0.48': '2026-11-19', '0.47': '2026-11-19', '0.46': '2026-11-19', '0.45': '2026-11-19', '0.44': '2026-11-19', '0.43': '2026-11-19', '0.42': '2026-11-19', '0.41': '2026-11-19', '0.40': '2026-11-19', '0.39': '2026-11-19', '0.38': '2026-11-19', '0.37': '2026-11-19', '0.36': '2026-11-19', '0.35': '2026-11-19', '0.34': '2026-11-19', '0.33': '2026-11-19', '0.32': '2026-11-19', '0.31': '2026-11-19', '0.30': '2026-11-19', '0.29': '2026-11-19', '0.28': '2026-11-19', '0.27': '2026-11-19', '0.26': '2026-11-19', '0.25': '2026-11-19', '0.24': '2026-11-19', '0.23': '2026-11-19', '0.22': '2026-11-19', '0.21': '2026-11-19', '0.20': '2026-11-19', '0.19': '2026-11-18', '0.18': '2026-11-18', '0.17': '2026-11-18', '0.16': '2026-11-18', '0.15': '2026-11-18', '0.14': '2026-11-18', '0.13': '2026-11-18', '0.12': '2026-11-18', '0.11': '2026-11-18', '0.10': '2026-11-18', '0.9': '2026-11-18' };
+const CHANGE_DATES = { '0.99.51': '2026-11-29', '0.99.50': '2026-11-29', '0.99.49': '2026-11-29', '0.99.48': '2026-11-29', '0.99.47': '2026-11-29', '0.99.46': '2026-11-29', '0.99.45': '2026-11-29', '0.99.44': '2026-11-29', '0.99.43': '2026-11-29', '0.99.42': '2026-11-29', '0.99.41': '2026-11-29', '0.99.40': '2026-11-29', '0.99.39': '2026-11-29', '0.99.38': '2026-11-29', '0.99.37': '2026-11-29', '0.99.36': '2026-11-29', '0.99.35': '2026-11-28', '0.99.34': '2026-11-28', '0.99.33': '2026-11-28', '0.99.32': '2026-11-28', '0.99.31': '2026-11-28', '0.99.30': '2026-11-28', '0.99.29': '2026-11-28', '0.99.28': '2026-11-28', '0.99.27': '2026-11-28', '0.99.26': '2026-11-28', '0.99.25': '2026-11-28', '0.99.24': '2026-11-28', '0.99.23': '2026-11-28', '0.99.22': '2026-11-28', '0.99.21': '2026-11-28', '0.99.20': '2026-11-28', '0.99.19': '2026-11-28', '0.99.18': '2026-11-28', '0.99.17': '2026-11-28', '0.99.16': '2026-11-28', '0.99.15': '2026-11-28', '0.99.14': '2026-11-28', '0.99.13': '2026-11-28', '0.99.12': '2026-11-28', '0.99.11': '2026-11-28', '0.99.10': '2026-11-28', '0.99.9': '2026-11-28', '0.99.8': '2026-11-28', '0.99.7': '2026-11-28', '0.99.6': '2026-11-28', '0.99.5': '2026-11-28', '0.99.4': '2026-11-28', '0.99.3': '2026-11-28', '0.99.2': '2026-11-28', '0.99.1': '2026-11-27', '0.99': '2026-11-27', '0.98': '2026-11-27', '0.97': '2026-11-27', '0.96': '2026-11-27', '0.95.11': '2026-11-27', '0.95.10': '2026-11-26', '0.95.9': '2026-11-26', '0.95.8': '2026-11-26', '0.95.7': '2026-11-26', '0.95.6': '2026-11-26', '0.95.5': '2026-11-26', '0.95.4': '2026-11-26', '0.95.3': '2026-11-26', '0.95.2': '2026-11-26', '0.95.1': '2026-11-26', '0.95': '2026-11-26', '0.94.4': '2026-11-26', '0.94.3': '2026-11-26', '0.94.2': '2026-11-26', '0.94.1': '2026-11-26', '0.94': '2026-11-26', '0.93': '2026-11-26', '0.92.1': '2026-11-26', '0.92': '2026-11-26', '0.91': '2026-11-26', '0.90': '2026-11-26', '0.89': '2026-11-26', '0.88': '2026-11-26', '0.87': '2026-11-26', '0.86': '2026-11-26', '0.85': '2026-11-26', '0.84': '2026-11-26', '0.83': '2026-11-26', '0.82': '2026-11-24', '0.81.3': '2026-11-24', '0.81.2': '2026-11-24', '0.81.1': '2026-11-24', '0.81': '2026-11-24', '0.80': '2026-11-24', '0.79': '2026-11-24', '0.78': '2026-11-24', '0.77': '2026-11-24', '0.76.5': '2026-11-24', '0.76.4': '2026-11-23', '0.76.3': '2026-11-23', '0.76.2': '2026-11-23', '0.76.1': '2026-11-23', '0.76': '2026-11-23', '0.75': '2026-11-23', '0.74': '2026-11-23', '0.73': '2026-11-23', '0.72.4': '2026-11-23', '0.72.3': '2026-11-23', '0.72.2': '2026-11-23', '0.72.1': '2026-11-21', '0.72': '2026-11-21', '0.71.1': '2026-11-21', '0.71': '2026-11-21', '0.70.1': '2026-11-21', '0.70': '2026-11-21', '0.69': '2026-11-21', '0.68': '2026-11-21', '0.67': '2026-11-21', '0.66': '2026-11-21', '0.65': '2026-11-21', '0.64': '2026-11-21', '0.63.4': '2026-11-21', '0.63.3': '2026-11-21', '0.63.2': '2026-11-21', '0.63.1': '2026-11-21', '0.63': '2026-11-20', '0.62.1': '2026-11-20', '0.62': '2026-11-20', '0.61': '2026-11-20', '0.60': '2026-11-20', '0.53': '2026-11-20', '0.52': '2026-11-20', '0.51': '2026-11-19', '0.50': '2026-11-19', '0.49': '2026-11-19', '0.48': '2026-11-19', '0.47': '2026-11-19', '0.46': '2026-11-19', '0.45': '2026-11-19', '0.44': '2026-11-19', '0.43': '2026-11-19', '0.42': '2026-11-19', '0.41': '2026-11-19', '0.40': '2026-11-19', '0.39': '2026-11-19', '0.38': '2026-11-19', '0.37': '2026-11-19', '0.36': '2026-11-19', '0.35': '2026-11-19', '0.34': '2026-11-19', '0.33': '2026-11-19', '0.32': '2026-11-19', '0.31': '2026-11-19', '0.30': '2026-11-19', '0.29': '2026-11-19', '0.28': '2026-11-19', '0.27': '2026-11-19', '0.26': '2026-11-19', '0.25': '2026-11-19', '0.24': '2026-11-19', '0.23': '2026-11-19', '0.22': '2026-11-19', '0.21': '2026-11-19', '0.20': '2026-11-19', '0.19': '2026-11-18', '0.18': '2026-11-18', '0.17': '2026-11-18', '0.16': '2026-11-18', '0.15': '2026-11-18', '0.14': '2026-11-18', '0.13': '2026-11-18', '0.12': '2026-11-18', '0.11': '2026-11-18', '0.10': '2026-11-18', '0.9': '2026-11-18' };
 // TNG-style stardate for a real date: year 2323 is stardate 0, a thousand per year
 function toStardate(iso) { const d = new Date(iso + 'T12:00:00Z'), y = d.getUTCFullYear(), start = Date.UTC(y, 0, 1), len = (Date.UTC(y + 1, 0, 1) - start); return ((y - 2323) * 1000 + (d - start) / len * 1000).toFixed(1); }
 const DIFF = [['FACILE', 'EASY', '#5aff8a'], ['MOYEN', 'MEDIUM', '#e0e05a'], ['DIFFICILE', 'HARD', '#ffa040'], ['IMPOSSIBLE', 'IMPOSSIBLE', '#ff4a4a']];
@@ -14751,6 +14755,7 @@ function toggle(k) { Save.d[k] = !Save.d[k]; Save.save(); if (Audio.ctx) Audio.a
 const optionItems = () => [
   ...FADERS.map(([k, name]) => ({ key: 'v_' + k, grp: 'sound', fader: k, lines: [name], lv: () => Audio.vol(k), on: () => Audio.vol(k) > 0,
     act: () => faderStep(k, 1), state: () => Audio.vol(k) ? Math.round(VOL_CURVE[Audio.vol(k)] * 100) + '%' : 'OFF' })),
+  { key: 'fight', grp: 'sound', lines: ['FIGHT', 'MUSIC'], on: () => !Save.d.fightOff, act: () => toggle('fightOff') },   // the score takes over from the radio in a fight
   { key: 'cine', grp: 'sound', lines: ['MOVIE', 'SOUND'], on: () => !!Save.d.cineSound, act: () => toggle('cineSound') },
   { key: 'rumble', grp: 'sound', tri: true, lines: ['RUMBLE'], lv: () => Save.d.rumbleLv == null ? 2 : Save.d.rumbleLv, on: () => (Save.d.rumbleLv == null ? 2 : Save.d.rumbleLv) > 0,
     act: () => { Save.d.rumbleLv = ((Save.d.rumbleLv == null ? 2 : Save.d.rumbleLv) + 2) % 3; Save.save(); if (Save.d.rumbleLv) setTimeout(() => rumble(0.5, 0.7, 160, 3), 30); },   // strong, soft, off, and round again: you feel the new setting
@@ -16830,7 +16835,8 @@ const MANUAL = [
       at('v_radio') && N(at('v_radio'), 'RADIO', 'THE COCKPIT RADIO AND THE COMMS. THE MUSIC DIPS WHEN SOMEONE TALKS.'),
       at('v_weap') && N(at('v_weap'), 'WEAPONS', 'GUNS, MISSILES, HITS, EXPLOSIONS.'),
       at('v_ship') && N(at('v_ship'), 'SHIP', 'ENGINE, FRAME, CABIN AIR. DOCKED: THE STATION AROUND YOU.'),
-      at('v_ui') && N(at('v_ui'), 'COCKPIT', 'BEEPS, SCREENS, ALARMS. AN ALARM PUSHES THE MUSIC DOWN.')].filter(Boolean); } },
+      at('v_ui') && N(at('v_ui'), 'COCKPIT', 'BEEPS, SCREENS, ALARMS. AN ALARM PUSHES THE MUSIC DOWN.'),
+      at('fight') && N(at('fight'), 'FIGHT MUSIC', 'IN A FIGHT THE SCORE TAKES OVER FROM THE RADIO; THE RADIO COMES BACK AFTER.')].filter(Boolean); } },
     { shot: 'pause', t: 'THE FLIGHT SWITCHES', i: 'THE BOTTOM ROW OF THE PAUSE PANEL.', n: (A) => {
       const m = A.menu, at = (k) => m[k] && [m[k][0] + m[k][2] / 2, m[k][1] + 12]; return [
       at('invY') && N(at('invY'), 'UP/DOWN INVERTED', 'FOR OLD-SCHOOL PILOTS.'),
@@ -17316,6 +17322,23 @@ function frameInner(now) {
   (DRAW[G.state] || DRAW.title)(); drawSaveIcon(); soundTick(dt);
   if (G.tut && (G.state === 'term' || G.state === 'play' || G.state === 'jump')) { tutTick(dt); drawTut(); }
 }
+// the music director: in a fight, the radio steps aside for the score ("Ceinture de Kepler"); when it is over, the radio comes back with
+// the next song. A fight starts when someone has you lined up, a missile is on you or you take a hit, for about a second all told; it ends
+// after 8 s with none of that (2.5 s when nobody is left on the threat ring). Only ever over the radio: a story's own music is left alone.
+// Off with the FIGHT MUSIC switch, or with the music fader down.
+const MusDir = { on: false, eng: 0, calm: 0, mine: false };
+function musicDirector(dt, fly) {
+  const D = MusDir;
+  if (!fly) { if (G.state !== 'pause') { D.on = false; D.eng = 0; D.mine = false; } return; }
+  const th = G.rwr || []; let hot = (P.hitAt != null && G.t - P.hitAt < 0.6); for (const x of th) if (x.lvl >= 2) hot = true;
+  if (!D.on) { D.eng = hot ? D.eng + dt : Math.max(0, D.eng - dt * 0.5);
+    if (D.eng > 1) { D.on = true; D.calm = 0; D.mine = false;
+      const k = String(Audio.music.key || ''); if (!Save.d.fightOff && Audio.vol('music') > 0 && (!Audio.music.playing || k.startsWith('radio'))) {   // a stinger, then the score
+        D.mine = true; const t = Audio.ctx.currentTime, v = 0.7 * Audio.volGain('music');   // past the fade, straight into the duck: the radio fades under it
+        Audio._noiseHit(t, 4200, 0.25 * v, 1.2, Audio.duckG); Audio._tone(t, 110, 40, 'sine', 0.35 * v, 0.5, Audio.duckG); Audio.playMusic('battle', true); } } }
+  else { D.calm = hot ? 0 : D.calm + dt; D.gone = th.length ? 0 : (D.gone || 0) + dt;
+    if (D.calm > 8 || (D.gone > 2.5 && D.calm > 2.5)) { D.gone = 0; D.on = false; D.eng = 0; if (D.mine && Audio.music.key === 'battle') Radio.next(); D.mine = false; } }
+}
 // the sound director, once a frame: the cockpit's room tone while you fly, the station while you sit at the terminal, the hangar's
 // echo inside a bay, and the music held down while someone talks on the comms
 function soundTick(dt) {
@@ -17324,6 +17347,7 @@ function soundTick(dt) {
   Hum.tick(dt, fly, fly ? (P.g || 0) : 0, P.hullMax ? clamp(P.hull / P.hullMax, 0, 1) : 1);
   Amb.set(G.state === 'term' && !G.dash); Amb.tick(dt);
   Audio.roomTo(fly && Q && (Q.phase === 'dock' || (Q.phase === 'launch' && (Q.lt || 0) < 3.5)) ? 1 : 0);
+  musicDirector(dt, fly); Audio.muffle(redAlert());
   const talk = (fly && Air.cur) || (fly && Q && Q.radio && Q.radio.some((r) => r.age < 3));
   if (talk && !(Audio._duckU > Audio.ctx.currentTime + 0.4)) Audio.duck(0.6, 1);
 }
