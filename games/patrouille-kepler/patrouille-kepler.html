@@ -835,7 +835,7 @@ const LPANEL = { tl: [-DW, -0.64, 0.7], tr: [DW, -0.64, 0.7], bl: [-DW + 0.07, -
 const PANEL_PITCH = 0.95, PANEL_H = 152;
 const facePt = (Fc, u, v) => [0, 1, 2].map((k) => Fc.tl[k] + (Fc.tr[k] - Fc.tl[k]) * u + (Fc.bl[k] - Fc.tl[k]) * v);
 // a low brow of warning lamps on the glareshield between the consoles
-const BROW = { tl: [-0.5, -0.256, 0.766], tr: [0.94, -0.256, 0.766], bl: [-0.5, -0.33, 0.746] }, BROW_W0 = 0.745;   // the warnings use the first 0.745 of it; past a cut, the subsystems
+const BROW = { tl: [-0.5, -0.256, 0.766], tr: [1.08, -0.256, 0.766], bl: [-0.5, -0.33, 0.746] }, BROW_W0 = 0.885;   // the warnings use the first 0.885 of it; past a cut, the subsystems
 let BROW_CUT = null;   // [u0, u1]: where the housing is cut, from the lamps' own layout
 // every screen in the cockpit: where it sits (face, u, v), who paints it, and whether it lies on a slanted side console (persp)
 const INST = [
@@ -2224,6 +2224,7 @@ function targetAlive(t) { return t === P ? P.alive : t && !t.dead; }
 const SUBSYS = [{ k: 'gun', code: 'CAP', n: ['CONDENSATEURS', 'CAPACITORS'] }, { k: 'thrust', code: 'THR', n: ['PROPULSEURS', 'THRUSTERS'] }, { k: 'agility', code: 'GYR', n: ['GYROSCOPES', 'GYROSCOPES'] },
   { k: 'shield', code: 'SHD', n: ['ÉMETTEURS DE BOUCLIER', 'SHIELD EMITTERS'] }, { k: 'radar', code: 'RAD', n: ['RADAR', 'RADAR'] }, { k: 'rad', code: 'HSK', n: ['RADIATEURS', 'RADIATORS'] }];
 const shipDmg = (id) => { const r = shipRec(id); return r.dmg || (r.dmg = {}); };
+const DMG_WORN = 0.05, dmgPct = (v) => (v < 0.1 ? (v * 100).toFixed(1) : String(Math.round(v * 100)));   // under 5%: worn, and shown with its decimal so it never reads 0%
 const dmgAny = (id) => SUBSYS.some((q) => (shipDmg(id)[q.k] || 0) > 0.001);
 function repairCost(id, k) { const d = shipDmg(id)[k] || 0; return d > 0.001 ? Math.round((40 + 260 * d) * (1 + (SHIPS[id].price || 0) / 40000) * ecoHere('parts') * yardCost() / 5) * 5 : 0; }
 const hazOf = (c) => c.active && c.active.cargo && c.active.k ? c.active.k.haz || '' : '';
@@ -2292,7 +2293,7 @@ function sysTick(dt, I) {
 function subsysHit(d) {   // a hit that gets through the shield can break something
   const c = car(), id = c.ship; if (Math.random() > Math.min(0.45, d / 45)) return;
   const q = SUBSYS[(Math.random() * SUBSYS.length) | 0], dm = shipDmg(id), was = dm[q.k] || 0; dm[q.k] = Math.min(1, +(was + clamp(d / 60, 0.1, 0.5)).toFixed(2));
-  sysApplyDmg(); toast(LN(q.n) + L(' ENDOMMAGÉS : ', ' DAMAGED: ') + Math.round(dm[q.k] * 100) + ' %'); Audio.sfx('alarm');
+  sysApplyDmg(); toast(LN(q.n) + L(' ENDOMMAGÉS : ', ' DAMAGED: ') + dmgPct(dm[q.k]) + ' %'); Audio.sfx('alarm');
   const m = c.active; if (m && m.cargo && m.k && m.k.haz === 'frag') { m.cond = Math.max(0, (m.cond != null ? m.cond : 1) - d * 0.004); }
 }
 // enemies only know where you are when they can sense you; out of range, they search where they last saw you
@@ -2345,7 +2346,7 @@ function drawSysHUD() {   // the ship's own status sits low on the left, just ab
   if (G.mode !== 'career' || !car() || !P.alive || G.tut || G.state !== 'play' || (G.scene && G.msg)) return;
   const c = car(), x = 6, rows = [];
   const em = G.sys.emcon || 0, scol = em === 2 ? '#ff6a3a' : P.sig < 0.3 ? '#5aff8a' : '#c8d0f0';
-  rows.push(['SIG ' + (P.sig || 0).toFixed(2) + ' · ' + Math.round(P.detR || 0) + ' M' + (G.sys.power ? ' · ' + T(['pwBal', 'pwShd', 'pwGun', 'pwEng'][G.sys.power]) : ''), scol]);
+  if (G.sys.power) rows.push([T(['pwBal', 'pwShd', 'pwGun', 'pwEng'][G.sys.power]), '#c8d0f0']);   // the signature lives on the brow lamp and the radar's yellow now
   if (em) rows.push([em === 1 ? L('SILENCE', 'SILENT RUNNING') : L('RADAR ACTIF', 'ACTIVE RADAR'), em === 1 ? (blink(1) ? '#5aff8a' : '#2a9a5a') : '#ff6a3a']);
   if (G.slipT > 0.5) rows.push([L('INAPERÇU ', 'UNSEEN ') + Math.floor(G.slipT) + '/10 S', '#5aff8a']);
   const m = c.active; if (m && m.cargo && m.k && m.k.mass) { const hz = m.k.haz, cd = Math.round((m.cond != null ? m.cond : 1) * 100), th = Math.round((P.therm || 0) * 100), gq = P.g || 0;
@@ -3211,8 +3212,9 @@ const pirateBounty = (i) => i < 8 ? Math.round([6000, 5200, 4600, 4000, 3500, 31
 // pirates roam: who is seen in which sector changes every few stardays
 const piratesAt = (id) => PIRATES.map((_, i) => i).filter((i) => seenAt(i) === id);
 function localPirate(id) { const hg = heldBy(id); if (hg >= 0 && Math.random() < 0.7) return hg; const here = piratesAt(id).filter((i) => i >= 8 || Math.random() < 0.25); return here.length ? here[(Math.random() * here.length) | 0] : 8 + ((Math.random() * (PIRATES.length - 8)) | 0); }
-const VERSION = '0.99.34';
+const VERSION = '0.99.35';
 const CHANGELOG = [
+  ['0.99.35', ['', 'SIGNATURE ON THE DASH: THE SIG LINE LEAVES THE CANOPY. A SIG LAMP JOINS THE WARNINGS AFTER LOCK (AMBER WHEN YOU ARE LOUD, RED WHEN SOMEONE HAS YOU, NO MASTER CAUTION), AND THE RADAR FILLS WITH A DIM YELLOW OUT TO THE DISTANCE YOU CAN BE SEEN FROM: VERY NOISY, VERY YELLOW. RANGE RINGS BRIGHTEN ON THE YELLOW, SHIPS GET A DARK KEYLINE, ROCKS TURN TO DARK SPECKS. WEAR UNDER 5% NOW READS WORN, WITH ITS DECIMAL (0.3% WORN, NEVER 0%), AND LEAVES THE BROW LAMP DARK; HOME, THE BROW AND THE YARD AGREE']],
   ['0.99.34', ['', 'UV AND IR LAMPS: TWO BULBS TOP RIGHT OF THE RADAR, A SQUARE ONE THAT GLOWS VIOLET IN UV AND A ROUND ONE THAT GLOWS RED IN IR. UV AND IR ARE THE CANOPY\'S SENSORS NOW: THE OUTSIDE VIEW, THE DOCK AND THE FILM CUTS KEEP THEIR COLOURS, EVEN WITH THE KNOB LEFT ON']],
   ['0.99.33', ['', 'ENVELOPE PAGE: HULL MAX IS NOW WHITE DASHES AND STOCK FINE DOTS, SO THE TWO NO LONGER BLUR TOGETHER IN ANY CAREER\'S COLOURS. FIXED: EVERY SHIP SAID "FULLY MAXED"; IT NOW SAYS WHAT IT COSTS TO MAX IT OUT']],
   ['0.99.32', ['', 'FLIGHT LOG, MORE FOR THE NERDS: A COMBAT SECTION (ROUNDS FIRED, HITS, ACCURACY WITH A SHARPSHOOTER OR SPRAY-AND-PRAY TAG, MISSILES FIRED AND HIT, KILLS BY GUN AND BY MISSILE, KILLS PER FIGHT) AND A BY SHIP SECTION (TIME IN THE SEAT, KILOMETRES, TOP SPEED, PEAK G, FIGHTS AND KILLS FOR EVERY HULL YOU HAVE FLOWN). THE LOGBOOK SHOWS EACH JOB\'S ACCURACY, AND THE FLIGHT LOG NAMES YOUR SHARPEST JOB. THE FLIGHT LOG ALSO SCROLLS WITHOUT WASTED SPACE']],
@@ -3574,7 +3576,7 @@ const CHANGELOG = [
   ['0.10', ['80 CHASSEURS, 20 VAISSEAUX AMIRAUX', '80 FIGHTERS, 20 STARSHIPS'], ['COMBATS PLUS ESPACÉS', 'ROOMIER DOGFIGHTS']],
   ['0.9', ['CARRIÈRE : POLICE SPATIALE', 'CAREER: SPACE POLICE']],
 ];
-const CHANGE_DATES = { '0.99.34': '2026-11-28', '0.99.33': '2026-11-28', '0.99.32': '2026-11-28', '0.99.31': '2026-11-28', '0.99.30': '2026-11-28', '0.99.29': '2026-11-28', '0.99.28': '2026-11-28', '0.99.27': '2026-11-28', '0.99.26': '2026-11-28', '0.99.25': '2026-11-28', '0.99.24': '2026-11-28', '0.99.23': '2026-11-28', '0.99.22': '2026-11-28', '0.99.21': '2026-11-28', '0.99.20': '2026-11-28', '0.99.19': '2026-11-28', '0.99.18': '2026-11-28', '0.99.17': '2026-11-28', '0.99.16': '2026-11-28', '0.99.15': '2026-11-28', '0.99.14': '2026-11-28', '0.99.13': '2026-11-28', '0.99.12': '2026-11-28', '0.99.11': '2026-11-28', '0.99.10': '2026-11-28', '0.99.9': '2026-11-28', '0.99.8': '2026-11-28', '0.99.7': '2026-11-28', '0.99.6': '2026-11-28', '0.99.5': '2026-11-28', '0.99.4': '2026-11-28', '0.99.3': '2026-11-28', '0.99.2': '2026-11-28', '0.99.1': '2026-11-27', '0.99': '2026-11-27', '0.98': '2026-11-27', '0.97': '2026-11-27', '0.96': '2026-11-27', '0.95.11': '2026-11-27', '0.95.10': '2026-11-26', '0.95.9': '2026-11-26', '0.95.8': '2026-11-26', '0.95.7': '2026-11-26', '0.95.6': '2026-11-26', '0.95.5': '2026-11-26', '0.95.4': '2026-11-26', '0.95.3': '2026-11-26', '0.95.2': '2026-11-26', '0.95.1': '2026-11-26', '0.95': '2026-11-26', '0.94.4': '2026-11-26', '0.94.3': '2026-11-26', '0.94.2': '2026-11-26', '0.94.1': '2026-11-26', '0.94': '2026-11-26', '0.93': '2026-11-26', '0.92.1': '2026-11-26', '0.92': '2026-11-26', '0.91': '2026-11-26', '0.90': '2026-11-26', '0.89': '2026-11-26', '0.88': '2026-11-26', '0.87': '2026-11-26', '0.86': '2026-11-26', '0.85': '2026-11-26', '0.84': '2026-11-26', '0.83': '2026-11-26', '0.82': '2026-11-24', '0.81.3': '2026-11-24', '0.81.2': '2026-11-24', '0.81.1': '2026-11-24', '0.81': '2026-11-24', '0.80': '2026-11-24', '0.79': '2026-11-24', '0.78': '2026-11-24', '0.77': '2026-11-24', '0.76.5': '2026-11-24', '0.76.4': '2026-11-23', '0.76.3': '2026-11-23', '0.76.2': '2026-11-23', '0.76.1': '2026-11-23', '0.76': '2026-11-23', '0.75': '2026-11-23', '0.74': '2026-11-23', '0.73': '2026-11-23', '0.72.4': '2026-11-23', '0.72.3': '2026-11-23', '0.72.2': '2026-11-23', '0.72.1': '2026-11-21', '0.72': '2026-11-21', '0.71.1': '2026-11-21', '0.71': '2026-11-21', '0.70.1': '2026-11-21', '0.70': '2026-11-21', '0.69': '2026-11-21', '0.68': '2026-11-21', '0.67': '2026-11-21', '0.66': '2026-11-21', '0.65': '2026-11-21', '0.64': '2026-11-21', '0.63.4': '2026-11-21', '0.63.3': '2026-11-21', '0.63.2': '2026-11-21', '0.63.1': '2026-11-21', '0.63': '2026-11-20', '0.62.1': '2026-11-20', '0.62': '2026-11-20', '0.61': '2026-11-20', '0.60': '2026-11-20', '0.53': '2026-11-20', '0.52': '2026-11-20', '0.51': '2026-11-19', '0.50': '2026-11-19', '0.49': '2026-11-19', '0.48': '2026-11-19', '0.47': '2026-11-19', '0.46': '2026-11-19', '0.45': '2026-11-19', '0.44': '2026-11-19', '0.43': '2026-11-19', '0.42': '2026-11-19', '0.41': '2026-11-19', '0.40': '2026-11-19', '0.39': '2026-11-19', '0.38': '2026-11-19', '0.37': '2026-11-19', '0.36': '2026-11-19', '0.35': '2026-11-19', '0.34': '2026-11-19', '0.33': '2026-11-19', '0.32': '2026-11-19', '0.31': '2026-11-19', '0.30': '2026-11-19', '0.29': '2026-11-19', '0.28': '2026-11-19', '0.27': '2026-11-19', '0.26': '2026-11-19', '0.25': '2026-11-19', '0.24': '2026-11-19', '0.23': '2026-11-19', '0.22': '2026-11-19', '0.21': '2026-11-19', '0.20': '2026-11-19', '0.19': '2026-11-18', '0.18': '2026-11-18', '0.17': '2026-11-18', '0.16': '2026-11-18', '0.15': '2026-11-18', '0.14': '2026-11-18', '0.13': '2026-11-18', '0.12': '2026-11-18', '0.11': '2026-11-18', '0.10': '2026-11-18', '0.9': '2026-11-18' };
+const CHANGE_DATES = { '0.99.35': '2026-11-28', '0.99.34': '2026-11-28', '0.99.33': '2026-11-28', '0.99.32': '2026-11-28', '0.99.31': '2026-11-28', '0.99.30': '2026-11-28', '0.99.29': '2026-11-28', '0.99.28': '2026-11-28', '0.99.27': '2026-11-28', '0.99.26': '2026-11-28', '0.99.25': '2026-11-28', '0.99.24': '2026-11-28', '0.99.23': '2026-11-28', '0.99.22': '2026-11-28', '0.99.21': '2026-11-28', '0.99.20': '2026-11-28', '0.99.19': '2026-11-28', '0.99.18': '2026-11-28', '0.99.17': '2026-11-28', '0.99.16': '2026-11-28', '0.99.15': '2026-11-28', '0.99.14': '2026-11-28', '0.99.13': '2026-11-28', '0.99.12': '2026-11-28', '0.99.11': '2026-11-28', '0.99.10': '2026-11-28', '0.99.9': '2026-11-28', '0.99.8': '2026-11-28', '0.99.7': '2026-11-28', '0.99.6': '2026-11-28', '0.99.5': '2026-11-28', '0.99.4': '2026-11-28', '0.99.3': '2026-11-28', '0.99.2': '2026-11-28', '0.99.1': '2026-11-27', '0.99': '2026-11-27', '0.98': '2026-11-27', '0.97': '2026-11-27', '0.96': '2026-11-27', '0.95.11': '2026-11-27', '0.95.10': '2026-11-26', '0.95.9': '2026-11-26', '0.95.8': '2026-11-26', '0.95.7': '2026-11-26', '0.95.6': '2026-11-26', '0.95.5': '2026-11-26', '0.95.4': '2026-11-26', '0.95.3': '2026-11-26', '0.95.2': '2026-11-26', '0.95.1': '2026-11-26', '0.95': '2026-11-26', '0.94.4': '2026-11-26', '0.94.3': '2026-11-26', '0.94.2': '2026-11-26', '0.94.1': '2026-11-26', '0.94': '2026-11-26', '0.93': '2026-11-26', '0.92.1': '2026-11-26', '0.92': '2026-11-26', '0.91': '2026-11-26', '0.90': '2026-11-26', '0.89': '2026-11-26', '0.88': '2026-11-26', '0.87': '2026-11-26', '0.86': '2026-11-26', '0.85': '2026-11-26', '0.84': '2026-11-26', '0.83': '2026-11-26', '0.82': '2026-11-24', '0.81.3': '2026-11-24', '0.81.2': '2026-11-24', '0.81.1': '2026-11-24', '0.81': '2026-11-24', '0.80': '2026-11-24', '0.79': '2026-11-24', '0.78': '2026-11-24', '0.77': '2026-11-24', '0.76.5': '2026-11-24', '0.76.4': '2026-11-23', '0.76.3': '2026-11-23', '0.76.2': '2026-11-23', '0.76.1': '2026-11-23', '0.76': '2026-11-23', '0.75': '2026-11-23', '0.74': '2026-11-23', '0.73': '2026-11-23', '0.72.4': '2026-11-23', '0.72.3': '2026-11-23', '0.72.2': '2026-11-23', '0.72.1': '2026-11-21', '0.72': '2026-11-21', '0.71.1': '2026-11-21', '0.71': '2026-11-21', '0.70.1': '2026-11-21', '0.70': '2026-11-21', '0.69': '2026-11-21', '0.68': '2026-11-21', '0.67': '2026-11-21', '0.66': '2026-11-21', '0.65': '2026-11-21', '0.64': '2026-11-21', '0.63.4': '2026-11-21', '0.63.3': '2026-11-21', '0.63.2': '2026-11-21', '0.63.1': '2026-11-21', '0.63': '2026-11-20', '0.62.1': '2026-11-20', '0.62': '2026-11-20', '0.61': '2026-11-20', '0.60': '2026-11-20', '0.53': '2026-11-20', '0.52': '2026-11-20', '0.51': '2026-11-19', '0.50': '2026-11-19', '0.49': '2026-11-19', '0.48': '2026-11-19', '0.47': '2026-11-19', '0.46': '2026-11-19', '0.45': '2026-11-19', '0.44': '2026-11-19', '0.43': '2026-11-19', '0.42': '2026-11-19', '0.41': '2026-11-19', '0.40': '2026-11-19', '0.39': '2026-11-19', '0.38': '2026-11-19', '0.37': '2026-11-19', '0.36': '2026-11-19', '0.35': '2026-11-19', '0.34': '2026-11-19', '0.33': '2026-11-19', '0.32': '2026-11-19', '0.31': '2026-11-19', '0.30': '2026-11-19', '0.29': '2026-11-19', '0.28': '2026-11-19', '0.27': '2026-11-19', '0.26': '2026-11-19', '0.25': '2026-11-19', '0.24': '2026-11-19', '0.23': '2026-11-19', '0.22': '2026-11-19', '0.21': '2026-11-19', '0.20': '2026-11-19', '0.19': '2026-11-18', '0.18': '2026-11-18', '0.17': '2026-11-18', '0.16': '2026-11-18', '0.15': '2026-11-18', '0.14': '2026-11-18', '0.13': '2026-11-18', '0.12': '2026-11-18', '0.11': '2026-11-18', '0.10': '2026-11-18', '0.9': '2026-11-18' };
 // TNG-style stardate for a real date: year 2323 is stardate 0, a thousand per year
 function toStardate(iso) { const d = new Date(iso + 'T12:00:00Z'), y = d.getUTCFullYear(), start = Date.UTC(y, 0, 1), len = (Date.UTC(y + 1, 0, 1) - start); return ((y - 2323) * 1000 + (d - start) / len * 1000).toFixed(1); }
 const DIFF = [['FACILE', 'EASY', '#5aff8a'], ['MOYEN', 'MEDIUM', '#e0e05a'], ['DIFFICILE', 'HARD', '#ffa040'], ['IMPOSSIBLE', 'IMPOSSIBLE', '#ff4a4a']];
@@ -9896,8 +9898,8 @@ function yardItems() {
   const rep = Math.max(0, hm - c.hull), fuelNeed = +Math.max(0, fuelMax() - c.fuel).toFixed(1);
   const noRep = c.active && c.active.noRepair;
   if (hasPort(c.loc) && !G.dash && !G.tut) items.push({ label: L('SORTIR VOLER AUTOUR DE ', 'UNDOCK AND FLY AROUND ') + placeShort(c.loc), cost: 0, ok: true, why: '', fly: true, act: () => portScene(c.loc, 'undock', {}) });   // out of the bay, free flight; △ or your bay to come back
-  if (dmgAny(c.ship) || !G.tut) { const dm = shipDmg(c.ship), list = SUBSYS.filter((q) => (dm[q.k] || 0) >= 0.005), cost = list.length ? repairPay(c, list.reduce((a, q) => a + repairCost(c.ship, q.k), 0)) : 0;   // under half a percent rounds to 0 %: nothing to repair, the row goes dim
-    items.push({ label: L('RÉPARER LES SYSTÈMES', 'REPAIR SYSTEMS') + (list.length ? ' (' + list.map((q) => q.code + ' ' + Math.round(dm[q.k] * 100) + '%').join(' ') + ')' : ''), cost, ok: st && !noRep && list.length > 0, why: !list.length ? L('INTACTS', 'INTACT') : st ? L('INTERDIT', 'BLOCKED') : L('EN STATION', 'AT STATIONS'),
+  if (dmgAny(c.ship) || !G.tut) { const dm = shipDmg(c.ship), list = SUBSYS.filter((q) => (dm[q.k] || 0) > 0.001), cost = list.length ? repairPay(c, list.reduce((a, q) => a + repairCost(c.ship, q.k), 0)) : 0;   // under half a percent rounds to 0 %: nothing to repair, the row goes dim
+    items.push({ label: L('RÉPARER LES SYSTÈMES', 'REPAIR SYSTEMS') + (list.length ? ' (' + list.map((q) => q.code + ' ' + dmgPct(dm[q.k]) + '%').join(' ') + ')' : ''), cost, ok: st && !noRep && list.length > 0, why: !list.length ? L('INTACTS', 'INTACT') : st ? L('INTERDIT', 'BLOCKED') : L('EN STATION', 'AT STATIONS'),
       act: () => { for (const q of list) { workOrder(c.ship, 'fix:' + q.k, repairCost(c.ship, q.k)); yardFix(c.ship, q.k); c.fixes = (c.fixes || 0) + 1; } if (repairSelf(c, c.ship, list.length)) return; if (!G.tut) { const dd = yardDays(c, HANGAR_T * list.length); logLine(L('RÉVISION COMPLÈTE : ', 'REPAIRS: ') + dd + L(' J AU CHANTIER', ' D IN THE HANGAR')); } } }); }
   items.push({ label: L('RÉPARER LA COQUE', 'REPAIR HULL') + ' (' + Math.round(c.hull) + '/' + hm + ')', cost: Math.round(rep * 5), ok: st && rep > 0 && !noRep, why: noRep ? L('INTERDIT (CONTRAT VOLÉ)', 'BLOCKED (STOLEN JOB)') : st ? L('INTACTE', 'INTACT') : L('STATION SEULEMENT', 'STATION ONLY'), act: () => { c.hull = hm; } });
   const fp = st ? 20 : 35, canBuy = Math.min(fuelNeed, Math.floor(Math.max(0, c.credits) / fp * 10) / 10);   // fuel is sold by the tonne, tenths included
@@ -10973,7 +10975,7 @@ function drawBench(px, y, pw, bottom) {
     text(fitText(lv >= 6 ? LN(MECH_N[6]) : L('NIVEAU ', 'LEVEL ') + (lv + 1) + ' : ' + LN(MECH_N[lv + 1]), pw), px, yy, { color: TF }); yy += 11;
     text(L('SUR L\'ÉTABLI : ', 'ON THE BENCH: ') + LN(SHIPS[c.ship].name), px, yy, { color: TD }); text(L('TEMPS', 'TIME'), px + pw, yy, { color: TD, align: 'right' }); yy += 10;
     benchRows(c).forEach((r, i) => { const on = i === B.sel; let t, right, col;
-      if (r.a === 'tune') { const tw = twOf(c.ship)[r.T0.k], dmv = shipDmg(c.ship)[r.T0.k] || 0; t = L('RÉGLER : ', 'TUNE: ') + LN(r.T0.n) + (tw && tw.v ? '  ' + (tw.v > 0 ? '+' : '') + tw.v + ' ► ' + LN(tw.v > 0 ? r.T0.b : r.T0.a) : '') + (dmv > 0.005 ? L('  · USURE ', '  · WEAR ') + Math.round(dmv * 100) + ' %' : ''); right = (1.2 * MECH_SLOW[lv]).toFixed(1) + L(' J', ' D'); }
+      if (r.a === 'tune') { const tw = twOf(c.ship)[r.T0.k], dmv = shipDmg(c.ship)[r.T0.k] || 0; t = L('RÉGLER : ', 'TUNE: ') + LN(r.T0.n) + (tw && tw.v ? '  ' + (tw.v > 0 ? '+' : '') + tw.v + ' ► ' + LN(tw.v > 0 ? r.T0.b : r.T0.a) : '') + (dmv > 0.001 ? L('  · USURE ', '  · WEAR ') + dmgPct(dmv) + ' %' : ''); right = (1.2 * MECH_SLOW[lv]).toFixed(1) + L(' J', ' D'); }
       else if (r.a === 'bots') { const b = botById0(c.bot); t = L('REPROGRAMMER LES ROBOTS : ', 'REPROGRAM BOTS: ') + botName(b) + ((c.botTw || {})[c.bot] ? L('  · MODIFIÉS', '  · MODIFIED') : ''); right = (0.5 * MECH_SLOW[lv]).toFixed(1) + L(' J', ' D'); }
       else if (r.a === 'rf') { const n = rfList(c).length; t = L('REMETTRE EN ÉTAT : ', 'REFURBISH SALVAGE: ') + n + L(' PIÈCE(S) EN CALE', ' ITEM(S) IN HOLD'); right = n ? '' : '-'; col = n ? null : TF; }
       else if (r.a === 'wait') { const d = Math.max(0, (c.siteNext || c.date) - c.date); t = L('ATTENDRE LA PROCHAINE ÉPAVE', 'WAIT FOR THE NEXT WRECK') + L('  · DANS ENVIRON ', '  · IN ABOUT ') + Math.ceil(d) + L(' J', ' D'); right = clamp(Math.ceil(d), 1, 5) + L(' J', ' D'); col = TD; }
@@ -11447,7 +11449,7 @@ function bayDrawing(px, y, pw, h, B, id, r) {
     const dmv = (shipDmg(id)[P0.k] || 0), rc = repairCost(id, P0.k);
     const isIn = P0.k === 'r1';
     text(P0.code + '-' + (isUp ? r.up[P0.k] : isIn ? (r.r1 ? 1 : 0) : P0.k === 'weapon' ? weapon(r.weapon).tier + 1 : P0.k === 'rad' ? 1 : P0.k === 'paint' ? (r.paint | 0) : r.cell ? cellById(r.cell).mark + 1 : 0), lx + 1, ly, { color: dmv > 0.001 ? (dmv > 0.5 ? '#ff6a5a' : '#ffb040') : on ? '#ffe46a' : TG });
-    if (rc) { if (isUp) upgradeTags(r.up[P0.k], lx + 36, ly, on); else text(Math.round(dmv * 100) + L(' % HS', '% OUT'), lx + 36, ly, { color: '#ffb040' }); text(L('RÉP. ', 'FIX ') + fmtCr(rc), lx + lw, ly, { color: c.credits >= rc ? '#ff8a5a' : '#ff4a4a', align: 'right' }); }
+    if (rc) { if (isUp) upgradeTags(r.up[P0.k], lx + 36, ly, on); else text(dmgPct(dmv) + (dmv < DMG_WORN ? L(' % USÉ', '% WORN') : L(' % HS', '% OUT')), lx + 36, ly, { color: dmv < DMG_WORN ? TF : '#ffb040' }); text(L('RÉP. ', 'FIX ') + fmtCr(rc), lx + lw, ly, { color: c.credits >= rc ? '#ff8a5a' : '#ff4a4a', align: 'right' }); }
     else if (P0.k === 'rad') text(L('EN ÉTAT', 'NOMINAL'), lx + 36, ly, { color: TD });
     else if (isIn) { text(fitText(r.r1 ? LN(instQ(r.r1).sh) : L('VIDE', 'EMPTY'), lw - 38 - 60), lx + 36, ly, { color: r.r1 ? '#5aff8a' : TD }); const own = [null, ...INSTRS.filter((q) => (c.instOwn || {})[q.k]).map((q) => q.k)], nx = own[(own.indexOf(r.r1 || null) + 1) % own.length]; text(own.length < 2 ? L('BOUTIQUE', 'SHOP') : '► ' + (nx ? LN(instQ(nx).sh) : L('VIDE', 'EMPTY')), lx + lw, ly, { color: own.length < 2 ? TD : '#e0e05a', align: 'right' }); }   // what ✕ puts on the screen next
     else if (isUp) { upgradeTags(r.up[P0.k], lx + 36, ly, on); text(r.up[P0.k] >= 5 ? 'MAX' : fmtCr(upPrice(r.up[P0.k])), lx + lw, ly, { color: r.up[P0.k] >= 5 ? '#5aff8a' : c.credits >= upPrice(r.up[P0.k]) ? '#e0e05a' : '#ff6a6a', align: 'right' }); }
@@ -11460,7 +11462,7 @@ function bayDrawing(px, y, pw, h, B, id, r) {
   ly += 3; ctx.fillStyle = TF; ctx.fillRect(lx, ly - 3, lw, 1);
   const say = (t, col) => { for (const ln of wrapT(t, Math.floor(lw / 6))) { if (ly > y + h - 8) return; text(ln, lx, ly, { color: col }); ly += 9; } };
   const u = UPS.find((q) => q.k === sel.k), rcs = repairCost(id, sel.k), sub = SUBSYS.find((q) => q.k === sel.k);
-  if (rcs) { say(LN(sub.n) + L(' ENDOMMAGÉS : ', ' DAMAGED: ') + Math.round((shipDmg(id)[sel.k] || 0) * 100) + ' %', '#ffb040');
+  if (rcs) { const dv = shipDmg(id)[sel.k] || 0; say(LN(sub.n) + (dv < DMG_WORN ? L(' USÉS : ', ' WORN: ') : L(' ENDOMMAGÉS : ', ' DAMAGED: ')) + dmgPct(dv) + ' %', dv < DMG_WORN ? TG : '#ffb040');
     say({ gun: L('RECHARGE DU CONDENSATEUR RÉDUITE.', 'CAPACITOR RECHARGE DOWN.'), thrust: L('POUSSÉE ET VITESSE MAX RÉDUITES.', 'THRUST AND TOP SPEED DOWN.'), agility: L('LE VAISSEAU TOURNE MOINS VITE.', 'THE SHIP TURNS SLOWER.'),
       shield: L('LE BOUCLIER SE RECHARGE MOINS VITE.', 'THE SHIELD RECHARGES SLOWER.'), radar: L('PORTÉE RADAR RÉDUITE.', 'RADAR RANGE DOWN.'), rad: L('LE VAISSEAU ÉVACUE MOINS BIEN SA CHALEUR.', 'THE SHIP SHEDS LESS HEAT.') }[sel.k], TD);
     say('✕ ' + L('RÉPARER · ', 'REPAIR · ') + fmtCr(rcs), c.credits >= rcs ? '#e0e05a' : '#ff6a6a'); }
@@ -14810,15 +14812,20 @@ function drawEcg(x, y, w, h) {
 function drawRadarI() {
   const c = ctx; c.clearRect(0, 0, 62, 62); const rx = 31, ry = 31, range = RADAR_R[G.sys.radar] * (P.radarMul || 1) * (G.arena && G.arena.radar || 1);
   pxCircle(c, rx, ry, 30, '#0b0d16'); pxCircle(c, rx, ry, 30, '#5a6488', true); pxCircle(c, rx, ry, 28, redAlert() ? '#140806' : '#04140b');
+  const rrU = G.mode === 'career' && P.detR && G.sys.emcon !== 2 ? P.detR / range * 26 : 0, inU = (x, y) => rrU > 0.5 && Math.hypot(x - rx, y - ry) <= rrU + 1;   // the yellow: inside it, they can see you
+  if (rrU > 0.5) { c.fillStyle = '#222010'; const R2 = Math.min(rrU, 28); for (let yy = -28; yy <= 28; yy++) { const ww = Math.min(Math.sqrt(Math.max(0, R2 * R2 - yy * yy)), Math.sqrt(Math.max(0, 784 - yy * yy))); if (ww > 0.3) c.fillRect(Math.round(rx - ww), ry + yy, Math.round(ww * 2) + 1, 1); } }
   for (const r of [9, 18]) pxCircle(c, rx, ry, r, '#0d3a22', true); pxCircle(c, rx, ry, 28, '#145a34', true);
   c.fillStyle = '#0d3a22'; c.fillRect(rx - 27, ry, 55, 1); c.fillRect(rx, ry - 27, 1, 55);
+  if (rrU > 0.5) { c.save(); c.beginPath(); c.arc(rx + 0.5, ry + 0.5, Math.min(rrU, 28) + 0.5, 0, Math.PI * 2); c.clip();   // on the yellow the range rings and the cross go a step brighter
+    for (const r of [9, 18]) pxCircle(c, rx, ry, r, '#1f5a34', true); c.fillStyle = '#1f5a34'; c.fillRect(rx - 27, ry, 55, 1); c.fillRect(rx, ry - 27, 1, 55); c.restore(); }
   const sweep = (G.t * 2) % (Math.PI * 2); c.strokeStyle = 'rgba(60,255,140,0.35)'; c.lineWidth = 1; c.beginPath(); c.moveTo(rx, ry); c.lineTo(rx + Math.cos(sweep) * 26, ry + Math.sin(sweep) * 26); c.stroke();
   const blip = (p, col, solid) => {   // radar works in the ship's frame, whatever your head is doing
     const d = sub(p, P.pos), l = [dot(d, P.B.r), dot(d, P.B.u), dot(d, P.B.f)];
     let vx = l[0] / range, vz = l[2] / range; const m = Math.hypot(vx, vz); if (m > 1) { vx /= m; vz /= m; }
     const sx = Math.round(rx + vx * 26), sy = Math.round(ry - vz * 26), st = Math.round(clamp(-l[1] / range * 26, -7, 7));
     c.fillStyle = 'rgba(80,255,150,0.4)'; if (st) c.fillRect(sx, Math.min(sy, sy + st), 1, Math.abs(st));
-    c.fillStyle = col; c.fillRect(sx - 1, sy + st - 1, solid ? 3 : 2, solid ? 3 : 2);
+    const u = inU(sx, sy + st); if (u && solid) { c.fillStyle = '#020a06'; c.fillRect(sx - 2, sy + st - 2, 5, 5); }   // on the yellow: ships get a dark keyline, rocks turn into dark specks
+    c.fillStyle = u && !solid ? '#141a0a' : col; c.fillRect(sx - 1, sy + st - 1, solid ? 3 : 2, solid ? 3 : 2);
   };
   for (const r of G.rocks) if (len(sub(r.pos, P.pos)) < range * 0.6) blip(r.pos, '#4a6a5a', false);
   if (G.salv) salvRadar(blip);
@@ -14832,7 +14839,7 @@ function drawRadarI() {
   if (gadJammed()) {   // jammed: snow on the scope, and one strobe pointing at whoever is doing it
     c.fillStyle = '#ffe04a'; for (let k = 0; k < 26; k++) { const a = Math.random() * 6.283, rr = Math.random() * 26; c.globalAlpha = 0.3 + Math.random() * 0.6; c.fillRect(Math.round(rx + Math.cos(a) * rr), Math.round(ry + Math.sin(a) * rr), 1 + (Math.random() < 0.3), 1); } c.globalAlpha = 1;
     const J = G.jammer; if (J && blink(3)) { const d0 = sub(J.pos, P.pos), vx = dot(d0, P.B.r), vz = dot(d0, P.B.f), mm = Math.hypot(vx, vz) || 1; c.strokeStyle = '#ffe04a'; c.beginPath(); c.moveTo(rx, ry); c.lineTo(rx + vx / mm * 27, ry - vz / mm * 27); c.stroke(); }
-  } else for (const e of G.enemies) if (!e.hidden && !e.cloaked) { if (e.aware === false) { const d0 = sub(e.pos, P.pos), l0 = [dot(d0, P.B.r), dot(d0, P.B.f)]; let vx = l0[0] / range, vz = l0[1] / range; const mm = Math.hypot(vx, vz); if (mm > 1) { vx /= mm; vz /= mm; } c.strokeStyle = '#ff8a6a'; c.strokeRect(Math.round(rx + vx * 26) - 1.5, Math.round(ry - vz * 26) - 1.5, 3, 3); } else blip(e.pos, e === P.target ? '#ffa040' : e.gad ? GADGETS[e.gad].col : '#ff4a4a', true); }
+  } else for (const e of G.enemies) if (!e.hidden && !e.cloaked) { if (e.aware === false) { const d0 = sub(e.pos, P.pos), l0 = [dot(d0, P.B.r), dot(d0, P.B.f)]; let vx = l0[0] / range, vz = l0[1] / range; const mm = Math.hypot(vx, vz); if (mm > 1) { vx /= mm; vz /= mm; } const qx = Math.round(rx + vx * 26), qy = Math.round(ry - vz * 26); if (inU(qx, qy)) { c.strokeStyle = '#020a06'; c.strokeRect(qx - 2.5, qy - 2.5, 5, 5); c.strokeRect(qx - 0.5, qy - 0.5, 1, 1); } c.strokeStyle = '#ff8a6a'; c.strokeRect(qx - 1.5, qy - 1.5, 3, 3); } else blip(e.pos, e === P.target ? '#ffa040' : e.gad ? GADGETS[e.gad].col : '#ff4a4a', true); }
   if (G.hmines) for (const m of G.hmines) if (m.arm <= 0 && blink(5)) blip(m.pos, '#ff2a2a', false);
   if (G.wings) for (const w of G.wings) if (!w.dead) blip(w.pos, '#5aff8a', true);
   const hb = G.enemies.find((e) => e.hidden && e.huntBoss);   // a faint intel ping, roughly where the wanted pirate is
@@ -15043,20 +15050,21 @@ function cockpitTick(dt) {
   R.locks = locks;
   const v = gv(), c = G.mode === 'career' ? car() : null, th2 = P.therm || 0;
   let fu = 0; if (c && P.alive) { const f = clamp(c.fuel / fuelMax(), 0, 1); fu = f < 0.1 ? 2 : f < 0.25 || (G.fuelHop && G.fuelHop[2] === c.loc && c.fuel < G.fuelHop[1]) ? 1 : 0; }
-  const now = { sh: P.alive && v.s < 0.25 ? 1 : 0, hu: !P.alive ? 0 : v.h < 0.34 ? 2 : v.h < 0.5 ? 1 : 0, ht: !P.alive ? 0 : v.over || th2 > 1 ? 2 : v.t > 0.75 || th2 > 0.85 ? 1 : 0, fu, lk: msl ? 3 : locks ? 2 : 0 };
+  const now = { sh: P.alive && v.s < 0.25 ? 1 : 0, hu: !P.alive ? 0 : v.h < 0.34 ? 2 : v.h < 0.5 ? 1 : 0, ht: !P.alive ? 0 : v.over || th2 > 1 ? 2 : v.t > 0.75 || th2 > 0.85 ? 1 : 0, fu, lk: msl ? 3 : locks ? 2 : 0, sg: sigLamp() };
   const A = G.ann; if (!A || A.ref !== G.msls) { G.ann = Object.assign({ ref: G.msls, mt: 0, ml: 0, ct: 0 }, now); return; }   // a new scene: the lamps start as they are, no alarm
-  let up = 0; for (const k of ANN_K) { if (k !== 'lk' && now[k] > A[k]) up = Math.max(up, now[k]); A[k] = now[k]; }   // the threat receiver has its own voice: no master caution for a lock
+  let up = 0; for (const k of ANN_K) { if (k !== 'lk' && k !== 'sg' && now[k] > A[k]) up = Math.max(up, now[k]); A[k] = now[k]; }   // the threat receiver has its own voice: no master caution for a lock
   A.ct -= dt; if (up) { A.ml = A.mt > 0 ? Math.max(A.ml, up) : up; A.mt = 4.5; if (A.ct <= 0) { Audio.sfx('mcaut'); A.ct = 3; } }
   A.mt = Math.max(0, A.mt - dt); if (!A.mt) A.ml = 0;
 }
-const ANN_K = ['sh', 'hu', 'ht', 'fu', 'lk'];
-const ANN_N = { sh: ['BCLR', 'SHLD'], hu: ['COQU', 'HULL'], ht: ['TEMP', 'HEAT'], fu: ['CARB', 'FUEL'], lk: ['VERR', 'LOCK'] };
+const sigLamp = () => G.mode !== 'career' || !P.alive || G.tut || G.sys.emcon === 2 ? 0 : G.enemies.some((e) => !e.hidden && e.aware) ? 2 : (P.sig || 0) >= 0.3 ? 1 : 0;   // amber: you are loud. red: someone has you
+const ANN_K = ['sh', 'hu', 'ht', 'fu', 'lk', 'sg'];
+const ANN_N = { sh: ['BCLR', 'SHLD'], hu: ['COQU', 'HULL'], ht: ['TEMP', 'HEAT'], fu: ['CARB', 'FUEL'], lk: ['VERR', 'LOCK'], sg: ['SIG', 'SIG'] };
 // the brow: a master caution push-light, then five lamps. Amber is a caution, red a warning; the lock lamp flashes, faster for a missile
 // the cut between the two lamp groups, in pixels of the brow screen, and the same cut in the housing (rebuilt when it moves)
 const browSplit = (W1) => { const mw = Math.floor(W1 * BROW_W0 / (BROW.tr[0] - BROW.tl[0])); return [mw, mw + 4]; };
 function browCutSync() { const it = INST_BY.ann, [p0, p1] = browSplit(it.w), u = (px) => +(0.02 + 0.96 * px / it.w).toFixed(4), cut = [u(p0), u(p1)];
   if (!BROW_CUT || BROW_CUT[0] !== cut[0] || BROW_CUT[1] !== cut[1]) { BROW_CUT = cut; Ships.cache = {}; } }
-const subLvl = (q, c) => { const v = c ? shipDmg(c.ship)[q.k] || 0 : 0; return v > 0.5 ? 2 : v > 0.001 ? 1 : 0; };
+const subLvl = (q, c) => { const v = c ? shipDmg(c.ship)[q.k] || 0 : 0; return v > 0.5 ? 2 : v >= DMG_WORN ? 1 : 0; };   // wear alone keeps the lamp dark
 function drawAnn() {
   const it = INST_BY.ann, W1 = it.w, h = it.h, A = G.ann || {}, [w, w2] = browSplit(W1), c = G.mode === 'career' ? car() : null; ctx.clearRect(0, 0, W1, h);
   ctx.fillStyle = '#07080d'; ctx.fillRect(0, 0, w, h); ctx.fillRect(w2, 0, W1 - w2, h);   // two housings, a 4-pixel cut between them
@@ -15064,7 +15072,7 @@ function drawAnn() {
     SUBSYS.forEach((q, i) => { const l = subLvl(q, c), x = x1 + i * (cw2 + g2), on = l > 0, col = l >= 2 ? '#ff4a3a' : '#ffb83a';
       ctx.fillStyle = on ? (l >= 2 ? '#4a0e0a' : '#46300a') : '#14130f'; ctx.fillRect(x, 1, cw2, lh2); ctx.fillStyle = on ? (l >= 2 ? '#ff8a7a' : '#ffe08a') : '#24221a'; ctx.fillRect(x, 1, cw2, 1);
       tinyT(q.code, x + cw2 / 2, ty2, on ? col : '#36322a', 'center'); }); }
-  const lh = h - 2, ty = 1 + Math.floor((lh - 5) / 2), mw = 7, gap = 2, cw = Math.floor((w - 2 - mw - gap * 5) / 5), x0 = 1 + Math.floor((w - 2 - mw - gap * 5 - cw * 5) / 2);
+  const lh = h - 2, ty = 1 + Math.floor((lh - 5) / 2), mw = 7, gap = 2, nk = ANN_K.length, cw = Math.floor((w - 2 - mw - gap * nk) / nk), x0 = 1 + Math.floor((w - 2 - mw - gap * nk - cw * nk) / 2);
   const lamp = (x, cwid, lvl, lab, flash) => {
     const on = lvl > 0 && (!flash || blink(flash)), col = lvl >= 2 ? '#ff4a3a' : '#ffb83a';
     ctx.fillStyle = on ? (lvl >= 2 ? '#4a0e0a' : '#46300a') : '#14130f'; ctx.fillRect(x, 1, cwid, lh);
@@ -17618,7 +17626,7 @@ function homeRows(c) {
   sec('SHIP');
   { const fm = fuelMax(), f = c.fuel, low = f < fm * 0.5; add('FUEL', f.toFixed(1) + ' / ' + fm + ' T' + (f < fm - 0.05 ? ' · REFUEL' : ''), 'yard', f < fm * 0.25 ? '#ff6a6a' : low ? '#ffb040' : null); }
   { const hm = shipStats(c.ship).hull; if (c.hull < hm - 0.5) add('HULL', Math.round(c.hull / hm * 100) + ' % · REPAIR', 'yard', c.hull < hm * 0.4 ? '#ff6a6a' : '#ffb040'); }
-  { const dm = shipDmg(c.ship), list = SUBSYS.filter((q) => (dm[q.k] || 0) >= 0.005); if (list.length) add('SYSTEMS', list.map((q) => q.code + ' ' + Math.round(dm[q.k] * 100) + '%').join(' ') + ' · REPAIR', 'yard', '#ffb040'); }
+  { const dm = shipDmg(c.ship), list = SUBSYS.filter((q) => (dm[q.k] || 0) > 0.001); if (list.length) add(list.every((q) => dm[q.k] < DMG_WORN) ? 'WEAR' : 'SYSTEMS', list.map((q) => q.code + ' ' + dmgPct(dm[q.k]) + '%').join(' ') + ' · REPAIR', 'yard', '#ffb040'); }
   if ((c.orders || []).length) { const o = c.orders[0]; add('ORDERS', c.orders.length + ' WAITING AT ' + placeShort(o.at), 'yard'); }
   add(LN(SHIPS[c.ship].name), 'BLUEPRINT', 'ships');
   sec('NETWORK');
@@ -18008,7 +18016,7 @@ SHOTS.permits = () => termShot('police', 'file', (c) => { G.term.mode = 'permits
 MANUAL.find((c) => c.t[1] === 'COCKPIT').pages.push(
   { shot: 'syshud', t: ['CHALEUR ET SILENCE', 'HEAT AND SILENT RUNNING'], i: ['EN CARRIÈRE, LE VAISSEAU CHAUFFE, BRILLE ET CASSE.', 'IN A CAREER, THE SHIP HEATS UP, GLOWS AND BREAKS.'], n: (A) => [
     N([60, 26], ['TEMPÉRATURE', 'HEAT'], ['MOTEUR, CANONS, ÉTOILE, FRET RADIOACTIF CHAUFFENT ; LES RADIATEURS REFROIDISSENT.', 'DRIVE, GUNS, STAR, RADIOACTIVE CARGO HEAT YOU; RADIATORS COOL. PAST THE RED MARK, YOU COOK.']),
-    N([60, 36], ['SIGNATURE', 'SIGNATURE'], ['LA DISTANCE OÙ ON TE REPÈRE, AUSSI CERCLÉE SUR LE RADAR.', 'HOW FAR OFF YOU ARE SPOTTED, ALSO RINGED ON THE RADAR.']),
+    N([60, 36], ['SIGNATURE', 'SIGNATURE'], ['LA LAMPE SIG DU BANDEAU : AMBRE QUAND TU FAIS DU BRUIT, ROUGE QUAND ON TE TIENT. LE RADAR JAUNIT JUSQU\'OÙ ON TE VOIT.', 'THE SIG LAMP ON THE BROW: AMBER WHEN YOU ARE LOUD, RED WHEN SOMEONE HAS YOU. THE RADAR TURNS YELLOW OUT TO WHERE YOU CAN BE SEEN.']),
     N([40, 46], ['SILENCE · CROIX ^ / X', 'SILENT · D-PAD ^ / X'], ['MOTEUR FROID, RADIATEURS RENTRÉS : INVISIBLE JUSQU\'À CE QUE LA CHALEUR TE TRAHISSE. 10 S : FILÉ.', 'DRIVE COLD, RADIATORS IN: YOU DRIFT UNSEEN UNTIL THE HEAT GIVES YOU AWAY. 10 S UNSEEN: GONE.']),
     N([40, 76], ['PIÈCES CASSÉES', 'BROKEN PARTS'], ['UN COUP SANS BOUCLIER CASSE PARFOIS UN SYSTÈME. RÉPARE AU CHANTIER.', 'A HIT PAST THE SHIELD CAN BREAK A SYSTEM. FIX IT AT THE YARD.'])] },
   { shot: 'gauges', t: ['L\'ÉCRAN DE GAUCHE', 'THE LEFT SCREEN'], i: ['L\'ÉNERGIE ET LA CHAUFFE EN HAUT, LES 10 DERNIÈRES SECONDES DE FORCES G EN BAS.', 'ENERGY AND GUN HEAT ON TOP, THE LAST 10 SECONDS OF G-FORCE BELOW.'],
