@@ -2963,9 +2963,10 @@ const XFUN = [['ABBAYE SAINTE-', 'ABBEY', ['FOY', 'CLAIRE', 'ANNE', 'ROSE', 'AGA
   ['MUSEE ', 'MUSEUM'], ['EPAVE DU ', 'WRECK', ['TITAN', 'NAUTILUS', 'ALBATROS', 'GRAND-DUC', 'SAINT-LAURENT']], ['PHARE ', 'LIGHTHOUSE'], ['LABO ', 'LAB'],
   ['CIMETIERE ', 'GRAVEYARD'], ['CASINO ', 'CASINO'], ['HIPPODROME ', 'RACETRACK'], ['CABANE A SUCRE ', 'SUGAR SHACK'], ['SERRES ', 'GREENHOUSE'], ['MONASTERE ', 'MONASTERY']];
 // what each kind is short of or long on (food, tech, arms, fuel, parts): the colony row is by how well off it is, poor to prosperous
-const XECO = { transit: [1, 1, 1, 0.85, 0.95], mining: [1.25, 1.1, 1, 0.75, 0.8], hub: [0.95, 0.85, 1.1, 1.05, 1], resort: [1.1, 0.95, 1.2, 1.1, 1.05],
-  colony: [[1.3, 1.25, 1.15, 1.1, 1.15], [1.25, 1.2, 0.95, 1.1, 1.1], [0.9, 1.1, 1.05, 1, 1], [0.85, 1.05, 1.1, 1, 0.95]], prison: [1.2, 1.2, 1, 1, 1.1],
-  yard: [1.05, 1.15, 1, 0.9, 1.25], capital: [1, 0.9, 1.3, 1, 1], fun: [1.1, 1.05, 1.05, 1.05, 1.05] };
+const XECO = { transit: [1, 1, 1, 0.85, 0.95, 1], mining: [1.25, 1.1, 1, 0.75, 0.8, 1.1], hub: [0.95, 0.85, 1.1, 1.05, 1, 1.02], resort: [1.1, 0.95, 1.2, 1.1, 1.05, 1.2],
+  colony: [[1.3, 1.25, 1.15, 1.1, 1.15, 1.1], [1.25, 1.2, 0.95, 1.1, 1.1, 1.06], [0.9, 1.1, 1.05, 1, 1, 0.98], [0.85, 1.05, 1.1, 1, 0.95, 0.84]], prison: [1.2, 1.2, 1, 1, 1.1, 1.15],
+  yard: [1.05, 1.15, 1, 0.9, 1.25, 1.02], capital: [1, 0.9, 1.3, 1, 1, 1.25], fun: [1.1, 1.05, 1.05, 1.05, 1.05, 0.97] };
+const XLUX = { ABBEY: 0.8, MONASTERY: 0.82, 'SUGAR SHACK': 0.78, GREENHOUSE: 0.85, CASINO: 1.25 };   // what the oddities make (liqueur, maple, orchids) or burn through
 const XCOL = { transit: '#9ac8ff', mining: '#c8a060', hub: '#ffd27a', resort: '#ffb0d0', colony: '#b0d890', slum: '#c08060', prison: '#7ab0ff', yard: '#7affe0', capital: '#ffffff', fun: '#ff9ae0' };
 const XORDER = ['capital', 'transit', 'hub', 'resort', 'yard', 'mining', 'colony', 'prison', 'fun'];
 function genWorld(seed, no) {
@@ -3445,7 +3446,10 @@ function world(cc) {
     w = worldNew(c); c.wid = 'w' + w.no + '-' + ((Math.random() * 1e6) | 0); Save.d.worlds[c.wid] = w; c.wst = null; c.wAired = 0; c.wHead = 0; c.known = null;
   }
   if (!(w.seed >= 0)) w.seed = worldSeed(); const X = genOf(w); if (!cc || cc === car()) genUse(X);   // the wider system this pilot flies in
-  for (const p of X.all) { const h = w.hold[p.id]; if (!Array.isArray(h) || !(h[0] >= -1 && h[0] < 8) || !(h[1] > 0 && h[1] <= 5)) w.hold[p.id] = [-1, p.gen && p.gen.t === 'capital' ? 5 : p.station ? 4 : 3]; else h[0] |= 0; }
+  for (const p of X.all) { const h = w.hold[p.id]; if (!Array.isArray(h) || !(h[0] >= -1 && h[0] < 8) || !(h[1] > 0 && h[1] <= 5)) { w.hold[p.id] = [-1, p.gen && p.gen.t === 'capital' ? 5 : p.gen && p.gen.t === 'colony' && p.gen.q <= 1 ? 2 : p.station ? 4 : 3];
+      if (p.gen && p.gen.t === 'colony' && p.gen.q <= 1 && hash1(((w.seed >>> 0) % 9973) * 7 + parseInt(p.id.slice(1), 10) * 31 + (w.no | 0)) < 0.4) {   // some of the poor colonies are gang ground from the start
+        const near = [0, 1, 2, 3, 4, 5, 6, 7].filter((g) => orbHost(gHome(w, g)) === p.gen.host); w.hold[p.id] = [near.length ? near[0] : (hash1(parseInt(p.id.slice(1), 10) * 17 + (w.seed % 997)) * 8) | 0, 2]; } }
+    else h[0] |= 0; }
   if ((!cc || cc === car()) && (!c.known || typeof c.known !== 'object' || Array.isArray(c.known))) xStart(c);
   if (!Array.isArray(c.wst) || c.wst.length !== 8) c.wst = [0, 0, 0, 0, 0, 0, 0, 0]; for (let g = 0; g < 8; g++) c.wst[g] = clamp(+c.wst[g] || 0, -100, 100);
   if (!(c.cid > 0)) c.cid = 1 + ((Math.random() * 1e9) | 0); if (!(c.wAired >= 0)) c.wAired = 0; if (!(c.wHead >= 0)) c.wHead = 0;
@@ -3542,7 +3546,33 @@ function worldDay(w) {
     if (h[0] < 0) { if (h[1] < (p.station ? 4 : 3) && wR(w) < 0.14 * WORLD_PACE * K.law) h[1] += 1; continue; }
     if (wR(w) < (p.station ? 0.07 : 0.045) * (1 + lost * 0.12) * WORLD_PACE * K.law) { if (5 + wR(w) * 5 > h[1] * 1.1 + w.gang[h[0]].s * 0.5 + wR(w) * 5) { h[1] -= 1; if (h[1] <= 0) worldFlip(w, p.id, -1); } }
   }
-  mkModTick(w); ecoDay(w); ecoShock(w); ecoManip(w); ecoRecord(w);
+  wxDay(w, K); mkModTick(w); ecoDay(w); ecoShock(w); ecoManip(w); ecoRecord(w);
+}
+// the wider system under the gangs: they creep out from the ground they hold into the colonies, mines and ports round the same worlds,
+// soft targets first (the poor and rough colonies, where they recruit: each one they hold sends them young blood). Never the capital,
+// never a prison; harder round the capital's world, where the law also pushes back twice as hard.
+function wxDay(w, K) {
+  const X = genOf(w); if (!X.list.length || !X.by[X.cap]) return; const capH = X.by[X.cap].gen.host, R0 = wRel(w);
+  for (let g = 0; g < 8; g++) { const G0 = w.gang[g]; if (G0.succ > 0) continue;
+    const mine = X.list.filter((x) => w.hold[x.id] && w.hold[x.id][0] === g), recruits = mine.filter((x) => x.gen.t === 'colony' && x.gen.q <= 1).length;
+    G0.s = clamp(G0.s + 0.012 * recruits * K.snow * WORLD_PACE, 1, 9);
+    if (wR(w) > 0.18 * WORLD_PACE * K.pace * K.agg[g]) continue;
+    const base = new Set(PLACES.filter((p) => w.hold[p.id][0] === g).map((p) => orbHost(p.id)).concat(mine.map((x) => x.gen.host), [orbHost(gHome(w, g))]));
+    const tg = X.list.filter((x) => base.has(x.gen.host) && x.id !== X.cap && x.gen.t !== 'prison' && w.hold[x.id] && w.hold[x.id][0] !== g && !(w.hold[x.id][0] >= 0 && R0[g][w.hold[x.id][0]] >= 40)); if (!tg.length) continue;
+    const soft = tg.filter((x) => x.gen.t === 'colony' && x.gen.q <= 1), pool = soft.length && wR(w) < 0.65 ? soft : tg, x = pool[(wR(w) * pool.length) | 0], h = w.hold[x.id];
+    const def = h[1] * 1.1 + (x.gen.host === capH ? 2.5 : 0) + (x.gen.t === 'colony' ? [0, 0.3, 1.2, 1.8][x.gen.q | 0] : x.gen.t === 'resort' || x.gen.t === 'hub' ? 1 + 0.3 * x.gen.q : 1) + (h[0] >= 0 ? w.gang[h[0]].s * 0.5 : 1.2) + wR(w) * 5;
+    if (G0.s + wR(w) * 5 > def) { h[1] -= 1; if (h[1] <= 0) wxFlip(w, x.id, g); }
+  }
+  for (const x of X.list) { const h = w.hold[x.id]; if (!h) continue;
+    if (h[0] < 0) { if (h[1] < (x.gen.t === 'colony' && x.gen.q <= 1 ? 2 : x.station ? 4 : 3) && wR(w) < 0.1 * WORLD_PACE * K.law) h[1] += 1; continue; }   // the law never holds the slums very hard
+    const lawK = (x.gen.host === capH ? 2 : 1) * (x.gen.t === 'colony' && x.gen.q <= 1 ? 0.5 : 1);
+    if (wR(w) < 0.045 * lawK * WORLD_PACE * K.law) { if (5 + wR(w) * 5 > h[1] * 1.1 + w.gang[h[0]].s * 0.5 + wR(w) * 5) { h[1] -= 1; if (h[1] <= 0) wxFlip(w, x.id, -1); } }
+    else if (h[1] < 3 && wR(w) < 0.05) h[1] += 1;   // dig in
+  }
+}
+function wxFlip(w, id, g) {   // a place of the wider system changes hands: on the news now and then, not every time
+  const old = w.hold[id][0]; w.hold[id] = g >= 0 ? [g, 1] : [-1, 2]; wEvent(w, 'flip', id, null, g >= 0 ? 'TAKEN BY ' + gangName(g) : 'BACK TO THE MILITIA');
+  if (wR(w) < 0.35) worldNews(w, g >= 0 ? (old >= 0 ? 'oust' : 'take') : 'free', g >= 0 ? g : old, g >= 0 ? old : -1, id, false);
 }
 function worldTick(c) {   // catch up on the days that went by
   const w = world(c); if (!w || G.tut) return; const today = Math.floor(c.date || 0); if (today < w.day) { w.day = today; return; }
@@ -3671,15 +3701,15 @@ function smugTraces(c, id) {   // the smuggler's marks on the control map: a sto
 // ── PRICES THAT MOVE: five goods, a price level for each at every place (100 = normal). Levels drift back to what
 //    the place is like (every system draws its own geography from its seed), and are pushed by who holds it, by
 //    wars, and by what you bring in, buy up or sell off. Away from a place you only know what you last saw there. ──
-const ECO = ['food', 'tech', 'arms', 'fuel', 'parts'], ECO_N = { food: 'FOOD', tech: 'TECH', arms: 'ARMS', fuel: 'FUEL', parts: 'PARTS' };
+const ECO = ['food', 'tech', 'arms', 'fuel', 'parts', 'lux'], ECO_N = { food: 'FOOD', tech: 'TECH', arms: 'ARMS', fuel: 'FUEL', parts: 'PARTS', lux: 'LUXURY' };   // luxury: light, dear, wanted where the money is
 const ECO_LAW = ['food', 'food', 'tech', 'arms'];   // what a cargo is, by how legal it is
-const ecoBase = (w, id, gi) => { const xg = genOf(w).by[id]; if (xg) { const t = xg.gen.t, pr = t === 'colony' ? XECO.colony[xg.gen.q | 0] : XECO[t] || XECO.fun; return pr[gi] * (0.88 + 0.24 * hash1((w.seed % 9973) + parseInt(id.slice(1), 10) * 53 + gi * 11 + 977)); }   // the wider system: priced by what each place is
-  const pi = Math.max(0, PLACES.findIndex((p) => p.id === id)); return 0.8 + 0.4 * hash1((w.seed % 9973) + pi * 31 + gi * 7 + 1) + (id === 'ferraille' && gi === 4 ? -0.15 : 0) + (id === 'halte' && gi === 3 ? -0.1 : 0); };
+const ecoBase = (w, id, gi) => { const xg = genOf(w).by[id]; if (xg) { const t = xg.gen.t, pr = t === 'colony' ? XECO.colony[xg.gen.q | 0] : XECO[t] || XECO.fun, lx = gi !== 5 ? 1 : (XLUX[xg.nick] || 1) * ((t === 'hub' || t === 'resort') && xg.gen.q === 3 ? 1.08 : 1); return pr[gi] * lx * (0.88 + 0.24 * hash1((w.seed % 9973) + parseInt(id.slice(1), 10) * 53 + gi * 11 + 977)); }   // the wider system: priced by what each place is
+  const pi = Math.max(0, PLACES.findIndex((p) => p.id === id)); return 0.8 + 0.4 * hash1((w.seed % 9973) + pi * 31 + gi * 7 + 1) + (id === 'ferraille' && gi === 4 ? -0.15 : 0) + (id === 'halte' && gi === 3 ? -0.1 : 0) + (gi === 5 ? ({ f: -0.16, g: -0.1, halte: 0.08, h: 0.07 }[id] || 0) : 0); };   // luxury: Orchard's cider and Amber's jewels
 function ecoTarget(w, id, gi) {
   const h = w.hold[id] || [-1, 3], g = h[0], war = g >= 0 && w.gang[g].war >= 0; let t = ecoBase(w, id, gi) * mkModMul(w, id, ECO[gi]);
-  if (g >= 0) t *= [1.5, 1.2, 0.8, 1.4, 1.3][gi];   // under a black flag: short of everything except guns
-  else if (h[1] <= 1) t *= [1.3, 1.1, 1.2, 1.15, 1.1][gi];   // squeezed
-  if (war) t *= [1.1, 1, 1.5, 1.1, 1.4][gi];
+  if (g >= 0) t *= [1.5, 1.2, 0.8, 1.4, 1.3, 1.25][gi];   // under a black flag: short of everything except guns
+  else if (h[1] <= 1) t *= [1.3, 1.1, 1.2, 1.15, 1.1, 1.15][gi];   // squeezed
+  if (war) t *= [1.1, 1, 1.5, 1.1, 1.4, 0.9][gi];
   return clamp(t, 0.5, 2.5);
 }
 function ecoOf(w) {
@@ -3709,14 +3739,14 @@ const bossK = (i) => { const c = car(), w = c && i < 8 ? world(c) : null; return
 // ── TRADE: anyone can buy and sell the five goods wherever they dock, in tons, up to what the ship can carry. Militia ground is a legal market:
 //    fair, no arms. Gang ground is a black market: anything goes, arms fetch more, the gang takes its cut. Every ton you buy pushes the price
 //    up and every ton you sell pushes it down, so the first tons are the good ones. Arms in your hold on legal ground can be inspected and seized. ──
-const TR_BASE = { food: 110, tech: 280, arms: 380, fuel: 70, parts: 200 }, TR_PUSH = 0.008;
+const TR_BASE = { food: 110, tech: 280, arms: 380, fuel: 70, parts: 200, lux: 320 }, TR_PUSH = 0.008;
 const goodsOf = (c) => { if (!c.goods || typeof c.goods !== 'object' || Array.isArray(c.goods)) c.goods = {}; if (!c.gcost || typeof c.gcost !== 'object') c.gcost = {}; return c.goods; };
 const goodsT = (c) => ECO.reduce((a, k) => a + (goodsOf(c)[k] | 0), 0);
 function goodsCap(c) { let used = (c.hold || []).reduce((a, it) => a + it.size, 0); for (const q of allMissions(c)) if (q.cargo && q.k && q.k.mass) used += q.k.mass; return Math.max(0, Math.floor(salvStats(c.ship).cargo - used)); }
 const trBlack = (c, id) => heldBy(id, c) >= 0;
 function trMkt(c, id, k) {   // the board price here, and what you would pay or get for the next ton
   const lv = ecoAt(c, id, k), g = heldBy(id, c), black = g >= 0, mid = TR_BASE[k] * lv * (black && k === 'arms' ? 1.25 : 1);
-  const w0 = world(c), cust = !black && k === 'arms' && mkModOn(w0, id, 'customs'), cap = !black && mkModOn(w0, id, 'pricecap', k);
+  const w0 = world(c), cust = !black && k === 'arms' && id !== XGEN.cap && mkModOn(w0, id, 'customs'), cap = !black && id !== XGEN.cap && mkModOn(w0, id, 'pricecap', k);
   if (!black && k === 'arms' && !cust) return { lv, black, no: true, buy: 0, sell: 0, g };
   if (cap) { const O0 = c.trOffer, off0 = O0 && O0.loc === id && O0.k === k && c.date <= O0.until ? O0 : null; return { lv, black, g, cap: 1, noBuy: true, buy: Math.round(TR_BASE[k] * 1.04), sell: Math.max(Math.round(TR_BASE[k] * 0.96), off0 ? off0.p : 0), cut: 0, off: !!off0 }; }
   const cut = !black ? 0 : c.persona === 'smuggler' && c.wst[g] >= 10 ? 0 : c.persona === 'police' ? 0.12 : 0.06, sp = black ? 0.07 : 0.04, salvP = c.persona === 'salvager' && k === 'parts' ? (!black ? 0.08 : 0) + (mkModOn(world(c), id, 'fakes') ? 0.25 : 0) : 0;
@@ -3743,8 +3773,8 @@ function tradeDock(c) {   // a private buyer, sometimes; and on legal ground wit
     const base = TR_BASE[k] * ecoAt(c, c.loc, k) * (k === 'arms' ? 1.25 : 1), p0 = Math.round(base * (1.08 + Math.random() * 0.14)), who = trBlack(c, c.loc) ? 'A CREW OF ' + gangName(heldBy(c.loc, c)) : c.persona === 'smuggler' ? 'ANOTHER SMUGGLER' : 'A TRADER';
     c.trOffer = { k, p: p0, loc: c.loc, until: +(c.date + 0.6).toFixed(1), who }; logLine(who + ' WANTS YOUR ' + ECO_N[k] + ': ' + fmtCr(p0) + '/T, WHILE YOU ARE HERE.'); } }
   { const w0 = world(c); for (const k0 of ECO) if ((G0[k0] | 0) && mkModOn(w0, c.loc, 'pricecap', k0) && Math.random() < 0.8) { const pr = Math.round(TR_BASE[k0] * ecoAt(c, c.loc, k0) * 0.95); c.trOffer = { k: k0, p: pr, loc: c.loc, until: +(c.date + 0.6).toFixed(1), who: 'A DESPERATE MERCHANT' }; logLine('PRICE CAP: A DESPERATE MERCHANT OFFERS ' + fmtCr(pr) + '/T FOR YOUR ' + ECO_N[k0] + '.'); break; } }
-  const a = G0.arms | 0; if (!a || trBlack(c, c.loc) || mkModOn(world(c), c.loc, 'customs')) return;
-  const p = clamp(0.12 + (c.heat || 0) / 500 + a / 200, 0.05, 0.6); if (Math.random() > p) return;
+  const atCap = c.loc === XGEN.cap, a = G0.arms | 0; if (!a || trBlack(c, c.loc) || (!atCap && mkModOn(world(c), c.loc, 'customs'))) return;
+  const p = clamp((0.12 + (c.heat || 0) / 500 + a / 200) * (atCap ? 2.2 : 1), 0.05, atCap ? 0.85 : 0.6); if (Math.random() > p) return;   // the capital's customs: nobody bribes them, and they look twice
   delete c.goods.arms; delete c.gcost.arms; c.heat = (c.heat || 0) + 12 + a; achBump('seized', 1, c);
   mailAdd(c, 'JOBS', 'MILITIA CUSTOMS · ' + placeShort(c.loc), 'CARGO SEIZED', a + ' T OF ARMS FOUND IN YOUR HOLD DURING A ROUTINE INSPECTION. SEIZED. THIS HAS BEEN ADDED TO YOUR FILE.'); logLine('CUSTOMS SEIZED ' + a + ' T OF ARMS.');
 }
@@ -3752,7 +3782,7 @@ function goodsLose(c, why) { const t = goodsT(c); if (!t) return; c.goods = {}; 
 const TS = () => { const T0 = G.term; return T0.ts || (T0.ts = { sel: 0, say: null }); };
 function tradeInput(E) {
   const c = car(); if (!c || G.tut) return false; const B = TS();
-  if (E.up || E.down) { B.sel = (B.sel + 5 + (E.down ? 1 : -1)) % 5; Audio.sfx('move'); return true; }
+  if (E.up || E.down) { B.sel = (B.sel + ECO.length + (E.down ? 1 : -1)) % ECO.length; Audio.sfx('move'); return true; }
   const k = ECO[B.sel], say = (R) => { B.say = R.err ? { t: R.err, col: '#ff6a6a' } : { t: R.say, col: '#5aff8a' }; Audio.sfx(R.err ? 'empty' : 'made'); };
   if (E.right) { say(trBuy(c, k, 1)); return true; } if (E.left) { say(trSell(c, k, 1)); return true; }
   if (E.confirm) { say(trBuy(c, k, 5)); return true; } if (E.c1) { say(trSell(c, k, goodsOf(c)[k] | 0)); return true; }
@@ -3788,10 +3818,10 @@ function ecoZip(a) { let s0 = '', p = null; for (const v0 of a) { const v = clam
 function ecoUnzip(s0) { const a = []; let p = 100; for (let i = 0; i < s0.length; i++) { const ch = s0[i]; if (ch === '~') { p = parseInt(s0.substr(i + 1, 2), 36) || 100; i += 2; } else p += ECZ.indexOf(ch) - 44; a.push(p); } return a; }
 const ecoHZip = (H) => { const z = {}; for (const id of Object.keys(H.v)) { const r = H.v[id]; if (r && r.food) z[id] = ECO.map((k) => ecoZip(r[k] || [])).join(','); } return { d0: H.d0, z }; };
 function ecoHist(w) {   // the books, backfilled once so a new world already has a past (and a place found later gets one too)
-  if (w.ecoH && w.ecoH.z && !w.ecoH.v) { const v = {}; for (const id of Object.keys(w.ecoH.z)) { const parts = String(w.ecoH.z[id]).split(','); if (parts.length === ECO.length) { v[id] = {}; ECO.forEach((k, gi) => { v[id][k] = ecoUnzip(parts[gi]); }); } } w.ecoH = { d0: w.ecoH.d0, v }; }
+  if (w.ecoH && w.ecoH.z && !w.ecoH.v) { const v = {}; for (const id of Object.keys(w.ecoH.z)) { const parts = String(w.ecoH.z[id]).split(','); if (parts.length >= 5 && parts.length <= ECO.length) { v[id] = {}; parts.forEach((z0, gi) => { v[id][ECO[gi]] = ecoUnzip(z0); }); } } w.ecoH = { d0: w.ecoH.d0, v }; }
   const E0 = ecoOf(w), all = genOf(w).all;
   if (!(w.ecoH && w.ecoH.v && w.ecoH.d0 != null)) { const v = {}, d0 = w.day - (MK_DAYS - 1); for (const p of PLACES) v[p.id] = ecoBack(w, p, E0, MK_DAYS); w.ecoH = { d0, v }; }
-  const H = w.ecoH; if (H.miss !== all.length) { const n = Math.max(1, w.day - H.d0 + 1); for (const p of all) if (!H.v[p.id] || !H.v[p.id].food) H.v[p.id] = ecoBack(w, p, E0, n); H.miss = all.length; }
+  const H = w.ecoH, mk = all.length + ':' + ECO.length; if (H.miss !== mk) { const n = Math.max(1, w.day - H.d0 + 1); for (const p of all) { const r = H.v[p.id]; if (!r || ECO.some((k) => !Array.isArray(r[k]) || r[k].length !== n)) { const b = ecoBack(w, p, E0, n); if (!r || !r.food) H.v[p.id] = b; else for (const k of ECO) if (!Array.isArray(r[k]) || !r[k].length) r[k] = b[k]; else { while (r[k].length < n) r[k].unshift(r[k][0]); if (r[k].length > n) r[k].splice(0, r[k].length - n); } } } H.miss = mk; }   // a good added later (luxury) gets a made-up past too
   return H;
 }
 function ecoRecord(w) { const H = ecoHist(w), E0 = ecoOf(w), n = w.day - H.d0 + 1, all = genOf(w).all; for (const p of all) for (const k of ECO) { const a = H.v[p.id][k]; while (a.length < n) a.push(Math.round(E0[p.id][k] * 100)); a[n - 1] = Math.round(E0[p.id][k] * 100); }
@@ -3846,8 +3876,8 @@ function mkSay(a, I, gap) { const L = a.length - 1, out = [], pb = (a[L] - I.lo[
   if (I.up[L] != null) out.push(pb > 0.95 ? 'TOP OF ITS BAND: DEAR, LIKELY TO SLIP BACK.' : pb < 0.05 ? 'BOTTOM OF ITS BAND: CHEAP, LIKELY TO RECOVER.' : 'INSIDE ITS BAND.');
   if (I.rsi[L] != null) out.push('RSI ' + I.rsi[L].toFixed(0) + (I.rsi[L] > 80 ? ': OVERBOUGHT.' : I.rsi[L] < 20 ? ': OVERSOLD.' : '.'));
   if (gap > 0) out.push('THIS IS ' + gap + ' DAY' + (gap > 1 ? 'S' : '') + ' OLD: SOMETHING MAY HAVE HAPPENED SINCE.'); return out.join(' '); }
-function mkFeedBuy(c) { if (!place(c.loc).station) return { err: 'THE EXCHANGE SELLS ITS FEED AT STATIONS ONLY.' }; if (c.credits < MK_FEED.cost) return { err: 'NOT ENOUGH CREDITS: ' + fmtCr(MK_FEED.cost) };
-  c.credits -= MK_FEED.cost; c.feed = { until: +(Math.max(c.date, (c.feed && c.feed.until) || 0) + MK_FEED.days).toFixed(1) }; achBump('feed', 1, c); Save.save(); return { say: 'KEPLER EXCHANGE FEED: PRICES 2 DAYS BEHIND, EVERYWHERE, FOR ' + MK_FEED.days + ' DAYS.' }; }
+function mkFeedBuy(c) { const atCap = c.loc === XGEN.cap, cost = atCap ? Math.round(MK_FEED.cost / 2) : MK_FEED.cost; if (!place(c.loc).station && !atCap) return { err: 'THE EXCHANGE SELLS ITS FEED AT STATIONS ONLY.' }; if (c.credits < cost) return { err: 'NOT ENOUGH CREDITS: ' + fmtCr(cost) };   // the exchange's head office, at the capital, sells it at half price
+  c.credits -= cost; c.feed = { until: +(Math.max(c.date, (c.feed && c.feed.until) || 0) + MK_FEED.days).toFixed(1) }; achBump('feed', 1, c); Save.save(); return { say: 'KEPLER EXCHANGE FEED: PRICES 2 DAYS BEHIND, EVERYWHERE, FOR ' + MK_FEED.days + ' DAYS.' }; }
 function mkLinesTick(c) {   // at each dock: did a price cross one of your lines? the exchange sends a note
   const w = world(c); if (!w || !Array.isArray(c.lines)) return; const H = ecoHist(w);
   for (const L of c.lines) { const S = mkSeries(c, L.p, L.k), v = S.a[S.a.length - 1], at = L.v1 + (L.v2 - L.v1) * (S.kd - L.d1) / Math.max(1, L.d2 - L.d1), sd = Math.sign(v - at) || 1;
@@ -4079,17 +4109,17 @@ function drawMkFull(sx, sy, sw, sh) {
 }
 function drawMkScan(px, y, pw, bottom) {
   const c = car(), B = MKS(), T1 = G.term; mkHead(c, px, y, pw, 'THE SCAN · CHEAP OR DEAR AGAINST ITS OWN 21 DAYS'); y += 12;
-  const cx0 = px + 66, cwd = 42, rh = 11, sig = []; ECO.forEach((k, i) => text(ECO_N[k], cx0 + i * cwd + cwd / 2, y, { color: TD, align: 'center' })); text('AGE', cx0 + 5 * cwd + 30, y, { color: TD, align: 'right' }); y += 10;
+  const cx0 = px + 66, cwd = 38, rh = 11, sig = [], NG = ECO.length; ECO.forEach((k, i) => text(ECO_N[k], cx0 + i * cwd + cwd / 2, y, { color: TD, align: 'center' })); text('AGE', cx0 + NG * cwd + 26, y, { color: TD, align: 'right' }); y += 10;
   PLACES.forEach((q, r) => { text(fitText(placeShort(q.id), 62), px, y + 2, { color: q.id === c.loc ? '#e0e05a' : TG });
     ECO.forEach((k, i) => { const S = mkSeries(c, q.id, k), a = S.a, I = mkInd(a), L = a.length - 1, x = cx0 + i * cwd, on = B.sr === r && B.sc === i; if (I.mid[L] == null) return;
       const z = (a[L] - I.mid[L]) / Math.max(1e-6, (I.up[L] - I.mid[L]) / 2), t = clamp(z / 2.2, -1, 1); ctx.fillStyle = t >= 0 ? 'rgba(255,106,90,' + (0.15 + 0.6 * t) + ')' : 'rgba(90,255,200,' + (0.15 - 0.6 * t) + ')'; ctx.fillRect(x + 1, y, cwd - 2, rh - 1);
       if (on) { ctx.strokeStyle = '#e0e05a'; ctx.strokeRect(x + 0.5, y - 0.5, cwd - 1, rh); } text((z >= 0 ? '+' : '') + z.toFixed(1), x + cwd / 2 - 4, y + 2, { color: '#ffffff', align: 'center' }); text(I.hist[L] >= 0 ? '▲' : '▼', x + cwd - 7, y + 2, { color: I.hist[L] >= 0 ? '#ffd27a' : '#7ab0ff', align: 'center' });
-      T1.rects.push([x, y, cwd, rh, 'mks', r * 5 + i]);
+      T1.rects.push([x, y, cwd, rh, 'mks', r * NG + i]);
       if (k === 'arms' && !trBlack(c, q.id)) return; if (z <= -1.8) sig.push([q.id, k, 'BELOW ITS BAND (Z ' + z.toFixed(1) + '): CHEAP. LIKELY TO DRIFT BACK UP.', '#5aff8a', -z]); if (z >= 1.8) sig.push([q.id, k, 'ABOVE ITS BAND (Z +' + z.toFixed(1) + '): DEAR. A GOOD PLACE TO SELL.', '#ff8a6a', z]);
       if (L > 0 && Math.sign(I.hist[L]) !== Math.sign(I.hist[L - 1])) sig.push([q.id, k, 'MACD CROSSED ' + (I.hist[L] > 0 ? 'UP: A RISE IS STARTING.' : 'DOWN: THE RISE IS TIRING.'), '#ffd27a', 1.5]); });
-    const tier = mkTier(c, q.id); text(tier[0] === 'LIVE' ? 'LIVE' : (S0 => S0.today - S0.kd)(mkSeries(c, q.id, 'food')) + 'D', cx0 + 5 * cwd + 30, y + 2, { color: tier[1], align: 'right' }); y += rh; });
+    const tier = mkTier(c, q.id); text(tier[0] === 'LIVE' ? 'LIVE' : (S0 => S0.today - S0.kd)(mkSeries(c, q.id, 'food')) + 'D', cx0 + NG * cwd + 26, y + 2, { color: tier[1], align: 'right' }); y += rh; });
   text('Z: STD DEVS FROM ITS 21-DAY MEAN · ▲▼ MACD', px, y + 3, { color: TF });
-  const rx = cx0 + 5 * cwd + 40, rw = px + pw - rx; let ry = y - PLACES.length * rh - 10; text('SIGNALS', rx, ry, { color: '#e0e05a' }); ry += 11;
+  const rx = cx0 + NG * cwd + 34, rw = px + pw - rx; let ry = y - PLACES.length * rh - 10; text('SIGNALS', rx, ry, { color: '#e0e05a' }); ry += 11;
   sig.sort((a0, b0) => b0[4] - a0[4]).forEach((q) => { if (ry > bottom - 44) return; text(fitText(placeShort(q[0]) + ' · ' + ECO_N[q[1]], rw), rx, ry, { color: q[3] }); ry += 9; for (const l of wrapT(q[2], Math.floor(rw / 6)).slice(0, 2)) { text(l, rx + 6, ry, { color: TG }); ry += 9; } ry += 2; });
   if (!sig.length) text('NOTHING STANDS OUT TODAY.', rx, ry, { color: TF });
   text('D-PAD PICK  ✕ CHART IT', px, bottom - 14, { color: TD });
@@ -4097,7 +4127,7 @@ function drawMkScan(px, y, pw, bottom) {
 function mkInput(E, page) {
   const c = car(), B = MKS(); if (!c || G.tut) return false; const say = (R) => { B.say = R.err ? { t: R.err, col: '#ff6a6a' } : { t: R.say, col: '#5aff8a' }; Audio.sfx(R.err ? 'empty' : 'made'); };
   const toChart = (p, k) => { B.p = p; B.k = k; B.say = null; B.draw = null; goPage(TABS.indexOf('chart')); Audio.sfx('click'); };
-  if (page === 'board') { if (E.left || E.right) { B.good = (B.good + 5 + (E.right ? 1 : -1)) % 5; B.run = 0; Audio.sfx('move'); return true; } const R = mkRuns(c).slice(0, 8);
+  if (page === 'board') { if (E.left || E.right) { B.good = (B.good + ECO.length + (E.right ? 1 : -1)) % ECO.length; B.run = 0; Audio.sfx('move'); return true; } const R = mkRuns(c).slice(0, 8);
     if (E.up || E.down) { if (R.length) { B.run = (B.run + R.length + (E.down ? 1 : -1)) % R.length; Audio.sfx('move'); } return true; }
     if (E.confirm) { const q = R[B.run]; if (q) toChart(q.p, q.k); else toChart(c.loc, ECO[B.good]); return true; } if (E.c1) { say(mkFeedBuy(c)); return true; } return false; }
   if (page === 'chart') { if (!B.p) B.p = c.loc; const S = mkSeries(c, B.p, B.k);
@@ -4108,7 +4138,7 @@ function mkInput(E, page) {
       if (E.confirm) { if (!D.p1) { D.p1 = [D.d, D.v]; D.d = Math.min(S.kd, D.d + 5); D.v = S.a[D.d - S.d0]; Audio.sfx('click'); } else if (D.d !== D.p1[0]) { c.lines = (c.lines || []).concat([{ p: B.p, k: B.k, d1: D.p1[0], v1: D.p1[1], d2: D.d, v2: D.v, al: 1, s: 0 }]).slice(-12); B.draw = null; mkLinesTick(c); B.say = { t: 'LINE SAVED. THE EXCHANGE MAILS YOU WHEN THE PRICE CROSSES IT.', col: '#5aff8a' }; achBump('lines', 1, c); Save.save(); Audio.sfx('made'); } return true; }
       return true; }
     if (E.left || E.right) { const ids = PLACES.map((q) => q.id), i = Math.max(0, ids.indexOf(B.p)); B.p = ids[(i + ids.length + (E.right ? 1 : -1)) % ids.length]; B.say = null; Audio.sfx('move'); return true; }
-    if (E.up || E.down) { const i = ECO.indexOf(B.k); B.k = ECO[(i + 5 + (E.down ? 1 : -1)) % 5]; B.say = null; Audio.sfx('move'); return true; }
+    if (E.up || E.down) { const i = ECO.indexOf(B.k), n0 = ECO.length; B.k = ECO[(i + n0 + (E.down ? 1 : -1)) % n0]; B.say = null; Audio.sfx('move'); return true; }
     if (E.confirm) { B.fc = !B.fc; Audio.sfx('click'); return true; }
     if (E.l3) { B.full = !B.full; Audio.sfx('click'); return true; }
     if (B.full && E.back) { B.full = false; Audio.sfx('click'); return true; }
@@ -4118,7 +4148,7 @@ function mkInput(E, page) {
     if (E.c1) { B.draw = { p: B.p, k: B.k, d: Math.max(S.d0, S.kd - 10), v: S.a[Math.max(0, S.a.length - 11)], p1: null }; B.say = null; Audio.sfx('click'); return true; }
     if (E.r3) { B.view = 60; B.pan = 0; Audio.sfx('click'); return true; }
     return false; }
-  if (page === 'scan') { if (E.up || E.down) { B.sr = (B.sr + PLACES.length + (E.down ? 1 : -1)) % PLACES.length; Audio.sfx('move'); return true; } if (E.left || E.right) { B.sc = (B.sc + 5 + (E.right ? 1 : -1)) % 5; Audio.sfx('move'); return true; }
+  if (page === 'scan') { if (E.up || E.down) { B.sr = (B.sr + PLACES.length + (E.down ? 1 : -1)) % PLACES.length; Audio.sfx('move'); return true; } if (E.left || E.right) { B.sc = (B.sc + ECO.length + (E.right ? 1 : -1)) % ECO.length; Audio.sfx('move'); return true; }
     if (E.confirm) { toChart(PLACES[B.sr].id, ECO[B.sc]); return true; } return false; }
   return false;
 }
@@ -4142,8 +4172,9 @@ const pirateBounty = (i) => i < 8 ? Math.round([6000, 5200, 4600, 4000, 3500, 31
 // pirates roam: who is seen in which sector changes every few stardays
 const piratesAt = (id) => PIRATES.map((_, i) => i).filter((i) => seenAt(i) === id);
 function localPirate(id) { const hg = heldBy(id); if (hg >= 0 && Math.random() < 0.7) return hg; const here = piratesAt(id).filter((i) => i >= 8 || Math.random() < 0.25); return here.length ? here[(Math.random() * here.length) | 0] : 8 + ((Math.random() * (PIRATES.length - 8)) | 0); }
-const VERSION = '0.99.72';
+const VERSION = '0.99.73';
 const CHANGELOG = [
+  ['0.99.73', 'THE WIDER SYSTEM, PART TWO: THE ECONOMY. A SIXTH GOOD, LUXURY: DEAR AND WANTED WHERE THE MONEY IS (THE CAPITAL, THE RESORTS AND PALACES, THE EMPORIUMS, A CASINO, EVEN THE PRISONS), MADE WHERE THE GOOD THINGS GROW (ORCHARD\'S CIDER, AMBER\'S JEWELS, THE PROSPEROUS TOWNS, AN ABBEY\'S LIQUEUR, A SUGAR SHACK\'S MAPLE). EVERY MARKET, CHART, SCAN AND PROMISE CARRIES IT; OLD PRICE BOOKS GET A MADE-UP PAST FOR IT. THE CAPITAL HAS RULES: ITS CUSTOMS CANNOT BE BRIBED AND LOOK TWICE AS HARD FOR ARMS (NO PRICE CAPS EITHER), AND THE EXCHANGE\'S HEAD OFFICE THERE SELLS ITS FEED AT HALF PRICE. THE GANGS NOW REACH INTO THE WIDER SYSTEM: SOME POOR COLONIES ARE THEIR GROUND FROM THE START, AND THEY CREEP OUT FROM WHAT THEY HOLD INTO THE COLONIES, MINES AND PORTS ROUND THE SAME WORLDS, SOFT TARGETS FIRST. EVERY POOR OR ROUGH COLONY A GANG HOLDS SENDS IT YOUNG BLOOD. NEVER THE CAPITAL, NEVER A PRISON, AND ROUND THE CAPITAL\'S WORLD THE LAW PUSHES BACK TWICE AS HARD. GANG GROUND MEANS A BLACK MARKET (AND TOLLS), AS EVERYWHERE. THE MAP SHOWS WHO HOLDS WHAT.'],
   ['0.99.72', 'THE MAP, TILTED AND DEEPER. KEPLER-90 IS NEARLY FLAT (WE ONLY KNOW ITS PLANETS BECAUSE ALL EIGHT CROSS ITS STAR AS SEEN FROM EARTH): EACH PLANET NOW HAS ITS REAL-SIZED TILT (0.3 TO 1.5 DEGREES, 90I THE MOST) AND THE MAP DRAWS IT EIGHT TIMES LARGER, AS IT SAYS IN THE CORNER (TILT X8). LA BROCANTE\'S LONG ELLIPSE IS DRAWN AT ITS TRUE 24 DEGREES. ZOOM ALL THE WAY IN AND THE MAP DIVES INTO ONE PLANET\'S OWN SYSTEM (THE ONE YOU HAVE SELECTED, OR THE ONE YOU ARE AT): THE PLANET, ITS MOONS ON THEIR ORBITS ROUND ITS TILTED EQUATOR, THE PARKING ORBIT, L1 AND L2 ON THE LINE TO THE STAR, EVERY PLACE YOU HAVE FOUND AND THE HOP YOU WOULD FLY. ZOOM OUT TO COME BACK. A HOP ROUND ONE PLANET IS NO LONGER A JUMP: A FIVE-SECOND RIDE, THE PLANET SLIDING AWAY, THE MOON OR THE PORT GROWING AHEAD, THE REAL HOURS ON THE CLOCK.'],
   ['0.99.71', 'THE WIDER SYSTEM, PART ONE. ROUND THE TEN PLACES EVERYBODY KNOWS, EVERY GAME NOW DRAWS 40 TO 55 MORE FROM ITS SEED (50 TO 65 IN ALL): MOONS FOR EVERY WORLD (A CROWD ROUND THE GIANTS), TRANSIT PORTS AT THE LAGRANGE POINTS AND IN HIGH ORBIT, MINES ON THE MOONS, MARKETS AND RESORTS FROM BAZAAR TO PALACE, COLONIES (MORE THAN HALF OF THEM POOR OR ROUGH), TWO OR THREE PRISONS (LA CENTRALE BY THE CAPITAL), TWO OR THREE SHIPYARDS (THE GRANDS CHANTIERS WHERE THE MARKETS CROWD), AND ODDITIES: AN ABBEY, A ZOO, A SHIP GRAVEYARD, A SUGAR SHACK. AND A CAPITAL, ON A DIFFERENT WORLD EVERY GAME: OPEN TO ALL, AND SO IS ITS WHOLE WORLD, WHATEVER THE LORD SAYS. THEY STAY OFF YOUR MAP UNTIL FOUND: YOU START KNOWING THE CAPITAL, THE BIG YARD, THE BIG PRISON AND WHAT THE CHARTS LIST ROUND HOME; ARRIVE NEAR A WORLD AND THE LOCAL CHARTS ADD ITS LISTED PLACES, AND NOW AND THEN A DOCKHAND MENTIONS ONE THAT IS NOT. THE MAP LISTS THEM UNDER THEIR PLANET IN THEIR KIND\'S COLOUR AND SCROLLS. HOPS ROUND ONE PLANET TAKE HOURS (YOU RIDE ALONG WITH IT). EACH HAS A MARKET PRICED BY WHAT IT IS (MINES SELL FUEL AND PARTS CHEAP, SLUMS PAY FOR FOOD), A PRICE HISTORY, AND THE JOBS BOARD SENDS WORK THERE. THE PLANETS NOW FALL INTO FOUR OR FIVE PRECINCTS (THE CAPITAL\'S IS CENTRAL), SHOWN ON THE MAP: THE POLICE GET THEIR PRECINCTS IN A LATER PART. SAVES PACK THE PRICE BOOKS (ABOUT 2.5 TIMES SMALLER).'],
   ['0.99.70', 'THE WEB MOVES MARKETS TOO: A CONVOY HIT ON YOUR TIP LEAVES ITS ROUTE SHORT OF WHAT IT CARRIED FOR FIVE DAYS (AND YOU KNEW FIRST); AN EMPTIED STASH FLOODS ITS PLACE WITH CHEAP ARMS. WARS ALREADY PUSH ARMS UP ON THE GANGS\' GROUND, AND A TAKEOVER CHANGES WHAT A PLACE IS SHORT OF.'],
@@ -4543,7 +4574,7 @@ const CHANGELOG = [
   ['0.10', '80 FIGHTERS, 20 STARSHIPS', 'ROOMIER DOGFIGHTS'],
   ['0.9', 'CAREER: SPACE POLICE'],
 ];
-const CHANGE_DATES = { '0.99.72': '2026-11-29', '0.99.71': '2026-11-29', '0.99.70': '2026-11-29', '0.99.69': '2026-11-29', '0.99.68': '2026-11-29', '0.99.67': '2026-11-29', '0.99.66': '2026-11-29', '0.99.65': '2026-11-29', '0.99.64': '2026-11-29', '0.99.63': '2026-11-29', '0.99.62': '2026-11-29', '0.99.61': '2026-11-29', '0.99.60': '2026-11-29', '0.99.59': '2026-11-29', '0.99.58': '2026-11-29', '0.99.57': '2026-11-29', '0.99.56': '2026-11-29', '0.99.55': '2026-11-29', '0.99.54': '2026-11-29', '0.99.53': '2026-11-29', '0.99.52': '2026-11-29', '0.99.51': '2026-11-29', '0.99.50': '2026-11-29', '0.99.49': '2026-11-29', '0.99.48': '2026-11-29', '0.99.47': '2026-11-29', '0.99.46': '2026-11-29', '0.99.45': '2026-11-29', '0.99.44': '2026-11-29', '0.99.43': '2026-11-29', '0.99.42': '2026-11-29', '0.99.41': '2026-11-29', '0.99.40': '2026-11-29', '0.99.39': '2026-11-29', '0.99.38': '2026-11-29', '0.99.37': '2026-11-29', '0.99.36': '2026-11-29', '0.99.35': '2026-11-28', '0.99.34': '2026-11-28', '0.99.33': '2026-11-28', '0.99.32': '2026-11-28', '0.99.31': '2026-11-28', '0.99.30': '2026-11-28', '0.99.29': '2026-11-28', '0.99.28': '2026-11-28', '0.99.27': '2026-11-28', '0.99.26': '2026-11-28', '0.99.25': '2026-11-28', '0.99.24': '2026-11-28', '0.99.23': '2026-11-28', '0.99.22': '2026-11-28', '0.99.21': '2026-11-28', '0.99.20': '2026-11-28', '0.99.19': '2026-11-28', '0.99.18': '2026-11-28', '0.99.17': '2026-11-28', '0.99.16': '2026-11-28', '0.99.15': '2026-11-28', '0.99.14': '2026-11-28', '0.99.13': '2026-11-28', '0.99.12': '2026-11-28', '0.99.11': '2026-11-28', '0.99.10': '2026-11-28', '0.99.9': '2026-11-28', '0.99.8': '2026-11-28', '0.99.7': '2026-11-28', '0.99.6': '2026-11-28', '0.99.5': '2026-11-28', '0.99.4': '2026-11-28', '0.99.3': '2026-11-28', '0.99.2': '2026-11-28', '0.99.1': '2026-11-27', '0.99': '2026-11-27', '0.98': '2026-11-27', '0.97': '2026-11-27', '0.96': '2026-11-27', '0.95.11': '2026-11-27', '0.95.10': '2026-11-26', '0.95.9': '2026-11-26', '0.95.8': '2026-11-26', '0.95.7': '2026-11-26', '0.95.6': '2026-11-26', '0.95.5': '2026-11-26', '0.95.4': '2026-11-26', '0.95.3': '2026-11-26', '0.95.2': '2026-11-26', '0.95.1': '2026-11-26', '0.95': '2026-11-26', '0.94.4': '2026-11-26', '0.94.3': '2026-11-26', '0.94.2': '2026-11-26', '0.94.1': '2026-11-26', '0.94': '2026-11-26', '0.93': '2026-11-26', '0.92.1': '2026-11-26', '0.92': '2026-11-26', '0.91': '2026-11-26', '0.90': '2026-11-26', '0.89': '2026-11-26', '0.88': '2026-11-26', '0.87': '2026-11-26', '0.86': '2026-11-26', '0.85': '2026-11-26', '0.84': '2026-11-26', '0.83': '2026-11-26', '0.82': '2026-11-24', '0.81.3': '2026-11-24', '0.81.2': '2026-11-24', '0.81.1': '2026-11-24', '0.81': '2026-11-24', '0.80': '2026-11-24', '0.79': '2026-11-24', '0.78': '2026-11-24', '0.77': '2026-11-24', '0.76.5': '2026-11-24', '0.76.4': '2026-11-23', '0.76.3': '2026-11-23', '0.76.2': '2026-11-23', '0.76.1': '2026-11-23', '0.76': '2026-11-23', '0.75': '2026-11-23', '0.74': '2026-11-23', '0.73': '2026-11-23', '0.72.4': '2026-11-23', '0.72.3': '2026-11-23', '0.72.2': '2026-11-23', '0.72.1': '2026-11-21', '0.72': '2026-11-21', '0.71.1': '2026-11-21', '0.71': '2026-11-21', '0.70.1': '2026-11-21', '0.70': '2026-11-21', '0.69': '2026-11-21', '0.68': '2026-11-21', '0.67': '2026-11-21', '0.66': '2026-11-21', '0.65': '2026-11-21', '0.64': '2026-11-21', '0.63.4': '2026-11-21', '0.63.3': '2026-11-21', '0.63.2': '2026-11-21', '0.63.1': '2026-11-21', '0.63': '2026-11-20', '0.62.1': '2026-11-20', '0.62': '2026-11-20', '0.61': '2026-11-20', '0.60': '2026-11-20', '0.53': '2026-11-20', '0.52': '2026-11-20', '0.51': '2026-11-19', '0.50': '2026-11-19', '0.49': '2026-11-19', '0.48': '2026-11-19', '0.47': '2026-11-19', '0.46': '2026-11-19', '0.45': '2026-11-19', '0.44': '2026-11-19', '0.43': '2026-11-19', '0.42': '2026-11-19', '0.41': '2026-11-19', '0.40': '2026-11-19', '0.39': '2026-11-19', '0.38': '2026-11-19', '0.37': '2026-11-19', '0.36': '2026-11-19', '0.35': '2026-11-19', '0.34': '2026-11-19', '0.33': '2026-11-19', '0.32': '2026-11-19', '0.31': '2026-11-19', '0.30': '2026-11-19', '0.29': '2026-11-19', '0.28': '2026-11-19', '0.27': '2026-11-19', '0.26': '2026-11-19', '0.25': '2026-11-19', '0.24': '2026-11-19', '0.23': '2026-11-19', '0.22': '2026-11-19', '0.21': '2026-11-19', '0.20': '2026-11-19', '0.19': '2026-11-18', '0.18': '2026-11-18', '0.17': '2026-11-18', '0.16': '2026-11-18', '0.15': '2026-11-18', '0.14': '2026-11-18', '0.13': '2026-11-18', '0.12': '2026-11-18', '0.11': '2026-11-18', '0.10': '2026-11-18', '0.9': '2026-11-18' };
+const CHANGE_DATES = { '0.99.73': '2026-11-29', '0.99.72': '2026-11-29', '0.99.71': '2026-11-29', '0.99.70': '2026-11-29', '0.99.69': '2026-11-29', '0.99.68': '2026-11-29', '0.99.67': '2026-11-29', '0.99.66': '2026-11-29', '0.99.65': '2026-11-29', '0.99.64': '2026-11-29', '0.99.63': '2026-11-29', '0.99.62': '2026-11-29', '0.99.61': '2026-11-29', '0.99.60': '2026-11-29', '0.99.59': '2026-11-29', '0.99.58': '2026-11-29', '0.99.57': '2026-11-29', '0.99.56': '2026-11-29', '0.99.55': '2026-11-29', '0.99.54': '2026-11-29', '0.99.53': '2026-11-29', '0.99.52': '2026-11-29', '0.99.51': '2026-11-29', '0.99.50': '2026-11-29', '0.99.49': '2026-11-29', '0.99.48': '2026-11-29', '0.99.47': '2026-11-29', '0.99.46': '2026-11-29', '0.99.45': '2026-11-29', '0.99.44': '2026-11-29', '0.99.43': '2026-11-29', '0.99.42': '2026-11-29', '0.99.41': '2026-11-29', '0.99.40': '2026-11-29', '0.99.39': '2026-11-29', '0.99.38': '2026-11-29', '0.99.37': '2026-11-29', '0.99.36': '2026-11-29', '0.99.35': '2026-11-28', '0.99.34': '2026-11-28', '0.99.33': '2026-11-28', '0.99.32': '2026-11-28', '0.99.31': '2026-11-28', '0.99.30': '2026-11-28', '0.99.29': '2026-11-28', '0.99.28': '2026-11-28', '0.99.27': '2026-11-28', '0.99.26': '2026-11-28', '0.99.25': '2026-11-28', '0.99.24': '2026-11-28', '0.99.23': '2026-11-28', '0.99.22': '2026-11-28', '0.99.21': '2026-11-28', '0.99.20': '2026-11-28', '0.99.19': '2026-11-28', '0.99.18': '2026-11-28', '0.99.17': '2026-11-28', '0.99.16': '2026-11-28', '0.99.15': '2026-11-28', '0.99.14': '2026-11-28', '0.99.13': '2026-11-28', '0.99.12': '2026-11-28', '0.99.11': '2026-11-28', '0.99.10': '2026-11-28', '0.99.9': '2026-11-28', '0.99.8': '2026-11-28', '0.99.7': '2026-11-28', '0.99.6': '2026-11-28', '0.99.5': '2026-11-28', '0.99.4': '2026-11-28', '0.99.3': '2026-11-28', '0.99.2': '2026-11-28', '0.99.1': '2026-11-27', '0.99': '2026-11-27', '0.98': '2026-11-27', '0.97': '2026-11-27', '0.96': '2026-11-27', '0.95.11': '2026-11-27', '0.95.10': '2026-11-26', '0.95.9': '2026-11-26', '0.95.8': '2026-11-26', '0.95.7': '2026-11-26', '0.95.6': '2026-11-26', '0.95.5': '2026-11-26', '0.95.4': '2026-11-26', '0.95.3': '2026-11-26', '0.95.2': '2026-11-26', '0.95.1': '2026-11-26', '0.95': '2026-11-26', '0.94.4': '2026-11-26', '0.94.3': '2026-11-26', '0.94.2': '2026-11-26', '0.94.1': '2026-11-26', '0.94': '2026-11-26', '0.93': '2026-11-26', '0.92.1': '2026-11-26', '0.92': '2026-11-26', '0.91': '2026-11-26', '0.90': '2026-11-26', '0.89': '2026-11-26', '0.88': '2026-11-26', '0.87': '2026-11-26', '0.86': '2026-11-26', '0.85': '2026-11-26', '0.84': '2026-11-26', '0.83': '2026-11-26', '0.82': '2026-11-24', '0.81.3': '2026-11-24', '0.81.2': '2026-11-24', '0.81.1': '2026-11-24', '0.81': '2026-11-24', '0.80': '2026-11-24', '0.79': '2026-11-24', '0.78': '2026-11-24', '0.77': '2026-11-24', '0.76.5': '2026-11-24', '0.76.4': '2026-11-23', '0.76.3': '2026-11-23', '0.76.2': '2026-11-23', '0.76.1': '2026-11-23', '0.76': '2026-11-23', '0.75': '2026-11-23', '0.74': '2026-11-23', '0.73': '2026-11-23', '0.72.4': '2026-11-23', '0.72.3': '2026-11-23', '0.72.2': '2026-11-23', '0.72.1': '2026-11-21', '0.72': '2026-11-21', '0.71.1': '2026-11-21', '0.71': '2026-11-21', '0.70.1': '2026-11-21', '0.70': '2026-11-21', '0.69': '2026-11-21', '0.68': '2026-11-21', '0.67': '2026-11-21', '0.66': '2026-11-21', '0.65': '2026-11-21', '0.64': '2026-11-21', '0.63.4': '2026-11-21', '0.63.3': '2026-11-21', '0.63.2': '2026-11-21', '0.63.1': '2026-11-21', '0.63': '2026-11-20', '0.62.1': '2026-11-20', '0.62': '2026-11-20', '0.61': '2026-11-20', '0.60': '2026-11-20', '0.53': '2026-11-20', '0.52': '2026-11-20', '0.51': '2026-11-19', '0.50': '2026-11-19', '0.49': '2026-11-19', '0.48': '2026-11-19', '0.47': '2026-11-19', '0.46': '2026-11-19', '0.45': '2026-11-19', '0.44': '2026-11-19', '0.43': '2026-11-19', '0.42': '2026-11-19', '0.41': '2026-11-19', '0.40': '2026-11-19', '0.39': '2026-11-19', '0.38': '2026-11-19', '0.37': '2026-11-19', '0.36': '2026-11-19', '0.35': '2026-11-19', '0.34': '2026-11-19', '0.33': '2026-11-19', '0.32': '2026-11-19', '0.31': '2026-11-19', '0.30': '2026-11-19', '0.29': '2026-11-19', '0.28': '2026-11-19', '0.27': '2026-11-19', '0.26': '2026-11-19', '0.25': '2026-11-19', '0.24': '2026-11-19', '0.23': '2026-11-19', '0.22': '2026-11-19', '0.21': '2026-11-19', '0.20': '2026-11-19', '0.19': '2026-11-18', '0.18': '2026-11-18', '0.17': '2026-11-18', '0.16': '2026-11-18', '0.15': '2026-11-18', '0.14': '2026-11-18', '0.13': '2026-11-18', '0.12': '2026-11-18', '0.11': '2026-11-18', '0.10': '2026-11-18', '0.9': '2026-11-18' };
 // TNG-style stardate for a real date: year 2323 is stardate 0, a thousand per year
 function toStardate(iso) { const d = new Date(iso + 'T12:00:00Z'), y = d.getUTCFullYear(), start = Date.UTC(y, 0, 1), len = (Date.UTC(y + 1, 0, 1) - start); return ((y - 2323) * 1000 + (d - start) / len * 1000).toFixed(1); }
 const DIFF = [['FACILE', 'EASY', '#5aff8a'], ['MOYEN', 'MEDIUM', '#e0e05a'], ['DIFFICILE', 'HARD', '#ffa040'], ['IMPOSSIBLE', 'IMPOSSIBLE', '#ff4a4a']];
@@ -11118,7 +11149,7 @@ function termTap(x, y) {
     else if (r[4] === 'mkg') { MKS().good = r[5]; MKS().run = 0; Audio.sfx('move'); }
     else if (r[4] === 'mkr') { const B = MKS(); if (B.run === r[5]) mkInput({ confirm: true }, 'board'); else { B.run = r[5]; Audio.sfx('move'); } }
     else if (r[4] === 'mkb') { const B = MKS(); B.p = PLACES[r[5]].id; B.k = ECO[B.good]; goPage(TABS.indexOf('chart')); Audio.sfx('click'); }
-    else if (r[4] === 'mks') { const B = MKS(); B.sr = (r[5] / 5) | 0; B.sc = r[5] % 5; mkInput({ confirm: true }, 'scan'); }
+    else if (r[4] === 'mks') { const B = MKS(); B.sr = (r[5] / ECO.length) | 0; B.sc = r[5] % ECO.length; mkInput({ confirm: true }, 'scan'); }
     else if (r[4] === 'trow') { const B = TS(); if (B.sel === r[5]) tradeInput({ right: true }); else { B.sel = r[5]; Audio.sfx('move'); } }
     else if (r[4] === 'webn') { const B = WB(); B.sel = r[5]; B.mode = 'acts'; B.act = 0; B.say = null; Audio.sfx('click'); }
     else if (r[4] === 'weba') { const B = WB(); B.act = r[5]; B.mode = 'acts'; webAct(); }
@@ -11351,7 +11382,7 @@ function drawTerm0() {
       if (on) { ctx.fillStyle = isPolice() ? '#0d1c3a' : isSalv() ? '#3a240d' : '#0d3a1c'; ctx.fillRect(lx - 2, ly - 1 - (rh > 8 ? 1 : 0), lw + 2, rh); ctx.fillStyle = TG; ctx.fillRect(lx - 2, ly - 1 - (rh > 8 ? 1 : 0), 2, rh); }
       T0.rects.push([lx - 2, ly - 2, lw + 2, rh, 'row', i]);
       const right = rowR(p);
-      const ind = p.gen ? 6 : 0; if (p.gen) { ctx.fillStyle = here ? '#e0e05a' : shut ? TF : XCOL[xKind(p)]; ctx.fillRect(lx + 4, ly + 2, 3, 3); if (p.gen.big || p.gen.t === 'capital') ctx.fillRect(lx + 3, ly + 1, 1, 1); ctx.fillStyle = TF; ctx.fillRect(lx + 1, ly + 3, 2, 1); }   // a place of the wider system: tucked under its planet, in its kind's colour
+      const ind = p.gen ? 6 : 0; if (p.gen) { ctx.fillStyle = here ? '#e0e05a' : shut ? TF : XCOL[xKind(p)]; ctx.fillRect(lx + 4, ly + 2, 3, 3); if (p.gen.big || p.gen.t === 'capital') ctx.fillRect(lx + 3, ly + 1, 1, 1); ctx.fillStyle = TF; ctx.fillRect(lx + 1, ly + 3, 2, 1); const hx = heldBy(p.id, c); if (hx >= 0) { ctx.fillStyle = GANG_COL[hx]; ctx.fillRect(lx + 13, ly, 2, 7); } }   // a place of the wider system: tucked under its planet, in its kind's colour
       else if (!p.hidden) { const gc = here ? '#e0e05a' : shut ? TF : TG, hb = heldBy(p.id, c), gx0 = lx + 3, gy0 = ly + 3; ctx.fillStyle = gc;   // the map's own marks: a dot for a planet, a diamond for a station; the holding gang's colour beside it
         if (p.station) { ctx.fillRect(gx0, gy0 - 2, 1, 1); ctx.fillRect(gx0 - 1, gy0 - 1, 3, 1); ctx.fillRect(gx0 - 2, gy0, 5, 1); ctx.fillRect(gx0 - 1, gy0 + 1, 3, 1); ctx.fillRect(gx0, gy0 + 2, 1, 1); }
         else { ctx.fillRect(gx0 - 1, gy0 - 2, 3, 5); ctx.fillRect(gx0 - 2, gy0 - 1, 5, 3); }
@@ -19611,7 +19642,7 @@ const MPLAY = {
   strike: { n: 'THE STRIKE', i: 'FUND A WALKOUT AT A PLACE\'S DOCKS OR FOUNDRY. ONE GOOD STOPS FLOWING, ITS PRICE CLIMBS FOR A WEEK.', goods: ['parts', 'tech', 'fuel'],
     steps: (c, k, cost) => [{ k: 'dock', p: k.p, win: 5, t: 'MEET THE DOCK UNIONS AT ' + placeShort(k.p) }, { k: 'pay', cr: cost(350), win: 2, t: 'FUND THE STRIKE' }, { k: 'wait', win: 2, t: 'THE WALKOUT' }],
     odds: 0.55, win: (c, k, w) => { mkMod(w, 'strike', k.p, k.good, 1.6, 7); ecoMove(c, k.p, k.good, 0.15); return 'strike'; } },
-  supplycut: { n: 'THE SUPPLY CUT', i: 'PAY A CREW TO JAM THE RELAY BEACONS. SHIPMENTS OF ONE GOOD GO MISSING; THE PLACE RUNS SHORT, AND YOU KNOW FIRST.', goods: ['food', 'tech', 'fuel', 'parts'],
+  supplycut: { n: 'THE SUPPLY CUT', i: 'PAY A CREW TO JAM THE RELAY BEACONS. SHIPMENTS OF ONE GOOD GO MISSING; THE PLACE RUNS SHORT, AND YOU KNOW FIRST.', goods: ['food', 'tech', 'fuel', 'parts', 'lux'],
     steps: (c, k, cost) => [{ k: 'pay', cr: cost(300), win: 2, t: 'PAY A CREW TO JAM THE BEACONS' }, { k: 'wait', win: 3, t: 'SHIPMENTS GO MISSING' }],
     odds: 0.6, win: (c, k, w) => { mkMod(w, 'supplycut', k.p, k.good, 1.45, 6); ecoMove(c, k.p, k.good, 0.1); return 'supplycut'; } },
   quarantine: { n: 'THE QUARANTINE', i: 'A FORGED HEALTH NOTICE BANS FOOD IMPORTS. FOOD SPIKES, THEN CRASHES WHEN IT LIFTS. TWO WAYS TO WIN.', goods: ['food'],
@@ -19635,7 +19666,7 @@ const MPLAY = {
   customs: { n: 'THE CUSTOMS BRIBE', i: 'THE RIGHT OFFICER LOOKS AWAY. FOR SIX DAYS A LEGAL MARKET TAKES ARMS, AND NOBODY INSPECTS YOUR HOLD THERE.', where: 'legal',
     steps: (c, k, cost) => [{ k: 'dock', p: k.p, win: 4, t: 'FIND THE RIGHT OFFICER AT ' + placeShort(k.p) }, { k: 'pay', cr: cost(500), win: 2, t: 'PAY THE OFFICER' }],
     odds: 0.7, win: (c, k, w) => { mkMod(w, 'customs', k.p, 'arms', 0, 6); return null; } },
-  pricecap: { n: 'THE PRICE CAP', i: 'BRIBE THE PORT ADMINISTRATOR: ONE GOOD IS CAPPED AT 100 ON A LEGAL BOARD. THE SHELVES EMPTY, PRIVATE BUYERS PAY THE REAL PRICE, AND WHEN IT ENDS THE BOARD JUMPS.', goods: ['food', 'tech', 'fuel', 'parts'], where: 'legal',
+  pricecap: { n: 'THE PRICE CAP', i: 'BRIBE THE PORT ADMINISTRATOR: ONE GOOD IS CAPPED AT 100 ON A LEGAL BOARD. THE SHELVES EMPTY, PRIVATE BUYERS PAY THE REAL PRICE, AND WHEN IT ENDS THE BOARD JUMPS.', goods: ['food', 'tech', 'fuel', 'parts', 'lux'], where: 'legal',
     steps: (c, k, cost) => [{ k: 'pay', cr: cost(600), win: 2, t: 'BRIBE THE PORT ADMINISTRATOR' }, { k: 'dock', p: k.p, win: 4, t: 'SIGN IT AT ' + placeShort(k.p) }, { k: 'wait', win: 1, t: 'THE CAP GOES UP' }],
     odds: 0.55, win: (c, k, w) => { mkMod(w, 'pricecap', k.p, k.good, 1.6, 8); mkMod(w, 'capEnd', k.p, k.good, 1, 1, 8, 'capEnd'); return 'pricecap'; } },
 };
