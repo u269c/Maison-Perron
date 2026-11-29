@@ -3247,16 +3247,17 @@ const WNEWS = {
   truce: '{G} AND {B} SIGNED A TRUCE. NOBODY BELIEVES IT.',
   boss: '{G} IS NO LONGER IN COMMAND. THE GANG IS TEARING ITSELF APART OVER WHO IS NEXT.',
   back: '{G} HAS THE GANG BACK IN HAND. SCORES ARE BEING SETTLED.',
-  raid: '{G} HIT A {B} CONVOY NEAR {P}. NOBODY KNOWS WHO TIPPED THEM OFF.',
-  raidMiss: '{G} WAITED ALL NIGHT NEAR {P} FOR A {B} CONVOY THAT NEVER CAME. SOMEONE IS GOING TO PAY FOR THAT.',
+  raid: '{G} HIT A CONVOY RUN BY {B} NEAR {P}. NOBODY KNOWS WHO TIPPED THEM OFF.',
+  raidMiss: '{G} WAITED ALL NIGHT NEAR {P} FOR A CONVOY OF {B}\'S THAT NEVER CAME. SOMEONE IS GOING TO PAY FOR THAT.',
   feud: 'BAD BLOOD BETWEEN {G} AND {B}: A STORY GOING ROUND THE BARS SAYS ONE SOLD THE OTHER OUT.',
-  stash: '{G} EMPTIED A {B} STASH AT {P}. THE TIP WAS GOOD.',
+  stash: '{G} EMPTIED A STASH BELONGING TO {B} AT {P}. THE TIP WAS GOOD.',
   mraid: 'THE MILITIA HIT {G} HARD AT {P} AFTER AN ANONYMOUS CALL.',
   broker: '{G} AND {B} SHOOK HANDS. A GO-BETWEEN NOBODY WILL NAME SET IT UP.',
   frame: '{G} SWEARS {B} ROBBED THEM. THE PROOF TURNED UP AT {P}, RIGHT WHERE SOMEONE SAID IT WOULD.',
   clash: '{G} AND {B} SHOWED UP AT {P} FOR THE SAME CONVOY. THERE WAS NO CONVOY. THERE WAS A FIGHT.',
   skim: 'FAKE TOLL CHITS AT {P}: {G} HAS BEEN COLLECTING FROM SHIPS THAT ALREADY PAID SOMEONE ELSE.',
   backed: '{G} STORMED {P} WITH MONEY NOBODY KNEW THEY HAD.',
+  shortage: 'NO MORE STOCK AT {P}: SOMEONE BOUGHT IT ALL. PRICES ARE THROUGH THE ROOF.',
 };
 const worldNewsT = (n) => (LN(WNEWS[n.k]) || '').replace('{G}', n.a >= 0 && n.a < 8 ? gangName(n.a) : '').replace('{B}', n.b >= 0 && n.b < 8 ? gangName(n.b) : '').replace('{P}', n.p ? placeN(n.p) : '');
 function worldNews(w, k, a, b, p, big) { if (/take/.test(k) && a >= 0 && a < 8) { try { const c = car(); if (c && c.st && c.st.gjd && (c.st.gjd[a] || []).filter((d) => c.date - d <= 10).length >= 3) achMax('kingmaker', 1, c); } catch (e) { /* no career yet */ } }
@@ -3373,10 +3374,12 @@ function worldRoad(c, k, s, f) {   // on the way: a gang that likes you waves yo
     return f;
   }
   if (!f) { const g = heldBy(s.to, c); if (g >= 0 && c.wst[g] <= -25 && Math.random() < 0.35) { logLine(gangName(g) + ' WAS WAITING FOR YOU.'); return { diff: clamp(1 + (w.hold[s.to][1] >> 1), 1, 3), pirate: g }; } }
+  if (!f && c.mark) { const mk = Object.keys(c.mark).map(Number).filter((g) => c.mark[g] > c.date && gangAlive(w, g)); if (mk.length && Math.random() < 0.25) { const g = mk[(Math.random() * mk.length) | 0];   // marked: they hunt you anywhere, not just on their ground
+    logLine(gangName(g) + ' FOUND YOU. THEY SAID THEY WOULD.'); achBump('hunted', 1, c); return { diff: clamp(2 + (w.gang[g].s > 5 ? 1 : 0), 1, 3), pirate: g }; } }
   return f;
 }
 function worldToll(c, to) {   // whoever holds the place takes a cut on the way in
-  const w = world(c); if (!w || G.tut || to === c.loc) return; const g = heldBy(to, c); if (g < 0) return; const st = c.wst[g]; if (st >= 40 || st <= -25) return;
+  const w = world(c); if (!w || G.tut || to === c.loc) return; const g = heldBy(to, c); if (g < 0) return; const st = c.wst[g]; if (st >= 40 || st <= -25) return; if (c.take && (c.take.src || []).some((q) => q.k === 'piece' && q.p === to && q.g === g && takeOn(c, q))) { logLine(gangName(g) + ' WAVES YOU IN: YOUR PIECE OF ' + placeShort(to) + '.'); return; }
   const fee = Math.min(Math.max(0, c.credits), Math.round(30 * Math.ceil(w.hold[to][1]) * (place(to).station ? 2 : 1) / 10) * 10); if (fee <= 0) return;
   if (c.persona === 'smuggler' && c.heat > 0) c.heat = Math.max(0, c.heat - 4);   // nobody checks papers under a black flag
   c.credits -= fee; achBump('toll'); logLine('TOLL TO ' + gangName(g) + ' AT ' + placeShort(to) + ': -' + fmtCr(fee));
@@ -3397,7 +3400,8 @@ function drawWorld(px, y, pw, bottom) {
   text('WHO HOLDS WHAT · GRIP', px, yy, { color: TD }); yy += 10;
   PLACES.forEach((p, i) => { const v = worldView(c, p.id), h = [v.h, v.g], col = h[0] < 0 ? TG : GANG_COL[h[0]], x = px + (i % 2) * half, y2 = yy + (i >> 1) * 9;
     text(fitText(placeShort(p.id), 66), x, y2, { color: p.id === c.loc ? '#e0e05a' : TG }); for (let k = 0; k < 5; k++) { ctx.fillStyle = k < Math.ceil(h[1]) ? col : TF; ctx.fillRect(x + 70 + k * 4, y2 + 1, 3, 5); }
-    text(fitText(holderName(p.id), half - 98), x + 94, y2, { color: col }); });
+    const tr = smugTraces(c, p.id); text(fitText(holderName(p.id), half - 98 - tr.length * 7), x + 94, y2, { color: col });
+    tr.forEach((t, j) => text(t[0], x + half - 12 - (tr.length - 1 - j) * 7, y2, { color: t[1] })); });
   yy += Math.ceil(PLACES.length / 2) * 9 + 4;
   text('THE GANGS · STRENGTH · YOUR STANDING', px, yy, { color: TD }); yy += 10;
   for (let g = 0; g < 8; g++) { const G0 = w.gang[g], x = px + (g % 2) * half, y2 = yy + (g >> 1) * 9, st = c.wst[g], tag = G0.succ > 0 ? 'NO BOSS' : G0.war >= 0 ? 'AT WAR' : '';
@@ -3405,10 +3409,20 @@ function drawWorld(px, y, pw, bottom) {
     for (let k = 0; k < 9; k++) { ctx.fillStyle = k < Math.round(G0.s) ? GANG_COL[g] : TF; ctx.fillRect(x + half - 84 + k * 3, y2 + 1, 2, 5); }
     text((st > 0 ? '+' : '') + st, x + half - 8, y2, { color: st >= 40 ? '#7affe0' : st <= -25 ? '#ff6a6a' : TG, align: 'right' }); }
   yy += 4 * 9 + 2;
-  text(fitText('STANDING +40: FREE PASSAGE · -25: HUNTED · BETWEEN: TOLL', pw), px, yy, { color: TF }); yy += 12;
+  text(fitText('STANDING +40: FREE PASSAGE · -25: HUNTED · BETWEEN: TOLL', pw), px, yy, { color: TF }); yy += 10;
+  if (c.persona === 'smuggler') { let x = px; for (const [g0, t, col] of [['?', 'A STORY', '#c0c0ff'], ['*', 'YOUR PLAY', '#ff78ff'], ['!', 'YOUR WORK', '#ffd27a'], ['$', 'YOUR PIECE', '#5aff8a']]) { text(g0, x, yy, { color: col }); text(t, x + 8, yy, { color: TF }); x += 16 + t.length * 6; } yy += 10; }
+  yy += 2;
   text('LATEST NEWS', px, yy, { color: TD }); yy += 10;
   const heard = worldHeard(c); if (!heard.length) text('NOTHING TO REPORT. FOR NOW.', px, yy, { color: TF });
-  for (const n of heard) { const ls = wrapT('[' + n.d + '] ' + worldNewsT(n), cw); if (yy + ls.length * 9 > bottom - 26) break; ls.forEach((l) => { text(l, px, yy, { color: n.big ? '#ffffff' : TG }); yy += 9; }); yy += 2; }
+  for (const n of heard) { const ls = wrapT('[' + n.d + '] ' + worldNewsT(n), cw); if (yy + ls.length * 9 > bottom - 26) break; ls.forEach((l) => { text(l, px, yy, { color: n.you ? '#ffd27a' : n.big ? '#ffffff' : TG }); yy += 9; }); yy += 2; }
+}
+function smugTraces(c, id) {   // the smuggler's marks on the control map: a story about it, a play that runs through it, your work in the news, your piece of it
+  if (!c || c.persona !== 'smuggler' || G.tut) return []; const w = world(c), out = []; webInit(c);
+  if (c.rum.some((r) => r.p === id)) out.push(['?', '#c0c0ff']);
+  if ((c.cons || []).some((k) => k.p === id || k.st.some((q, j) => j >= k.i && q.p === id))) out.push(['*', '#ff78ff']);
+  if (w && w.news.some((n) => n.you && n.p === id && w.day - n.d <= 10)) out.push(['!', '#ffd27a']);
+  if (c.take.src.some((q) => q.k === 'piece' && q.p === id && takeOn(c, q))) out.push(['$', '#5aff8a']);
+  return out;
 }
 
 // ── PRICES THAT MOVE: five goods, a price level for each at every place (100 = normal). Levels drift back to what
@@ -3467,8 +3481,9 @@ const pirateBounty = (i) => i < 8 ? Math.round([6000, 5200, 4600, 4000, 3500, 31
 // pirates roam: who is seen in which sector changes every few stardays
 const piratesAt = (id) => PIRATES.map((_, i) => i).filter((i) => seenAt(i) === id);
 function localPirate(id) { const hg = heldBy(id); if (hg >= 0 && Math.random() < 0.7) return hg; const here = piratesAt(id).filter((i) => i >= 8 || Math.random() < 0.25); return here.length ? here[(Math.random() * here.length) | 0] : 8 + ((Math.random() * (PIRATES.length - 8)) | 0); }
-const VERSION = '0.99.61';
+const VERSION = '0.99.62';
 const CHANGELOG = [
+  ['0.99.62', 'THE SMUGGLER\'S CRAFT, PART THREE: YOUR HAND ON THE MAP. SECTOR > CONTROL MARKS WHERE YOU MEDDLE: ? A STORY ABOUT THE PLACE, * A PLAY RUNNING THROUGH IT, ! YOUR WORK IN THE NEWS THERE, $ A PIECE YOU OWN. HEADLINES YOU CAUSED SHOW IN GOLD, THERE AND ON THE NEWS PAGE. A PIECE OF A PLACE NOW MEANS FREE DOCKING THERE. A GANG THAT MARKS YOU HUNTS YOU ANYWHERE FOR 20 DAYS, NOT JUST ON ITS GROUND; IN THE WEB YOU CAN MAKE AMENDS, AT A PRICE. NEW PLAY: THE SHORTAGE, A MARKET PLAY. BUY UP A PLACE\'S STOCK OF ONE GOOD, SPREAD THE WORD, SELL IT BACK DEAR; HAULS THERE PAY MORE FOR A WHILE TOO. THE ODDS GO BY THE PRICE YOU LAST SAW. CLEANER NEWS LINES FOR RAIDS AND STASHES. A NEW MANUAL PAGE.'],
   ['0.99.61', 'THE SMUGGLER\'S CRAFT, PART TWO: THE CON. IN THE WEB, SELECT YOU IN THE MIDDLE. A PLAY RUNS IN STEPS OVER 5 TO 15 DAYS: PAY SOMEONE, TELL A BOSS, BE SOMEWHERE IN PERSON, OR WAIT. EACH STEP HAS A WINDOW; MISS ONE AND IT FALLS APART, AND PEOPLE START ASKING WHO SET IT UP. FOUR PLAYS. THE FRAME: MAKE ONE BOSS BELIEVE ANOTHER ROBBED THEM; A WAR, AND THE WINNER PAYS YOU A RETAINER WHILE IT LASTS. THE TAKEOVER: BANKROLL A GANG\'S ATTACK; IF THE PLACE FALLS, A FAT PIECE OF ITS TOLLS IS YOURS FOR TWO MONTHS. THE DOUBLE SALE: SELL THE SAME CONVOY TO TWO GANGS, BOTH PAY UP FRONT, THEN THEY MEET AND THERE IS NO CONVOY. THE TOLL SKIM: FAKE CHITS ON A GANG\'S STATION; EVERY DAY THEY DON\'T NOTICE PAYS. EACH PLAY SHOWS AS A TIMELINE WITH ITS ODDS, AND ON THE BOARD AS PINK LINES. ONE PLAY AT A TIME, TWO FROM RANK 4. HOME SHOWS THE STEP YOU OWE. A NEW MANUAL PAGE.'],
   ['0.99.60', 'THE SMUGGLER\'S CRAFT, PART ONE: THE WEB (JOBS > THE WEB). THE EIGHT BOSSES IN A RING, THEIR GRUDGES AND FRIENDSHIPS AS LINES, THE MILITIA CAPTAIN IN THE CORNER, YOU IN THE MIDDLE. STORIES ARE CARDS: BUY THEM FROM A GANG\'S FIXER (MOSTLY TRUE), HEAR THEM IN STATION BARS (MAYBE), OR FORGE THEM (NEVER TRUE). PLANT ONE WITH THE RIGHT BOSS: IF THEY BELIEVE IT, A CONVOY GETS HIT, A THIN HOLD FALLS, TWO GANGS GO TO WAR, A STASH IS EMPTIED, AND THE NEWS REPORTS IT. YOU GET A SHARE. A LIE THAT FALLS FLAT RAISES SUSPICION; FULL, THAT GANG MARKS YOU. BROKER TRUCES FOR A DAILY CUT, BRIBE THE CAPTAIN TO LOSE YOUR FILE, SPEND HIS FAVORS ON MILITIA RAIDS. THE TAKE: WHAT PAYS YOU EVERY DAY, A PIECE OF EVERY HOLD YOU HELPED TAKE. GANGS NOW HAVE MEMORIES: OLD GRUDGES AND ALLIANCES SHAPE WHO THEY ATTACK. TWO NEW MANUAL PAGES.'],
   ['0.99.59', 'POLICE, A LITTLE DEEPER (SPARINGLY). THE HEARING: EVERYONE YOU BRING IN ALIVE GOES BEFORE A JUDGE, AND THE +40% WAITS FOR THE VERDICT. YOUR FILE IS THE EVIDENCE (TRUE SOLID LEADS AND A CLEAN CATCH BUILD IT; LEANING ON DOCK HANDS WEAKENS IT), AND HE HAS AN ALIBI, OFTEN A LIE: BREAK IT WITH A SOLID SOURCE THAT PUTS HIM ELSEWHERE THAT DAY. A BARTENDER IS HEARSAY; A WRONG PICK HELPS THE DEFENCE. ACQUITTED, HE WALKS AND IS BACK ON THE POSTERS IN A FEW WEEKS. COLD CASES ARE FILED, NOT LOST, AND NOW AND THEN ONE WARMS UP WITH A NEW TIP (REOPENED, IT PAYS HALF AGAIN). WHISTLER, YOUR INFORMANT, SOMETIMES SENDS A TIP FOR FREE. AND ONCE IN A CAREER, SOMEONE IN THE DEPARTMENT READS YOUR FILES AND WARNS YOUR TARGETS: INTERNAL AFFAIRS WILL ASK YOU TO FIND WHICH DESK. MANUAL PAGE: THE HEARING.'],
@@ -3857,7 +3872,7 @@ const CHANGELOG = [
   ['0.10', '80 FIGHTERS, 20 STARSHIPS', 'ROOMIER DOGFIGHTS'],
   ['0.9', 'CAREER: SPACE POLICE'],
 ];
-const CHANGE_DATES = { '0.99.61': '2026-11-29', '0.99.60': '2026-11-29', '0.99.59': '2026-11-29', '0.99.58': '2026-11-29', '0.99.57': '2026-11-29', '0.99.56': '2026-11-29', '0.99.55': '2026-11-29', '0.99.54': '2026-11-29', '0.99.53': '2026-11-29', '0.99.52': '2026-11-29', '0.99.51': '2026-11-29', '0.99.50': '2026-11-29', '0.99.49': '2026-11-29', '0.99.48': '2026-11-29', '0.99.47': '2026-11-29', '0.99.46': '2026-11-29', '0.99.45': '2026-11-29', '0.99.44': '2026-11-29', '0.99.43': '2026-11-29', '0.99.42': '2026-11-29', '0.99.41': '2026-11-29', '0.99.40': '2026-11-29', '0.99.39': '2026-11-29', '0.99.38': '2026-11-29', '0.99.37': '2026-11-29', '0.99.36': '2026-11-29', '0.99.35': '2026-11-28', '0.99.34': '2026-11-28', '0.99.33': '2026-11-28', '0.99.32': '2026-11-28', '0.99.31': '2026-11-28', '0.99.30': '2026-11-28', '0.99.29': '2026-11-28', '0.99.28': '2026-11-28', '0.99.27': '2026-11-28', '0.99.26': '2026-11-28', '0.99.25': '2026-11-28', '0.99.24': '2026-11-28', '0.99.23': '2026-11-28', '0.99.22': '2026-11-28', '0.99.21': '2026-11-28', '0.99.20': '2026-11-28', '0.99.19': '2026-11-28', '0.99.18': '2026-11-28', '0.99.17': '2026-11-28', '0.99.16': '2026-11-28', '0.99.15': '2026-11-28', '0.99.14': '2026-11-28', '0.99.13': '2026-11-28', '0.99.12': '2026-11-28', '0.99.11': '2026-11-28', '0.99.10': '2026-11-28', '0.99.9': '2026-11-28', '0.99.8': '2026-11-28', '0.99.7': '2026-11-28', '0.99.6': '2026-11-28', '0.99.5': '2026-11-28', '0.99.4': '2026-11-28', '0.99.3': '2026-11-28', '0.99.2': '2026-11-28', '0.99.1': '2026-11-27', '0.99': '2026-11-27', '0.98': '2026-11-27', '0.97': '2026-11-27', '0.96': '2026-11-27', '0.95.11': '2026-11-27', '0.95.10': '2026-11-26', '0.95.9': '2026-11-26', '0.95.8': '2026-11-26', '0.95.7': '2026-11-26', '0.95.6': '2026-11-26', '0.95.5': '2026-11-26', '0.95.4': '2026-11-26', '0.95.3': '2026-11-26', '0.95.2': '2026-11-26', '0.95.1': '2026-11-26', '0.95': '2026-11-26', '0.94.4': '2026-11-26', '0.94.3': '2026-11-26', '0.94.2': '2026-11-26', '0.94.1': '2026-11-26', '0.94': '2026-11-26', '0.93': '2026-11-26', '0.92.1': '2026-11-26', '0.92': '2026-11-26', '0.91': '2026-11-26', '0.90': '2026-11-26', '0.89': '2026-11-26', '0.88': '2026-11-26', '0.87': '2026-11-26', '0.86': '2026-11-26', '0.85': '2026-11-26', '0.84': '2026-11-26', '0.83': '2026-11-26', '0.82': '2026-11-24', '0.81.3': '2026-11-24', '0.81.2': '2026-11-24', '0.81.1': '2026-11-24', '0.81': '2026-11-24', '0.80': '2026-11-24', '0.79': '2026-11-24', '0.78': '2026-11-24', '0.77': '2026-11-24', '0.76.5': '2026-11-24', '0.76.4': '2026-11-23', '0.76.3': '2026-11-23', '0.76.2': '2026-11-23', '0.76.1': '2026-11-23', '0.76': '2026-11-23', '0.75': '2026-11-23', '0.74': '2026-11-23', '0.73': '2026-11-23', '0.72.4': '2026-11-23', '0.72.3': '2026-11-23', '0.72.2': '2026-11-23', '0.72.1': '2026-11-21', '0.72': '2026-11-21', '0.71.1': '2026-11-21', '0.71': '2026-11-21', '0.70.1': '2026-11-21', '0.70': '2026-11-21', '0.69': '2026-11-21', '0.68': '2026-11-21', '0.67': '2026-11-21', '0.66': '2026-11-21', '0.65': '2026-11-21', '0.64': '2026-11-21', '0.63.4': '2026-11-21', '0.63.3': '2026-11-21', '0.63.2': '2026-11-21', '0.63.1': '2026-11-21', '0.63': '2026-11-20', '0.62.1': '2026-11-20', '0.62': '2026-11-20', '0.61': '2026-11-20', '0.60': '2026-11-20', '0.53': '2026-11-20', '0.52': '2026-11-20', '0.51': '2026-11-19', '0.50': '2026-11-19', '0.49': '2026-11-19', '0.48': '2026-11-19', '0.47': '2026-11-19', '0.46': '2026-11-19', '0.45': '2026-11-19', '0.44': '2026-11-19', '0.43': '2026-11-19', '0.42': '2026-11-19', '0.41': '2026-11-19', '0.40': '2026-11-19', '0.39': '2026-11-19', '0.38': '2026-11-19', '0.37': '2026-11-19', '0.36': '2026-11-19', '0.35': '2026-11-19', '0.34': '2026-11-19', '0.33': '2026-11-19', '0.32': '2026-11-19', '0.31': '2026-11-19', '0.30': '2026-11-19', '0.29': '2026-11-19', '0.28': '2026-11-19', '0.27': '2026-11-19', '0.26': '2026-11-19', '0.25': '2026-11-19', '0.24': '2026-11-19', '0.23': '2026-11-19', '0.22': '2026-11-19', '0.21': '2026-11-19', '0.20': '2026-11-19', '0.19': '2026-11-18', '0.18': '2026-11-18', '0.17': '2026-11-18', '0.16': '2026-11-18', '0.15': '2026-11-18', '0.14': '2026-11-18', '0.13': '2026-11-18', '0.12': '2026-11-18', '0.11': '2026-11-18', '0.10': '2026-11-18', '0.9': '2026-11-18' };
+const CHANGE_DATES = { '0.99.62': '2026-11-29', '0.99.61': '2026-11-29', '0.99.60': '2026-11-29', '0.99.59': '2026-11-29', '0.99.58': '2026-11-29', '0.99.57': '2026-11-29', '0.99.56': '2026-11-29', '0.99.55': '2026-11-29', '0.99.54': '2026-11-29', '0.99.53': '2026-11-29', '0.99.52': '2026-11-29', '0.99.51': '2026-11-29', '0.99.50': '2026-11-29', '0.99.49': '2026-11-29', '0.99.48': '2026-11-29', '0.99.47': '2026-11-29', '0.99.46': '2026-11-29', '0.99.45': '2026-11-29', '0.99.44': '2026-11-29', '0.99.43': '2026-11-29', '0.99.42': '2026-11-29', '0.99.41': '2026-11-29', '0.99.40': '2026-11-29', '0.99.39': '2026-11-29', '0.99.38': '2026-11-29', '0.99.37': '2026-11-29', '0.99.36': '2026-11-29', '0.99.35': '2026-11-28', '0.99.34': '2026-11-28', '0.99.33': '2026-11-28', '0.99.32': '2026-11-28', '0.99.31': '2026-11-28', '0.99.30': '2026-11-28', '0.99.29': '2026-11-28', '0.99.28': '2026-11-28', '0.99.27': '2026-11-28', '0.99.26': '2026-11-28', '0.99.25': '2026-11-28', '0.99.24': '2026-11-28', '0.99.23': '2026-11-28', '0.99.22': '2026-11-28', '0.99.21': '2026-11-28', '0.99.20': '2026-11-28', '0.99.19': '2026-11-28', '0.99.18': '2026-11-28', '0.99.17': '2026-11-28', '0.99.16': '2026-11-28', '0.99.15': '2026-11-28', '0.99.14': '2026-11-28', '0.99.13': '2026-11-28', '0.99.12': '2026-11-28', '0.99.11': '2026-11-28', '0.99.10': '2026-11-28', '0.99.9': '2026-11-28', '0.99.8': '2026-11-28', '0.99.7': '2026-11-28', '0.99.6': '2026-11-28', '0.99.5': '2026-11-28', '0.99.4': '2026-11-28', '0.99.3': '2026-11-28', '0.99.2': '2026-11-28', '0.99.1': '2026-11-27', '0.99': '2026-11-27', '0.98': '2026-11-27', '0.97': '2026-11-27', '0.96': '2026-11-27', '0.95.11': '2026-11-27', '0.95.10': '2026-11-26', '0.95.9': '2026-11-26', '0.95.8': '2026-11-26', '0.95.7': '2026-11-26', '0.95.6': '2026-11-26', '0.95.5': '2026-11-26', '0.95.4': '2026-11-26', '0.95.3': '2026-11-26', '0.95.2': '2026-11-26', '0.95.1': '2026-11-26', '0.95': '2026-11-26', '0.94.4': '2026-11-26', '0.94.3': '2026-11-26', '0.94.2': '2026-11-26', '0.94.1': '2026-11-26', '0.94': '2026-11-26', '0.93': '2026-11-26', '0.92.1': '2026-11-26', '0.92': '2026-11-26', '0.91': '2026-11-26', '0.90': '2026-11-26', '0.89': '2026-11-26', '0.88': '2026-11-26', '0.87': '2026-11-26', '0.86': '2026-11-26', '0.85': '2026-11-26', '0.84': '2026-11-26', '0.83': '2026-11-26', '0.82': '2026-11-24', '0.81.3': '2026-11-24', '0.81.2': '2026-11-24', '0.81.1': '2026-11-24', '0.81': '2026-11-24', '0.80': '2026-11-24', '0.79': '2026-11-24', '0.78': '2026-11-24', '0.77': '2026-11-24', '0.76.5': '2026-11-24', '0.76.4': '2026-11-23', '0.76.3': '2026-11-23', '0.76.2': '2026-11-23', '0.76.1': '2026-11-23', '0.76': '2026-11-23', '0.75': '2026-11-23', '0.74': '2026-11-23', '0.73': '2026-11-23', '0.72.4': '2026-11-23', '0.72.3': '2026-11-23', '0.72.2': '2026-11-23', '0.72.1': '2026-11-21', '0.72': '2026-11-21', '0.71.1': '2026-11-21', '0.71': '2026-11-21', '0.70.1': '2026-11-21', '0.70': '2026-11-21', '0.69': '2026-11-21', '0.68': '2026-11-21', '0.67': '2026-11-21', '0.66': '2026-11-21', '0.65': '2026-11-21', '0.64': '2026-11-21', '0.63.4': '2026-11-21', '0.63.3': '2026-11-21', '0.63.2': '2026-11-21', '0.63.1': '2026-11-21', '0.63': '2026-11-20', '0.62.1': '2026-11-20', '0.62': '2026-11-20', '0.61': '2026-11-20', '0.60': '2026-11-20', '0.53': '2026-11-20', '0.52': '2026-11-20', '0.51': '2026-11-19', '0.50': '2026-11-19', '0.49': '2026-11-19', '0.48': '2026-11-19', '0.47': '2026-11-19', '0.46': '2026-11-19', '0.45': '2026-11-19', '0.44': '2026-11-19', '0.43': '2026-11-19', '0.42': '2026-11-19', '0.41': '2026-11-19', '0.40': '2026-11-19', '0.39': '2026-11-19', '0.38': '2026-11-19', '0.37': '2026-11-19', '0.36': '2026-11-19', '0.35': '2026-11-19', '0.34': '2026-11-19', '0.33': '2026-11-19', '0.32': '2026-11-19', '0.31': '2026-11-19', '0.30': '2026-11-19', '0.29': '2026-11-19', '0.28': '2026-11-19', '0.27': '2026-11-19', '0.26': '2026-11-19', '0.25': '2026-11-19', '0.24': '2026-11-19', '0.23': '2026-11-19', '0.22': '2026-11-19', '0.21': '2026-11-19', '0.20': '2026-11-19', '0.19': '2026-11-18', '0.18': '2026-11-18', '0.17': '2026-11-18', '0.16': '2026-11-18', '0.15': '2026-11-18', '0.14': '2026-11-18', '0.13': '2026-11-18', '0.12': '2026-11-18', '0.11': '2026-11-18', '0.10': '2026-11-18', '0.9': '2026-11-18' };
 // TNG-style stardate for a real date: year 2323 is stardate 0, a thousand per year
 function toStardate(iso) { const d = new Date(iso + 'T12:00:00Z'), y = d.getUTCFullYear(), start = Date.UTC(y, 0, 1), len = (Date.UTC(y + 1, 0, 1) - start); return ((y - 2323) * 1000 + (d - start) / len * 1000).toFixed(1); }
 const DIFF = [['FACILE', 'EASY', '#5aff8a'], ['MOYEN', 'MEDIUM', '#e0e05a'], ['DIFFICILE', 'HARD', '#ffa040'], ['IMPOSSIBLE', 'IMPOSSIBLE', '#ff4a4a']];
@@ -16849,6 +16864,7 @@ const SHOTS = {
   smarket: () => termShot('salvager', 'market', () => { G.term.sel = 2; }),
   sbots: () => termShot('salvager', 'shop', () => { G.term.cat = 1; }),
   sfile: () => termShot('salvager', 'file'),
+  sctl: () => termShot('smuggler', 'control', (c) => { webInit(c); const w = world(c); w.hold.halte = [2, 3]; rumMake(c, 'fixer', { g: 2, k: 'stash', p: 'halte' }); conStart(c, 'skim', 'halte'); c.take.src.push({ k: 'piece', g: 2, p: 'halte', cr: 50, until: c.date + 30 }); worldNews(w, 'raid', 1, 6, 'c').you = 1; worldNews(w, 'shortage', -1, -1, 'b').you = 1; G.term.wpage = 0; }),
   scon: () => termShot('smuggler', 'web', (c) => { c.credits = 9000; c.done = 400; webInit(c); for (let g = 0; g < 8; g++) c.wst[g] = 25; const w = world(c); w.hold.halte = [2, 3]; const pl = PLACES.find((q) => w.hold[q.id][0] !== 3 && q.id !== 'halte');
     const R = conStart(c, 'takeover', 3, pl.id); if (R.k) conDo(c, R.k); const R2 = conStart(c, 'skim', 'halte'); if (R2.k) { conDo(c, R2.k); c.loc = 'halte'; c.date += 0.5; conTick(c); c.date += 1.5; R2.k.got = 260; } Object.assign(WB(), { sel: 9, act: 0, mode: 'acts', say: null }); }),
   sweb: () => termShot('smuggler', 'web', (c) => { c.credits = 9000; webInit(c); for (let g = 0; g < 8; g++) c.wst[g] = [20, 12, 30, -8, 25, 15, 5, 40][g]; const w = world(c), R = Math.random; let k = 0; Math.random = () => ((k = (k * 9301 + 49297) % 233280) / 233280);
@@ -17177,7 +17193,11 @@ const MANUAL = [
     { shot: 'scon', t: 'THE CON', i: 'SELECT YOU, IN THE MIDDLE. A PLAY IN STEPS, OVER 5 TO 15 DAYS.', n: (A) => { const ac = (i) => { const r = A.rects.find((q) => q[4] === 'weba' && q[5] === i); return r ? [r[0] + 70, r[1] + 4] : [A.px + 330, A.listY + 120 + i * 9]; }; return [
       N((() => { const r = A.rects.find((q) => q[4] === 'webtl'); return r ? [r[0] + r[2] * 0.6, r[1] + 6] : [A.px + A.pw - 150, A.listY + 18]; })(), 'THE TIMELINE', 'TICKS ARE STEPS: GREEN DONE, LIT IS NOW, THE BAND IS ITS WINDOW. THE WHITE LINE IS TODAY. MISS A WINDOW AND IT FALLS APART.'),
       N(ac(0), 'A STEP', 'PAY AND TELL: ✕ HERE. BE THERE: DOCK AT THAT PLACE IN TIME. WAIT: JUST WAIT. EARLY IS BETTER.'),
-      N(ac(2), 'FOUR PLAYS', 'THE FRAME: START A WAR, GET A RETAINER. THE TAKEOVER: BANKROLL AN ATTACK, OWN A PIECE. THE DOUBLE SALE: PAID TWICE. THE SKIM: FAKE TOLLS.')]; } },
+      N(ac(2), 'FIVE PLAYS', 'THE FRAME: START A WAR, GET A RETAINER. THE TAKEOVER: BANKROLL AN ATTACK, OWN A PIECE. THE DOUBLE SALE: PAID TWICE. THE SHORTAGE: CORNER A MARKET. THE SKIM: FAKE TOLLS.')]; } },
+    { shot: 'sctl', t: 'YOUR HAND ON THE MAP', i: 'SECTOR > CONTROL SHOWS WHERE YOU HAVE BEEN MEDDLING.', n: (A) => [
+      N([A.px + A.pw - 12, A.listY + 35], 'THE MARKS', '? A STORY ABOUT IT · * A PLAY RUNS THROUGH IT · ! YOUR WORK MADE THE NEWS THERE · $ YOU OWN A PIECE: FREE DOCKING, A DAILY CUT.'),
+      N([A.px + 60, A.listY + 183], 'GOLD NEWS', 'HEADLINES YOU CAUSED. NOBODY ELSE KNOWS.'),
+      N([A.px + 200, A.listY + 120], 'MARKED?', 'A GANG THAT MARKS YOU HUNTS YOU ANYWHERE FOR 20 DAYS. MAKE AMENDS IN THE WEB: EXPENSIVE, AND THEY DO NOT FORGET.')] },
   ] },
   { t: 'POLICE', pages: [
     { shot: 'jobs', t: 'ASSIGNMENTS', i: 'THE POLICE HANDS OUT JOBS. STEADY SALARY.', n: (A) => {
@@ -18741,6 +18761,11 @@ function webBroker(c, a, b) {   // two bosses at each other's throats, and you i
   const cr = Math.round((20 + 5 * (w.gang[a].s + w.gang[b].s)) / 5) * 5; webInit(c).take.src.push({ k: 'broker', a, b, cr, until: +(c.date + 25 + Math.random() * 15).toFixed(1) }); worldStand(c, a, 6); worldStand(c, b, 6); achBump('brokered', 1, c); Save.save();
   return { say: 'THEY SHOOK HANDS. YOUR CUT: ' + fmtCr(cr) + ' A DAY, FOR AS LONG AS IT HOLDS.' };
 }
+function webAmends(c, g) {   // marked: pay what they ask, through their fixer, and they stop hunting you (they do not forget)
+  const w = world(c), cost = webCost(c, 1200); if (!(c.mark && c.mark[g] > c.date)) return { err: 'THEY ARE NOT HUNTING YOU.' }; if (c.credits < cost) return { err: 'NOT ENOUGH CREDITS: ' + fmtCr(cost) };
+  c.credits -= cost; delete c.mark[g]; c.wst[g] = Math.max(c.wst[g], -10); c.expo[g] = Math.min(c.expo[g], 30); advanceTime(c, 0.3, 'web'); Save.save();
+  return { say: fixerOf(w, g) + ' COUNTS IT TWICE. THE HUNT IS OFF. NOBODY SHAKES YOUR HAND.' };
+}
 function webBribe(c) {   // the captain looks away: your heat drops, and he owes you one
   const w = webW(c), cost = webCost(c, 600); if (heldBy(c.loc, c) >= 0) return { err: 'NO MILITIA HERE: THIS PLACE FLIES A BLACK FLAG.' }; if (c.credits < cost) return { err: 'NOT ENOUGH CREDITS: ' + fmtCr(cost) };
   c.credits -= cost; c.heat = Math.max(0, (c.heat || 0) - 40); c.capt = (c.capt | 0) + 1; advanceTime(c, 0.2, 'web'); Save.save(); return { say: captainOf(w) + ' POCKETS IT. YOUR FILE GOT LIGHTER, AND THE CAPTAIN OWES YOU ONE.' };
@@ -18752,23 +18777,27 @@ const CON_K = {
   frame: { n: 'THE FRAME', i: 'MAKE ONE BOSS BELIEVE ANOTHER ROBBED THEM. A WAR, AND THE WINNER PAYS YOU TO KEEP IT GOING.', p1: 'WHO GETS FOOLED', p2: 'WHO TAKES THE BLAME' },
   takeover: { n: 'THE TAKEOVER', i: 'BANKROLL A GANG\'S ATTACK ON A PLACE. IF IT FALLS, A FAT PIECE OF ITS TOLLS IS YOURS.', p1: 'WHO YOU BACK', p2: 'WHICH PLACE' },
   double: { n: 'THE DOUBLE SALE', i: 'SELL THE SAME CONVOY TO TWO GANGS. BOTH PAY UP FRONT. THEY MEET, THERE IS NO CONVOY.', p1: 'FIRST BUYER', p2: 'SECOND BUYER' },
+  shortage: { n: 'THE SHORTAGE', i: 'A MARKET PLAY: BUY UP A PLACE\'S STOCK OF ONE GOOD, SPREAD THE WORD THERE IS NONE LEFT, SELL IT BACK DEAR. HAULS THERE PAY MORE FOR A WHILE, TOO.', p1: 'WHERE', p2: 'WHICH GOOD' },
   skim: { n: 'THE TOLL SKIM', i: 'FAKE TOLL CHITS ON A GANG\'S STATION. EVERY DAY THEY DON\'T NOTICE PAYS.', p1: 'WHOSE STATION', p2: null },
 };
 const conMax = (c) => smugRank(c) >= 4 ? 2 : 1;
 const conT = (c, k) => k.n || (CON_K[k.kind] || {}).n || '?';
 function conPick1(c, kind) {   // first choice: a gang (or, for the skim, a station a gang holds)
   const w = world(c), alive = [0, 1, 2, 3, 4, 5, 6, 7].filter((g) => gangAlive(w, g) && c.wst[g] > -30);
+  if (kind === 'shortage') return PLACES.filter((q) => isOpen(q.id)).map((q) => ({ v: q.id, t: placeShort(q.id), r: w.hold[q.id][0] >= 0 ? gangName(w.hold[q.id][0]).split(' ').slice(-1)[0] : 'MILITIA' }));
   if (kind === 'skim') return PLACES.filter((q) => q.station && w.hold[q.id][0] >= 0).map((q) => ({ v: q.id, t: placeShort(q.id) + ' · ' + gangName(w.hold[q.id][0]), r: 'GRIP ' + w.hold[q.id][1] }));
   if (kind === 'takeover') return alive.filter((g) => c.wst[g] >= 0).map((g) => ({ v: g, t: gangName(g), r: 'STRENGTH ' + w.gang[g].s.toFixed(1) }));
   return alive.map((g) => ({ v: g, t: gangName(g), r: 'STANDING ' + (c.wst[g] | 0) }));
 }
 function conPick2(c, kind, a) {
   const w = world(c), R0 = wRel(w);
+  if (kind === 'shortage') { const kn = ecoKnown(c, a); return ECO.map((g0) => ({ v: g0, t: ECO_N[g0], r: (kn ? 'LAST SEEN ' + Math.round(kn.p[g0] * 100) : 'PRICE UNKNOWN') + ' · ' + Math.round(conOdds(c, { kind, p: a, good: g0, q: 0 }) * 100) + '%' })); }
   if (kind === 'takeover') return PLACES.filter((q) => w.hold[q.id][0] !== a).map((q) => { const hd = w.hold[q.id]; return { v: q.id, t: placeShort(q.id) + (q.station ? ' (STATION)' : ''), r: (hd[0] >= 0 ? gangName(hd[0]).split(' ').slice(-1)[0] : 'MILITIA') + ' · GRIP ' + hd[1] + ' · ' + Math.round(conOdds(c, { kind, a, p: q.id, q: 0 }) * 100) + '%' }; });
   return [0, 1, 2, 3, 4, 5, 6, 7].filter((b) => b !== a && gangAlive(w, b) && (kind !== 'frame' || w.gang[a].war !== b)).map((b) => ({ v: b, t: gangName(b), r: (kind === 'frame' ? 'FEELING ' + R0[a][b] : 'STANDING ' + (c.wst[b] | 0)) + ' · ' + Math.round(conOdds(c, { kind, a, b, q: 0 }) * 100) + '%' }));
 }
 function conOdds(c, k) {   // the chance the last roll goes your way, given who is involved and how it went
   const w = world(c), R0 = wRel(w), rk = smugRank(c), q = k.q || 0;
+  if (k.kind === 'shortage') { const kn = ecoKnown(c, k.p), lv = kn ? kn.p[k.good] : 1.1; return clamp(0.55 + 0.03 * rk - (lv - 1) * 0.35 + q, 0.2, 0.85); }   // already dear (as far as you know): harder to push
   if (k.kind === 'frame') return clamp(0.25 + (R0[k.a][k.b] < 0 ? 0.15 : 0) + c.wst[k.a] / 300 + 0.03 * rk - c.expo[k.a] / 200 + q, 0.1, 0.9);
   if (k.kind === 'takeover') { const hd = w.hold[k.p], def = hd[0] >= 0 ? w.gang[hd[0]].s : 3; return clamp(0.4 + (w.gang[k.a].s - def) * 0.07 + (3 - hd[1]) * 0.08 + 0.03 * rk + q, 0.1, 0.85); }
   if (k.kind === 'double') return clamp(0.45 + 0.03 * rk - (c.expo[k.a] + c.expo[k.b]) / 300 + q, 0.15, 0.85);   // the chance neither works out it was you
@@ -18781,6 +18810,7 @@ function conStart(c, kind, a, b) {   // lay out the steps, each with its window 
   if (kind === 'frame') { k.p = homeOf(b); k.st = [{ k: 'dock', p: k.p, win: 5, t: 'PLANT THE PROOF AT ' + placeShort(k.p) }, { k: 'pay', cr: cost(300), win: 3, t: 'PAY A FORGER FOR THE PAPERWORK' }, { k: 'wait', win: 2, t: 'THE FORGER WORKS' }, { k: 'tell', h: a, win: 3, t: 'WALK ' + fixerOf(w, a) + ' THROUGH IT' }, { k: 'wait', win: 4, t: 'LET THEM FIND IT' }]; }
   else if (kind === 'takeover') k.st = [{ k: 'pay', cr: cost(600), win: 2, t: 'PUT MONEY IN ' + gangName(a) + '\'S WAR CHEST' }, { k: 'dock', p: k.p, win: 6, t: 'SCOUT ' + placeShort(k.p) + ' IN PERSON' }, { k: 'tell', h: a, win: 3, t: 'GIVE THE BOSS THE WEAK SPOTS' }, { k: 'wait', win: 3, t: 'THEY GATHER SHIPS' }, { k: 'wait', win: 2, t: 'THE ATTACK' }];
   else if (kind === 'double') { k.p = PLACES[(hash1(k.id * 7 + a) * PLACES.length) | 0].id; k.st = [{ k: 'tell', h: a, win: 2, t: 'SELL THE ROUTE TO ' + gangName(a) }, { k: 'dock', p: k.p, win: 4, t: 'SET THE MEET AT ' + placeShort(k.p) }, { k: 'tell', h: b, win: 2, t: 'SELL IT AGAIN TO ' + gangName(b) }, { k: 'wait', win: 4, t: 'THE DAY OF THE MEET' }]; }
+  else if (kind === 'shortage') { k.p = a; k.good = b; k.b = -1; k.a = w.hold[a][0]; k.st = [{ k: 'dock', p: a, win: 5, t: 'SPREAD THE WORD AT ' + placeShort(a) }, { k: 'pay', cr: cost(500), win: 2, t: 'BUY UP THE ' + ECO_N[b] }, { k: 'wait', win: 4, t: 'PRICES CLIMB' }]; }
   else if (kind === 'skim') { k.p = a; k.a = w.hold[a][0]; if (k.a < 0) return { err: 'NOBODY COLLECTS TOLLS THERE.' }; k.st = [{ k: 'pay', cr: cost(300), win: 2, t: 'BUY THE FAKE CHITS' }, { k: 'dock', p: k.p, win: 5, t: 'HAND THEM OUT AT ' + placeShort(k.p) }, { k: 'wait', win: 6, skim: 1, t: 'COLLECT, AND HOPE' }]; }
   let at = c.date; for (const q of k.st) { at += q.win; q.due = +at.toFixed(1); }   // the first windows open now; the later ones move with your pace
   c.cons.push(k); advanceTime(c, 0.1, 'web'); Save.save(); return { say: conT(c, k) + ' IS ON. FIRST: ' + k.st[0].t + ', WITHIN ' + k.st[0].win + ' D.', k };
@@ -18822,6 +18852,9 @@ function conResolve(c, k) {   // the last roll
   else if (k.kind === 'double') { w.gang[k.a].s = Math.max(1, w.gang[k.a].s - 0.3); w.gang[k.b].s = Math.max(1, w.gang[k.b].s - 0.3); R0[k.a][k.b] = R0[k.b][k.a] = clamp(R0[k.a][k.b] - 25, -100, 100); you(worldNews(w, 'clash', k.a, k.b, k.p));
     if (win) conLog(c, k, true, 'THEY BLAME EACH OTHER'); else { const g = Math.random() < 0.5 ? k.a : k.b; exposeAdd(c, g, 60, 'YOU SOLD US A CONVOY THAT NEVER WAS.'); worldStand(c, g, -15); conLog(c, k, false, gangName(g) + ' WORKED IT OUT'); } }
   else if (k.kind === 'skim') { conLog(c, k, true, 'A CLEAN WEEK AT ' + placeShort(k.p)); }
+  else if (k.kind === 'shortage') { const sp = k.spent | 0, lv = ecoAt(c, k.p, k.good);
+    if (win) { ecoMove(c, k.p, k.good, 0.6); you(worldNews(w, 'shortage', k.a, -1, k.p)); const back = sp * (1.35 + Math.max(0, lv - 1) * 0.4 + Math.random() * 0.3); earn(c, Math.round(back / 10) * 10); k.got = Math.round(back / 10) * 10; conLog(c, k, true, ECO_N[k.good] + ' AT ' + placeShort(k.p) + ' SOLD BACK DEAR'); }
+    else { const back = Math.round(sp * 0.6 / 10) * 10; earn(c, back); k.got = back; if (k.a >= 0) exposeAdd(c, k.a, 10, 'SOMEONE TRIED TO CORNER OUR MARKET.'); conLog(c, k, false, 'NOBODY PANICKED. SOLD AT A LOSS'); } }
   Save.save();
 }
 function conTick(c) {   // at each dock: windows close, docks count, waits end, a skim pays (or gets caught)
@@ -18850,7 +18883,8 @@ function webActs(c, n) {   // what you can do with this node
     return A.concat(Object.keys(CON_K).map((kd) => ['cstart:' + kd, 'START ' + CON_K[kd].n, ''])); }
   if (n === 8) return [['bribe', 'BRIBE ' + captainOf(w), fmtCr(webCost(c, 600))], ['tip', 'TIP THE MILITIA ABOUT...', (c.capt | 0) + ' FAVOR' + ((c.capt | 0) === 1 ? '' : 'S')]];
   const nr = (c.rum || []).filter((r) => r.g !== n && !r.told.includes(n)).length;
-  return [['buy', 'BUY A STORY FROM ' + fixerOf(w, n), fmtCr(webCost(c, 240))], ['plant', 'PLANT A STORY WITH THEM', nr + ' TO TELL'], ['forge', 'FORGE A STORY ABOUT THEM', fmtCr(webCost(c, 150))], ['broker', 'BROKER A TRUCE WITH...', '']];
+  const mk = c.mark && c.mark[n] > c.date ? [['amends', 'MAKE AMENDS · THEY MARKED YOU', fmtCr(webCost(c, 1200))]] : [];
+  return mk.concat([['buy', 'BUY A STORY FROM ' + fixerOf(w, n), fmtCr(webCost(c, 240))], ['plant', 'PLANT A STORY WITH THEM', nr + ' TO TELL'], ['forge', 'FORGE A STORY ABOUT THEM', fmtCr(webCost(c, 150))], ['broker', 'BROKER A TRUCE WITH...', '']]);
 }
 function webPicks(c, n, k) {   // the second choice: which story, which lie, which gang
   const w = world(c), R0 = wRel(w);
@@ -18871,6 +18905,7 @@ function webAct() {   // ✕ on an action, or on a pick
   if (k.startsWith('cstart:')) { if ((c.cons || []).length >= conMax(c)) return say({ err: 'ONE PLAY AT A TIME' + (conMax(c) > 1 ? ' (TWO AT YOUR RANK)' : '') + '.' }); B.pa = null; if (!webPicks(c, B.sel, k).length) return say({ err: 'NOBODY TO PLAY THAT ON RIGHT NOW.' }); B.mode = 'pick'; B.pk = 0; B.say = null; Audio.sfx('click'); return; }
   if (B.mode === 'pick') { const P = webPicks(c, B.sel, k)[B.pk]; if (!P) return; B.mode = 'acts';
     say(k === 'plant' ? webPlant(c, P.v, B.sel) : k === 'forge' ? webForge(c, B.sel, P.v) : k === 'broker' ? webBroker(c, B.sel, P.v) : webTip(c, P.v)); return; }
+  if (k === 'amends') return say(webAmends(c, B.sel));
   if (k === 'buy') return say(webBuy(c, B.sel)); if (k === 'bribe') return say(webBribe(c));
   if (!webPicks(c, B.sel, k).length) return say({ err: k === 'plant' ? 'NO STORY TO TELL. BUY ONE, FORGE ONE, OR LISTEN IN A BAR.' : k === 'broker' ? 'NOBODY THEY NEED TO MAKE PEACE WITH.' : 'NOBODY TO TIP THEM ABOUT.' });
   B.mode = 'pick'; B.pk = 0; B.say = null; Audio.sfx('click');
@@ -19358,11 +19393,11 @@ function drawNews(px, y, pw, bottom) {
   const sec = (t) => { text(t, px, yy, { color: '#e0e05a' }); ctx.fillStyle = TK; ctx.fillRect(px + t.length * 6 + 6, yy + 3, pw - t.length * 6 - 6, 1); yy += 11; };
   const line = (d, t, col) => { const ls = wrapT(t, cw); if (yy + ls.length * 9 > bottom - 4) return false; text('[' + d + ']', px, yy, { color: TF }); ls.forEach((l) => { text(l, px + 54, yy, { color: col }); yy += 9; }); yy += 2; return true; };
   sec(placeShort(c.loc) + ' TODAY'); let ok = true;
-  for (const n of here.slice(0, 2)) if (!(ok = line(n.d, worldNewsT(n), '#ffffff'))) break;
+  for (const n of here.slice(0, 2)) if (!(ok = line(n.d, worldNewsT(n), n.you ? '#ffd27a' : '#ffffff'))) break;
   if (ok) for (const t of wireDay(c, c.loc, day, 3)) if (!(ok = line(day, t, TG))) break;
   yy += 3; if (yy > bottom - 24) return; sec('ACROSS KEPLER-90');
   const others = PLACES.filter((p) => p.id !== c.loc).sort((a, b) => wHash(day, a.id) - wHash(day, b.id)).slice(0, 4), mix = [];
-  rest.slice(0, 4).forEach((n, i) => { mix.push([n.d, worldNewsT(n), n.big ? '#ffffff' : TG]); if (others[i]) mix.push([day, wireDay(c, others[i].id, day, 1)[0], TD]); });
+  rest.slice(0, 4).forEach((n, i) => { mix.push([n.d, worldNewsT(n), n.you ? '#ffd27a' : n.big ? '#ffffff' : TG]); if (others[i]) mix.push([day, wireDay(c, others[i].id, day, 1)[0], TD]); });
   for (let i = rest.length; i < others.length; i++) mix.push([day, wireDay(c, others[i].id, day, 1)[0], TD]);
   for (const q of mix) if (!line(q[0], q[1], q[2])) break;
 }
