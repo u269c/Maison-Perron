@@ -246,7 +246,7 @@ function glyphSprite(ch, color, size, grad) {
   const q = Math.min(TQ, cs()), k = ch + '|' + color + '|' + size + '|' + q + '|' + (grad ? grad.join() : '');
   let c = glyphCache.get(k); if (!c) { if (glyphCache.size > 3000) glyphCache.clear(); c = buildTxt(ch, color, size, grad, q); glyphCache.set(k, c); } return c;
 }
-const txtW = (str, size) => { const sc = FONT_SCALE[size] || 1; return Math.max(1, [...String(str).toUpperCase()].reduce((a, ch) => a + (GLYPH[ch] || GLYPH['?']).w + 1, 0) - 1) * sc + 2; };
+const txtW = (str, size) => { const sc = FONT_SCALE[size] || 1; if (String(str).includes(HL_GLUE)) str = String(str).replace(/\u00a0/g, ' '); return Math.max(1, [...String(str).toUpperCase()].reduce((a, ch) => a + (GLYPH[ch] || GLYPH['?']).w + 1, 0) - 1) * sc + 2; };
 function glyphDraw(str, color, size, grad, dx, y) {   // y is already the sprite's top (pad included)
   const sc = FONT_SCALE[size] || 1; let x = 0;
   for (const ch of String(str).toUpperCase()) { const gl = GLYPH[ch] || GLYPH['?']; if (ch !== ' ') { const g = glyphSprite(ch, color, size, grad); ctx.drawImage(g, dx + x * sc, y, g._lw, g._lh); } x += gl.w + 1; }
@@ -300,8 +300,46 @@ function iconSprite(ch, px) {
   }
   return (iconCache[k] = c);
 }
+// ── NAMES IN COLOUR: places, people and things you can buy each keep one colour everywhere they are written
+// (the Terminal, letters, the radio). HL_ON is raised while those are drawn; text() then colours whatever it recognises.
+let HL_ON = false, HL_C = null; const HL_SEG = new Map(), HL_GLUE = '\u00a0';
+let HL_COL = { place: '#b89cff', who: '#ff7eb6', buy: '#c8f048' };
+const HL_WHO_SHORT = ['RIVET', 'ODILE', 'ODILE VARGAS', 'EMBER', 'CIPHER', 'FROST', 'BOISVERT', 'LAPOINTE', 'WEASEL', 'NAIL', 'ÉLISE', 'ÉLISE PERRON', 'ALBERTINE', 'GASPARD', 'MARTHE', 'NOVABEARD', 'GRANNY', 'LITTLE RAVEN', 'OLD KEPLER', 'RADIO KEPLER', 'PACOTILLE'];
+const HL_PLACE_X = ['THE COLD HULL', 'KEPLER-90', 'PLAJE'];
+const HL_BUY_TYPES = ['PICOLASER', 'CHAINGUN', 'SCATTERGUN', 'MINELAYER', 'HEAVY CANNON', 'TORPEDO RACK', 'ION LANCE', 'PULSE LASER', 'CW LASER', 'X-RAY LASER', 'GRAVITON', 'BOMBARD', 'TWIN-LINK'];
+function hlDict() {
+  const j = Save.d.lang === 'fr' ? 0 : 1; if (HL_C && HL_C.j === j) return HL_C;
+  const m = new Map(), pk = (v) => Array.isArray(v) ? v[j] : v, add = (t, k) => { t = String(pk(t) || '').replace(/\s*\([^)]*\)/g, '').trim().toUpperCase(); if (t.length >= 3 && !m.has(t)) m.set(t, k); };
+  for (const p in STORIES) for (const id in STORIES[p].cast) add(STORIES[p].cast[id][0], 'who');
+  for (const id in EXTRA_CAST) add(EXTRA_CAST[id][0], 'who');
+  HL_WHO_SHORT.forEach((t) => add(t, 'who')); for (const id in LORDS) add(LORDS[id].n, 'who'); PIRATES.forEach((q) => add(q.n, 'who')); RIVALS.forEach((r) => add(r, 'who'));
+  for (const q of PLACES) { add(q.name, 'place'); if (!q.station) add(q.nick, 'place'); } HIDDEN.forEach((h) => add(h.name, 'place')); HL_PLACE_X.forEach((t) => add(t, 'place'));
+  for (const id in SHIPS) add(SHIPS[id].name, 'buy'); WEAPONS.forEach((w) => add(w.name, 'buy')); INSTRS.forEach((q) => add(q.name || q.n, 'buy')); HL_BUY_TYPES.forEach((t) => add(t, 'buy'));
+  const terms = [...m.keys()].sort((a, b) => b.length - a.length).map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '[ \u00a0]'));
+  HL_C = { j, m, re: new RegExp('(?<![A-ZÀ-Ý0-9-])(' + terms.join('|') + ')(?![A-ZÀ-Ý0-9-])', 'giu') }; HL_SEG.clear(); return HL_C;
+}
+function hlSegs(str) {   // [[piece, category or null], ...]
+  let sg = HL_SEG.get(str); if (sg) return sg; const D = hlDict(); sg = []; let at = 0; D.re.lastIndex = 0;
+  for (let mt; (mt = D.re.exec(str));) { if (mt.index > at) sg.push([str.slice(at, mt.index), null]); sg.push([mt[0], D.m.get(mt[0].replace(/\u00a0/g, ' ').toUpperCase()) || null]); at = mt.index + mt[0].length; }
+  if (at < str.length) sg.push([str.slice(at), null]);
+  { const L0 = sg[sg.length - 1]; if (L0 && !L0[1] && /[A-Z]\.$/i.test(L0[0])) {   // a name cut short to fit ("HALTE-PERR.") keeps its colour
+    const t = L0[0], keys = D.keys || (D.keys = [...D.m.keys()]);
+    for (let k = 0; k < t.length - 3; k++) { if (k && t[k - 1] !== ' ') continue; const fx = t.slice(k, -1).toUpperCase().replace(/\u00a0/g, ' '), hit = fx.length >= 3 && keys.find((q) => q.length > fx.length && q.startsWith(fx));
+      if (hit) { sg.pop(); if (k) sg.push([t.slice(0, k), null]); sg.push([t.slice(k), D.m.get(hit)]); break; } } } }
+  if (HL_SEG.size > 4000) HL_SEG.clear(); HL_SEG.set(str, sg); return sg;
+}
+const HL_DIM = new Map();
+function hlCol(k, base) {   // a name in a dimmed line is dimmed too: the line's brightness carries over to the name's colour
+  const key = k + (base || ''); let c = HL_DIM.get(key); if (c) return c; c = HL_COL[k];
+  if (base && /^#[0-9a-f]{6}$/i.test(base)) { const mx = Math.max(...[1, 3, 5].map((i) => parseInt(base.substr(i, 2), 16))) / 255; if (mx < 0.66) c = shadeHex(c, clamp(mx / 0.85, 0.35, 0.8)); }
+  if (HL_DIM.size > 200) HL_DIM.clear(); HL_DIM.set(key, c); return c;
+}
+const hlGlue = (t) => { t = String(t); const sg = hlSegs(t); return sg.length < 2 && !(sg[0] && sg[0][1]) ? t : sg.map(([p, k]) => k ? p.replace(/ /g, HL_GLUE) : p).join(''); };   // a name is never cut across two lines
 function text(str, x, y, o = {}) {
-  str = String(str);
+  str = String(str); if (str.includes(HL_GLUE)) str = str.replace(/\u00a0/g, ' ');
+  if (HL_ON && !o.grad && !o.nohl && /[A-Z]{3}/i.test(str)) { const sg = hlSegs(str); if (sg.length > 1 || (sg[0] && sg[0][1])) {   // names in their colours, laid out left to right
+    const size = o.size || 1, sc = FONT_SCALE[size] || 1, ws = sg.map(([p]) => txtW(p, size) - 2 + sc), tw = ws.reduce((a, b) => a + b, 0); let cx = o.align === 'center' ? x - tw / 2 : o.align === 'right' ? x - tw : x;
+    sg.forEach(([p, k], i) => { text(p, Math.round(cx), y, Object.assign({}, o, { align: 'left', nohl: true, color: k ? hlCol(k, o.color) : o.color })); cx += ws[i]; }); return tw; } }
   if (ICON_RE.test(str)) {   // mixed text + icons: lay the pieces out left to right
     const size = o.size || 1, px = PX[size] || size, parts = str.split(/([✕○□△])/).filter((p) => p !== '');
     const sc = FONT_SCALE[size] || 1, widths = parts.map((p) => ICON_CH.includes(p) ? iconSprite(p, px)._lw + sc : txtW(p, size) - 2 + sc);
@@ -2502,6 +2540,7 @@ function stepPlay(dt, I) {
   if (E.pause) { pauseGame(); return; }
   if (G.port && G.port.cineIn > 0) G.port.cineIn -= dt;
   if (G.port && G.port.cine) { cineTick(G.port, dt, E); for (const k in E) E[k] = false; I.pitch = I.yaw = I.roll = I.thrust = I.retro = I.lookX = I.lookY = I.strafeX = I.strafeY = 0; I.fire = I.alt = false; }
+  if (G.cut) { if (!G.scene) G.cut = null; else { cutTick(dt, E); for (const k in E) E[k] = false; I.pitch = I.yaw = I.roll = I.thrust = I.retro = I.lookX = I.lookY = I.strafeX = I.strafeY = 0; I.fire = I.alt = false; } }   // a cutaway: hands off, any button skips
   if (G.dash && G.port) { G.termI = I; dashInput(E); for (const k in E) E[k] = false; I.pitch = I.yaw = I.roll = I.thrust = I.retro = I.lookX = I.lookY = 0; I.fire = I.alt = false; if (G.state !== 'play' || !G.port) return; }
   if (G.areaMap && P.alive) { areaInput(E); E.confirm = E.back = E.up = E.down = E.left = E.right = E.missile = false; I.pitch = I.yaw = 0; I.fire = I.alt = false;
     if (Math.abs(I.lookX) > 0.12 || Math.abs(I.lookY) > 0.12) mapTurn(I.lookX * dt * 2.2, -I.lookY * dt * 1.4);   // the right stick turns and tilts the map
@@ -3168,8 +3207,11 @@ const pirateBounty = (i) => i < 8 ? Math.round([6000, 5200, 4600, 4000, 3500, 31
 // pirates roam: who is seen in which sector changes every few stardays
 const piratesAt = (id) => PIRATES.map((_, i) => i).filter((i) => seenAt(i) === id);
 function localPirate(id) { const hg = heldBy(id); if (hg >= 0 && Math.random() < 0.7) return hg; const here = piratesAt(id).filter((i) => i >= 8 || Math.random() < 0.25); return here.length ? here[(Math.random() * here.length) | 0] : 8 + ((Math.random() * (PIRATES.length - 8)) | 0); }
-const VERSION = '0.99.22';
+const VERSION = '0.99.23';
 const CHANGELOG = [
+  ['0.99.23', ['', 'NAMES IN COLOUR: PLACES ARE VIOLET, PEOPLE ARE PINK, AND THINGS YOU CAN BUY (SHIPS, WEAPONS, INSTRUMENTS) ARE LIME, EVERYWHERE THEY ARE WRITTEN: LETTERS, THE TERMINAL\'S PAGES, THE RADIO. A NAME IN A DIMMED LINE IS DIMMED TOO, A NAME CUT SHORT KEEPS ITS COLOUR, AND A NAME IS NEVER SPLIT ACROSS TWO LINES'],
+    ['', 'CUTAWAYS: AT THE BIG MOMENTS THE CAMERA LEAVES THE COCKPIT FOR A FEW SECONDS, WITH BLACK BARS AND THE RADIO AS SUBTITLES. THE PROCESSION AND THE ESCORT OPEN ON ONE; RIVET\'S SILENCE AT THE BUOY IS SEEN FROM HER SIDE; THE COLD HULL LIGHTS UP BEHIND YOUR THREE PASSENGERS; LAPOINTE MEETS HER FATHER FACE TO FACE; ÉLISE WAKES IN HER POD AS THE HULL WAKES ABOVE HER. THE LAST TITLE OF THE QUIET SCENES SITS IN THE BARS. ANY BUTTON SKIPS'],
+    ['', 'THE COLD HULL IS A REAL SHIP NOW, 1 400 METRES LONG: A DARK CYLINDER WITH THREE HOOPS AND A BROKEN SPINE. ITS LIGHTS WAKE FROM THE BOW TO THE STERN (GOLD AT THE BOW, FOR ODILE AND ÉLISE), AND THEY TAKE THE COLOUR OF YOUR ROAD']],
   ['0.99.22', ['', 'ACT CARDS: WHEN A NEW ACT BEGINS, THE TERMINAL STAMPS IT (THE PROCESSION, RUST IS OUT OF MEDICINE, THE BLOCKADE, THE SAME SECRETS, THE COLD HULL ARE THE SAME IN ALL THREE STORIES, BECAUSE IT IS ONE STORY). AND EACH OF THE NINE ENDINGS GETS ITS OWN CARD, IN THE VOICE OF WHO IS PROUD OF YOU, BEFORE THE LETTER'],
     ['', 'LES TROIS IS A BROADCAST NOW: WHEN YOUR THIRD STORY ENDS, RADIO KEPLER\'S LATE EDITION PLAYS IN FLIGHT AT THE NEXT QUIET MOMENT, WITH THE WALTZ UNDER IT. THE CAREERS TALK TO EACH OTHER (IF YOU JAILED THE WEASEL... SOMEONE SAW AN OLD LADY HITCHHIKING THE NEXT DAY)'],
     ['', 'EVERY SCENE HAS ITS OWN SKY AND SUN: THE SOUTHERN RING WATCHES THE FUNERAL, HALOES THE BUOY AND HIDES BEHIND THE WEASEL; THE PILLARS STAND BEHIND THE COLD HULL, WHICH WAKES AT DAWN; GLACIER AND RUST SHINE FAR OFF. SCENES FADE IN AND OUT'],
@@ -3509,7 +3551,7 @@ const CHANGELOG = [
   ['0.10', ['80 CHASSEURS, 20 VAISSEAUX AMIRAUX', '80 FIGHTERS, 20 STARSHIPS'], ['COMBATS PLUS ESPACÉS', 'ROOMIER DOGFIGHTS']],
   ['0.9', ['CARRIÈRE : POLICE SPATIALE', 'CAREER: SPACE POLICE']],
 ];
-const CHANGE_DATES = { '0.99.22': '2026-11-28', '0.99.21': '2026-11-28', '0.99.20': '2026-11-28', '0.99.19': '2026-11-28', '0.99.18': '2026-11-28', '0.99.17': '2026-11-28', '0.99.16': '2026-11-28', '0.99.15': '2026-11-28', '0.99.14': '2026-11-28', '0.99.13': '2026-11-28', '0.99.12': '2026-11-28', '0.99.11': '2026-11-28', '0.99.10': '2026-11-28', '0.99.9': '2026-11-28', '0.99.8': '2026-11-28', '0.99.7': '2026-11-28', '0.99.6': '2026-11-28', '0.99.5': '2026-11-28', '0.99.4': '2026-11-28', '0.99.3': '2026-11-28', '0.99.2': '2026-11-28', '0.99.1': '2026-11-27', '0.99': '2026-11-27', '0.98': '2026-11-27', '0.97': '2026-11-27', '0.96': '2026-11-27', '0.95.11': '2026-11-27', '0.95.10': '2026-11-26', '0.95.9': '2026-11-26', '0.95.8': '2026-11-26', '0.95.7': '2026-11-26', '0.95.6': '2026-11-26', '0.95.5': '2026-11-26', '0.95.4': '2026-11-26', '0.95.3': '2026-11-26', '0.95.2': '2026-11-26', '0.95.1': '2026-11-26', '0.95': '2026-11-26', '0.94.4': '2026-11-26', '0.94.3': '2026-11-26', '0.94.2': '2026-11-26', '0.94.1': '2026-11-26', '0.94': '2026-11-26', '0.93': '2026-11-26', '0.92.1': '2026-11-26', '0.92': '2026-11-26', '0.91': '2026-11-26', '0.90': '2026-11-26', '0.89': '2026-11-26', '0.88': '2026-11-26', '0.87': '2026-11-26', '0.86': '2026-11-26', '0.85': '2026-11-26', '0.84': '2026-11-26', '0.83': '2026-11-26', '0.82': '2026-11-24', '0.81.3': '2026-11-24', '0.81.2': '2026-11-24', '0.81.1': '2026-11-24', '0.81': '2026-11-24', '0.80': '2026-11-24', '0.79': '2026-11-24', '0.78': '2026-11-24', '0.77': '2026-11-24', '0.76.5': '2026-11-24', '0.76.4': '2026-11-23', '0.76.3': '2026-11-23', '0.76.2': '2026-11-23', '0.76.1': '2026-11-23', '0.76': '2026-11-23', '0.75': '2026-11-23', '0.74': '2026-11-23', '0.73': '2026-11-23', '0.72.4': '2026-11-23', '0.72.3': '2026-11-23', '0.72.2': '2026-11-23', '0.72.1': '2026-11-21', '0.72': '2026-11-21', '0.71.1': '2026-11-21', '0.71': '2026-11-21', '0.70.1': '2026-11-21', '0.70': '2026-11-21', '0.69': '2026-11-21', '0.68': '2026-11-21', '0.67': '2026-11-21', '0.66': '2026-11-21', '0.65': '2026-11-21', '0.64': '2026-11-21', '0.63.4': '2026-11-21', '0.63.3': '2026-11-21', '0.63.2': '2026-11-21', '0.63.1': '2026-11-21', '0.63': '2026-11-20', '0.62.1': '2026-11-20', '0.62': '2026-11-20', '0.61': '2026-11-20', '0.60': '2026-11-20', '0.53': '2026-11-20', '0.52': '2026-11-20', '0.51': '2026-11-19', '0.50': '2026-11-19', '0.49': '2026-11-19', '0.48': '2026-11-19', '0.47': '2026-11-19', '0.46': '2026-11-19', '0.45': '2026-11-19', '0.44': '2026-11-19', '0.43': '2026-11-19', '0.42': '2026-11-19', '0.41': '2026-11-19', '0.40': '2026-11-19', '0.39': '2026-11-19', '0.38': '2026-11-19', '0.37': '2026-11-19', '0.36': '2026-11-19', '0.35': '2026-11-19', '0.34': '2026-11-19', '0.33': '2026-11-19', '0.32': '2026-11-19', '0.31': '2026-11-19', '0.30': '2026-11-19', '0.29': '2026-11-19', '0.28': '2026-11-19', '0.27': '2026-11-19', '0.26': '2026-11-19', '0.25': '2026-11-19', '0.24': '2026-11-19', '0.23': '2026-11-19', '0.22': '2026-11-19', '0.21': '2026-11-19', '0.20': '2026-11-19', '0.19': '2026-11-18', '0.18': '2026-11-18', '0.17': '2026-11-18', '0.16': '2026-11-18', '0.15': '2026-11-18', '0.14': '2026-11-18', '0.13': '2026-11-18', '0.12': '2026-11-18', '0.11': '2026-11-18', '0.10': '2026-11-18', '0.9': '2026-11-18' };
+const CHANGE_DATES = { '0.99.23': '2026-11-28', '0.99.22': '2026-11-28', '0.99.21': '2026-11-28', '0.99.20': '2026-11-28', '0.99.19': '2026-11-28', '0.99.18': '2026-11-28', '0.99.17': '2026-11-28', '0.99.16': '2026-11-28', '0.99.15': '2026-11-28', '0.99.14': '2026-11-28', '0.99.13': '2026-11-28', '0.99.12': '2026-11-28', '0.99.11': '2026-11-28', '0.99.10': '2026-11-28', '0.99.9': '2026-11-28', '0.99.8': '2026-11-28', '0.99.7': '2026-11-28', '0.99.6': '2026-11-28', '0.99.5': '2026-11-28', '0.99.4': '2026-11-28', '0.99.3': '2026-11-28', '0.99.2': '2026-11-28', '0.99.1': '2026-11-27', '0.99': '2026-11-27', '0.98': '2026-11-27', '0.97': '2026-11-27', '0.96': '2026-11-27', '0.95.11': '2026-11-27', '0.95.10': '2026-11-26', '0.95.9': '2026-11-26', '0.95.8': '2026-11-26', '0.95.7': '2026-11-26', '0.95.6': '2026-11-26', '0.95.5': '2026-11-26', '0.95.4': '2026-11-26', '0.95.3': '2026-11-26', '0.95.2': '2026-11-26', '0.95.1': '2026-11-26', '0.95': '2026-11-26', '0.94.4': '2026-11-26', '0.94.3': '2026-11-26', '0.94.2': '2026-11-26', '0.94.1': '2026-11-26', '0.94': '2026-11-26', '0.93': '2026-11-26', '0.92.1': '2026-11-26', '0.92': '2026-11-26', '0.91': '2026-11-26', '0.90': '2026-11-26', '0.89': '2026-11-26', '0.88': '2026-11-26', '0.87': '2026-11-26', '0.86': '2026-11-26', '0.85': '2026-11-26', '0.84': '2026-11-26', '0.83': '2026-11-26', '0.82': '2026-11-24', '0.81.3': '2026-11-24', '0.81.2': '2026-11-24', '0.81.1': '2026-11-24', '0.81': '2026-11-24', '0.80': '2026-11-24', '0.79': '2026-11-24', '0.78': '2026-11-24', '0.77': '2026-11-24', '0.76.5': '2026-11-24', '0.76.4': '2026-11-23', '0.76.3': '2026-11-23', '0.76.2': '2026-11-23', '0.76.1': '2026-11-23', '0.76': '2026-11-23', '0.75': '2026-11-23', '0.74': '2026-11-23', '0.73': '2026-11-23', '0.72.4': '2026-11-23', '0.72.3': '2026-11-23', '0.72.2': '2026-11-23', '0.72.1': '2026-11-21', '0.72': '2026-11-21', '0.71.1': '2026-11-21', '0.71': '2026-11-21', '0.70.1': '2026-11-21', '0.70': '2026-11-21', '0.69': '2026-11-21', '0.68': '2026-11-21', '0.67': '2026-11-21', '0.66': '2026-11-21', '0.65': '2026-11-21', '0.64': '2026-11-21', '0.63.4': '2026-11-21', '0.63.3': '2026-11-21', '0.63.2': '2026-11-21', '0.63.1': '2026-11-21', '0.63': '2026-11-20', '0.62.1': '2026-11-20', '0.62': '2026-11-20', '0.61': '2026-11-20', '0.60': '2026-11-20', '0.53': '2026-11-20', '0.52': '2026-11-20', '0.51': '2026-11-19', '0.50': '2026-11-19', '0.49': '2026-11-19', '0.48': '2026-11-19', '0.47': '2026-11-19', '0.46': '2026-11-19', '0.45': '2026-11-19', '0.44': '2026-11-19', '0.43': '2026-11-19', '0.42': '2026-11-19', '0.41': '2026-11-19', '0.40': '2026-11-19', '0.39': '2026-11-19', '0.38': '2026-11-19', '0.37': '2026-11-19', '0.36': '2026-11-19', '0.35': '2026-11-19', '0.34': '2026-11-19', '0.33': '2026-11-19', '0.32': '2026-11-19', '0.31': '2026-11-19', '0.30': '2026-11-19', '0.29': '2026-11-19', '0.28': '2026-11-19', '0.27': '2026-11-19', '0.26': '2026-11-19', '0.25': '2026-11-19', '0.24': '2026-11-19', '0.23': '2026-11-19', '0.22': '2026-11-19', '0.21': '2026-11-19', '0.20': '2026-11-19', '0.19': '2026-11-18', '0.18': '2026-11-18', '0.17': '2026-11-18', '0.16': '2026-11-18', '0.15': '2026-11-18', '0.14': '2026-11-18', '0.13': '2026-11-18', '0.12': '2026-11-18', '0.11': '2026-11-18', '0.10': '2026-11-18', '0.9': '2026-11-18' };
 // TNG-style stardate for a real date: year 2323 is stardate 0, a thousand per year
 function toStardate(iso) { const d = new Date(iso + 'T12:00:00Z'), y = d.getUTCFullYear(), start = Date.UTC(y, 0, 1), len = (Date.UTC(y + 1, 0, 1) - start); return ((y - 2323) * 1000 + (d - start) / len * 1000).toFixed(1); }
 const DIFF = [['FACILE', 'EASY', '#5aff8a'], ['MOYEN', 'MEDIUM', '#e0e05a'], ['DIFFICILE', 'HARD', '#ffa040'], ['IMPOSSIBLE', 'IMPOSSIBLE', '#ff4a4a']];
@@ -5543,7 +5585,7 @@ const storyUnread = (c) => { const S = c && c.story; return S ? S.inbox.filter((
 const Air = { q: [], cur: null, rects: [], h: 0 };
 function airSay(who, t, o = {}) { if (t) Air.q.push(Object.assign({ who, t }, o)); }
 const airAsking = () => !!(Air.cur && Air.cur.ch && !Air.cur.done);
-function airReset() { Air.q = []; Air.cur = null; Air.rects = []; Air.h = 0; G.wAir = null; }
+function airReset() { Air.q = []; Air.cur = null; Air.rects = []; Air.h = 0; G.wAir = null; G.cut = null; }
 function airPick(i) { const A = Air.cur; if (!A || !A.ch || A.done || !A.ch[i]) return; A.done = true; A.pick = i; A.age = Math.max(A.age, A.need); Audio.sfx('click'); if (A.cb) A.cb(i); }
 function airTick(dt, E) {
   const c = G.mode === 'career' ? car() : null, S = c && c.story;
@@ -5551,7 +5593,7 @@ function airTick(dt, E) {
   if (!Air.cur && !Air.q.length && S && S.airQ && S.airQ.length && P.alive && !G.tut && !G.dash && !G.encDone && !G.scene) {   // the story's lines wait for a calm moment (a scene has its own)
     if (!G.enemies.some((e) => e.aware !== false && len(sub(e.pos, P.pos)) < 900)) { for (const q of S.airQ) if (Array.isArray(q)) airSay(q[0], q[1], Object.assign({ story: true }, q[2] || {})); S.airQ = []; }   // (a damaged save may hold anything here)
   }
-  if (!Air.cur && Air.q.length && !G.msg) { const A = Air.q.shift(); Air.cur = Object.assign(A, { age: 0, need: 1 + LN(A.t).length / 38, pick: -1 }); Audio.sfx('static'); if (A.trois && !Air.waltz) { Air.waltz = 1; Audio.playMusic('pacotille', true); } }
+  if (!Air.cur && Air.q.length && !G.msg && cutLinesOK()) { const A = Air.q.shift(); Air.cur = Object.assign(A, { age: 0, need: 1 + LN(A.t).length / 38, pick: -1 }); Audio.sfx('static'); if (A.cut) A.cut(); if (A.trois && !Air.waltz) { Air.waltz = 1; Audio.playMusic('pacotille', true); } }
   const A = Air.cur; if (!A) return;
   A.age += dt;
   if (A.ch && !A.done) {
@@ -5567,7 +5609,8 @@ const AIR_KEYS = ['◄', '►', 'V'];
 // the channel tells you who is listening: open, police, pirate, encrypted, aboard, a pod, something else
 const TAG_COL = { 'OPEN CHANNEL': '#e8ecf8', 'OPEN': '#e8ecf8', 'POLICE': '#6ab8ff', 'POLICE CHANNEL': '#6ab8ff', 'PIRATE RADIO': '#ff4ad0', 'ENCRYPTED': '#e0e05a', 'ABOARD': '#5aff8a', 'POD': '#9af8ff', '???': '#c080ff', 'ALL CHANNELS': '#ffffff' };
 const tagCol = (t, col) => TAG_COL[t] || (/PRIVATE/.test(t) ? shadeHex(col, 0.6) : /POLICE/.test(t) ? '#6ab8ff' : /PIRATE/.test(t) ? '#ff4ad0' : /ENCRYPT/.test(t) ? '#e0e05a' : /ALL CHANNELS/.test(t) ? '#ffffff' : /OPEN/.test(t) ? '#e8ecf8' : '#8a92a8');
-function drawAir() {
+function drawAir() { const h0 = HL_ON; HL_ON = !Save.d.noHl; try { drawAir0(); } finally { HL_ON = h0; } }
+function drawAir0() {
   Air.rects = []; Air.h = 0; const A = Air.cur, c = car(); if (!A || !c || G.state !== 'play') return;
   const [cn0, col] = castOf(c, A.who), cn = A.name ? [A.name, A.name] : cn0, w = Math.min(300, W - 12), x = Math.round(CX - w / 2), y = 15, cw = Math.floor((w - 38) / 6);
   const txt = LN(A.t), lines = wrapT(txt, cw).slice(0, 4), hold = airHold(A);
@@ -5647,7 +5690,7 @@ function drawSceneFade() {
 const SCENE_BIG = ['cortege', 'buoy', 'silence', 'coldhull', 'escort', 'reconnaissance', 'sleepers', 'coldwake'];   // the emotional buttons: three seconds of quiet, then the title on black
 function sceneEndTick(S) {   // the end banner waits for the radio to finish (12 s at most), lets the silence sit, then lands
   const Q = S.endQ; if (!Q || Q.shown) return; if ((Air.cur || Air.q.length) && S.t - Q.t0 < 12) { Q.clear = null; return; } if (Q.clear == null) Q.clear = S.t;
-  if (S.t - Q.clear < Q.quiet) return; Q.shown = S.t; G.encDone = true; G.between = Q.black ? 3.6 : 2.6; if (Q.t) showMsg(Q.t, Q.sub, G.between); Audio.sfx('clear');
+  if (S.t - Q.clear < Q.quiet) return; Q.shown = S.t; if (Q.black && SCENE_ENDCUT[S.id] && !G.cut && P.alive) sceneCut(SCENE_ENDCUT[S.id](S), { hold: true, lines: false }); G.encDone = true; G.between = Q.black ? 3.6 : 2.6; if (Q.t) showMsg(Q.t, Q.sub, G.between); Audio.sfx('clear');
 }
 function sceneAlly(S, o) { const a = Object.assign({ pos: [0, 0, 0], B: basis(), vel: [0, 0, 0], s: 1, hp: 1, maxHp: 1, col: '#5aff8a' }, o); S.allies.push(a); return a; }
 function sceneHold(S, at, dur) { S.gaze = { at, until: S.t + (dur || 3) }; }   // the ship settles and the view turns to whoever is speaking (a few seconds, never under fire)
@@ -5681,11 +5724,11 @@ const allyFollow = (lead, off, k = 1.6) => (a, dt) => { const want = add(lead.po
 function inSlot(p, lead, off, tol) { const want = add(lead.pos, add(add(mul(lead.B.r, off[0]), mul(lead.B.u, off[1])), mul(lead.B.f, off[2]))); return len(sub(p, want)) < tol; }
 function slotPt(lead, off) { return add(lead.pos, add(add(mul(lead.B.r, off[0]), mul(lead.B.u, off[1])), mul(lead.B.f, off[2]))); }
 function drawSlot(pt, ok) {   // four corner ticks where you should be flying
-  const p = proj(pt); if (!p || p[2] < 4 || behindCockpit(p)) return; const r = clamp(10 * F / p[2], 5, 30); ctx.strokeStyle = ok ? '#5aff8a' : blink(2) ? '#ffd27a' : '#8a6a2a'; ctx.lineWidth = 1;
+  if (G.cut) return; const p = proj(pt); if (!p || p[2] < 4 || behindCockpit(p)) return; const r = clamp(10 * F / p[2], 5, 30); ctx.strokeStyle = ok ? '#5aff8a' : blink(2) ? '#ffd27a' : '#8a6a2a'; ctx.lineWidth = 1;
   for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { ctx.beginPath(); ctx.moveTo(p[0] + sx * r, p[1] + sy * (r - 4)); ctx.lineTo(p[0] + sx * r, p[1] + sy * r); ctx.lineTo(p[0] + sx * (r - 4), p[1] + sy * r); ctx.stroke(); }
 }
 function drawMarkAt(pt, label, col) {   // a diamond on a point in space, with its distance; an arrow at the edge when it is off screen
-  const p = proj(pt), d = Math.round(len(sub(pt, P.pos)));
+  if (G.cut) return; const p = proj(pt), d = Math.round(len(sub(pt, P.pos)));
   if (p && p[0] > 0 && p[0] < W && p[1] > 0 && p[1] < H && p[2] > 0 && !behindCockpit(p)) {
     ctx.strokeStyle = col; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(p[0], p[1] - 6); ctx.lineTo(p[0] + 6, p[1]); ctx.lineTo(p[0], p[1] + 6); ctx.lineTo(p[0] - 6, p[1]); ctx.closePath(); ctx.stroke();
     objT((LN(label) ? LN(label) + ' · ' : '') + (d >= 1000 ? (d / 1000).toFixed(1) + ' KM' : d + ' M'), p[0], p[1] + 8, col); return; }
@@ -5693,6 +5736,92 @@ function drawMarkAt(pt, label, col) {   // a diamond on a point in space, with i
   const ex = CXv + Math.cos(a) * W * 0.3, ey = CYv + Math.sin(a) * H * 0.28; ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(ex + Math.cos(a) * 8, ey + Math.sin(a) * 8); ctx.lineTo(ex + Math.cos(a + 2.4) * 7, ey + Math.sin(a + 2.4) * 7); ctx.lineTo(ex + Math.cos(a - 2.4) * 7, ey + Math.sin(a - 2.4) * 7); ctx.fill();
 }
 
+// ── THE FILM KIT: a few seconds outside the cockpit, black bars top and bottom, the radio as subtitles. A shot is a camera
+// and a point to look at, both recomputed every frame (so a moving subject stays framed), eased A → B over its length.
+// Any button or a tap skips; a hostile waking within 900 m cancels it; a radio question always brings you back inside.
+// o: { top, bottom (a caption), lines (false: the radio waits), hold (the last shot stays until the scene is over: its
+// end title then sits in the bars), stash (the scene's banner waits for the cut), after }
+const cutSm = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
+const cutLerp = (a, b, u) => add(a, mul(sub(b, a), u));
+const cutFrame = (pos, B, o) => add(pos, add(add(mul(B.r, o[0]), mul(B.u, o[1])), mul(B.f, o[2])));
+function sceneCut(shots, o = {}) {
+  if (!G.scene || !P.alive || cutFoe()) return null;
+  const C = Object.assign({ shots, i: 0, st: 0, t: 0, out: null, lines: true }, o);
+  if (o.stash && G.msg) { C.msg = G.msg; G.msg = null; }
+  G.cut = C; return C;
+}
+const cutFoe = () => G.enemies.some((e) => e.aware !== false && !(e.stun > 0) && len(sub(e.pos, P.pos)) < 900);
+function cutEnd() { const C = G.cut; if (!C) return; G.cut = null; if (C.msg && !G.msg) G.msg = C.msg; if (C.after) C.after(); }
+const cutLinesOK = () => { const C = G.cut; if (!C) return true; if (C.lines === false || C.out != null) return false; const sh = C.shots[C.i]; return !(sh && sh.quiet && C.st < sh.quiet); };
+function cutTick(dt, E) {
+  const C = G.cut; if (!C) return; C.t += dt;
+  if (C.out != null) { C.out -= dt; if (C.out <= 0) cutEnd(); return; }
+  if ((C.tap || Object.keys(E).some((k) => E[k] && k !== 'pause')) && C.t > 0.3) { C.out = 0.2; Audio.sfx('click'); }
+  C.tap = false;
+  if (cutFoe() || !P.alive) { cutEnd(); return; }
+  if (airAsking()) { cutEnd(); return; }   // a question is asked in the cockpit
+  const sh = C.shots[C.i]; C.st += dt;
+  if (C.st >= sh.dur) { if (C.i + 1 < C.shots.length) { C.i++; C.st = 0; } else if (!C.hold) C.out = 0.2; else C.st = sh.dur; }
+}
+function drawCut() {
+  const C = G.cut, S = G.scene, sh = C.shots[C.i], u = cutSm(C.st / sh.dur), c = car(), K0 = K, F0 = F, lens = sh.lens || 1;
+  K = K0 * lens; F = F0 * lens; try { drawCutView(C, S, sh, u, c); } finally { K = K0; F = F0; }
+  { const h0 = HL_ON; HL_ON = !Save.d.noHl; try { drawCutBars(C, S, sh, c); } finally { HL_ON = h0; } }
+}
+function drawCutView(C, S, sh, u, c) {
+  const cam = sh.cam(u), look = sh.look(u), up = sh.up ? sh.up() : P.B.u;
+  setCam(cam, bOf(norm(sub(look, cam)), up)); CXv = CX; CYv = H / 2;
+  const m = shipLod(c.ship, 0, null, true, shipCfg(c.ship));
+  drawSky(); render3D(() => { HEAT = 0.55; renderMesh(m || shipModelSolid(c.ship), P.pos, P.B, 1, O_BIG); }, false);
+  drawFlare(); drawFX();
+  { const tail = proj(sub(P.pos, mul(P.B.f, (m ? m.r : 7) * 0.62))), d = len(sub(P.pos, cam)); if (tail && zVisible(tail[0], tail[1], tail[2] - 1)) { ctx.globalCompositeOperation = 'lighter'; glow('#8ff8ff', tail[0], tail[1], Math.max(2, 50 * (0.3 + (P.thr || 0)) / Math.max(8, d)), 0.8); } }
+  farGlows(S); const SC = SCENES[S.id]; if (SC.draw) SC.draw(S); ctx.globalCompositeOperation = 'source-over';
+}
+function drawCutBars(C, S, sh, c) {
+  // the bars slide in (0.25 s, easing out) and away (0.2 s)
+  const k = C.out != null ? clamp(C.out / 0.2, 0, 1) : 1 - Math.pow(1 - clamp(C.t / 0.25, 0, 1), 2), bh = Math.round(30 * k);
+  ctx.globalAlpha = 1; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, bh); ctx.fillRect(0, H - bh, W, bh);
+  if (bh < 26) { drawSceneFade(); return; }
+  const acc = isPolice() ? '#7ad8ff' : '#ffd27a', end = S.endQ && S.endQ.shown && G.msg, A = Air.cur;
+  if (end) {   // the scene's last title, in the bars: the title below, its line above
+    const a = clamp((S.t - S.endQ.shown) / 0.6, 0, 1); ctx.globalAlpha = a;
+    if (G.msg.sub) text(G.msg.sub, CX, 11, { align: 'center', color: '#c8f0ff' });
+    const zt = txtW(G.msg.t, 2) <= W - 12 ? 2 : 1; text(G.msg.t, CX, H - 22 + (zt === 1 ? 4 : 0), { size: zt, align: 'center', grad: ['#fff6d8', '#ffd27a', '#ff8a3a'], outline: '#1a0a2a' }); ctx.globalAlpha = 1;
+  } else {
+    if (C.top) { ctx.globalAlpha = clamp((C.t - 0.3) / 0.5, 0, 1); text(C.top, CX, 11, { align: 'center', color: acc }); ctx.globalAlpha = 1; }
+    const said = A && !A.ch ? LN(A.t) : '';
+    if (said && !/^[.\s…]*$/.test(said)) {   // a radio line: SPEAKER: TEXT, typed out, two rows at most
+      const [cn0, col] = castOf(c, A.who), nm = (A.name || LN(cn0)) + ': ', shown = said.slice(0, Math.floor(A.age * 38)), sub0 = A.sub ? A.sub(said) : said;
+      const fade = clamp(A.age / 0.2, 0, 1) * clamp((A.need + airHold(A) - A.age) / 0.4, 0, 1), cw = Math.floor((W - 16) / 6), rows = wrapT(nm + sub0, cw).slice(0, 2);
+      ctx.globalAlpha = fade; let left = nm.length + Math.min(shown.length, sub0.length), y = H - 25;
+      rows.forEach((r, i) => { const vis = r.slice(0, Math.max(0, left)); left -= r.length + 1; if (!vis) return; const x = Math.round(CX - txtW(r, 1) / 2);
+        if (i === 0) { const nv = vis.slice(0, nm.length); text(nv, x, y, { color: col }); if (vis.length > nm.length) text(vis.slice(nm.length), x + txtW(nm, 1) - 2, y, { color: '#ffffff' }); }
+        else text(vis, x, y, { color: '#ffffff' }); y += 10; });
+      ctx.globalAlpha = 1;
+    } else if (C.bottom) { const a = clamp((C.t - 0.6) / 0.5, 0, 1) * (C.out != null ? 0 : 1); ctx.globalAlpha = a; text(C.bottom, CX, H - 22, { size: txtW(C.bottom, 2) <= W - 12 ? 2 : 1, align: 'center', grad: ['#fff6d8', '#ffd27a', '#ff8a3a'], outline: '#1a0a2a' }); ctx.globalAlpha = 1; }
+  }
+  if (Input.last !== 'touch' && C.t > 0.8 && !end) text(L('✕ PASSER', '✕ SKIP'), W - 4, H - 10, { color: '#3a4258', align: 'right' });
+  drawSceneFade();
+}
+
+// the six cutaways that need more than a line: Lapointe and her father, Élise's pod, and the last image of three scenes
+function recogCut(S) {   // over the father's shoulder, then the reverse: she pulls up beside him, the sides kept
+  const n = S.nova, f = norm(sub(n.pos, P.pos)), B = bOf(f, P.B.u);
+  S.lapSteer = S.lap.steer; S.lapNear = true; S.lap.pos = cutFrame(n.pos, B, [15, 2, -19]); S.lap.vel = [0, 0, 0]; S.lap.B = bOf(mul(f, -1), B.u);
+  S.lap.steer = (a) => { a.vel = mul(sub(cutFrame(n.pos, B, [15, 2, -19]), a.pos), 1.5); a.B = bOf(sub(n.pos, a.pos), B.u); if (S.ph === 1) { n.vel = [0, 0, 0]; n.B = bOf(sub(a.pos, n.pos), B.u); n.roll = 0; } };   // she pulls up beside him; he turns to face her
+  const rNL = () => norm(sub(S.lap.pos, n.pos));
+  sceneCut([{ dur: 5.0, cam: (u) => cutFrame(n.pos, B, cutLerp([-17, 2, 2], [-15, 3, 0], u)), look: () => sub(S.lap.pos, mul(rNL(), 8)), up: () => B.u },
+    { dur: 5.5, quiet: 2.0, cam: (u) => cutFrame(S.lap.pos, B, cutLerp([2.3, 2.8, -10.9], [2.0, 3.0, -9.5], u)), look: () => n.pos, up: () => B.u }]);
+}
+function podCut(S) {
+  const fw = norm(sub(S.hull, S.pod)), B = bOf(fw), up = [0, 1, 0];
+  sceneCut([{ dur: 5.0, cam: (u) => add(S.pod, add(add(mul(fw, -6 + u), mul(B.r, 3 - 0.5 * u)), [0, 1 + 0.5 * u, 0])), look: () => add(S.pod, add(mul(fw, 400), [0, 120, 0])), up: () => up },
+    { dur: 14, cam: (u) => add(S.pod, add(add(mul(fw, -5 - 3 * u), mul(B.r, 2.5 + u)), [0, 1.5 + 2.5 * u, 0])), look: (u) => add(S.pod, add(mul(fw, 400), [0, 120 + 60 * u, 0])), up: () => up }], { hold: true });
+}
+const SCENE_ENDCUT = {   // the button: the scene's last title in the bars, over its last image
+  buoy: (S) => { const rd = norm(S.buoy), sd = norm(cross([0, 1, 0], rd)), cam = add(S.buoy, add(mul(rd, -25), mul(sd, 8))); return [{ dur: 99, cam: () => cam, look: () => S.buoy }]; },
+  coldhull: (S) => [{ dur: 99, cam: (u) => cutFrame(P.pos, P.B, [12, 10 + u, -24]), look: () => coldLook(S) }],
+};
 // ── LE CORTÈGE: Odile's funeral flight. Hold your slot beside her ship while Rivet speaks; then the Countess's repo crew ──
 // the colony's cryo pods all look alike (the star's, the sun pod, Marthe's), and Odile's buoy is a small gold-winged satellite
 let MESH_POD = null, MESH_BUOY = null;
@@ -5700,17 +5829,57 @@ function podMesh() { if (MESH_POD) return MESH_POD; const M = MeshBuilder(); M.c
   M.box([-0.18, 0.40, -0.35], [0.18, 0.45, 0.35], '#9af8ff', 'de'); return (MESH_POD = M.mesh()); }
 function buoyMesh() { if (MESH_BUOY) return MESH_BUOY; const M = MeshBuilder(); M.box([-0.6, -0.6, -0.6], [0.6, 0.6, 0.6], '#e0d4b0'); for (const s of [-1, 1]) { M.box([s * 0.6, -0.04, -0.06], [s * 0.8, 0.04, 0.06], '#8a8a8a'); M.box([s * 0.8, -0.03, -0.55], [s * 2.3, 0.03, 0.55], '#c8a040'); }
   M.cyl([0, 0.6, 0], [0, 1.8, 0], 0.06, 5, '#8a8a8a'); M.cyl([0, -0.6, 0.2], [0, -1.0, 0.6], 0.25, 6, '#a0a0a8', 'd', true); return (MESH_BUOY = M.mesh()); }
+// ── THE COLD HULL: one shared model, 1400 m long. A long dark cylinder with three hoops and a broken spine, never a ship.
+// Fourteen lights wake from the bow to the stern; the far side of the hull hides its own lights.
+let MESH_HULL = null;
+function hullMesh() { if (MESH_HULL) return MESH_HULL; const M = MeshBuilder();
+  M.cyl([0, 0, -0.80], [0, 0, 0.70], 0.11, 10, '#0e1220');
+  M.cyl([0, 0, 0.70], [0, 0, 0.82], 0.085, 10, '#10162a'); M.cyl([0, 0, 0.82], [0, 0, 0.90], 0.055, 8, '#10162a');
+  M.quad([-0.11, 0, 0.70], [0.11, 0, 0.70], [0.085, 0, 0.70], [-0.085, 0, 0.70], '#10162a');
+  { const ring = (z, r, n) => Array.from({ length: n }, (_, k) => { const a = k / n * Math.PI * 2; return [Math.cos(a) * r, Math.sin(a) * r, z]; }); M.poly(ring(0.90, 0.055, 8), '#10162a'); M.poly(ring(0.901, 0.05, 8), '#000000', 'de'); }   // the open bow bay: a mouth
+  for (const z of [-0.35, 0, 0.35]) {   // three habitat hoops on four spokes
+    const n = 12, ro = 0.20, ri = 0.175, z0 = z - 0.012, z1 = z + 0.012, P0 = (r, zz, k) => { const a = k / n * Math.PI * 2; return [Math.cos(a) * r, Math.sin(a) * r, zz]; };
+    for (let k = 0; k < n; k++) { const k1 = k + 1;
+      M.quad(P0(ro, z0, k), P0(ro, z0, k1), P0(ro, z1, k1), P0(ro, z1, k), '#141a2a'); M.quad(P0(ri, z0, k), P0(ri, z1, k), P0(ri, z1, k1), P0(ri, z0, k1), '#141a2a');
+      M.quad(P0(ri, z0, k), P0(ri, z0, k1), P0(ro, z0, k1), P0(ro, z0, k), '#141a2a'); M.quad(P0(ri, z1, k), P0(ro, z1, k), P0(ro, z1, k1), P0(ri, z1, k1), '#141a2a'); }
+    for (let k = 0; k < 4; k++) { const a = Math.PI / 4 + k * Math.PI / 2, c = Math.cos(a), s = Math.sin(a), w = 0.006, nx = -s * w, ny = c * w;
+      M.quad([c * 0.10 + nx, s * 0.10 + ny, z - 0.005], [c * 0.18 + nx, s * 0.18 + ny, z - 0.005], [c * 0.18 + nx, s * 0.18 + ny, z + 0.005], [c * 0.10 + nx, s * 0.10 + ny, z + 0.005], '#1a2234');
+      M.quad([c * 0.10 - nx, s * 0.10 - ny, z - 0.005], [c * 0.10 - nx, s * 0.10 - ny, z + 0.005], [c * 0.18 - nx, s * 0.18 - ny, z + 0.005], [c * 0.18 - nx, s * 0.18 - ny, z - 0.005], '#1a2234'); } }
+  M.box([-0.006, 0.105, -0.95], [0.006, 0.137, 0.60], '#20283a', 'd', 'xXYzZ');   // the dorsal spine, broken at the bow end
+  M.box([0.004, 0.128, 0.63], [0.016, 0.142, 0.72], '#20283a', 'd', 'xXYyzZ');
+  M.cyl([0, 0, -0.95], [0, 0, -0.80], 0.14, 10, '#0a0d18', 'd', true);
+  for (const [x, y] of [[0, 0.07], [-0.06, -0.035], [0.06, -0.035]]) M.cyl([x, y, -1.0], [x, y, -0.95], 0.04, 6, '#0a0d18', 'd', true);
+  M.quad([0, 0.11, -0.70], [0, 0.30, -0.70], [0, 0.30, -0.50], [0, 0.11, -0.50], '#182030'); M.quad([0, -0.11, -0.70], [0, -0.11, -0.50], [0, -0.30, -0.50], [0, -0.30, -0.70], '#182030');
+  return (MESH_HULL = M.mesh()); }
+// [local point, colour, wake step (1..11)]
+const HULL_LIGHTS = [[[0, 0, 0.92], '#ffd27a', 1], ...[0.55, 0.25, -0.10, -0.45, -0.80].flatMap((z, i) => [[[0, 0.142, z], '#7affe0', 2 + 2 * i], [[0, -0.118, z], '#7affe0', 2 + 2 * i]]),   // the spine, and its twin along the belly (seen from below)
+  ...[0.35, 0, -0.35].flatMap((z, i) => [[[0.205, 0, z], '#c8fff4', 3 + 2 * i], [[-0.205, 0, z], '#c8fff4', 3 + 2 * i]]), [[0.09, 0, -1.0], '#ffb050', 11], [[-0.09, 0, -1.0], '#ffb050', 11]];
+const HULL_S = 700;
+function hullRender(H0) { HEAT = 0.05; renderMesh(hullMesh(), H0.pos, H0.B, HULL_S, O_BIG); }
+function hullLights(H0, wake, t, road) {   // road G: museum white; D: violet, a pulse rippling from the bow
+  ctx.globalCompositeOperation = 'lighter';
+  for (const [lp, col0, step] of HULL_LIGHTS) {
+    const on = clamp((wake * 11.4 - (step - 1)) / 0.6, 0, 1); if (on <= 0) continue;
+    const w = cutFrame(H0.pos, H0.B, mul(lp, HULL_S)), p = proj(w); if (!p || p[2] <= 0 || behindCockpit(p) || !zVisible(p[0], p[1], p[2] - 12)) continue;
+    const col = road === 'G' ? '#e8e8f0' : road === 'D' ? '#c080ff' : col0, ph = road === 'D' ? t * 3 - Math.abs(0.92 - lp[2]) * 9 : t * 2 - lp[2] * 6, a = on * (0.6 + 0.4 * Math.sin(ph)), r = Math.max(3, 22 * F / p[2]);
+    glow(col, p[0], p[1], r * 3.4, 0.45 * a); glow(col, p[0], p[1], r * 1.4, a); ctx.globalAlpha = a; ctx.fillStyle = '#ffffff'; const cs = r > 5 ? 2 : 1; ctx.fillRect(Math.round(p[0] - cs / 2), Math.round(p[1] - cs / 2), cs, cs); ctx.globalAlpha = 1;   // a hard white core, so a far light still reads
+    if (step === 1) glow('#ffd27a', p[0], p[1], r * 9, 0.10 * a);   // Odile's beacon, and Élise's
+  }
+  ctx.globalCompositeOperation = 'source-over';
+}
 const drawPodAt = (pos, s0) => { HEAT = 0.45; renderMesh(podMesh(), pos, basis(), s0 || 2, null); };
 SCENES.cortege = { tag: ['CORTÈGE', 'PROCESSION'],
   start(S) {
     Object.assign(P, { vel: [0, 0, 38], speed: 38 });
-    const f = [0, 0, 1], v = mul(f, 38), hb = { pos: [0, 0, 140], B: basis() };
+    const f = [0, 0, 1], v = mul(f, 38), hb = { pos: [0, 0, 60], B: basis() };
     S.hearse = sceneAlly(S, { pos: hb.pos, B: basis(), vel: v, mesh: sceneMesh('morse'), label: ['ODILE', 'ODILE'], col: '#ffd27a', hp: 40, maxHp: 40, r: 10 });
-    sceneAlly(S, { pos: [-30, 4, 130], B: basis(), mesh: sceneMesh('mule'), label: ['TONTON RIVET', 'UNCLE RIVET'], col: '#ffb050', below: true, steer: allyFollow(S.hearse, [-30, 4, -10]) });
-    sceneAlly(S, { pos: [-14, 18, 105], B: basis(), mesh: sceneMesh('bourdon'), col: '#8a94b0', steer: allyFollow(S.hearse, [-14, 18, -35]) });
-    sceneAlly(S, { pos: [14, -14, 100], B: basis(), mesh: sceneMesh('luciole'), col: '#8a94b0', steer: allyFollow(S.hearse, [14, -14, -40]) });
+    sceneAlly(S, { pos: [-30, 4, 50], B: basis(), mesh: sceneMesh('mule'), label: ['TONTON RIVET', 'UNCLE RIVET'], col: '#ffb050', below: true, steer: allyFollow(S.hearse, [-30, 4, -10]) });
+    sceneAlly(S, { pos: [-14, 18, 25], B: basis(), mesh: sceneMesh('bourdon'), col: '#8a94b0', steer: allyFollow(S.hearse, [-14, 18, -35]) });
+    sceneAlly(S, { pos: [14, -14, 20], B: basis(), mesh: sceneMesh('luciole'), col: '#8a94b0', steer: allyFollow(S.hearse, [14, -14, -40]) });
     S.off = [26, 3, -60]; S.held = 0; S.ph = 0;
     showMsg(L('LE CORTÈGE', 'THE PROCESSION'), L('TIENS TA PLACE À DROITE DU VAISSEAU D\'ODILE', 'HOLD YOUR SLOT, RIGHT OF ODILE'), 3.2);
+    sceneCut([{ dur: 3.5, cam: (u) => cutFrame(P.pos, S.hearse.B, cutLerp([30, -6, -26], [25, -3, -14], u)), look: () => cutFrame(S.hearse.pos, S.hearse.B, [0, 4, 30]), up: () => S.hearse.B.u }],
+      { top: L('PROLOGUE · LE DERNIER CHARGEMENT', 'PROLOGUE · THE LAST LOAD'), bottom: L('UN CERCUEIL. QUATRE VAISSEAUX. UNE VOIE.', 'ONE COFFIN. FOUR SHIPS. ONE LANE.'), lines: false, stash: true });   // the first story image of the game
     const R = (fr, en, o) => airSay('rivet', [fr, en], Object.assign({ tag: ['CANAL PRIVÉ', 'PRIVATE CHANNEL'] }, o));
     R('PLACE-TOI À DROITE DE SON VAISSEAU, MOUSSAILLON. ELLE DÉTESTAIT LES LIGNES CROCHES.', 'TAKE YOUR PLACE RIGHT OF HER SHIP, KIDDO. SHE HATED CROOKED LINES.');
     R('ODILE VARGAS A VOLÉ TRENTE ANS DANS CE SYSTÈME. ELLE A PORTÉ DES MÉDICAMENTS À ROUILLE QUAND PERSONNE D\'AUTRE N\'OSAIT.', 'SHE FLEW THIS LANE BEFORE IT WAS A LANE. RUST NAMED A DOCK AFTER HER. SHE NEVER ONCE PARKED IN IT.');
@@ -5819,7 +5988,8 @@ SCENES.buoy = { tag: ['LA BOUÉE', 'THE BUOY'],
         R(F0.seeds === 'L' ? 'TU VOIS LES PETITES TACHES VERTES SUR LA BOUÉE ? LES SŒURS MÉLASSE Y ONT COLLÉ DES GRAINES. ÇA POUSSE. DANS LE VIDE. ELLE AURAIT RI.' : F0.seeds === 'D' ? 'LA COMTESSE A ALLUMÉ SES SERRES. ON LES VOIT D\'ICI. TOUTE CETTE LUMIÈRE, ET PERSONNE NE MANGE MIEUX.' : 'LES GRAINES SONT PARTIES AUX ENCHÈRES. ON DIT QU\'ELLES POUSSENT CHEZ DES GENS RICHES. AU MOINS, ELLES POUSSENT.',
           F0.seeds === 'L' ? 'SEE THE GREEN SPECKS? THE MOLASSES SISTERS GLUED SEEDS TO HER BUOY. THEY GROW. SHE IS GOING TO HATE THAT.' : F0.seeds === 'D' ? 'THE COUNTESS LIT HER GREENHOUSES. SEE THEM? SHE WILL NEVER FORGIVE YOU. ...WOULD NEVER HAVE.' : 'THE SEEDS WENT TO AUCTION. THEY GROW IN RICH HOUSES NOW. SHE WILL SAY THAT IS NOT THE POINT.');
         R('ODILE... JE T\'AI JAMAIS DIT... ON S\'EST DISPUTÉS, CLOU ET MOI, À CAUSE DE TOI. TRENTE ANS SANS SE PARLER. ET MAINTENANT TU ES...', 'ODILE... I NEVER TOLD YOU... MY BROTHER AND I FELL OUT OVER YOU. THIRTY YEARS, NOT A WORD. AND NOW YOU ARE...');
-        R('...', '...');
+        airSay('rivet', ['...', '...'], { tag: ['À BORD', 'ABOARD'], hold: 0.8, cut: () => { const d = norm(sub(S.buoy, P.pos)), sd = norm(cross([0, 1, 0], d));   // from where she watches: the cut is the line
+          sceneCut([{ dur: 4.0, lens: 3.0, cam: (u) => add(S.buoy, add(mul(d, 58 - 10 * u), add(mul(sd, 17 - 3 * u), [0, 5 - u, 0]))), look: () => P.pos }], { lines: false }); } });
         R('NON. PAS AUJOURD\'HUI. RAMÈNE-MOI, MOUSSAILLON. J\'AI QUELQUE CHOSE À TE DIRE, UN JOUR. PAS AUJOURD\'HUI.', 'NO. NOT TODAY. TAKE ME BACK, KIDDO. I HAVE SOMETHING TO TELL YOU, SOMEDAY. NOT TODAY.'); } }
     else { S.obj = [[L('ÉCOUTE', 'LISTEN'), '#5a9a8a']]; if (!Air.cur && !Air.q.length) { sceneFlag('buoy', 1); sceneEnd(L('ADIEU, ODILE', 'GOODBYE, ODILE'), L('RIVET NE DIT RIEN DU RETOUR', 'RIVET SAYS NOTHING ALL THE WAY HOME')); } }
   },
@@ -5858,28 +6028,23 @@ SCENES.silence = { tag: ['SILENCE', 'SILENCE'],
 // ── LA COQUE FROIDE: fly Odile, Rivet and Clou out to watch the cold hull wake, far off. Nothing to shoot ──
 SCENES.coldhull = { tag: ['LA COQUE FROIDE', 'THE COLD HULL'],
   start(S) {
-    Object.assign(P, { vel: [0, 0, 20], speed: 20 }); S.hull = [0, 260, 5200]; S.wake = 0;
+    Object.assign(P, { vel: [0, 0, 20], speed: 20 }); S.hull = [-200, 280, 2400]; S.H0 = { pos: S.hull, B: dirBasis(norm([1, 0.05, -0.3])) }; S.wake = 0;   // three-quarter view, the bow to the right
     showMsg(L('LA COQUE FROIDE', 'THE COLD HULL'), L('TROIS PASSAGERS. UN SPECTACLE.', 'THREE PASSENGERS. ONE SIGHT TO SEE.'), 3.2);
     const T0 = { tag: ['À BORD', 'ABOARD'], hold: 1.6 };
     airSay('odile2', ['LÀ. TU LA VOIS ? LA FORME NOIRE CONTRE LES ÉTOILES. QUATRE-VINGTS ANS QU\'ELLE ATTEND.', 'THERE. THE BLACK SHAPE THAT EATS THE STARS. SLOWER, LITTLE RAVEN. THIS IS NOT A DELIVERY.'], T0);
     airSay('clou', ['ELLE S\'ALLUME. RIVET... TU VOIS ÇA ?', 'IT IS LIGHTING UP. RIVET... ARE YOU SEEING THIS?'], T0);
-    airSay('rivet', ['JE VOIS, CLOU. ...JE VOIS.', 'I SEE IT, NAIL. ...I SEE IT.'], T0);
+    airSay('rivet', ['JE VOIS, CLOU. ...JE VOIS.', 'I SEE IT, NAIL. ...I SEE IT.'], Object.assign({ cut: () => sceneCut([{ dur: 4.0, cam: (u) => cutFrame(P.pos, P.B, cutLerp([10, 6, -30], [12, 10, -24], u)), look: () => coldLook(S) }]) }, T0));   // crane up: three passengers, the hull lighting
     airSay('clou', ['TRENTE ANS, ESPÈCE DE TÊTE DE BOULON.', 'THIRTY YEARS, YOU BOLT-HEADED FOOL.'], T0);
     airSay('rivet', ['TRENTE ANS. ON RECOMMENCE ? DEMAIN, CHEZ MOI. J\'AI GARDÉ TA TASSE.', 'THIRTY YEARS. START OVER? TOMORROW, AT MY PLACE. I KEPT YOUR MUG.'], T0);
     const rd = sRoad(storyOf(car()), { act: 5 });
     airSay('odile2', rd === 'L' ? ['BON. MAINTENANT QUE LES JUMEAUX SE PARLENT, JE PEUX MOURIR UNE DEUXIÈME FOIS. ...JE RIGOLE. RAMÈNE-NOUS, PETIT CORBEAU.', 'GOOD. NOW THAT THE TWINS ARE TALKING, I CAN DIE A SECOND TIME. ...KIDDING. TAKE US HOME, LITTLE RAVEN.'] : rd === 'G' ? ['BON. LES JUMEAUX SE PARLENT. RAMÈNE-NOUS.', 'GOOD. THE TWINS ARE TALKING. TAKE US HOME, LITTLE RAVEN. AND DO NOT INVOICE ME.'] : ['BON. LES JUMEAUX SE PARLENT. RAMÈNE-NOUS. APRÈS, ON EST QUITTES.', 'GOOD. THE TWINS ARE TALKING. SOMEONE ON THIS SHIP SHOULD BE. TAKE US HOME. THEN WE ARE EVEN.'], T0);
   },
+  render(S) { hullRender(S.H0); },
   tick(S, dt) { S.wake = clamp((S.t - 6) / 20, 0, 1); S.obj = [[S.wake < 1 ? L('ELLE S\'ÉVEILLE...', 'IT IS WAKING...') : L('ELLE EST ÉVEILLÉE', 'IT IS AWAKE'), '#7affe0', S.wake, '#7affe0']];
     if (S.t > 14 && !Air.cur && !Air.q.length) { sceneFlag('coldhull', 1); sceneEnd(L('LA COQUE S\'ÉVEILLE', 'THE COLD HULL WAKES'), L('TOUT LE SYSTÈME L\'A VUE', 'THE WHOLE SYSTEM SAW IT')); } },
-  draw(S) {
-    const p = proj(S.hull); if (!p || p[2] <= 0 || behindCockpit(p)) return; const r = Math.max(6, 900 * F / p[2]);
-    ctx.fillStyle = '#04050a'; ctx.beginPath(); ctx.ellipse(p[0], p[1], r * 2.2, r * 0.7, -0.15, 0, 7); ctx.fill();
-    ctx.globalCompositeOperation = 'lighter';
-    for (let k = 0; k < 14; k++) { const a = k / 14, on = a < S.wake; if (!on) continue; glow(k % 3 ? '#7affe0' : '#ffd27a', p[0] + (a - 0.5) * r * 4 * 0.95, p[1] + Math.sin(a * 9) * r * 0.35, Math.max(1.5, r * 0.12), 0.5 + 0.4 * Math.sin(S.t * 2 + k)); }
-    if (S.wake >= 1) glow('#7affe0', p[0], p[1], r * 2.6, 0.12 + 0.05 * Math.sin(S.t * 1.3));
-    ctx.globalCompositeOperation = 'source-over';
-  },
+  draw(S) { hullLights(S.H0, S.wake, S.t, null); },
 };
+const coldLook = (S) => add(P.pos, [(S.hull[0] - P.pos[0]) * 0.5, (S.hull[1] - P.pos[1]) * 0.35, (S.hull[2] - P.pos[2]) * 0.5]);
 
 
 // ── police scenes: helpers ──
@@ -5897,11 +6062,13 @@ const P_ON = { tag: ['CANAL POLICE', 'POLICE CHANNEL'] }, P_OPEN = { tag: ['CANA
 SCENES.escort = { tag: ['ESCORTE', 'ESCORT'],
   start(S) {
     Object.assign(P, { vel: [0, 0, 38], speed: 38 }); const v = [0, 0, 38];
-    S.hearse = sceneAlly(S, { pos: [0, 0, 160], B: basis(), vel: v, mesh: sceneMesh('morse'), label: ['ODILE', 'ODILE'], col: '#ffd27a', r: 10 });
-    sceneAlly(S, { pos: [-30, 4, 150], B: basis(), mesh: sceneMesh('mule'), label: ['RIVET', 'RIVET'], col: '#ffb050', below: true, steer: allyFollow(S.hearse, [-30, 4, -10]) });
-    S.lap = sceneAlly(S, { pos: [24, 4, 140], B: basis(), mesh: MESH.police, label: ['LAPOINTE', 'LAPOINTE'], col: '#7ad8ff', r: 7, steer: allyFollow(S.hearse, [24, 4, -20]) });   // your right hand, ahead of you where you can see her
+    S.hearse = sceneAlly(S, { pos: [0, 0, 75], B: basis(), vel: v, mesh: sceneMesh('morse'), label: ['ODILE', 'ODILE'], col: '#ffd27a', r: 10 });
+    sceneAlly(S, { pos: [-30, 4, 65], B: basis(), mesh: sceneMesh('mule'), label: ['RIVET', 'RIVET'], col: '#ffb050', below: true, steer: allyFollow(S.hearse, [-30, 4, -10]) });
+    S.lap = sceneAlly(S, { pos: [24, 4, 55], B: basis(), mesh: MESH.police, label: ['LAPOINTE', 'LAPOINTE'], col: '#7ad8ff', r: 7, steer: allyFollow(S.hearse, [24, 4, -20]) });   // your right hand, ahead of you where you can see her
     S.off = [0, 8, -40]; S.ph = 0;
     showMsg(L('L\'ESCORTE', 'THE ESCORT'), L('ACCOMPAGNE LE CORTÈGE JUSQU\'À ROUILLE', 'ESCORT THE PROCESSION TO RUST'), 3);
+    sceneCut([{ dur: 3.5, cam: (u) => cutFrame(P.pos, S.hearse.B, cutLerp([-30, -6, -26], [-25, -3, -14], u)), look: () => cutFrame(S.hearse.pos, S.hearse.B, [0, 6, 30]), up: () => S.hearse.B.u }],
+      { top: L('PROLOGUE · L\'INSIGNE DE KEPLER', 'PROLOGUE · THE BADGE OF KEPLER'), bottom: L('MÊMES FUNÉRAILLES. AUTRE PAPERASSE.', 'SAME FUNERAL. DIFFERENT PAPERWORK.'), lines: false, stash: true });   // the same funeral, from the other side
     airSay('boisvert', ['ESCORTE LE CORTÈGE, STAGIAIRE. LA COMTESSE A DES PAPIERS POUR CE VAISSEAU : SI SES GENS SE PRÉSENTENT, TU LES LAISSES FAIRE. C\'EST LA LOI.', 'ESCORT ONLY, INTERN. IF THE COUNTESS\'S BAILIFFS SHOW, THEY HAVE PAPERS. PAPERS ARE THE LAW.'], P_ON);
     airSay('lapointe', ['LA LOI. ON N\'ARRÊTE PAS UN ENTERREMENT. ENFIN... MOI, JE NE LE FERAIS PAS.', '"PAPERS ARE THE LAW." RIGHT. FOR THE RECORD, PARTNER: I HAVE NEVER SEEN A FUNERAL REPOSSESSED.'], { tag: ['CANAL PRIVÉ', 'PRIVATE CHANNEL'] });
     airSay('rivet', ['MERCI D\'ÊTRE LÀ, AGENTS. ODILE N\'AIMAIT PAS LA POLICE. ELLE AURAIT FAIT UNE EXCEPTION POUR VOUS DEUX. PEUT-ÊTRE.', 'THANK YOU FOR COMING, OFFICERS. ODILE HATED POLICE. SHE MADE ONE EXCEPTION, ONCE. IT WAS A DOG.'], P_OPEN);
@@ -6023,7 +6190,8 @@ SCENES.reconnaissance = { tag: ['LA RECONNAISSANCE', 'THE RECOGNITION'],
     if (S.ph === 0 && here && (n.hp < n.maxHp * 0.7 || S.t > 20) && sOnce(S, 'wing')) { airSay('nova', ['LA BLEUE. TU LAISSES TOMBER TON AILE GAUCHE DANS LES VIRAGES.', 'THE BLUE ONE. YOU DROP YOUR LEFT WING IN A TURN. SOMEBODY SHOULD HAVE FIXED THAT.'], P_OPEN); airSay('lapointe', ['COMMENT IL SAIT ÇA ?', 'HOW DOES HE KNOW THAT?'], { tag: ['CANAL PRIVÉ', 'PRIVATE CHANNEL'] }); }
     if (S.ph === 0 && here && n.hp <= n.maxHp / 3) {
       S.ph = 1; n.stun = 99; G.boss = null; sceneHold(S, () => n.pos, 3);
-      airSay('nova', ['BONJOUR, MA GRANDE. TU AS LES YEUX DE TA MÈRE. ET SA FAÇON DE VISER.', 'HELLO, SWEETHEART. STILL DROPPING THAT LEFT WING IN A TURN. YOUR MOTHER DID TOO.'], P_OPEN);
+      for (const e of G.enemies) if (e !== n) { e.stun = 99; e.vel = [0, 0, 0]; }   // his wing holds fire: nobody shoots during this
+      airSay('nova', ['BONJOUR, MA GRANDE. TU AS LES YEUX DE TA MÈRE. ET SA FAÇON DE VISER.', 'HELLO, SWEETHEART. STILL DROPPING THAT LEFT WING IN A TURN. YOUR MOTHER DID TOO.'], Object.assign({ cut: () => recogCut(S) }, P_OPEN));
       airSay('lapointe', ['...PAPA ?', '...DAD?'], { tag: ['CANAL PRIVÉ', 'PRIVATE CHANNEL'] });
       airSay('lapointe', ['C\'EST TOI QUI DÉCIDES. JE NE PEUX PAS. JE NE PEUX PAS.', 'YOU DECIDE. I CANNOT. I CANNOT.'], Object.assign({ tag: ['CANAL PRIVÉ', 'PRIVATE CHANNEL'], ch: [['L\'ARRÊTER', 'ARREST HIM'], ['LE LAISSER PARTIR', 'LET HIM GO'], ['LAISSER FAIRE LES HOMMES DE BOISVERT', 'LET BOISVERT\'S MEN FINISH IT']], wait: 20, def: 0, cb: (i) => {
         S.ph = 2; S.t2 = S.t;
@@ -6033,6 +6201,7 @@ SCENES.reconnaissance = { tag: ['LA RECONNAISSANCE', 'THE RECOGNITION'],
         for (const e of G.enemies.slice()) { e.dead = true; } G.enemies = []; } }, {}));
     }
     if (S.ph === 0 && !here) { sceneFlag('father', 'killed'); S.ph = 2; S.t2 = S.t; airSay('lapointe', ['...IL EST MORT. TU NE POUVAIS PAS SAVOIR. PERSONNE NE SAVAIT.', '...HIS TRANSPONDER. THE OLD MILITIA CODE. IT WAS HIM. YOU COULD NOT HAVE KNOWN. I SHOULD HAVE.'], { tag: ['CANAL PRIVÉ', 'PRIVATE CHANNEL'] }); }
+    if (S.ph === 2 && S.lapNear && sOnce(S, 'lapBack')) S.lap.steer = S.lapSteer;   // back on your wing
     if (S.ph === 2 && S.t - S.t2 > 3 && !Air.cur && !Air.q.length) sceneEnd(L('LA RECONNAISSANCE', 'THE RECOGNITION'), ({ arrested: L('BARBE-NOVA, SOUS LES VERROUS', 'NOVABEARD, BEHIND BARS'), freed: L('BARBE-NOVA EST LIBRE', 'NOVABEARD GOES FREE'), killed: L('BARBE-NOVA EST MORT', 'NOVABEARD IS DEAD') })[sceneFlags().father] || '');
     S.obj = S.ph === 0 && here ? [[L('BARBE-NOVA : ', 'NOVABEARD: ') + Math.round(n.hp / n.maxHp * 100) + ' %', '#ffb030', n.hp / n.maxHp]] : null;
   },
@@ -6148,29 +6317,29 @@ SCENES.rescue = { tag: ['REMORQUAGES', 'RESCUE TOWS'],
 // LA COQUE FROIDE (salvager): into the cold hull, to Marthe Lune's pod. Old Kepler talks you in; what wakes depends on your road
 SCENES.coldwake = { tag: ['LA COQUE FROIDE', 'THE COLD HULL'],
   start(S) {
-    Object.assign(P, { vel: [0, 0, 26], speed: 26 }); S.hull = [0, 420, 7200]; S.pod = [rnd(-30, 30), rnd(-20, 20), 1500]; S.mark = S.pod; S.ph = 0; S.hold = 0; S.wake = 0;
+    Object.assign(P, { vel: [0, 0, 26], speed: 26 }); S.hull = [0, 160, 2300]; S.H0 = { pos: S.hull, B: dirBasis(norm([0.25, 0, -1])) }; S.road = sRoad(storyOf(car()) || {}, { act: 5 }); S.pod = [rnd(-30, 30), rnd(-20, 20), 1500]; S.mark = S.pod; S.ph = 0; S.hold = 0; S.wake = 0;
     showMsg(L('LA COQUE FROIDE', 'THE COLD HULL'), L('TROUVE LE CAISSON DE MARTHE.', 'FIND MARTHE\'S POD. COME IN SLOW.'), 3.2);
     airSay('kepler', ['ICI LE VIEUX KEPLER, SUR MA VIEILLE FRÉQUENCE. JE TE VOIS SUR MES BALISES, PETIT. LE CAISSON DE MARTHE EST DROIT DEVANT. VAS-Y DOUCEMENT : ELLE DORT.', 'OLD KEPLER HERE, 90.9. I SEE YOU ON MY BEACONS, KID. MARTHE\'S POD IS DEAD AHEAD. EASY NOW: SHE SLEEPS.'], { tag: ['RADIO PIRATE', 'PIRATE RADIO'] });
   },
   tick(S, dt) {
-    const d = len(sub(S.pod, P.pos)), rv = len(P.vel); S.wake = clamp(S.wake + (S.ph >= 1 ? dt / 12 : 0), 0, 1);
+    const d = len(sub(S.pod, P.pos)), rv = len(P.vel); if (S.ph >= 1 && S.t > S.t1 + 30) S.wakeGo = true; S.wake = clamp(S.wake + (S.wakeGo ? dt / 9 : 0), 0, 1);   // dark until the pod speaks: then the lights race bow to stern
     if (S._song && S.t > S._songT + 5 && sOnce(S, 'waltz')) Audio.playMusic('pacotille', true);   /* the waltz he just announced */
     if (S.ph === 0 && S.t > 15 && sOnce(S, 'song') && (S._songT = S.t)) airSay('kepler', ['CELLE-CI EST POUR ELLE. COMME TOUS LES SOIRS.', 'THIS NEXT ONE IS FOR HER. SAME AS EVERY NIGHT. SHE NEVER LIKED THE ACCORDION. I NEVER STOPPED.'], { tag: ['RADIO PIRATE', 'PIRATE RADIO'] });
     if (S.ph === 0 && d < 300 && sOnce(S, 'slow')) airSay('kepler', ['PLUS LENTEMENT, PETIT. MOINS DE HUIT.', 'SLOWER, KID. UNDER EIGHT. I HAVE WAITED THIS LONG. I CAN WAIT TEN MORE SECONDS.'], { tag: ['RADIO PIRATE', 'PIRATE RADIO'] });
     if (S.ph === 0) { if (d < 50 && rv < 8) S.hold += dt; else S.hold = Math.max(0, S.hold - dt);
       S.obj = [[d < 50 ? (rv < 8 ? L('ARRIMAGE... ', 'DOCKING... ') + S.hold.toFixed(1) + ' / 3 S' : L('RALENTIS : ', 'SLOW DOWN: ') + Math.round(rv) + ' / 8 M/S') : L('VERS LE CAISSON DE MARTHE', 'TO MARTHE\'S POD'), d < 50 && rv >= 8 ? '#ffb030' : '#7affe0', d < 50 ? S.hold / 3 : null]];
-      if (S.hold >= 3) { S.ph = 1; S.mark = null; Audio.sfx('assign'); sceneHold(S, () => S.pod, 3); const st = storyOf(car()), road = st ? sRoad(st, { act: 5 }) : 'L';
+      if (S.hold >= 3) { S.ph = 1; S.t1 = S.t; S.mark = null; Audio.sfx('assign'); sceneHold(S, () => S.pod, 3); const st = storyOf(car()), road = st ? sRoad(st, { act: 5 }) : 'L';
         airSay('kepler', ['MARTHE ? MARTHE, C\'EST GASPARD. JE T\'AI APPELÉE TOUS LES SOIRS. QUARANTE ANS. TU M\'ENTENDS ?', 'MARTHE? IT IS GASPARD. I BUILT A BIGGER RADIO. ...CAN YOU HEAR ME NOW?'], { tag: ['RADIO PIRATE', 'PIRATE RADIO'] });
         airSay('marthe', ['...GASPARD ? TA VOIX A VIEILLI. ...J\'AI RÊVÉ DE TA RADIO. TOUT CE TEMPS.', '...GASPARD? YOUR VOICE GOT OLD. ...I HEARD YOU, IN THE DARK. EVERY NIGHT. YOU SING FLAT.'], { tag: ['CAISSON', 'POD'] });
-        if (road === 'L') airSay('elise2', ['...QUI EST LÀ ? ...TU AS MES YEUX. J\'AI DORMI COMBIEN DE TEMPS ?', '...WHO IS THERE? ...YOU HAVE MY EYES. HOW LONG DID I SLEEP?'], { tag: ['CAISSON', 'POD'] });
-        else if (road === 'G') airSay('albertine', ['MAGNIFIQUE. NE TOUCHEZ À RIEN : MES ÉQUIPES S\'OCCUPENT DES CAISSONS. VOTRE PRIME EST VERSÉE.', 'LOVELY. CUT THAT CHANNEL, PLEASE. MY CREWS WILL TAKE THE PODS FROM HERE. YOUR FEE IS PAID.'], { tag: ['CANAL PRIVÉ', 'PRIVATE CHANNEL'] });
-        else airSay('voix', ['...MERCI... TU ES VENU... ON NE SE QUITTERA PLUS...', '...THANK YOU... YOU CAME... WE WILL NEVER PART...'], { tag: ['???', '???'] }); } }
+        const cw = { cut: () => { S.wakeGo = true; podCut(S); } };   // she wakes as it wakes: the pod window, the hull's lights racing above
+        if (road === 'L') airSay('elise2', ['...QUI EST LÀ ? ...TU AS MES YEUX. J\'AI DORMI COMBIEN DE TEMPS ?', '...WHO IS THERE? ...YOU HAVE MY EYES. HOW LONG DID I SLEEP?'], Object.assign({ tag: ['CAISSON', 'POD'], sub: (t) => t.replace(/ HOW LONG.*$/, '') }, cw));
+        else if (road === 'G') airSay('albertine', ['MAGNIFIQUE. NE TOUCHEZ À RIEN : MES ÉQUIPES S\'OCCUPENT DES CAISSONS. VOTRE PRIME EST VERSÉE.', 'LOVELY. CUT THAT CHANNEL, PLEASE. MY CREWS WILL TAKE THE PODS FROM HERE. YOUR FEE IS PAID.'], Object.assign({ tag: ['CANAL PRIVÉ', 'PRIVATE CHANNEL'] }, cw));
+        else airSay('voix', ['...MERCI... TU ES VENU... ON NE SE QUITTERA PLUS...', '...THANK YOU... YOU CAME... WE WILL NEVER PART...'], Object.assign({ tag: ['???', '???'] }, cw)); } }
     else { S.obj = [[L('ELLE S\'ÉVEILLE...', 'IT IS WAKING...'), '#7affe0', S.wake]]; if (S.wake >= 1 && !Air.cur && !Air.q.length) { sceneFlag('coldhull', 1); const rd = sRoad(storyOf(car()) || {}, { act: 5 }); sceneEnd(L('LA COQUE S\'ÉVEILLE', 'THE COLD HULL WAKES'), rd === 'L' ? L('ÉLISE PERRON OUVRE LES YEUX', 'ÉLISE PERRON OPENS HER EYES') : rd === 'G' ? L('LES CAISSONS ONT UN ACHETEUR', 'THE PODS HAVE A BUYER') : L('AUTRE CHOSE S\'ÉVEILLE AUSSI', 'SOMETHING ELSE WAKES TOO')); } }
   },
-  render(S) { if (S.pod) drawPodAt(S.pod); },
+  render(S) { hullRender(S.H0); if (S.pod) drawPodAt(S.pod); },
   draw(S) {
-    const p = proj(S.hull); if (p && p[2] > 0 && !behindCockpit(p)) { const r = clamp(900 * F / p[2], 6, 64); ctx.fillStyle = '#04050a'; ctx.beginPath(); ctx.ellipse(p[0], p[1], r * 2.2, r * 0.8, -0.1, 0, 7); ctx.fill();
-      ctx.globalCompositeOperation = 'lighter'; for (let k = 0; k < 14; k++) { const a = k / 14; if (a >= S.wake) continue; glow(k % 3 ? '#7affe0' : '#ffd27a', p[0] + (a - 0.5) * r * 4 * 0.95, p[1] + Math.sin(a * 9) * r * 0.35, Math.max(1.5, r * 0.12), 0.5 + 0.4 * Math.sin(S.t * 2 + k)); } ctx.globalCompositeOperation = 'source-over'; }
+    hullLights(S.H0, S.wake, S.t, S.road);
     if (S.ph === 0) { drawMarkAt(S.pod, ['MARTHE', 'MARTHE'], '#7affe0'); const q = proj(S.pod); if (q && q[2] > 0 && !behindCockpit(q)) { ctx.globalCompositeOperation = 'lighter'; glow('#9af8ff', q[0], q[1], Math.max(2, 700 / q[2]), 0.6 + 0.3 * Math.sin(S.t * 2)); ctx.globalCompositeOperation = 'source-over'; } }
   },
 };
@@ -7910,7 +8079,7 @@ function wrapPx(t, mw, meas = txtW) {
   for (const ln of out) { if (meas(ln) <= mw) { res.push(ln); continue; } let cur = ''; for (const wd of ln.split(' ')) { const nx = cur ? cur + ' ' + wd : wd; if (cur && meas(nx) > mw) { res.push(cur); cur = wd; } else cur = nx; } if (cur) res.push(cur); }
   return res;
 }
-function statusTR(rows) { if (G.scene && G.msg) return;   // a scene's banner owns the top of the screen   // each row: [text, colour, bar 0..1 or null, bar colour, most lines]; a second call in the same frame stacks under the first
+function statusTR(rows) { if ((G.scene && G.msg) || G.cut) return;   // a scene's banner owns the top of the screen   // each row: [text, colour, bar 0..1 or null, bar colour, most lines]; a second call in the same frame stacks under the first
   const xr = W - 30, F0 = trFont(), mw = Math.floor(W * F0.mw); let y = TR_NEXT == null ? TR_Y : TR_NEXT + 3;
   for (const r of rows) {
     if (!r || !r[0]) continue; const y0 = y, col = quietCol(r[1]); let x0 = xr;
@@ -9808,7 +9977,8 @@ function scrollMark(s0, per, n, x, y, bottom) {
   if (n <= per) return; const h = bottom - y; ctx.fillStyle = TF; ctx.fillRect(x, y, 1, h); ctx.fillStyle = TG;
   ctx.fillRect(x - 1, y + Math.round(h * s0 / n), 3, Math.max(4, Math.round(h * per / n)));
 }
-function drawTerm() {
+function drawTerm() { const h0 = HL_ON; HL_ON = !Save.d.noHl; try { drawTerm0(); } finally { HL_ON = h0; } }
+function drawTerm0() {
   TABS = tabsFor();
   TK = isSalv() ? '#2a1806' : isPolice() ? '#06122a' : '#062a12';
   [TG, TD, TB, TF] = isSalv() ? ['#ffb050', '#8a5a20', '#120a02', '#6a4a20'] : isPolice() ? ['#6ab8ff', '#2a5a9a', '#020814', '#2a4a7a'] : ['#5aff8a', '#1f7a3e', '#021006', '#2a6a40'];
@@ -10980,7 +11150,7 @@ function bayDrawing(px, y, pw, h, B, id, r) {
     say((c.cells || []).length ? L('✕ CELLULE SUIVANTE', '✕ NEXT CELL') : L('AUCUNE EN STOCK', 'NONE IN STOCK'), '#e0e05a'); }
 }
 function T0rect(x, y, w, h, kind, i) { G.term.rects.push([x, y, w, h, kind, i]); }
-function wrapT(t, n) { const out = []; let line = ''; for (const wd of String(t).split(' ')) { if ((line + ' ' + wd).trim().length > n) { if (line) out.push(line); line = wd; } else line = (line + ' ' + wd).trim(); } if (line) out.push(line); return out; }
+function wrapT(t, n) { const out = []; let line = ''; for (const wd of (HL_ON ? hlGlue(t) : String(t)).split(' ')) { if ((line + ' ' + wd).trim().length > n) { if (line) out.push(line); line = wd; } else line = (line + ' ' + wd).trim(); } if (line) out.push(line); return out; }
 // page 2 — the data sheet: stock against fitted, the same formulas the flight model and the guns use
 function baySpecs(px, y, pw, h, id) {
   const s0 = statsWith(id, UP0), s1 = shipStats(id), f0 = flightData(s0), f1 = flightData(s1), g0 = gunData(s0), g1 = gunData(s1), cw = Math.floor((pw - 8) / 2);
@@ -13928,7 +14098,8 @@ cv.addEventListener('pointerdown', (e) => {
   if (G.state === 'photo') { const pb = PAUSE_BTN(); if (Math.hypot(x - pb.x, y - pb.y) < pb.r + 4) { photoClose(); return; } if (x < W * 0.5) TouchS.stick = { id: e.pointerId, ox: x, oy: y, x, y }; else TouchS.drive = { id: e.pointerId, ox: x, oy: y, x, y }; return; }   // photo mode: the left hand turns, the right hand zooms
   if (G.state === 'play') {
     const pb = PAUSE_BTN(); if (Math.hypot(x - pb.x, y - pb.y) < pb.r + 4) { pauseGame(); return; }
-    if (G.port && G.port.cine) { G.port.cine.tap = true; return; }   // a tap skips the arrival
+    if (G.port && G.port.cine) { G.port.cine.tap = true; return; }
+    if (G.cut && G.state === 'play') { G.cut.tap = true; return; }   // a tap skips a cutaway   // a tap skips the arrival
     if (outsideNow() && y < H * 0.1 && x < W * 0.6) { Save.d.extCam = false; Save.save(); Audio.sfx('switch'); return; }   // the outside camera's own switch
     if (G.port && G.port.phase === 'dock' && G.port.dk && G.port.dt0 > 0.4) { G.port.dt0 = DK_DUR; return; }   // a tap anywhere else skips the docking
     if (G.port && G.port.phase === 'fly' && !G.dash && !G.pj && y < H * 0.1 && x < W * 0.6 && Input.last === 'touch') { flyCamToggle(); return; }   // and the one behind your ship, flying about
@@ -14712,6 +14883,7 @@ function drawOutside() {
 const shipModelSolid = (id) => { const S = SHIPS[id] || SHIPS.harfang; return makeFighter({ glass: S.col.glass, body: S.col.body, body2: S.col.body, engine: '#8ff8ff', wing: S.col.wing, fin: S.col.wing }); };
 function drawPlay() {
   if (G.port && G.port.cine) { drawArriveCine(G.port); return; }
+  if (G.cut && G.scene) { drawCut(); return; }
   if (outsideNow()) { drawOutside(); return; }
   if (outsideFly() && !G.panel) { drawFlyCam(); return; }
   setCam(P.pos, headCam());
@@ -15789,7 +15961,7 @@ const STEP = {
 };
 const DRAW = {
   title: () => drawTitle(), changelog: () => drawChangelog(), slots: () => drawSlots(), name: () => drawNameEntry(), persona: () => drawPersonas(), tutask: () => drawTutAsk(),
-  stall: () => drawStall(), term: () => { drawTerm(); drawPromo(); drawStoryCard(); drawWorldHead(); drawMechNote(); }, jump: () => drawJump(), play: () => drawPlay(), dead: () => drawDeath(), manual: () => drawManual(), over: () => drawOver(),
+  stall: () => drawStall(), term: () => { drawTerm(); const h0 = HL_ON; HL_ON = !Save.d.noHl; try { drawPromo(); drawStoryCard(); drawWorldHead(); drawMechNote(); } finally { HL_ON = h0; } }, jump: () => drawJump(), play: () => drawPlay(), dead: () => drawDeath(), manual: () => drawManual(), over: () => drawOver(),
   pause: () => { drawPlay(); drawPauseOverlay(); }, photo: () => drawPhoto(),
 };
 function frameInner(now) {
