@@ -1087,11 +1087,12 @@ const SFX_OUTSIDE = { boom: 1, bigboom: 1, elaser: 1, hit: 1, rock: 1, beam: 1 }
 // the faders: five buses, each with a notch from 0 (off) to 5 (full); the curve is closer to how loud it sounds than a straight line
 const LIM_TRIM = 0.82, BUS_KEYS = ['music', 'radio', 'weap', 'ship', 'ui'], VOL_MAX = 5, VOL_CURVE = [0, 0.1, 0.22, 0.4, 0.65, 1];
 // where each sound goes. Anything not here is cockpit (interface, alarms, beeps)
-const SFX_BUS = { thump: 'ship',
+const SFX_BUS = { thump: 'ship', knock: 'ship',
   laser: 'weap', elaser: 'weap', beam: 'weap', missile: 'weap', hit: 'weap', boom: 'weap', bigboom: 'weap', rock: 'weap', pop: 'weap',
   creak: 'ship', strain: 'ship', heart: 'ship', hull: 'ship', shield: 'ship', boost: 'ship', spool: 'ship', pjgo: 'ship', pjoff: 'ship', dock: 'ship', clank: 'ship', thud: 'ship', whistle: 'ship', tink: 'ship', relay: 'ship', cough: 'ship',
   static: 'radio', atc: 'radio',
 };
+const NO_WCH = { rattle: 0, buzz: 0, misfire: 0, snap: 0, soft: 0, bright: 0 }, NO_ECH = { knock: 0, surge: 0, misfire: 0, grit: 0, push: 0, whine: 0, hot: 0 };   // a factory ship's voice
 const UI_SFX = { click: 1, move: 1, switch: 1, empty: 1, get: 1, ding: 1, ring: 1, assign: 1, made: 1 };   // the terminal sounds each career voices its own way
 const SFX_DUCK = { hull: [0.5, 0.7], thump: [0.6, 0.6], boom: [0.62, 0.7], bigboom: [0.35, 1.6], missile: [0.78, 0.45], klaxon: [0.72, 0.5], mcaut: [0.4, 0.9], alarm: [0.45, 0.5], rwrmsl: [0.5, 0.5], rwrlock: [0.6, 0.4], static: [0.55, 1.2], atc: [0.6, 1.4], over: [0.3, 1.4] };   // [how far down, how long]
 const Audio = {
@@ -1158,6 +1159,7 @@ const Audio = {
     this.room = c.createConvolver(); this.room.buffer = ir; this.roomIn = G0(); this.roomLp = c.createBiquadFilter(); this.roomLp.type = 'lowpass'; this.roomLp.frequency.value = 2200;
     this.roomOut = G0(0); this.roomIn.connect(this.roomLp); this.roomLp.connect(this.room); this.room.connect(this.roomOut); this.roomOut.connect(this.master);
     this.send = {}; for (const k of ['ship', 'weap', 'ui']) { this.send[k] = G0(k === 'ui' ? 0.35 : 1); this.bus[k].connect(this.send[k]); this.send[k].connect(this.roomIn); }
+    this.sAna = c.createAnalyser(); this.sAna.fftSize = 1024; this.sAna.smoothingTimeConstant = 0.5; this.bus.ship.connect(this.sAna); this.bus.weap.connect(this.sAna);   // the test stand's scope listens here
     this.roomAmt = 0; this._duckU = 0; this._duckD = 1;
   },
   muffle(on) { if (!this.ctx || on === !!this._muf) return; this._muf = on; const t = this.ctx.currentTime, p = this.musLp.frequency; p.cancelScheduledValues(t); p.setTargetAtTime(on ? 650 : 20000, t, on ? 0.6 : 0.4); },
@@ -1446,7 +1448,12 @@ const Audio = {
     const n = (k) => this.noteToFreq(k), t = this.ctx.currentTime, S = this._dest = this.bus[bk], vr = (a) => 1 + (Math.random() * 2 - 1) * a;   // vr: a little variation, so repeats do not sound like a machine
     if (UI_SFX[name] && G.mode === 'career' && car() && this._ui(car().persona, name, t, S)) { this._dest = null; return; }
     switch (name) {
-      case 'laser': { const j = vr(0.04); this._tone(t, 1800 * j, 380 * j, 'square', 0.055, 0.08, S); this._tone(t, 900 * j, 190 * j, 'sawtooth', 0.032, 0.09, S); this._tone(t, 3600 * j, 1500 * j, 'sine', 0.022, 0.035, S); this._noiseHit(t, 5200, 0.05, 0.018, S); this._tone(t, 230 * j, 85 * j, 'sine', 0.07, 0.07, S); break; }   // the zap, its body, a bright edge and the click of the emitter
+      case 'laser': { const j = vr(0.04), W = this.wch || NO_WCH, ds = 1 - 0.18 * W.snap + 0.12 * W.soft, gs = 1 - 0.25 * W.soft + 0.12 * W.bright;
+        if (W.misfire > 0.08 && Math.random() < W.misfire * 0.35) { this._tone(t, 620 * j, 110, 'sawtooth', 0.045, 0.13, S); this._noiseHit(t, 3000, 0.09, 0.1, S); Stand.ev.push([Stand.cnt | 0, 'm']); break; }   // a fizzle: the cell did not deliver
+        this._tone(t, 1800 * j, 380 * j, 'square', 0.055 * gs, 0.08 * ds, S); this._tone(t, 900 * j, 190 * j, 'sawtooth', 0.032 * gs, 0.09 * ds, S); this._tone(t, 3600 * j * (1 + 0.15 * W.bright), 1500 * j, 'sine', 0.022 * gs, 0.035, S); this._noiseHit(t, 5200, 0.05, 0.018, S); this._tone(t, 230 * j, 85 * j, 'sine', 0.07, 0.07 * ds, S);
+        if (W.buzz > 0.08) this._tone(t, 55, 50, 'sawtooth', 0.12 * W.buzz, 0.08, S);   // the capacitors humming badly
+        if (W.rattle > 0.08 && Math.random() < W.rattle) { this._metal(t + 0.02, 700 * vr(0.2), 0.06 * W.rattle, 0.1, S); Stand.ev.push([Stand.cnt | 0, 'k']); }   // something loose in the mount
+        break; }   // the zap, its body, a bright edge and the click of the emitter
       case 'elaser': { const j = vr(0.06); this._tone(t, 700 * j, 160 * j, 'sawtooth', 0.05 * vol, 0.16, S); this._tone(t, 350 * j, 110 * j, 'square', 0.022 * vol, 0.19, S); break; }   // theirs: lower, buzzier
       case 'gbeep': this._tone(t, 2200, 2200, 'square', 0.05, 0.06, S); break;
       case 'strain': this._noiseHit(t, 900, 0.22, 0.3, S, true); this._tone(t + 0.05, 110, 85, 'sawtooth', 0.06, 0.35, S); break;   // hiss and grunt of the anti-G strain
@@ -1507,6 +1514,7 @@ const Audio = {
       case 'thud': this._noiseHit(t, 160, 0.6 * vol, 0.2, S, true); this._tone(t, 90, 40, 'sine', 0.4 * vol, 0.2, S); break;
       case 'made': ['C5', 'E5', 'G5', 'C6', 'E6'].forEach((k, i) => this.blip(n(k), 0.09, 'square', 0.16, t + i * 0.07)); break;
       // ship presence: the metal ticking as it cools after a burn, a relay in the panel, the engine catching on a bad hull
+      case 'knock': { const j = vr(0.1); this._noiseHit(t, 1400 * j, 0.14 * vol, 0.03, S, true); this._metal(t, 520 * j, 0.07 * vol, 0.12, S); this._tone(t, 95 * j, 48, 'square', 0.06 * vol, 0.05, S); Stand.ev.push([Stand.cnt | 0, 'k']); break; }   // a rod knocking in the drive
       case 'tink': this._tone(t, 2600 + Math.random() * 1800, 2400 + Math.random() * 1400, 'sine', 0.035 * vol, 0.09, S); this._tone(t, 5200 + Math.random() * 900, 5000, 'sine', 0.01 * vol, 0.05, S); break;
       case 'relay': this._noiseHit(t, 3600, 0.05 * vol, 0.012, S, true); this._noiseHit(t + 0.03 + Math.random() * 0.02, 2400, 0.035 * vol, 0.01, S, true); break;
       case 'cough': this._noiseHit(t, 300, 0.28 * vol, 0.12, S, true); this._tone(t, 70, 38, 'sawtooth', 0.09 * vol, 0.14, S); this._noiseHit(t + 0.05, 1800, 0.06 * vol, 0.08, S); break;
@@ -1545,7 +1553,10 @@ const Hum = {
     this.e1 = c.createOscillator(); this.e1.frequency.value = 120; this.eg = G0(); this.e1.connect(this.eg); this.eg.connect(S); this.e1.start();
     // the frame under load
     this.ln = N(2.2); const lf = F('bandpass', 95, 1.4); this.lg = G0(); this.ln.connect(lf); lf.connect(this.lg); this.lg.connect(S);
-    this.st = {}; this.relayT = 6 + Math.random() * 8; this.coughT = 2; this.tinkN = 0; this.tinkT = 0;
+    // grit: a grinding band of noise, chopped at 19 Hz, for a badly tuned drive
+    this.gn = N(0.7); const gf = F('bandpass', 2600, 2.5); this.gg = G0(); const gch = G0(0); this.gn.connect(gf); gf.connect(gch); gch.connect(this.gg); this.gg.connect(this.eng);
+    const gl = c.createOscillator(); gl.type = 'square'; gl.frequency.value = 19; const gld = G0(0.5); gl.connect(gld); gld.connect(gch.gain); gch.gain.value = 0.5; gl.start();
+    this.st = {}; this.relayT = 6 + Math.random() * 8; this.coughT = 2; this.tinkN = 0; this.tinkT = 0; this.knT = 0; this.suT = 0; this.misT = 3; this.ch = null;
   },
   _to(k, p, v, tc) {   // move one param only when it really changed: piling automation up every frame chokes some audio threads
     const st = this.st, old = st[k]; if (old != null && Math.abs(old - v) <= Math.max(1e-4, Math.abs(old) * 0.03)) return; st[k] = v;
@@ -1556,16 +1567,24 @@ const Hum = {
     if (boost && on && !this.bOn) { this.bOn = true; this.bT0 = t; } else if ((!boost || !on) && this.bOn) { this.bOn = false; if (on && t - this.bT0 > 1.2) { this.tinkN = 3 + ((Math.random() * 4) | 0); this.tinkT = 0.5; } }   // a long burn, then the metal cools
     this.on = on;
     this._to('f', this.f.frequency, 140 + sp * 3.5 + (boost ? 500 : 0), 0.1); this._to('o', this.o.frequency, 38 + sp * 0.14, 0.2); this._to('o2', this.o2.frequency, 38.6 + sp * 0.14, 0.2);
-    this._to('g', this.g.gain, on ? 0.045 : 0, 0.15);
+    const C = this.ch || NO_ECH; this.sp = sp;   // a tune's character: push = a deeper, heavier rumble; top speed = more whine; a hot cell = a louder roar
+    this._to('g', this.g.gain, on ? 0.045 * (1 + 0.45 * C.push) : 0, 0.15);
     this._to('w', this.w.frequency, 300 + sp * 5.5 + (boost ? 260 : 0), 0.35); this._to('wf', this.wf.frequency, 2 * (300 + sp * 5.5 + (boost ? 260 : 0)), 0.35);
-    this._to('wg', this.wg.gain, on ? 0.012 + sp * 0.00012 : 0, 0.3);
-    this._to('nf', this.nf.frequency, 240 + sp * 7 + (boost ? 1300 : 0), 0.2); this._to('ng', this.ng.gain, on ? (sp > 1 ? 0.012 + sp * 0.00035 : 0) + (boost ? 0.05 : 0) : 0, boost ? 0.08 : 0.25);
+    this._to('wg', this.wg.gain, on ? (0.012 + sp * 0.00012) * (1 + 1.2 * C.whine) : 0, 0.3);
+    this._to('gg', this.gg.gain, on && C.grit > 0.08 ? C.grit * (0.02 + sp * 0.0002) : 0, 0.2);
+    this._to('nf', this.nf.frequency, 240 + sp * 7 + (boost ? 1300 : 0), 0.2); this._to('ng', this.ng.gain, on ? ((sp > 1 ? 0.012 + sp * 0.00035 : 0) + (boost ? 0.05 : 0)) * (1 + 0.4 * (C.hot || 0)) : 0, boost ? 0.08 : 0.25);
   },
   // once a frame from the flight loop: air: the cockpit is lit; load: the G on the frame; hull: what is left of it (0..1)
   tick(dt, air, load, hull) {
     if (!this.o) return;
     this._to('rg', this.rg.gain, air ? 0.014 : 0, 0.5); this._to('eg', this.eg.gain, air ? 0.004 : 0, 0.5);
     this._to('lg', this.lg.gain, air ? clamp((load - 3.5) / 6, 0, 1) * 0.11 : 0, 0.12);
+    const C = this.ch || NO_ECH;   // a rough tune, heard: knocking with the revs, the revs surging, the cell missing a beat
+    if (this.on && C.knock > 0.12 && (this.knT -= dt) <= 0) { const rate = 1.6 + (this.sp || 0) * 0.035; this.knT = 1 / rate * (1 + (Math.random() - 0.5) * C.knock); Audio.sfx('knock', 0.4 + C.knock * 0.8); }
+    if (this.on && C.surge > 0.1 && (this.suT -= dt) <= 0) { this.suT = 0.12 + Math.random() * 0.25; const d = (Math.random() - 0.5) * 2 * C.surge * 700, t = Audio.ctx.currentTime;
+      for (const o of [this.o, this.o2, this.w]) { o.detune.cancelScheduledValues(t); o.detune.setTargetAtTime(d, t, 0.08); } }
+    if (this.on && C.misfire > 0.1 && (this.misT -= dt) <= 0) { this.misT = (1.2 + Math.random() * 3) / C.misfire; const t = Audio.ctx.currentTime, p = this.cg.gain, d = 0.05 + Math.random() * 0.08;
+      p.cancelScheduledValues(t); p.setTargetAtTime(0.15, t, 0.012); p.setTargetAtTime(1, t + d, 0.04); Audio.sfx('cough', 0.3 + C.misfire * 0.5); Stand.ev.push([Stand.cnt | 0, 'm']); }
     if (!air) return;
     if ((this.relayT -= dt) <= 0) { this.relayT = 7 + Math.random() * 12; Audio.sfx('relay', 0.6 + Math.random() * 0.5); }
     if (this.tinkN > 0 && (this.tinkT -= dt) <= 0) { this.tinkN--; this.tinkT = 0.25 + Math.random() * 0.6; Audio.sfx('tink', 0.5 + Math.random() * 0.6); }
@@ -2431,7 +2450,8 @@ const rigText = (id) => { const o = rigOver(id), old = shipRec(id).rigOld | 0; r
 const WEAR_MAX = 0.3;
 function wearAdd(c, add) {   // add: {part: amount}
   if (!c || G.tut || !SHIPS[c.ship]) return; const dm = shipDmg(c.ship); let told = null;
-  for (const k in add) { const was = dm[k] || 0; if (was >= WEAR_MAX) continue; dm[k] = +Math.min(WEAR_MAX, was + add[k] * wearRate(c)).toFixed(3); if (Math.floor(dm[k] * 10) > Math.floor(was * 10)) told = k; }
+  for (const k in add) { const was = dm[k] || 0; if (was >= WEAR_MAX) continue; dm[k] = +Math.min(WEAR_MAX, was + add[k] * wearRate(c) * twWear(c, k)).toFixed(3);   // a rough tune wears its part faster
+    if (Math.floor(dm[k] * 10) > Math.floor(was * 10)) told = k; }
   if (told) { const q = SUBSYS.find((s) => s.k === told); logLine('WEAR: ' + LN(q.n) + ' ' + Math.round(dm[told] * 100) + '%. TIME FOR THE YARD.'); }
 }
 const wearJump = (c) => wearAdd(c, { thrust: 0.004, rad: 0.003, radar: 0.0015 });
@@ -3428,8 +3448,9 @@ const pirateBounty = (i) => i < 8 ? Math.round([6000, 5200, 4600, 4000, 3500, 31
 // pirates roam: who is seen in which sector changes every few stardays
 const piratesAt = (id) => PIRATES.map((_, i) => i).filter((i) => seenAt(i) === id);
 function localPirate(id) { const hg = heldBy(id); if (hg >= 0 && Math.random() < 0.7) return hg; const here = piratesAt(id).filter((i) => i >= 8 || Math.random() < 0.25); return here.length ? here[(Math.random() * here.length) | 0] : 8 + ((Math.random() * (PIRATES.length - 8)) | 0); }
-const VERSION = '0.99.54';
+const VERSION = '0.99.55';
 const CHANGELOG = [
+  ['0.99.55', 'THE TEST STAND (SALVAGER WORKSHOP > BENCH). EVERY TUNE NOW HAS A SWEET SPOT ON A FINE TRIM SCREW: NEAR THE MIDDLE ON A GOOD JOB, FAR OFF ON A ROUGH ONE (LIKELIER AT A LOW MECHANIC LEVEL AND ON A BIG SETTING). OFF THE SPOT THE PART RUNS ROUGH AND YOU HEAR IT, ON THE STAND AND IN FLIGHT: THE ENGINE KNOCKS WITH THE REVS, SURGES, MISFIRES, GRINDS; THE GUN RATTLES, BUZZES, FIZZLES. THE THRUSTERS, CAPACITORS AND CELL SHAPE THE ENGINE; THE WEAPON, CAPACITORS AND CELL SHAPE THE GUN. A ROUGH PART WEARS UP TO 3X FASTER AND LOSES UP TO 14% OF ITS STATS (A BADLY MISALIGNED DRIVE CAN END UP WORSE THAN FACTORY); A CLEAN ONE GAINS UP TO 3%. THE STAND RUNS THE ENGINE (IDLE, RUN-UP, BOOST, BACK DOWN) OR FIRES A TEST BURST, WITH A LIVE SCOPE, A SPECTRUM AND SIX SECONDS OF VIBRATION WITH EVERY KNOCK AND MISS MARKED. THE MECHANIC LEVEL MATTERS: LEVEL 1 SHOWS WHICH PART IS OFF, LEVEL 2 GIVES THE NUMBERS AND A HALF-STEP SCREW, LEVEL 4 A QUARTER STEP, LEVEL 5 HEARS WHICH WAY TO TURN. FINDING A SWEET SPOT: +4 MECHANIC XP. A GOOD TUNE ALSO HAS A VOICE: PUSH RUMBLES DEEPER, TOP SPEED WHINES, A HOT CELL ROARS, A FAST GUN SNAPS, A THRIFTY ONE IS SOFTER. YOUR OLD TUNES COUNT AS CLEAN JOBS.'],
   ['0.99.54', 'DUCKING SOFTENED BY HALF: EVERY DIP OF THE MUSIC (ALARMS, VOICES, HITS, EXPLOSIONS) IS NOW HALF AS DEEP. A MISSILE WARNING TAKES IT DOWN ABOUT 3 DB INSTEAD OF 6, A BIG EXPLOSION ABOUT 4.5 INSTEAD OF 9.'],
   ['0.99.53', 'THE DUCK REACHES THE FIGHT: TAKING A HIT ON THE HULL, AN EXPLOSION (THE CLOSER, THE DEEPER; A BIG ONE PULLS THE MUSIC DOWN FOR 1.6 S), THE THUMP OF ONE THROUGH THE HULL IN A VACUUM, AND FIRING YOUR OWN MISSILE ALL PUSH THE MUSIC DOWN FOR A MOMENT. YOUR GUNS DO NOT (A LONG BURST WOULD PUMP IT NONSTOP). THE KLAXON\'S DUCK IS LIGHTER, SINCE IT REPEATS FOR AS LONG AS THE HULL IS LOW AND THE MUSIC IS ALREADY MUFFLED.'],
   ['0.99.52', 'FAT EXPLOSIONS. EVERY BLAST NOW HAS A CRACK, THE BLAST ITSELF, TWO SUBS DROPPING OUT FROM UNDER IT, A PUNCH, A FIREBALL ROAR SINKING AWAY AND THE DEBRIS CRACKLING; THE BIG ONES ADD SECONDARY BLASTS ROLLING THROUGH. THEY RUN THROUGH THEIR OWN CHAIN: A SATURATOR (SO THE BASS IS HEARD EVEN ON SMALL SPEAKERS), A HEAVY LOW SHELF AND A LONG DARK REVERB, ABOUT 4 S, LIKE A CANYON. ABOUT 13 DB MORE BASS THAN BEFORE. THE WHOLE BANK IS THICKER: WEAPONS AND SHIP SOUNDS SIT ON A LOW SHELF, AND THE GUNS, HULL HITS, SHIELD, MISSILE LAUNCH AND ROCKS GOT A LOW BODY UNDER THEM. AND IN A VACUUM (MOVIE SOUND OFF) AN EXPLOSION CLOSE BY IS NO LONGER SILENT: A BEAT LATER ITS GAS AND DEBRIS HIT YOUR HULL, A DEEP MUFFLED THUMP AND A FEW PINGS.'],
@@ -3811,7 +3832,7 @@ const CHANGELOG = [
   ['0.10', '80 FIGHTERS, 20 STARSHIPS', 'ROOMIER DOGFIGHTS'],
   ['0.9', 'CAREER: SPACE POLICE'],
 ];
-const CHANGE_DATES = { '0.99.54': '2026-11-29', '0.99.53': '2026-11-29', '0.99.52': '2026-11-29', '0.99.51': '2026-11-29', '0.99.50': '2026-11-29', '0.99.49': '2026-11-29', '0.99.48': '2026-11-29', '0.99.47': '2026-11-29', '0.99.46': '2026-11-29', '0.99.45': '2026-11-29', '0.99.44': '2026-11-29', '0.99.43': '2026-11-29', '0.99.42': '2026-11-29', '0.99.41': '2026-11-29', '0.99.40': '2026-11-29', '0.99.39': '2026-11-29', '0.99.38': '2026-11-29', '0.99.37': '2026-11-29', '0.99.36': '2026-11-29', '0.99.35': '2026-11-28', '0.99.34': '2026-11-28', '0.99.33': '2026-11-28', '0.99.32': '2026-11-28', '0.99.31': '2026-11-28', '0.99.30': '2026-11-28', '0.99.29': '2026-11-28', '0.99.28': '2026-11-28', '0.99.27': '2026-11-28', '0.99.26': '2026-11-28', '0.99.25': '2026-11-28', '0.99.24': '2026-11-28', '0.99.23': '2026-11-28', '0.99.22': '2026-11-28', '0.99.21': '2026-11-28', '0.99.20': '2026-11-28', '0.99.19': '2026-11-28', '0.99.18': '2026-11-28', '0.99.17': '2026-11-28', '0.99.16': '2026-11-28', '0.99.15': '2026-11-28', '0.99.14': '2026-11-28', '0.99.13': '2026-11-28', '0.99.12': '2026-11-28', '0.99.11': '2026-11-28', '0.99.10': '2026-11-28', '0.99.9': '2026-11-28', '0.99.8': '2026-11-28', '0.99.7': '2026-11-28', '0.99.6': '2026-11-28', '0.99.5': '2026-11-28', '0.99.4': '2026-11-28', '0.99.3': '2026-11-28', '0.99.2': '2026-11-28', '0.99.1': '2026-11-27', '0.99': '2026-11-27', '0.98': '2026-11-27', '0.97': '2026-11-27', '0.96': '2026-11-27', '0.95.11': '2026-11-27', '0.95.10': '2026-11-26', '0.95.9': '2026-11-26', '0.95.8': '2026-11-26', '0.95.7': '2026-11-26', '0.95.6': '2026-11-26', '0.95.5': '2026-11-26', '0.95.4': '2026-11-26', '0.95.3': '2026-11-26', '0.95.2': '2026-11-26', '0.95.1': '2026-11-26', '0.95': '2026-11-26', '0.94.4': '2026-11-26', '0.94.3': '2026-11-26', '0.94.2': '2026-11-26', '0.94.1': '2026-11-26', '0.94': '2026-11-26', '0.93': '2026-11-26', '0.92.1': '2026-11-26', '0.92': '2026-11-26', '0.91': '2026-11-26', '0.90': '2026-11-26', '0.89': '2026-11-26', '0.88': '2026-11-26', '0.87': '2026-11-26', '0.86': '2026-11-26', '0.85': '2026-11-26', '0.84': '2026-11-26', '0.83': '2026-11-26', '0.82': '2026-11-24', '0.81.3': '2026-11-24', '0.81.2': '2026-11-24', '0.81.1': '2026-11-24', '0.81': '2026-11-24', '0.80': '2026-11-24', '0.79': '2026-11-24', '0.78': '2026-11-24', '0.77': '2026-11-24', '0.76.5': '2026-11-24', '0.76.4': '2026-11-23', '0.76.3': '2026-11-23', '0.76.2': '2026-11-23', '0.76.1': '2026-11-23', '0.76': '2026-11-23', '0.75': '2026-11-23', '0.74': '2026-11-23', '0.73': '2026-11-23', '0.72.4': '2026-11-23', '0.72.3': '2026-11-23', '0.72.2': '2026-11-23', '0.72.1': '2026-11-21', '0.72': '2026-11-21', '0.71.1': '2026-11-21', '0.71': '2026-11-21', '0.70.1': '2026-11-21', '0.70': '2026-11-21', '0.69': '2026-11-21', '0.68': '2026-11-21', '0.67': '2026-11-21', '0.66': '2026-11-21', '0.65': '2026-11-21', '0.64': '2026-11-21', '0.63.4': '2026-11-21', '0.63.3': '2026-11-21', '0.63.2': '2026-11-21', '0.63.1': '2026-11-21', '0.63': '2026-11-20', '0.62.1': '2026-11-20', '0.62': '2026-11-20', '0.61': '2026-11-20', '0.60': '2026-11-20', '0.53': '2026-11-20', '0.52': '2026-11-20', '0.51': '2026-11-19', '0.50': '2026-11-19', '0.49': '2026-11-19', '0.48': '2026-11-19', '0.47': '2026-11-19', '0.46': '2026-11-19', '0.45': '2026-11-19', '0.44': '2026-11-19', '0.43': '2026-11-19', '0.42': '2026-11-19', '0.41': '2026-11-19', '0.40': '2026-11-19', '0.39': '2026-11-19', '0.38': '2026-11-19', '0.37': '2026-11-19', '0.36': '2026-11-19', '0.35': '2026-11-19', '0.34': '2026-11-19', '0.33': '2026-11-19', '0.32': '2026-11-19', '0.31': '2026-11-19', '0.30': '2026-11-19', '0.29': '2026-11-19', '0.28': '2026-11-19', '0.27': '2026-11-19', '0.26': '2026-11-19', '0.25': '2026-11-19', '0.24': '2026-11-19', '0.23': '2026-11-19', '0.22': '2026-11-19', '0.21': '2026-11-19', '0.20': '2026-11-19', '0.19': '2026-11-18', '0.18': '2026-11-18', '0.17': '2026-11-18', '0.16': '2026-11-18', '0.15': '2026-11-18', '0.14': '2026-11-18', '0.13': '2026-11-18', '0.12': '2026-11-18', '0.11': '2026-11-18', '0.10': '2026-11-18', '0.9': '2026-11-18' };
+const CHANGE_DATES = { '0.99.55': '2026-11-29', '0.99.54': '2026-11-29', '0.99.53': '2026-11-29', '0.99.52': '2026-11-29', '0.99.51': '2026-11-29', '0.99.50': '2026-11-29', '0.99.49': '2026-11-29', '0.99.48': '2026-11-29', '0.99.47': '2026-11-29', '0.99.46': '2026-11-29', '0.99.45': '2026-11-29', '0.99.44': '2026-11-29', '0.99.43': '2026-11-29', '0.99.42': '2026-11-29', '0.99.41': '2026-11-29', '0.99.40': '2026-11-29', '0.99.39': '2026-11-29', '0.99.38': '2026-11-29', '0.99.37': '2026-11-29', '0.99.36': '2026-11-29', '0.99.35': '2026-11-28', '0.99.34': '2026-11-28', '0.99.33': '2026-11-28', '0.99.32': '2026-11-28', '0.99.31': '2026-11-28', '0.99.30': '2026-11-28', '0.99.29': '2026-11-28', '0.99.28': '2026-11-28', '0.99.27': '2026-11-28', '0.99.26': '2026-11-28', '0.99.25': '2026-11-28', '0.99.24': '2026-11-28', '0.99.23': '2026-11-28', '0.99.22': '2026-11-28', '0.99.21': '2026-11-28', '0.99.20': '2026-11-28', '0.99.19': '2026-11-28', '0.99.18': '2026-11-28', '0.99.17': '2026-11-28', '0.99.16': '2026-11-28', '0.99.15': '2026-11-28', '0.99.14': '2026-11-28', '0.99.13': '2026-11-28', '0.99.12': '2026-11-28', '0.99.11': '2026-11-28', '0.99.10': '2026-11-28', '0.99.9': '2026-11-28', '0.99.8': '2026-11-28', '0.99.7': '2026-11-28', '0.99.6': '2026-11-28', '0.99.5': '2026-11-28', '0.99.4': '2026-11-28', '0.99.3': '2026-11-28', '0.99.2': '2026-11-28', '0.99.1': '2026-11-27', '0.99': '2026-11-27', '0.98': '2026-11-27', '0.97': '2026-11-27', '0.96': '2026-11-27', '0.95.11': '2026-11-27', '0.95.10': '2026-11-26', '0.95.9': '2026-11-26', '0.95.8': '2026-11-26', '0.95.7': '2026-11-26', '0.95.6': '2026-11-26', '0.95.5': '2026-11-26', '0.95.4': '2026-11-26', '0.95.3': '2026-11-26', '0.95.2': '2026-11-26', '0.95.1': '2026-11-26', '0.95': '2026-11-26', '0.94.4': '2026-11-26', '0.94.3': '2026-11-26', '0.94.2': '2026-11-26', '0.94.1': '2026-11-26', '0.94': '2026-11-26', '0.93': '2026-11-26', '0.92.1': '2026-11-26', '0.92': '2026-11-26', '0.91': '2026-11-26', '0.90': '2026-11-26', '0.89': '2026-11-26', '0.88': '2026-11-26', '0.87': '2026-11-26', '0.86': '2026-11-26', '0.85': '2026-11-26', '0.84': '2026-11-26', '0.83': '2026-11-26', '0.82': '2026-11-24', '0.81.3': '2026-11-24', '0.81.2': '2026-11-24', '0.81.1': '2026-11-24', '0.81': '2026-11-24', '0.80': '2026-11-24', '0.79': '2026-11-24', '0.78': '2026-11-24', '0.77': '2026-11-24', '0.76.5': '2026-11-24', '0.76.4': '2026-11-23', '0.76.3': '2026-11-23', '0.76.2': '2026-11-23', '0.76.1': '2026-11-23', '0.76': '2026-11-23', '0.75': '2026-11-23', '0.74': '2026-11-23', '0.73': '2026-11-23', '0.72.4': '2026-11-23', '0.72.3': '2026-11-23', '0.72.2': '2026-11-23', '0.72.1': '2026-11-21', '0.72': '2026-11-21', '0.71.1': '2026-11-21', '0.71': '2026-11-21', '0.70.1': '2026-11-21', '0.70': '2026-11-21', '0.69': '2026-11-21', '0.68': '2026-11-21', '0.67': '2026-11-21', '0.66': '2026-11-21', '0.65': '2026-11-21', '0.64': '2026-11-21', '0.63.4': '2026-11-21', '0.63.3': '2026-11-21', '0.63.2': '2026-11-21', '0.63.1': '2026-11-21', '0.63': '2026-11-20', '0.62.1': '2026-11-20', '0.62': '2026-11-20', '0.61': '2026-11-20', '0.60': '2026-11-20', '0.53': '2026-11-20', '0.52': '2026-11-20', '0.51': '2026-11-19', '0.50': '2026-11-19', '0.49': '2026-11-19', '0.48': '2026-11-19', '0.47': '2026-11-19', '0.46': '2026-11-19', '0.45': '2026-11-19', '0.44': '2026-11-19', '0.43': '2026-11-19', '0.42': '2026-11-19', '0.41': '2026-11-19', '0.40': '2026-11-19', '0.39': '2026-11-19', '0.38': '2026-11-19', '0.37': '2026-11-19', '0.36': '2026-11-19', '0.35': '2026-11-19', '0.34': '2026-11-19', '0.33': '2026-11-19', '0.32': '2026-11-19', '0.31': '2026-11-19', '0.30': '2026-11-19', '0.29': '2026-11-19', '0.28': '2026-11-19', '0.27': '2026-11-19', '0.26': '2026-11-19', '0.25': '2026-11-19', '0.24': '2026-11-19', '0.23': '2026-11-19', '0.22': '2026-11-19', '0.21': '2026-11-19', '0.20': '2026-11-19', '0.19': '2026-11-18', '0.18': '2026-11-18', '0.17': '2026-11-18', '0.16': '2026-11-18', '0.15': '2026-11-18', '0.14': '2026-11-18', '0.13': '2026-11-18', '0.12': '2026-11-18', '0.11': '2026-11-18', '0.10': '2026-11-18', '0.9': '2026-11-18' };
 // TNG-style stardate for a real date: year 2323 is stardate 0, a thousand per year
 function toStardate(iso) { const d = new Date(iso + 'T12:00:00Z'), y = d.getUTCFullYear(), start = Date.UTC(y, 0, 1), len = (Date.UTC(y + 1, 0, 1) - start); return ((y - 2323) * 1000 + (d - start) / len * 1000).toFixed(1); }
 const DIFF = [['FACILE', 'EASY', '#5aff8a'], ['MOYEN', 'MEDIUM', '#e0e05a'], ['DIFFICILE', 'HARD', '#ffa040'], ['IMPOSSIBLE', 'IMPOSSIBLE', '#ff4a4a']];
@@ -11086,15 +11107,53 @@ const TW = [
 const twOf = (id) => { const r = shipRec(id); if (!r.tw || typeof r.tw !== 'object') r.tw = {}; return r.tw; };
 function twMul(id) {   // what the settings do to this ship: one multiplier per stat
   const m = { speed: 1, push: 1, shield: 1, regen: 1, energy: 1, rech: 1, thrift: 1, agility: 1, quiet: 1, radar: 1, cool: 1, rate: 1 }; if (G.mode !== 'career' || !car() || !car().fleet || !car().fleet[id]) return m; const tw = car().fleet[id].tw; if (!tw) return m;
-  for (const T0 of TW) { const t = tw[T0.k]; if (!t || !t.v) continue; const s = clamp(t.v, -3, 3) / 3, q = clamp(+t.q || 1, 0.8, 1.05); m[T0.fa] *= (1 + T0.ga * s) * q; m[T0.fb] *= (1 + T0.gb * s) * q; }
+  for (const T0 of TW) { const t = tw[T0.k]; if (!t || !t.v) continue; const s = clamp(t.v, -3, 3) / 3, q = clamp(+t.q || 1, 0.8, 1.05) * (STAND_K.includes(T0.k) ? twPerf(twErr(id, T0.k)) : 1); m[T0.fa] *= (1 + T0.ga * s) * q; m[T0.fb] *= (1 + T0.gb * s) * q; }
   return m;
 }
 const twRange = (c, T0, v) => { const s = v / 3, lv = Math.max(0, mechLv(c)), Q = v ? MECH_Q[lv] : [1, 1], doubt = v && lv === 1 ? 0.03 : 0; return { a: [(1 + T0.ga * s) * (Q[0] - doubt), (1 + T0.ga * s) * (Q[1] + doubt)], b: [(1 + T0.gb * s) * (Q[0] - doubt), (1 + T0.gb * s) * (Q[1] + doubt)], q: Q, wear: v ? MECH_WEAR[lv] : 0, days: +((v ? 1.2 : 0.5) * MECH_SLOW[lv]).toFixed(1) }; };
 function twApply(c, id, T0, v) {   // do the work
   const tw = twOf(id), lv = Math.max(0, mechLv(c)), R = twRange(c, T0, v), dm = shipDmg(id);
-  if (!v) { delete tw[T0.k]; } else { tw[T0.k] = { v, q: +(R.q[0] + Math.random() * (R.q[1] - R.q[0])).toFixed(3) }; const wk = T0.k === 'cell' || T0.k === 'weapon' ? 'gun' : T0.k; if (R.wear) dm[wk] = +Math.min(0.6, (dm[wk] || 0) + R.wear).toFixed(3); }
+  if (!v) { delete tw[T0.k]; } else { const bad = Math.random() < MECH_BAD[lv] * (0.4 + Math.abs(v) / 5), sg = Math.random() < 0.5 ? -1 : 1;   // the sweet spot: near the middle, or (a rough job) far off it
+    tw[T0.k] = { v, q: +(R.q[0] + Math.random() * (R.q[1] - R.q[0])).toFixed(3), s: +(bad ? sg * (2.5 + Math.random() * 2.5) : (Math.random() - 0.5) * 1.6).toFixed(2), tr: 0 }; const wk = T0.k === 'cell' || T0.k === 'weapon' ? 'gun' : T0.k; if (R.wear) dm[wk] = +Math.min(0.6, (dm[wk] || 0) + R.wear).toFixed(3); }
   const dd = mechDays(c, v ? 1.2 : 0.5); workOrder(id, 'tune:' + T0.k + ':' + v, 0); if (v) mechXp(c, 6); if (id === c.ship) { Ships.cache = {}; sysApplyDmg(); }
   logLine((v ? 'TUNED: ' : 'BACK TO FACTORY: ') + LN(T0.n) + ' · ' + dd + ' D' + (v && lv >= 4 && tw[T0.k].q > 1.005 ? ' · A GAIN' : '')); Save.save(); return dd;
+}
+// ── THE TEST STAND: every tune has a sweet spot on a fine TRIM screw (−5 to +5). Near the middle on a good job; far off on a rough one,
+// likelier at a low mechanic level and on a big setting. Off the spot the part runs rough: you hear it (the engine knocks, surges,
+// misfires, grinds; the gun rattles, buzzes, fizzles) and it wears faster. The thrusters, capacitors and cell shape the engine; the
+// weapon, capacitors and cell shape the gun. Salvagers only: it is their bench. ──
+const STAND_K = ['thrust', 'gun', 'cell', 'weapon'], MECH_BAD = [0.4, 0.32, 0.24, 0.16, 0.1, 0.06, 0.03];
+function twSweet(id, k, t) { if (t.s == null) { const h = hashStr(id + ':' + k + ':' + t.v); t.s = +(((h % 1000) / 1000 - 0.5) * 0.8).toFixed(2); } if (t.tr == null) t.tr = 0; return t.s; }   // a tune from before the stand: a fair job
+function twAt(id, k) { const c = car(); if (G.mode !== 'career' || !c || !isSalv() || !c.fleet || !c.fleet[id]) return null; const t = (c.fleet[id].tw || {})[k]; return t && t.v ? t : null; }
+function twErr(id, k) { const t = twAt(id, k); if (!t) return 0; const sw = twSweet(id, k, t); return clamp(Math.abs((+t.tr || 0) - sw) / 4, 0, 1) * (0.55 + Math.abs(t.v) / 6.7); }
+const trimStep = (c) => { const lv = Math.max(0, mechLv(c)); return lv < 2 ? 1 : lv < 4 ? 0.5 : 0.25; };   // a better mechanic turns the screw finer
+const twPerf = (e) => e < 0.12 ? 1 + 0.03 * (1 - e / 0.12) : 1 - 0.14 * clamp((e - 0.12) / 0.6, 0, 1);   // clean: up to +3 %; rough: down to -14 %   // 0 clean .. 1 awful
+function shipChar(id) {   // what the tunes do to the ship's voice: the faults, and the character a good tune gives
+  const e = {}, v = {}; for (const k of STAND_K) { e[k] = twErr(id, k); const t = twAt(id, k); v[k] = t ? t.v / 3 : 0; }
+  return { e, eng: { knock: e.thrust, surge: clamp(0.6 * e.thrust + 0.5 * e.cell, 0, 1), misfire: e.cell, grit: clamp(0.3 * e.thrust + 0.7 * e.gun, 0, 1), push: Math.max(0, v.thrust), whine: Math.max(0, -v.thrust), hot: Math.max(0, v.cell) },
+    wpn: { rattle: e.weapon, buzz: clamp(0.6 * e.gun + 0.4 * e.weapon, 0, 1), misfire: clamp(0.8 * e.cell, 0, 1), snap: Math.max(0, v.weapon), soft: Math.max(0, -v.weapon), bright: Math.max(0, v.gun) } };
+}
+function twWear(c, k) { if (!c || !isSalv()) return 1; const id = c.ship; return k === 'thrust' ? 1 + 2 * twErr(id, 'thrust') + 0.8 * twErr(id, 'cell') : k === 'gun' ? 1 + 2 * Math.max(twErr(id, 'gun'), twErr(id, 'weapon'), twErr(id, 'cell')) : 1; }
+const chWord = (x) => x < 0.12 ? 'CLEAN' : x < 0.3 ? 'A LITTLE OFF' : x < 0.55 ? 'ROUGH' : 'BAD';
+const chCol = (x) => x < 0.12 ? '#5aff8a' : x < 0.3 ? '#e0e05a' : x < 0.55 ? '#ffb040' : '#ff5a4a';
+const Stand = { run: null, hist: [], ev: [] };
+function standParts(c) { return STAND_K.filter((k) => k !== 'cell' || shipRec(c.ship).cell).map((k) => TW.find((T0) => T0.k === k)).filter(Boolean); }
+function standTrim(c, T0, d) {
+  const t = twAt(c.ship, T0.k); if (!t) { termMsg(LN(T0.n) + ': FACTORY SETTING, NOTHING TO TRIM.'); Audio.sfx('empty'); return; }
+  const was = +t.tr || 0; t.tr = clamp(Math.round((was + d * trimStep(c)) * 4) / 4, -5, 5); if (t.tr === was) { Audio.sfx('empty'); return; } Audio.sfx('switch'); Ships.cache = {}; sysApplyDmg();
+  if (twErr(c.ship, T0.k) < 0.12 && !t.sw) { t.sw = 1; mechXp(c, 4); termMsg('SWEET SPOT: ' + LN(T0.n) + ' RUNS CLEAN. +4 MECHANIC XP'); }
+  Save.save();
+}
+function standGo(kind) { Stand.run = { kind, t: 0, dur: kind === 'eng' ? 6.6 : 2.6, shot: 0 }; Stand.hist = []; Stand.ev = []; Audio.sfx('click'); }
+function standTick(dt) {   // from the sound director, every frame
+  const R = Stand.run; if (!R) return; const c = car();
+  if (G.state !== 'term' || !c || BN().mode !== 'stand') { Stand.run = null; Hum.set(0, false, false); Audio.wch = null; return; }
+  R.t += dt; const ch = shipChar(c.ship); if (!(Audio._duckU > Audio.ctx.currentTime + 0.3)) Audio.duck(0.12, 0.8);   // the music steps back while it runs
+  if (R.kind === 'eng') { const t = R.t, sp = t < 1 ? 0 : t < 3 ? (t - 1) / 2 * 160 : t < 4.2 ? 160 : t < 5.5 ? 110 : Math.max(0, 110 * (6.5 - t)), on = t < 6.5;
+    Hum.start(); Hum.ch = ch.eng; Hum.set(sp, t >= 3 && t < 4.2, on); Hum.tick(dt, false, 0, 1); R.sp = sp; }
+  else { Audio.wch = ch.wpn; while (R.shot < 14 && R.t > 0.25 + R.shot * 0.13 + (R.shot >= 7 ? 0.45 : 0)) { R.shot++; Audio.sfx('laser'); } }
+  const A = Audio.sAna; if (A) { const b = Stand.buf || (Stand.buf = new Float32Array(A.fftSize)); A.getFloatTimeDomainData(b); let pk = 0; for (let i = 0; i < b.length; i++) pk = Math.max(pk, Math.abs(b[i])); Stand.hist.push(pk); Stand.cnt = (Stand.cnt | 0) + 1; if (Stand.hist.length > 360) Stand.hist.shift(); }
+  if (R.t > R.dur) { Stand.run = null; Hum.set(0, false, false); Audio.wch = null; }
 }
 // ── bots: how many settings a brand lets you touch depends on its grade ──
 const BOT_TW = [{ a: 'GENTLE', b: 'FAST CUTTING', f: (b, s, q) => { b.eff = +(b.eff * (1 + 0.2 * s) * q).toFixed(2); b.drop = +(b.drop * (1 + 0.6 * s) / q).toFixed(3); } },
@@ -11160,7 +11219,7 @@ function mechFieldFix() { const c = car(); if (!mechFieldOK()) { Audio.sfx('empt
 const BN = () => { const T0 = G.term; return T0.bn || (T0.bn = { mode: 'list', sel: 0, v: 0, log: false, bv: [0, 0, 0], bs: 0 }); };
 function benchRows(c) {
   const lv = mechLv(c), rows = TW.map((T0) => ({ a: 'tune', T0 })).filter((r) => r.T0.k !== 'cell' || shipRec(c.ship).cell);
-  rows.push({ a: 'bots' }, { a: 'rf' }, { a: 'jobs', off: lv < 2 }, { a: 'wait' }); return rows;
+  rows.push({ a: 'stand' }, { a: 'bots' }, { a: 'rf' }, { a: 'jobs', off: lv < 2 }, { a: 'wait' }); return rows;
 }
 function benchInput(E) {
   const c = car(), B = BN(), lv = Math.max(0, mechLv(c));
@@ -11172,6 +11231,11 @@ function benchInput(E) {
     if (E.r3) { B.log = !B.log; Audio.sfx('switch'); }
     if (E.c1) { if (cur) { twApply(c, c.ship, T0, 0); B.v = 0; Audio.sfx('made'); } else Audio.sfx('empty'); }
     if (E.confirm) { if (B.v === cur) { termMsg('NOTHING TO CHANGE.'); Audio.sfx('empty'); } else { twApply(c, c.ship, T0, B.v); Audio.sfx('made'); B.mode = 'list'; } }
+    return true; }
+  if (B.mode === 'stand') { const parts = standParts(c); B.sel2 = clamp(B.sel2 | 0, 0, parts.length - 1);
+    if (E.up || E.down) { B.sel2 = (B.sel2 + parts.length + (E.down ? 1 : -1)) % parts.length; Audio.sfx('move'); }
+    if (E.left || E.right) standTrim(c, parts[B.sel2], E.right ? 1 : -1);
+    if (E.confirm) standGo('eng'); if (E.c1) standGo('wpn');
     return true; }
   if (B.mode === 'bots') { const n = botSliders(botById0(c.bot));
     if (E.up || E.down) { B.bs = (B.bs + n + (E.down ? 1 : -1)) % n; Audio.sfx('move'); } if (E.left || E.right) { B.bv[B.bs] = clamp((B.bv[B.bs] | 0) + (E.right ? 1 : -1), -3, 3); Audio.sfx('move'); }
@@ -11194,6 +11258,7 @@ function benchOpen(i) {
   if (!place(c.loc).station) { termMsg('THE WORKSHOP ONLY WORKS AT STATIONS.'); Audio.sfx('empty'); return; }
   if (r.a === 'wait') { const d = clamp(Math.ceil((c.siteNext || c.date) - c.date), 1, 5); advanceTime(c, d, 'wait'); refreshBoard(); logLine(d + ' DAY(S) WAITING FOR THE NEXT WRECK.'); Audio.sfx('click'); Save.save(); return; }
   if (r.a === 'tune') { B.mode = 'tune'; B.T0 = r.T0; B.v = (twOf(c.ship)[r.T0.k] || { v: 0 }).v; }
+  else if (r.a === 'stand') { B.mode = 'stand'; B.sel2 = 0; Stand.hist = []; Stand.ev = []; }
   else if (r.a === 'bots') { B.mode = 'bots'; B.bs = 0; const t = (c.botTw || {})[c.bot]; B.bv = t && Array.isArray(t.v) ? t.v.slice(0, 3).concat([0, 0, 0]).slice(0, 3) : [0, 0, 0]; }
   else if (r.a === 'rf') { if (!rfList(c).length) { termMsg('NOTHING TO REFURBISH: IDENTIFY YOUR PARTS FIRST.'); Audio.sfx('empty'); return; } B.mode = 'rf'; B.sel2 = 0; }
   else if (r.a === 'jobs') { if (r.off) { termMsg('CONTRACTS OPEN AT LEVEL 2.'); Audio.sfx('empty'); return; } mechJobs(c); if (!(c.mjobs || []).length) { termMsg('NO CONTRACTS HERE RIGHT NOW.'); Audio.sfx('empty'); return; } B.mode = 'jobs'; B.sel2 = 0; }
@@ -11202,6 +11267,45 @@ function benchOpen(i) {
 const bRow = (px, y, pw, t, on, right, col, rcol) => { if (on) { ctx.fillStyle = TK; ctx.fillRect(px - 2, y - 1, pw + 4, 9); ctx.fillStyle = '#e0e05a'; ctx.fillRect(px - 2, y - 1, 2, 9); } text(t, px + 3, y, { color: col || (on ? '#e0e05a' : TG) }); if (right) text(right, px + pw, y, { color: rcol || (on ? '#e0e05a' : TD), align: 'right' }); };
 const bSlide = (x, y, w, v) => { ctx.fillStyle = TD; ctx.fillRect(x, y + 3, w, 1); ctx.fillStyle = TG; ctx.fillRect(x + Math.round(w / 2), y, 1, 7); ctx.fillStyle = '#e0e05a'; ctx.fillRect(x + Math.round(w * (v + 3) / 6) - 1, y - 1, 3, 9); };
 const pctR = (r) => { const a = Math.round(r[0] * 100), b = Math.round(r[1] * 100); return a === b ? a + ' %' : a + ' TO ' + b + ' %'; };
+function drawStand(c, B, px, y, pw, bottom, lv) {   // the stand: the parts and their trim screws on the left, the scope on the right
+  const Yc = '#e0e05a', Ac = '#ffb040', T1 = G.term, parts = standParts(c), ch = shipChar(c.ship), R = Stand.run, lw = Math.min(176, Math.floor(pw * 0.48)), rx = px + lw + 10, rw = pw - lw - 10;
+  text('TEST STAND · ' + LN(SHIPS[c.ship].name), px, y, { color: Yc }); text(R ? (R.kind === 'eng' ? 'ENGINE RUNNING ' + Math.round((R.sp || 0) / 1.6) + '%' : 'TEST FIRE') : 'IDLE', px + pw, y, { color: R ? '#5aff8a' : TD, align: 'right' });
+  let yy = y + 12;
+  parts.forEach((T0, i) => {   // a part: its tune, its trim screw, how clean it runs
+    const on = i === (B.sel2 | 0), t = twAt(c.ship, T0.k), e = ch.e[T0.k];
+    if (on) { ctx.fillStyle = TK; ctx.fillRect(px - 2, yy - 1, lw + 4, 19); ctx.fillStyle = Yc; ctx.fillRect(px - 2, yy - 1, 2, 19); }
+    text(LN(T0.n), px + 3, yy, { color: on ? Yc : TG }); if (t && lv >= 2) { const pf = Math.round((twPerf(e) - 1) * 100); text((pf >= 0 ? '+' : '') + pf + '%', px + 8 + txtW(LN(T0.n)), yy, { color: chCol(e) }); }   // what the trim does to the part, from level 2 text(t ? (t.v > 0 ? '+' : '') + t.v + ' ' + LN(t.v > 0 ? T0.b : T0.a) : 'FACTORY', px + lw, yy, { color: TD, align: 'right' });
+    const sx = px + 10, sw = lw - 40, sy = yy + 10; ctx.fillStyle = TD; ctx.fillRect(sx, sy + 3, sw, 1); for (let k = -5; k <= 5; k++) ctx.fillRect(sx + Math.round((k + 5) / 10 * sw), sy + (k ? 2 : 0), 1, k ? 3 : 7);
+    if (t) { ctx.fillStyle = on ? Yc : TG; ctx.fillRect(sx + Math.round(((+t.tr || 0) + 5) / 10 * sw) - 1, sy - 1, 3, 9);
+      if (lv >= 5 && e >= 0.12) { const sw0 = twSweet(c.ship, T0.k, t); text(sw0 > (+t.tr || 0) ? '►' : '◄', sx + sw + 4, sy, { color: Ac }); }   // a master hears which way
+      ctx.fillStyle = lv >= 1 ? chCol(e) : TD; ctx.fillRect(px + lw - 6, sy, 6, 6); }
+    else text('-', sx + sw + 4, sy, { color: TF });
+    T1.rects.push([px - 2, yy - 1, lw + 4, 19, 'bench', i]); yy += 21;
+  });
+  // the readings: in words from the start, in numbers from level 2
+  yy += 2; const E0 = ch.eng, W0 = ch.wpn, eng = Math.max(E0.knock, E0.surge, E0.misfire, E0.grit), gun = Math.max(W0.rattle, W0.buzz, W0.misfire);
+  const rd = (lab, x, n) => { text(lab, px, yy, { color: TD }); text(lv >= 2 ? n : chWord(x), px + lw, yy, { color: lv >= 1 ? chCol(x) : TG, align: 'right' }); yy += 9; };
+  const room = (k) => yy + k * 9 <= bottom - 24;   // the detail lines only where there is room
+  rd('ENGINE', eng, 'ROUGH ' + Math.round(eng * 100) + '%'); if (lv >= 2 && room(5)) { text('KNOCK ' + Math.round(E0.knock * 100) + ' · SURGE ' + Math.round(E0.surge * 100), px + 6, yy, { color: TF }); yy += 9; text('MISFIRE ' + Math.round(E0.misfire * 100) + ' · GRIND ' + Math.round(E0.grit * 100), px + 6, yy, { color: TF }); yy += 9; }
+  rd('GUN', gun, 'ROUGH ' + Math.round(gun * 100) + '%'); if (lv >= 2 && room(3)) { text('RATTLE ' + Math.round(W0.rattle * 100) + ' · BUZZ ' + Math.round(W0.buzz * 100), px + 6, yy, { color: TF }); yy += 9; text('FIZZLE ' + Math.round(W0.misfire * 100), px + 6, yy, { color: TF }); yy += 9; }
+  if (!room(1)) { /* no room for the wear line */ } else if (lv >= 1) { const wt = twWear(c, 'thrust'), wg = twWear(c, 'gun'); text('WEAR  ENGINE X' + wt.toFixed(1) + '  GUN X' + wg.toFixed(1), px, yy, { color: Math.max(wt, wg) > 1.3 ? Ac : TD }); yy += 9; }
+  else { text(fitText('LEVEL 1: YOU CAN TELL WHICH PART IS OFF.', lw), px, yy, { color: TF }); yy += 9; }
+  // the scope: the live trace, the spectrum, and the last seconds of vibration with the knocks and misses marked
+  const A = Audio.sAna, box = (x, y0, w, h, lab) => { ctx.fillStyle = TB; ctx.fillRect(x, y0, w, h); ctx.fillStyle = TF; ctx.fillRect(x, y0, w, 1); ctx.fillRect(x, y0 + h - 1, w, 1); ctx.fillRect(x, y0, 1, h); ctx.fillRect(x + w - 1, y0, 1, h); ctx.fillStyle = TK; ctx.fillRect(x + 1, y0 + Math.floor(h / 2), w - 2, 1); text(lab, x + 3, y0 + 2, { color: TF }); };
+  const h1 = 44, h2 = 26, h3 = Math.max(30, bottom - 30 - (y + 12) - h1 - h2 - 8); let sy = y + 12;
+  box(rx, sy, rw, h1, 'SCOPE');
+  if (A && Audio.ctx) { const b = Stand.buf2 || (Stand.buf2 = new Float32Array(A.fftSize)); A.getFloatTimeDomainData(b); ctx.fillStyle = TG; let last = null;
+    for (let i = 0; i < rw - 4; i++) { const v = b[Math.floor(i / (rw - 4) * 600)] || 0, yv = Math.round(sy + h1 / 2 - clamp(v * 3.5, -1, 1) * (h1 / 2 - 3)); if (last != null) ctx.fillRect(rx + 2 + i, Math.min(last, yv), 1, Math.abs(yv - last) + 1); last = yv; } }
+  sy += h1 + 4; box(rx, sy, rw, h2, 'SPECTRUM');
+  if (A && Audio.ctx) { const f = Stand.fb || (Stand.fb = new Uint8Array(A.frequencyBinCount)); A.getByteFrequencyData(f); const nb = Math.floor((rw - 4) / 3);
+    for (let i = 0; i < nb; i++) { const k = Math.floor(Math.pow(f.length, i / nb)), v = f[Math.min(f.length - 1, k)] / 255, hh = Math.round(v * (h2 - 4)); ctx.fillStyle = i < nb * 0.25 ? '#7affe0' : TG; ctx.fillRect(rx + 2 + i * 3, sy + h2 - 2 - hh, 2, hh); } }
+  sy += h2 + 4; box(rx, sy, rw, h3, 'VIBRATION · 6 S');
+  const H = Stand.hist, n = H.length, base = (Stand.cnt | 0) - n, off = 0;
+  for (let i = 0; i < n; i++) { const x = rx + 2 + Math.round(i / 360 * (rw - 4)), v = clamp(H[i] * 2.2, 0, 1), hh = Math.max(1, Math.round(v * (h3 / 2 - 2))); ctx.fillStyle = TG; ctx.fillRect(x, sy + h3 / 2 - hh, 1, hh * 2); }
+  for (const [ia, k] of Stand.ev) { const i = ia - base; if (i < 0 || i >= n) continue; const x = rx + 2 + Math.round(i / 360 * (rw - 4)); ctx.fillStyle = k === 'm' ? '#ff5a4a' : Ac; ctx.fillRect(x, sy + 2, 1, h3 - 4); }
+  if (Stand.ev.length > 200) Stand.ev.splice(0, Stand.ev.length - 200);
+  text('KNOCK', rx + rw - 70, sy + h3 - 9, { color: Ac }); text('MISS', rx + rw - 30, sy + h3 - 9, { color: '#ff5a4a' });
+}
 function drawBench(px, y, pw, bottom) {
   const c = car(), B = BN(), T1 = G.term, lv = Math.max(0, mechLv(c)), m = mechOf(c); let yy = y; const Yc = '#e0e05a', Ac = '#ffb040', Cc = '#7affe0', hint = (t) => text(fitText(t, pw), px, bottom - 22, { color: TD });
   if (B.mode === 'list') {
@@ -11211,6 +11315,8 @@ function drawBench(px, y, pw, bottom) {
     text('ON THE BENCH: ' + LN(SHIPS[c.ship].name), px, yy, { color: TD }); text('TIME', px + pw, yy, { color: TD, align: 'right' }); yy += 10;
     benchRows(c).forEach((r, i) => { const on = i === B.sel; let t, right, col;
       if (r.a === 'tune') { const tw = twOf(c.ship)[r.T0.k], dmv = shipDmg(c.ship)[r.T0.k] || 0; t = 'TUNE: ' + LN(r.T0.n) + (tw && tw.v ? '  ' + (tw.v > 0 ? '+' : '') + tw.v + ' ► ' + LN(tw.v > 0 ? r.T0.b : r.T0.a) : '') + (dmv > 0.001 ? '  · WEAR ' + dmgPct(dmv) + ' %' : ''); right = (1.2 * MECH_SLOW[lv]).toFixed(1) + ' D'; }
+      else if (r.a === 'stand') { const ch = shipChar(c.ship), ee = Math.max(ch.e.thrust, ch.e.cell, ch.e.gun * 0.7), we = Math.max(ch.e.weapon, ch.e.gun, ch.e.cell * 0.8);
+        t = 'TEST STAND: RUN THE ENGINE, FIRE THE GUN' + (lv >= 1 ? '  · ENGINE ' + chWord(ee) + ' · GUN ' + chWord(we) : ''); right = 'FREE'; col = lv >= 1 && Math.max(ee, we) >= 0.3 ? '#ffb040' : null; }
       else if (r.a === 'bots') { const b = botById0(c.bot); t = 'REPROGRAM BOTS: ' + botName(b) + ((c.botTw || {})[c.bot] ? '  · MODIFIED' : ''); right = (0.5 * MECH_SLOW[lv]).toFixed(1) + ' D'; }
       else if (r.a === 'rf') { const n = rfList(c).length; t = 'REFURBISH SALVAGE: ' + n + ' ITEM(S) IN HOLD'; right = n ? '' : '-'; col = n ? null : TF; }
       else if (r.a === 'wait') { const d = Math.max(0, (c.siteNext || c.date) - c.date); t = 'WAIT FOR THE NEXT WRECK' + '  · IN ABOUT ' + Math.ceil(d) + ' D'; right = clamp(Math.ceil(d), 1, 5) + ' D'; col = TD; }
@@ -11236,6 +11342,7 @@ function drawBench(px, y, pw, bottom) {
     plot(cap0, rate0, TG); if (show && B.v !== cur.v) plot((R.a[0] + R.a[1]) / 2, (R.b[0] + R.b[1]) / 2, Yc, lv === 1 ? 3 : lv <= 3 ? 1 : 0);
     text('NOW', gx + 2, y + gh + 15, { color: TG }); if (show && B.v !== cur.v) text(lv === 1 ? 'PREDICTED, WITH DOUBT' : 'PREDICTED', gx + gw, y + gh + 15, { color: Yc, align: 'right' });
     hint('✕ DO THE WORK  □ FACTORY  R3 LOG/LINEAR  ○ CANCEL');
+  } else if (B.mode === 'stand') { drawStand(c, B, px, yy, pw, bottom, lv); hint('▲ ▼ PART  ◄ ► TRIM (STEP ' + trimStep(c) + ')  ✕ RUN THE ENGINE  □ TEST FIRE  ○ BACK');
   } else if (B.mode === 'bots') {
     const b0 = botById0(c.bot), n = botSliders(b0), b1 = botTweaked(b0, { v: B.bv, q: (MECH_Q[lv][0] + MECH_Q[lv][1]) / 2 }), show = lv >= 1;
     text('REPROGRAM: ' + botName(b0), px, yy, { color: Yc }); text('OPEN SETTINGS: ' + n + '/3', px + pw, yy, { color: TD, align: 'right' }); yy += 12;
@@ -16433,6 +16540,9 @@ const SHOTS = {
   smarket: () => termShot('salvager', 'market', () => { G.term.sel = 2; }),
   sbots: () => termShot('salvager', 'shop', () => { G.term.cat = 1; }),
   sfile: () => termShot('salvager', 'file'),
+  sstand: () => termShot('salvager', 'bench', (c) => { mechOf(c).xp = MECH_XP[2]; const tw = twOf(c.ship); tw.thrust = { v: 2, q: 0.97, s: 3.4, tr: 1 }; tw.gun = { v: 1, q: 0.98, s: 0.3, tr: 0 }; tw.weapon = { v: -2, q: 0.97, s: -0.2, tr: 0 };
+    const B = BN(); B.mode = 'stand'; B.sel2 = 0; Stand.run = null; Stand.hist = []; Stand.ev = []; Stand.cnt = 0; const R = mulberry(5);
+    for (let i = 0; i < 300; i++) { const sp = i < 60 ? 0.12 : i < 180 ? 0.12 + (i - 60) / 120 * 0.2 : 0.3; Stand.hist.push(sp * (0.8 + R() * 0.4)); Stand.cnt++; if (i > 40 && i % 23 === 0) Stand.ev.push([Stand.cnt, 'k']); if (i === 150 || i === 260) Stand.ev.push([Stand.cnt, 'm']); } }),
   salv: () => { const w = demoSalv('fly'); drawPlay(); const p = proj(w.pos), r = p ? Math.max(5, w.r * w.scale * F / p[2]) + 2 : 20; const sc = G.enemies[0] && proj(G.enemies[0].pos);
     return { w: p ? [p[0], p[1]] : [CX, CY0], wr: r, sc: sc ? [sc[0], sc[1]] : null, radar: instAt('radar') }; },
   spanel: () => { demoSalv('panel'); drawPlay(); return { pr: G.panelRect || [W / 2 - 150, H / 2], lay: panelLayout() }; },
@@ -16839,6 +16949,10 @@ const MANUAL = [
       cards[0] && N([cards[0][0] + 20, cards[0][1] + 30], 'RANGE, SPEED', 'TOP GRADES REACH 2 KM.'),
       cards[1] && N([cards[1][0] + 30, cards[1][1] + 44], 'EFFICIENCY, SAFETY', 'CHEAP BOTS DROP PARTS.'),
       cards[4] && N([cards[4][0] + 30, cards[4][1] + 10], 'CLASS', 'S, M OR L: DEPENDS ON YOUR SHIP.')].filter(Boolean); } },
+    { shot: 'sstand', t: 'THE TEST STAND', i: 'WORKSHOP > BENCH > TEST STAND. RUN THE ENGINE, FIRE THE GUN, TRIM BY EAR.', n: (A) => [
+      N([A.px + 70, A.listY + 30], 'THE TRIM SCREW', 'EVERY TUNE HAS A SWEET SPOT. A ROUGH JOB PUTS IT FAR OFF. FINER STEPS AT MECHANIC LEVEL 2 AND 4.'),
+      N([A.px + 40, A.listY + 92], 'THE READINGS', 'IN WORDS AT FIRST, IN NUMBERS FROM LEVEL 2. LEVEL 5 HEARS WHICH WAY TO TURN.'),
+      N([Math.round(W * 0.6), A.listY + 104], 'VIBRATION', 'ORANGE: A KNOCK OR A RATTLE. RED: A MISS. CLEAN: UP TO +3 %. ROUGH: DOWN TO -14 % AND IT WEARS FASTER.')] },
     { shot: 'sfile', t: 'YOUR FILE', i: 'TITLE, NOSE FOR LOOT, GRUDGES.', n: (A) => [
       N([A.px + 40, A.listY + 22], 'NOSE FOR LOOT', 'GOES UP WHEN YOU SELL FINE STUFF.'),
       N([A.px + 60, A.listY + 100], 'GRUDGES', '1: THEY JUMP YOUR WRECKS. 2: THEY SHOOT THEM. 3: THEY HUNT YOU.')] },
@@ -17367,8 +17481,10 @@ function musicDirector(dt, fly) {
 function soundTick(dt) {
   if (!Audio.ctx) return; const fly = (G.state === 'play' || G.state === 'jump') && P.alive, Q = G.port;
   if (fly && !Hum.o) Hum.start();   // the first flight of a session can start from a dock
-  Hum.tick(dt, fly, fly ? (P.g || 0) : 0, P.hullMax ? clamp(P.hull / P.hullMax, 0, 1) : 1);
-  Amb.set(G.state === 'term' && !G.dash); Amb.tick(dt);
+  if (fly) { const c = car(), ch = G.mode === 'career' && c && isSalv() ? shipChar(c.ship) : null; Hum.ch = ch ? ch.eng : null; Audio.wch = ch ? ch.wpn : null; }   // the tunes, heard in flight
+  standTick(dt);
+  if (!Stand.run) Hum.tick(dt, fly, fly ? (P.g || 0) : 0, P.hullMax ? clamp(P.hull / P.hullMax, 0, 1) : 1);
+  Amb.set(G.state === 'term' && !G.dash && !Stand.run); Amb.tick(dt);
   Audio.roomTo(fly && Q && (Q.phase === 'dock' || (Q.phase === 'launch' && (Q.lt || 0) < 3.5)) ? 1 : 0);
   musicDirector(dt, fly); Audio.muffle(redAlert());
   const talk = (fly && Air.cur) || (fly && Q && Q.radio && Q.radio.some((r) => r.age < 3));
