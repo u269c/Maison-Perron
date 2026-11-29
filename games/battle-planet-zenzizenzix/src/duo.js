@@ -63,7 +63,7 @@ function duoTick() { if (DUO.on) return; for (const p of players) { if (p.duoJoi
   if (p.duoWait && time - p.duoT > DUO_WIN) { p.duoWait = false; if (p.meter >= 100 && p.state !== 'special' && p.ko <= 0) special(p); } } }
 function duoStart(a, b) { const tg = duoTargets(a, b); if (!tg.length) return; a.duoWait = b.duoWait = false; a.duoT = b.duoT = 0;
   const key = duoKey(a.w.id, b.w.id), P = DUO_PAIRS[key];
-  Object.assign(DUO, { on: true, t: 0, a, b, tg, hits: 0, words: [], fin: false, P, mv: DUO_MOVES[key] || [['DOUBLE', 'IMPACT !'], ['DOUBLE', 'IMPACT!']], c: tg.reduce((s, e) => s + e.x, 0) / tg.length, cz: tg.reduce((s, e) => s + e.z, 0) / tg.length,
+  Object.assign(DUO, { on: true, t: 0, a, b, tg, hits: 0, words: [], fin: false, P, mv: DUO_MOVES[key] || [['DOUBLE', 'IMPACT !'], ['DOUBLE', 'IMPACT!']], c: Math.max(camX + 130, Math.min(camX + VW - 130, tg.reduce((s, e) => s + e.x, 0) / tg.length)), cz: tg.reduce((s, e) => s + e.z, 0) / tg.length,
     home: [[a.x, a.z], [b.x, b.z]], nextHit: 3.2 });
   for (const p of [a, b]) { p.meter = 0; p.inv = 12; p.atk = 0; p.dash = 0; p.dodge = 0; p.vx = 0; p.vy = 0; p.duo = { sc: { k: 'st', s: 0 } }; }
   try { RUM.special(0); RUM.special(1); drum('crash', SND.now(), 1); selRallySound(a.w.id); } catch (e) {}
@@ -80,11 +80,11 @@ function duoUpdate(dt) {
   // 3.2–7.0 s: the flurry. Every 0.3 s, one of them blinks to a target's side and strikes; the goons juggle.
   if (t < 7) {
     if (t >= D.nextHit) { D.nextHit += .3; const k = D.hits % 2, p = k ? b : a, live = D.tg.filter(e => !e.dead), e = live[(D.hits >> 1) % Math.max(1, live.length)] || live[0];
-      if (e) { const side = (D.hits >> 1) % 2 ? 1 : -1, R = reachOf(p) * .8; p.x = Math.max(camX + 16, Math.min(camX + VW - 16, e.x + side * R)); p.z = e.z; p.y = 0; p.face = -side; p.duo = { sc: { k: 'c', i: D.hits % 3, s: 0 }, t0: t };
+      if (e) { const side = (D.hits >> 1) % 2 ? 1 : -1, R = reachOf(p) * .8; p.x = Math.max(camX + 50, Math.min(camX + VW - 50, e.x + side * R)); p.z = e.z; p.y = 0; p.face = -side; p.duo = { sc: { k: 'c', i: D.hits % 3, s: 0 }, t0: t };
         hitEnemy(e, .6, -side, p, .35); e.y = Math.max(e.y, 6); e.vy = 160; e.stun = .6; HITSTOP = .045; camPunch(e.x, e.z, 30, .1); WORLD.shake = Math.max(WORLD.shake || 0, 2);
         D.words.push({ text: DUO_WORDS[(D.hits * 7) % DUO_WORDS.length], x: e.x - camX, y: sy(e.z, 50), t: 0, rot: (Math.random() - .5) * .5, col: k ? '#8ad8ff' : '#ffb0d0' }); D.hits++; } }
     for (const p of [a, b]) if (p.duo && p.duo.t0 !== undefined) p.duo.sc = { k: 'c', i: p.duo.sc.i, s: Math.min(1, (t - p.duo.t0) / .28) };
-    for (const e of D.tg) if (!e.dead && e.y > 0) { e.vy = (e.vy || 0) - 520 * dt; e.y = Math.max(0, e.y + e.vy * dt); }   // the juggle
+    for (const e of D.tg) if (!e.dead) { e.x += (D.c + (e.x > D.c ? 30 : -30) - e.x) * Math.min(1, dt * 1.5); if (e.y > 0) { e.vy = (e.vy || 0) - 520 * dt; e.y = Math.max(0, e.y + e.vy * dt); } }   // the juggle, drifting into one pile
     return; }
   // 7.0–8.6 s: both leap high over the group, hang, then crash down together
   if (t < 8.6) { const u = (t - 7) / 1.6; [a, b].forEach((p, k) => { const side = k ? 1 : -1; p.x = D.c + side * (40 - u * 22); p.z = D.cz; p.y = u < .7 ? Math.sin(u / .7 * Math.PI / 2) * 150 : 150 * (1 - Math.pow((u - .7) / .3, 2)); p.y = Math.max(0, p.y); p.face = -side;
