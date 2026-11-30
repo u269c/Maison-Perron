@@ -2172,7 +2172,7 @@ function drawMouseFly() {   // the ring and the cursor, faint: where the stick i
 }
 // the light hand on the stick, for fingers and mice only: near a target, the nose leans onto where it will be. The harder you steer, the less it helps
 function aimAssist(I) {
-  if (!P.alive || G.panel || Save.d.aimOff || !(Input.last === 'touch' || mouseOn())) return;
+  if (!P.alive || G.panel || Save.d.aimOff || !(Input.last === 'touch' || mouseOn() || Save.d.easy)) return;
   let best = null, bd = 0.1, bs = (P.weapon && P.weapon.bs) || 420;
   for (const e of G.enemies) {
     if (e.hidden || e.dead || !e.pos) continue; const d0 = sub(e.pos, P.pos), l0 = len(d0); if (l0 > 900 || l0 < 15) continue;
@@ -2358,6 +2358,7 @@ function explode(pos, scale, debris, vel = [0, 0, 0]) {
 }
 function hurt(d, from) {
   if (!P.alive) return;
+  if (Save.d.easy && G.mode === 'career' && car()) { d *= 0.6; car().easy = 1; }
   P.hitAt = G.t;   // the music director reads it
   P.shieldT = 4; pjJolt(d); hitFrom(from, d, P.shield > d * 0.5);
   const lg = G.mode === 'career' && car() && !G.tut ? shipLog(car().ship) : null; if (lg && car().active) car().active.dmg = (car().active.dmg || 0) + d;
@@ -4321,8 +4322,9 @@ const pirateBounty = (i) => i < 8 ? Math.round([6000, 5200, 4600, 4000, 3500, 31
 // pirates roam: who is seen in which sector changes every few stardays
 const piratesAt = (id) => PIRATES.map((_, i) => i).filter((i) => seenAt(i) === id);
 function localPirate(id) { const hg = heldBy(id); if (hg >= 0 && Math.random() < 0.7) return hg; const here = piratesAt(id).filter((i) => i >= 8 || Math.random() < 0.25); return here.length ? here[(Math.random() * here.length) | 0] : 8 + ((Math.random() * (PIRATES.length - 8)) | 0); }
-const VERSION = '0.99.88';
+const VERSION = '0.99.89';
 const CHANGELOG = [
+  ['0.99.89', 'EASIER TO START. THE TUTORIAL NOW TEACHES THE SHIP BEFORE THE FIGHT, FOR SMUGGLERS AND POLICE: THRUST, BRAKE, TURN, THEN SHOOT (THE SALVAGER ALREADY LEARNED IT ON THE WAY TO THE WRECK). EASY FLYING, A NEW SWITCH (OPTIONS > FLIGHT, OR THE FIRST-TIME SCREEN): YOU TAKE 60% OF THE DAMAGE AND AIM ASSIST WORKS ON THE PAD TOO. OFF BY DEFAULT, AND YOUR WINS PAGE SAYS SO IF YOU USED IT', 'THE PLAY LOG: THE GAME NOW KEEPS COUNT, ON YOUR DEVICE ONLY, OF WHERE YOUR MINUTES GO (FLYING, DOCKED, WHICH PAGES) AND OF THE LAST 400 THINGS THAT HAPPENED. NOTHING IS SENT ANYWHERE. OPTIONS > EXPORT PLAY LOG SAVES IT AS A FILE AND COPIES IT, IF YOU WANT TO HAND IT TO WHOEVER IS TUNING THE GAME'],
   ['0.99.88', 'AFTER THE STORY. THE LAST TWO RANKS ARE PULLED IN, IN EVERY CAREER, TO WHERE A PILOT CAN REACH THEM: SMUGGLER 90 AND 140 DELIVERIES (THEY WERE 166 AND 365), SALVAGER 5 200 FOR THE TOP RANK (IT WAS 13 500), POLICE 38 ARRESTS AND 4 OF THE TEN, THEN 55 AND 7. THE HOME PAGE KEEPS POINTING SOMEWHERE ONCE THE STORY ENDS: FORTUNE, YOUR CRAFT, YOUR NEXT RANK, AND A LETTER FROM OLD KEPLER SAYS SO', 'FORTUNE NOW COUNTS YOUR HANGAR: EVERY SHIP YOU OWN IS WORTH HALF ITS PRICE. THE SALVAGER WORKSHOP IS OPEN FROM THE FIRST DAY (SMALL TUNES FIRST, THE BIG CLIENTS AS YOUR LEVEL GROWS), AND MASTERWORKS COME SOONER: A PERFECT TUNE OF TIER 2 OR MORE, OR AN EPIC FIND MADE WHOLE AT LEVEL 3', 'COMMENDATIONS BETWEEN THE LATE RANKS: EVERY 25 DELIVERIES, 10 ARRESTS OR 10 SALVAGE TRIPS PAST THE THIRD RANK, A BONUS AND A WORD FROM YOUR MENTOR. EVERY PAID JOB NOW SAYS AT THE DOCK HOW MANY ARE LEFT TO THE NEXT RANK. TWO CONS AT ONCE FROM RANK 3', 'THE GRIND ACHIEVEMENTS ARE CUT BACK TO REASON (150 ARRESTS, 150 TRIPS, 200 BOARDS, 25 000 OF SPAM). THE WEB SAYS PLAINLY WHEN A GANG THAT MARKED YOU WILL NOT COUNT FOR THE TAKE'],
   ['0.99.87', 'THE FIRST HOUR, AFTER THE ENGAGEMENT STUDY. YOU NOW FALL BACK TO YOUR LAST DOCK: EVERY DOCK IS SAVED, AND A LOST SHIP OR AN ARREST STARTS YOU AGAIN FROM THERE, AS YOU WERE (IT USED TO BE YOUR LAST PROMOTION, WITH NO CREDITS: HOURS LOST). BEFORE YOUR FIRST PROMOTION: THE FIRST TOW IS ON THE HOUSE, NOBODY JAILS YOU, AND AN EASY JOB MEANS TWO PIRATES, NOT FOUR. YOUR FIRST JUMP BY HAND: UNCLE RIVET, LAPOINTE OR OLD NAIL TALKS YOU THROUGH IT ON THE RADIO (THE WELL, THE DIAMOND, HOLD △); THE FIRST TIME? SCREEN ALSO LETS YOU CHOOSE AUTOPILOT. THE TOUR: SHORTER FOR THE SMUGGLER (THE CONS GET THEIR OWN TWO-MINUTE TOUR AFTER THE FIRST PROMOTION), ITS HOME ROW IS NO LONGER UNDER YOUR THUMB ON ARRIVAL, A REFUSAL IS REMEMBERED, ✕ ON THE WRONG PAGE DURING A LESSON TAKES YOU TO THE RIGHT ONE, AND A LESSON WAITS FOR A STORY CARD TO CLOSE. HOME: NEXT RANK IS ALWAYS IN SIGHT WITH WHAT IS LEFT (JOBS, ARRESTS, POINTS), WEAR UNDER 5% STAYS QUIET, AND ▼ MORE SHOWS WHEN LINES ARE CUT. THE HANGAR HAS SERVICE ALL (HULL, SYSTEMS, FUEL: ONE PRESS). OPTIONS ARE ON THE TITLE SCREEN. FIXED PROMPTS: DOUBLE-TAP △ FOR THE DOCKING COMPUTER; THE SALVAGER LESSON SAYS R2 TO STOP.'],
   ['0.99.86', 'THE TUTORIAL HAS A PART 2: A TOUR OF YOUR CRAFT. AFTER THE GUIDED JOB, IT WALKS YOU THROUGH WHAT THE CAREER IS REALLY ABOUT, ON THE REAL PAGES, WITH ONE SMALL REAL ACTION EACH. SMUGGLER, THE TAKE: THE WEB, A STORY A FIXER GIVES YOU, PLANTED WITH THE RIGHT RIVAL, THE CONS AND THE PLAY BENCH. POLICE, THE CATCH: A CASE OPENED, A DOCK HAND ASKED, THE BOARD, THE TEN MOST WANTED, YOUR PRECINCT. SALVAGER, THE FIND: THE TEST STAND, CONTRACTS, MASTERWORKS. THEN TRADING, AND HOW YOU WIN. △ SKIPS IT; A CAREER THAT NEVER SAW IT FINDS IT ON HOME (TOUR · THE TAKE / THE CATCH / THE FIND). ALSO: THE WINS PAGE NOW SWITCHES ON □ (THE SHOULDERS MOVE BETWEEN PAGES THERE, SO L1 R1 NEVER REACHED IT).'],
@@ -4738,7 +4740,7 @@ const CHANGELOG = [
   ['0.10', '80 FIGHTERS, 20 STARSHIPS', 'ROOMIER DOGFIGHTS'],
   ['0.9', 'CAREER: SPACE POLICE'],
 ];
-const CHANGE_DATES = { '0.99.88': '2026-11-29', '0.99.87': '2026-11-29', '0.99.86': '2026-11-29', '0.99.85': '2026-11-29', '0.99.84': '2026-11-29', '0.99.83': '2026-11-29', '0.99.82': '2026-11-29', '0.99.81': '2026-11-29', '0.99.80': '2026-11-29', '0.99.79': '2026-11-29', '0.99.78': '2026-11-29', '0.99.77': '2026-11-29', '0.99.76': '2026-11-29', '0.99.75': '2026-11-29', '0.99.74': '2026-11-29', '0.99.73': '2026-11-29', '0.99.72': '2026-11-29', '0.99.71': '2026-11-29', '0.99.70': '2026-11-29', '0.99.69': '2026-11-29', '0.99.68': '2026-11-29', '0.99.67': '2026-11-29', '0.99.66': '2026-11-29', '0.99.65': '2026-11-29', '0.99.64': '2026-11-29', '0.99.63': '2026-11-29', '0.99.62': '2026-11-29', '0.99.61': '2026-11-29', '0.99.60': '2026-11-29', '0.99.59': '2026-11-29', '0.99.58': '2026-11-29', '0.99.57': '2026-11-29', '0.99.56': '2026-11-29', '0.99.55': '2026-11-29', '0.99.54': '2026-11-29', '0.99.53': '2026-11-29', '0.99.52': '2026-11-29', '0.99.51': '2026-11-29', '0.99.50': '2026-11-29', '0.99.49': '2026-11-29', '0.99.48': '2026-11-29', '0.99.47': '2026-11-29', '0.99.46': '2026-11-29', '0.99.45': '2026-11-29', '0.99.44': '2026-11-29', '0.99.43': '2026-11-29', '0.99.42': '2026-11-29', '0.99.41': '2026-11-29', '0.99.40': '2026-11-29', '0.99.39': '2026-11-29', '0.99.38': '2026-11-29', '0.99.37': '2026-11-29', '0.99.36': '2026-11-29', '0.99.35': '2026-11-28', '0.99.34': '2026-11-28', '0.99.33': '2026-11-28', '0.99.32': '2026-11-28', '0.99.31': '2026-11-28', '0.99.30': '2026-11-28', '0.99.29': '2026-11-28', '0.99.28': '2026-11-28', '0.99.27': '2026-11-28', '0.99.26': '2026-11-28', '0.99.25': '2026-11-28', '0.99.24': '2026-11-28', '0.99.23': '2026-11-28', '0.99.22': '2026-11-28', '0.99.21': '2026-11-28', '0.99.20': '2026-11-28', '0.99.19': '2026-11-28', '0.99.18': '2026-11-28', '0.99.17': '2026-11-28', '0.99.16': '2026-11-28', '0.99.15': '2026-11-28', '0.99.14': '2026-11-28', '0.99.13': '2026-11-28', '0.99.12': '2026-11-28', '0.99.11': '2026-11-28', '0.99.10': '2026-11-28', '0.99.9': '2026-11-28', '0.99.8': '2026-11-28', '0.99.7': '2026-11-28', '0.99.6': '2026-11-28', '0.99.5': '2026-11-28', '0.99.4': '2026-11-28', '0.99.3': '2026-11-28', '0.99.2': '2026-11-28', '0.99.1': '2026-11-27', '0.99': '2026-11-27', '0.98': '2026-11-27', '0.97': '2026-11-27', '0.96': '2026-11-27', '0.95.11': '2026-11-27', '0.95.10': '2026-11-26', '0.95.9': '2026-11-26', '0.95.8': '2026-11-26', '0.95.7': '2026-11-26', '0.95.6': '2026-11-26', '0.95.5': '2026-11-26', '0.95.4': '2026-11-26', '0.95.3': '2026-11-26', '0.95.2': '2026-11-26', '0.95.1': '2026-11-26', '0.95': '2026-11-26', '0.94.4': '2026-11-26', '0.94.3': '2026-11-26', '0.94.2': '2026-11-26', '0.94.1': '2026-11-26', '0.94': '2026-11-26', '0.93': '2026-11-26', '0.92.1': '2026-11-26', '0.92': '2026-11-26', '0.91': '2026-11-26', '0.90': '2026-11-26', '0.89': '2026-11-26', '0.88': '2026-11-26', '0.87': '2026-11-26', '0.86': '2026-11-26', '0.85': '2026-11-26', '0.84': '2026-11-26', '0.83': '2026-11-26', '0.82': '2026-11-24', '0.81.3': '2026-11-24', '0.81.2': '2026-11-24', '0.81.1': '2026-11-24', '0.81': '2026-11-24', '0.80': '2026-11-24', '0.79': '2026-11-24', '0.78': '2026-11-24', '0.77': '2026-11-24', '0.76.5': '2026-11-24', '0.76.4': '2026-11-23', '0.76.3': '2026-11-23', '0.76.2': '2026-11-23', '0.76.1': '2026-11-23', '0.76': '2026-11-23', '0.75': '2026-11-23', '0.74': '2026-11-23', '0.73': '2026-11-23', '0.72.4': '2026-11-23', '0.72.3': '2026-11-23', '0.72.2': '2026-11-23', '0.72.1': '2026-11-21', '0.72': '2026-11-21', '0.71.1': '2026-11-21', '0.71': '2026-11-21', '0.70.1': '2026-11-21', '0.70': '2026-11-21', '0.69': '2026-11-21', '0.68': '2026-11-21', '0.67': '2026-11-21', '0.66': '2026-11-21', '0.65': '2026-11-21', '0.64': '2026-11-21', '0.63.4': '2026-11-21', '0.63.3': '2026-11-21', '0.63.2': '2026-11-21', '0.63.1': '2026-11-21', '0.63': '2026-11-20', '0.62.1': '2026-11-20', '0.62': '2026-11-20', '0.61': '2026-11-20', '0.60': '2026-11-20', '0.53': '2026-11-20', '0.52': '2026-11-20', '0.51': '2026-11-19', '0.50': '2026-11-19', '0.49': '2026-11-19', '0.48': '2026-11-19', '0.47': '2026-11-19', '0.46': '2026-11-19', '0.45': '2026-11-19', '0.44': '2026-11-19', '0.43': '2026-11-19', '0.42': '2026-11-19', '0.41': '2026-11-19', '0.40': '2026-11-19', '0.39': '2026-11-19', '0.38': '2026-11-19', '0.37': '2026-11-19', '0.36': '2026-11-19', '0.35': '2026-11-19', '0.34': '2026-11-19', '0.33': '2026-11-19', '0.32': '2026-11-19', '0.31': '2026-11-19', '0.30': '2026-11-19', '0.29': '2026-11-19', '0.28': '2026-11-19', '0.27': '2026-11-19', '0.26': '2026-11-19', '0.25': '2026-11-19', '0.24': '2026-11-19', '0.23': '2026-11-19', '0.22': '2026-11-19', '0.21': '2026-11-19', '0.20': '2026-11-19', '0.19': '2026-11-18', '0.18': '2026-11-18', '0.17': '2026-11-18', '0.16': '2026-11-18', '0.15': '2026-11-18', '0.14': '2026-11-18', '0.13': '2026-11-18', '0.12': '2026-11-18', '0.11': '2026-11-18', '0.10': '2026-11-18', '0.9': '2026-11-18' };
+const CHANGE_DATES = { '0.99.89': '2026-11-29', '0.99.88': '2026-11-29', '0.99.87': '2026-11-29', '0.99.86': '2026-11-29', '0.99.85': '2026-11-29', '0.99.84': '2026-11-29', '0.99.83': '2026-11-29', '0.99.82': '2026-11-29', '0.99.81': '2026-11-29', '0.99.80': '2026-11-29', '0.99.79': '2026-11-29', '0.99.78': '2026-11-29', '0.99.77': '2026-11-29', '0.99.76': '2026-11-29', '0.99.75': '2026-11-29', '0.99.74': '2026-11-29', '0.99.73': '2026-11-29', '0.99.72': '2026-11-29', '0.99.71': '2026-11-29', '0.99.70': '2026-11-29', '0.99.69': '2026-11-29', '0.99.68': '2026-11-29', '0.99.67': '2026-11-29', '0.99.66': '2026-11-29', '0.99.65': '2026-11-29', '0.99.64': '2026-11-29', '0.99.63': '2026-11-29', '0.99.62': '2026-11-29', '0.99.61': '2026-11-29', '0.99.60': '2026-11-29', '0.99.59': '2026-11-29', '0.99.58': '2026-11-29', '0.99.57': '2026-11-29', '0.99.56': '2026-11-29', '0.99.55': '2026-11-29', '0.99.54': '2026-11-29', '0.99.53': '2026-11-29', '0.99.52': '2026-11-29', '0.99.51': '2026-11-29', '0.99.50': '2026-11-29', '0.99.49': '2026-11-29', '0.99.48': '2026-11-29', '0.99.47': '2026-11-29', '0.99.46': '2026-11-29', '0.99.45': '2026-11-29', '0.99.44': '2026-11-29', '0.99.43': '2026-11-29', '0.99.42': '2026-11-29', '0.99.41': '2026-11-29', '0.99.40': '2026-11-29', '0.99.39': '2026-11-29', '0.99.38': '2026-11-29', '0.99.37': '2026-11-29', '0.99.36': '2026-11-29', '0.99.35': '2026-11-28', '0.99.34': '2026-11-28', '0.99.33': '2026-11-28', '0.99.32': '2026-11-28', '0.99.31': '2026-11-28', '0.99.30': '2026-11-28', '0.99.29': '2026-11-28', '0.99.28': '2026-11-28', '0.99.27': '2026-11-28', '0.99.26': '2026-11-28', '0.99.25': '2026-11-28', '0.99.24': '2026-11-28', '0.99.23': '2026-11-28', '0.99.22': '2026-11-28', '0.99.21': '2026-11-28', '0.99.20': '2026-11-28', '0.99.19': '2026-11-28', '0.99.18': '2026-11-28', '0.99.17': '2026-11-28', '0.99.16': '2026-11-28', '0.99.15': '2026-11-28', '0.99.14': '2026-11-28', '0.99.13': '2026-11-28', '0.99.12': '2026-11-28', '0.99.11': '2026-11-28', '0.99.10': '2026-11-28', '0.99.9': '2026-11-28', '0.99.8': '2026-11-28', '0.99.7': '2026-11-28', '0.99.6': '2026-11-28', '0.99.5': '2026-11-28', '0.99.4': '2026-11-28', '0.99.3': '2026-11-28', '0.99.2': '2026-11-28', '0.99.1': '2026-11-27', '0.99': '2026-11-27', '0.98': '2026-11-27', '0.97': '2026-11-27', '0.96': '2026-11-27', '0.95.11': '2026-11-27', '0.95.10': '2026-11-26', '0.95.9': '2026-11-26', '0.95.8': '2026-11-26', '0.95.7': '2026-11-26', '0.95.6': '2026-11-26', '0.95.5': '2026-11-26', '0.95.4': '2026-11-26', '0.95.3': '2026-11-26', '0.95.2': '2026-11-26', '0.95.1': '2026-11-26', '0.95': '2026-11-26', '0.94.4': '2026-11-26', '0.94.3': '2026-11-26', '0.94.2': '2026-11-26', '0.94.1': '2026-11-26', '0.94': '2026-11-26', '0.93': '2026-11-26', '0.92.1': '2026-11-26', '0.92': '2026-11-26', '0.91': '2026-11-26', '0.90': '2026-11-26', '0.89': '2026-11-26', '0.88': '2026-11-26', '0.87': '2026-11-26', '0.86': '2026-11-26', '0.85': '2026-11-26', '0.84': '2026-11-26', '0.83': '2026-11-26', '0.82': '2026-11-24', '0.81.3': '2026-11-24', '0.81.2': '2026-11-24', '0.81.1': '2026-11-24', '0.81': '2026-11-24', '0.80': '2026-11-24', '0.79': '2026-11-24', '0.78': '2026-11-24', '0.77': '2026-11-24', '0.76.5': '2026-11-24', '0.76.4': '2026-11-23', '0.76.3': '2026-11-23', '0.76.2': '2026-11-23', '0.76.1': '2026-11-23', '0.76': '2026-11-23', '0.75': '2026-11-23', '0.74': '2026-11-23', '0.73': '2026-11-23', '0.72.4': '2026-11-23', '0.72.3': '2026-11-23', '0.72.2': '2026-11-23', '0.72.1': '2026-11-21', '0.72': '2026-11-21', '0.71.1': '2026-11-21', '0.71': '2026-11-21', '0.70.1': '2026-11-21', '0.70': '2026-11-21', '0.69': '2026-11-21', '0.68': '2026-11-21', '0.67': '2026-11-21', '0.66': '2026-11-21', '0.65': '2026-11-21', '0.64': '2026-11-21', '0.63.4': '2026-11-21', '0.63.3': '2026-11-21', '0.63.2': '2026-11-21', '0.63.1': '2026-11-21', '0.63': '2026-11-20', '0.62.1': '2026-11-20', '0.62': '2026-11-20', '0.61': '2026-11-20', '0.60': '2026-11-20', '0.53': '2026-11-20', '0.52': '2026-11-20', '0.51': '2026-11-19', '0.50': '2026-11-19', '0.49': '2026-11-19', '0.48': '2026-11-19', '0.47': '2026-11-19', '0.46': '2026-11-19', '0.45': '2026-11-19', '0.44': '2026-11-19', '0.43': '2026-11-19', '0.42': '2026-11-19', '0.41': '2026-11-19', '0.40': '2026-11-19', '0.39': '2026-11-19', '0.38': '2026-11-19', '0.37': '2026-11-19', '0.36': '2026-11-19', '0.35': '2026-11-19', '0.34': '2026-11-19', '0.33': '2026-11-19', '0.32': '2026-11-19', '0.31': '2026-11-19', '0.30': '2026-11-19', '0.29': '2026-11-19', '0.28': '2026-11-19', '0.27': '2026-11-19', '0.26': '2026-11-19', '0.25': '2026-11-19', '0.24': '2026-11-19', '0.23': '2026-11-19', '0.22': '2026-11-19', '0.21': '2026-11-19', '0.20': '2026-11-19', '0.19': '2026-11-18', '0.18': '2026-11-18', '0.17': '2026-11-18', '0.16': '2026-11-18', '0.15': '2026-11-18', '0.14': '2026-11-18', '0.13': '2026-11-18', '0.12': '2026-11-18', '0.11': '2026-11-18', '0.10': '2026-11-18', '0.9': '2026-11-18' };
 // TNG-style stardate for a real date: year 2323 is stardate 0, a thousand per year
 function toStardate(iso) { const d = new Date(iso + 'T12:00:00Z'), y = d.getUTCFullYear(), start = Date.UTC(y, 0, 1), len = (Date.UTC(y + 1, 0, 1) - start); return ((y - 2323) * 1000 + (d - start) / len * 1000).toFixed(1); }
 const DIFF = [['FACILE', 'EASY', '#5aff8a'], ['MOYEN', 'MEDIUM', '#e0e05a'], ['DIFFICILE', 'HARD', '#ffa040'], ['IMPOSSIBLE', 'IMPOSSIBLE', '#ff4a4a']];
@@ -4752,7 +4754,7 @@ function newCareer() {
     rivals: RIVALS.map((_, i) => ({ i, wins: 0, greed: +(0.82 + Math.random() * 0.28).toFixed(2), rep: Math.floor(Math.random() * 4), hate: 0, resets: 0 })) };
   logLine('WELCOME TO KEPLER-NET, SMUGGLER.'); Save.save();
 }
-function logLine(t) { const c = car(); c.log.unshift('[' + c.date.toFixed(1) + '] ' + t); c.log.length = Math.min(c.log.length, 8); }
+function logLine(t) { telEv(t); const c = car(); c.log.unshift('[' + c.date.toFixed(1) + '] ' + t); c.log.length = Math.min(c.log.length, 8); }
 function applyShipStats() {
   const id = shipId(), st = shipStats(id);
   Object.assign(P, { hullMax: st.hull, shieldMax: st.shield, speedAdd: st.speed - 110, agility: st.agility, radarMul: st.radar * (G.mode === 'career' && car() && car().persona === 'salvager' ? 2 : 1), energyMax: st.energy, energy: st.energy, rech: st.rech * 0.5, spendMul: st.spend, regenMul: st.regen,
@@ -4933,7 +4935,7 @@ function winStrip(c, xr, y) {   // HOME's drawer: HOW YOU WIN, a glyph and a min
 }
 function drawWins(px, y, pw, bottom) {   // ME > MEDALS > WINS: three plaques, and the numbers for nerds
   const T0 = G.term, c = car(); if (!c || !CRAFT_OF[c.persona]) return; T0.wsel = clamp(T0.wsel | 0, 0, 2); const W0 = c.wins || {}, S = storyOf(c), B = sBeat(c, S), act = S && S.over ? 6 : B ? B.act : 0, net = winNet(c), cp = craftProg(c), C = CRAFT_OF[c.persona], dk = W0.craft && W0.craft.dark;
-  text('DAY ' + Math.floor(c.date - 52350) + ' OF YOUR CAREER', px + pw - 40, y - 14, { color: TD, align: 'right' });
+  text('DAY ' + Math.floor(c.date - 52350) + ' OF YOUR CAREER' + (c.easy ? ' · EASY FLYING' : ''), px + pw - 40, y - 14, { color: TD, align: 'right' });
   const pl = [['story', 'STORY', W0.story ? 'WON · ' + LN(STORIES[c.persona].roads[W0.story.road]) : act ? 'ACT ' + ['0', 'I', 'II', 'III', 'IV', 'V', 'VI'][clamp(act, 0, 6)] + ' OF VI' : 'THE PROLOGUE', W0.story ? 1 : act / 6, LN(STORIES[c.persona].title), W0.story && ROAD_COL[W0.story.road] ? ROAD_COL[W0.story.road][1] : SEAL_COL.story],
     ['fortune', 'FORTUNE', W0.money ? 'WON · DAY ' + Math.floor(W0.money.d - 52350) : Math.max(0, net).toLocaleString('en').replace(/,/g, ' ') + ' / ' + (WIN_CR[c.persona] / 1000) + 'K', W0.money ? 1 : clamp(net / WIN_CR[c.persona], 0, 1), 'CASH + HANGAR', SEAL_COL.fortune],
     [dk ? 'catchD' : C.k, C.n, W0.craft ? 'WON · DAY ' + Math.floor(W0.craft.d - 52350) : c.persona === 'smuggler' ? 'GANGS DOWN ' + cp[0] + '/2' : c.persona === 'police' ? cp[0] + ' OF THE TEN' : 'MASTERWORKS ' + Math.min(5, mwOf(c).length) + '/5', W0.craft ? 1 : cp[0] / cp[1], c.persona === 'smuggler' ? 'TWO GANGS, UNSEEN' : c.persona === 'police' ? 'THE TEN MOST WANTED' : 'PLUS NAME ' + starsT(5), dk ? SEAL_COL.dark : SEAL_COL.craft]];
@@ -16392,12 +16394,37 @@ const optionItems = () => [
   { key: 'swapTr', grp: 'flight', lines: ['THRUST', 'ON R2'], on: () => !!Save.d.swapTr, act: () => toggle('swapTr') },
   { key: 'aim', grp: 'flight', lines: ['AIM', 'ASSIST'], on: () => !Save.d.aimOff, act: () => toggle('aimOff') },   // fingers and mouse only
   { key: 'autoDock', grp: 'flight', lines: ['AUTO', 'DOCK'], on: () => !!Save.d.autoDock, act: () => toggle('autoDock') },
+  { key: 'easy', grp: 'flight', lines: ['EASY', 'FLYING'], on: () => !!Save.d.easy, act: () => toggle('easy') },
   { key: 'newton', grp: 'flight', lines: ['SPACE', 'PHYSICS'], tag: true, on: () => !!Save.d.newton,   // open to anyone; the DANGER tag stays on it
     act: () => { toggle('newton'); P.av = [0, 0, 0]; G.sys.damp = !Save.d.newton; } },
 ].map((o) => Object.assign(o, { label: () => o.lines.join(' ') + ' : ' + (o.state ? o.state() : o.on() ? T('on') : T('off')) }));
+// ── PLAY LOG: where the minutes go, kept on this device (OPTIONS > EXPORT PLAY LOG hands it over) ──
+function telOf() { const d = Save.d; if (!d.tel || d.tel.v !== 1) d.tel = { v: 1, n: 0, sec: 0, act: {}, tab: {}, ev: [] }; return d.tel; }
+function telEv(k) {
+  try { const T1 = telOf(), c = G.mode === 'career' && Save.d.car ? car() : null; T1.ev.push([Math.round(T1.sec), c ? c.persona.slice(0, 2) : '-', c ? +c.date.toFixed(1) : 0, c ? careerRank(c) : 0, String(k).slice(0, 56)]);
+    if (T1.ev.length > 400) T1.ev.splice(0, T1.ev.length - 400); } catch (e) { /* the log never breaks the game */ }
+}
+function telTick(dt, I, now) {
+  try {
+    if (I && (I.thrust || I.retro || I.fire || I.pitch || I.yaw || (I.e && Object.keys(I.e).some((k) => I.e[k])))) G.telIn = now;
+    if (document.hidden || now - (G.telIn || -1e9) > 60000) return;   // only minutes somebody is at the controls
+    const T1 = telOf(); if (!G.telOn) { G.telOn = 1; T1.n++; telEv('SESSION ' + VERSION); }
+    const c = G.mode === 'career' && Save.d.car ? car() : null, k = (c ? c.persona.slice(0, 2) + ':' : '') + G.state + (G.tut ? '+tut' : G.tour ? '+tour' : '');
+    T1.sec += dt; T1.act[k] = (T1.act[k] || 0) + dt;
+    if (c && G.state === 'term' && G.term) { const tb = c.persona.slice(0, 2) + ':' + (TABS[G.term.tab] || '?'); T1.tab[tb] = (T1.tab[tb] || 0) + dt; }
+  } catch (e) { /* the log never breaks the game */ }
+}
+function telExport() {
+  const T1 = telOf(), cs = [], rd = (o) => { const r = {}; for (const k of Object.keys(o)) r[k] = Math.round(o[k]); return r; }; try { for (const S of (Save.d.slots || [])) { const L = S ? [S.car].concat(Object.values(S.careers || {})) : []; for (const q of L) if (q && q.persona && !cs.some((z) => z.p === q.persona && z.day === Math.floor((q.date || 52350) - 52350))) cs.push({ p: q.persona, day: Math.floor((q.date || 52350) - 52350), done: q.done || 0, rank: careerRank(q), tut: !!q.tutDone, tour: !!q.tourDone, easy: !!q.easy }); } } catch (e) { /* no slots */ }
+  const txt = JSON.stringify({ game: 'patrouille-kepler', version: VERSION, at: new Date().toISOString(), sessions: T1.n, activeSec: Math.round(T1.sec), byState: rd(T1.act), byTab: rd(T1.tab), events: T1.ev, careers: cs });
+  let how = 'FAILED';
+  try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], { type: 'application/json' })); a.download = 'kepler-play-log.json'; document.body.appendChild(a); a.click(); a.remove(); how = 'SAVED'; } catch (e) { /* try the clipboard */ }
+  try { if (navigator.clipboard) { navigator.clipboard.writeText(txt).catch(() => {}); how = how === 'SAVED' ? 'SAVED + COPIED' : 'COPIED'; } } catch (e) { /* neither */ }
+  G.telMsg = how; G.telMsgT = G.t; Audio.sfx(how === 'FAILED' ? 'empty' : 'assign');
+}
 function titleOptions(grp) {   // the pause panel's switches, from the title: sound, display, flight
   const back = (f) => ({ label: () => 'BACK', act: f });
-  if (!grp) { setMenu([['SOUND', 'sound'], ['DISPLAY', 'display'], ['FLIGHT', 'flight']].map(([n, g]) => ({ label: () => n, act: () => titleOptions(g) })).concat([back(() => setMenu(titleMenu()))])); return; }
+  if (!grp) { setMenu([['SOUND', 'sound'], ['DISPLAY', 'display'], ['FLIGHT', 'flight']].map(([n, g]) => ({ label: () => n, act: () => titleOptions(g) })).concat([{ label: () => 'EXPORT PLAY LOG' + (G.telMsg && G.t - G.telMsgT < 4 ? ': ' + G.telMsg : ''), act: telExport }, back(() => setMenu(titleMenu()))])); return; }
   setMenu(optionItems().filter((o) => o.grp === grp).concat([back(() => titleOptions(null))]));
 }
 function titleMenu() {
@@ -19049,6 +19076,7 @@ const DRAW = {
 function frameInner(now) {
   const dt = Math.min(0.05, Math.max(0, (now - last) / 1000)); last = now; G.t += dt; applyVisionCSS(); if (G.state === 'term') G.metT = 0; else if (G.state === 'play' || G.state === 'jump') G.metT = (G.metT || 0) + dt;   // the mission clock runs from undock to dock
   const I = readInput();
+  telTick(dt, I, now);
   (STEP[G.state] || STEP.title)(dt, I, I.e); mouseTick();
   TQ = (G.state === 'play' || G.state === 'pause' || G.state === 'over' || G.state === 'jump') ? 4 : 2;   // HUD and gauges get the finest text
   (DRAW[G.state] || DRAW.title)(); drawSaveIcon(); soundTick(dt);
@@ -21402,6 +21430,17 @@ const hlKind = (...k) => tutRect((r) => k.includes(r[4]));
 const tabIs = (name) => G.state === 'term' && TABS[G.term.tab] === name;
 const inTerm = () => G.state === 'term';
 const tutTarget = () => G.enemies.find((e) => e.tutDummy);
+const flyOk = (f) => () => {
+  const T0 = G.tut; if (!T0 || G.state !== 'play') return false; const m = T0.fly || (T0.fly = { i: -1 });
+  if (m.i !== T0.i) { m.i = T0.i; m.s0 = P.speed || 0; m.f = P.B.f.slice(); m.a = 0; m.t = 0; }
+  m.t += 1 / 60; m.a += Math.acos(clamp(dot(m.f, P.B.f), -1, 1)); m.f = P.B.f.slice();
+  return m.t > 25 || f(m);
+};
+const flySteps = () => [
+  { play: true, t: () => 'FIRST, THE SHIP. HOLD ' + (Save.d.swapTr ? 'R2' : 'L2') + ' TO THRUST: WATCH YOUR SPEED CLIMB.', ok: flyOk((m) => P.speed > m.s0 + 10) },
+  { play: true, t: () => 'NOW ' + (Save.d.swapTr ? 'L2' : 'R2') + ': THE NOSE JETS BRAKE. COME TO A STOP.', ok: flyOk((m) => P.speed < Math.max(3, m.s0 * 0.3)) },
+  { play: true, t: 'THE LEFT STICK TURNS THE NOSE. LOOK AROUND A LITTLE, THEN COME BACK.', ok: flyOk((m) => m.a > 0.7) },
+];
 const yardStep = () => ({ pg: 'yard', t: 'YOUR SHIP IS DAMAGED. R1 TO PORTSIDE: THE HANGAR IS ITS FIRST PAGE.', hl: () => hlTab('yard'), ok: () => tabIs('yard') });
 const repairStep = () => ({ pg: 'yard', t: 'PICK REPAIR HULL AND PRESS ✕. REPAIRS COST MONEY: FLY CAREFULLY. YOU REFUEL HERE TOO: NOBODY FILLS YOUR TANK FOR YOU.', hl: () => tabIs('yard') ? hlRow(0) : hlTab('yard'), ok: () => car().hull >= shipStats(car().ship).hull });
 const endStep = (t) => ({ t, end: true, ok: () => G.tut.st > 7 });
@@ -21410,8 +21449,8 @@ const TUT = {
   smuggler: () => [
     { pg: 'contracts', t: 'THIS IS THE CONTRACTS BOARD. YOUR FIRST JOB IS AT THE TOP, MARKED TUTORIAL. SELECT IT WITH ✕.', hl: () => hlRow(car().board.findIndex((k) => k.tut)), ok: () => inTerm() && (G.term.mode === 'detail' || G.term.mode === 'auction') || missionCount(car()) > 0 },
     { t: 'CONTRACTS ARE AUCTIONED: THE LOWEST PRICE WINS. NOBODY ELSE WANTS THIS ONE. PRESS ✕ TO BID.', hl: () => hlKind('bid'), ok: () => missionCount(car()) > 0 && G.term.mode !== 'auction' },
-    launchStep(),
-    { play: true, t: 'AMBUSH! A PIRATE SITS STILL, RIGHT AHEAD. AIM WITH THE LEFT STICK, FIRE WITH ✕. WATCH THE HEAT BAR.', ok: () => inTerm() && car().active && car().active.cargo },
+    launchStep(), ...flySteps(),
+    { play: true, t: 'NOW THE AMBUSH: A PIRATE SITS STILL, RIGHT AHEAD. AIM WITH THE LEFT STICK, FIRE WITH ✕. WATCH THE HEAT BAR.', ok: () => inTerm() && car().active && car().active.cargo },
     { pg: 'mission', t: 'CARGO LOADED. ON THE MISSION PAGE, PRESS ✕ TO DELIVER IT.', hl: () => tabIs('mission') ? hlRow(0) : hlTab('mission'), ok: () => !car().active && car().done > 0 },
     yardStep(), repairStep(),
     endStep('THAT\'S IT! PICK CONTRACTS, FLY THEM, COME BACK TO REPAIR. THE MANUAL (OPTIONS) EXPLAINS THE REST. GOOD LUCK.'),
@@ -21419,7 +21458,7 @@ const TUT = {
   police: () => [
     { pg: 'jobs', t: 'THIS IS THE JOBS BOARD. THE FIRST ONE, MARKED TUTORIAL, IS AT THE TOP. SELECT IT WITH ✕.', hl: () => hlRow(car().board.findIndex((k) => k.tut)), ok: () => inTerm() && G.term.mode === 'detail' || missionCount(car()) > 0 },
     { t: 'POLICE JOBS ARE ASSIGNED, NOT AUCTIONED. PRESS ✕ TO ACCEPT.', hl: () => hlKind('bid'), ok: () => missionCount(car()) > 0 },
-    launchStep(),
+    launchStep(), ...flySteps(),
     { play: true, t: 'A SUSPECT, ENGINES DEAD, RIGHT AHEAD. SHOOT (✕) UNTIL ITS HULL (RIGHT SCREEN) DROPS BELOW A THIRD. DON\'T DESTROY IT!', ok: () => { const e = tutTarget(); return !e || e.hp < e.maxHp / 3; } },
     { play: true, t: 'NOW PRESS △: THE ARREST MISSILE (EMP). IT SITS ON △ DURING OPERATIONS.', ok: () => inTerm() && !car().active },
     yardStep(), repairStep(),
@@ -21494,12 +21533,13 @@ function startTour(c, which) {   // part 2: a walk through the craft (which 'con
   const s0 = G.tour.steps[0]; if (s0 && s0.on) try { s0.on(); } catch (e) { /* the step still shows */ }
   TABS = tabsFor(); toTerm(0); Audio.sfx('assign'); Save.save();
 }
-function endTour(done) { const T0 = G.tour; if (!T0) return; G.tour = null; const c = car(); if (c) { if (T0.con) c.tourCon = true; else if (done) c.tourDone = true; else { c.tourOff = true; const A = achS(); A.tourOff = A.tourOff || {}; A.tourOff[c.persona] = 1; }   // a refusal is remembered, even through a restart
+function endTour(done) { const T0 = G.tour; if (!T0) return; G.tour = null; telEv(done ? 'TOUR END' : 'TOUR LEFT AT STEP ' + T0.i); const c = car(); if (c) { if (T0.con) c.tourCon = true; else if (done) c.tourDone = true; else { c.tourOff = true; const A = achS(); A.tourOff = A.tourOff || {}; A.tourOff[c.persona] = 1; }   // a refusal is remembered, even through a restart
     if (done) logLine('THE TOUR IS DONE. YOUR TURN.'); } Save.save(); Audio.sfx(done ? 'clear' : 'click'); }
 function offerTutorial(persona) {
   G.state = 'tutask'; G.tutAsk = persona;
   setMenu([{ label: () => 'PLAY THE TUTORIAL', act: () => startTutorial(persona) }, { label: () => 'SKIP.. PEW PEW', act: () => { refreshBoard(true); toTerm(0); } },
-    { label: () => 'JUMPS: ' + (pjMode(car()) === 'plaje' ? 'BY HAND' : 'AUTOPILOT'), act: () => { const c = car(); c.trip = pjMode(c) === 'plaje' ? 'auto' : 'plaje'; Save.d.autoDock = c.trip === 'auto'; Save.save(); Audio.sfx('switch'); } }]);   // either way, SECTOR > SYSTEM ◄ ► changes it later
+    { label: () => 'JUMPS: ' + (pjMode(car()) === 'plaje' ? 'BY HAND' : 'AUTOPILOT'), act: () => { const c = car(); c.trip = pjMode(c) === 'plaje' ? 'auto' : 'plaje'; Save.d.autoDock = c.trip === 'auto'; Save.save(); Audio.sfx('switch'); } },
+    { label: () => 'EASY FLYING: ' + (Save.d.easy ? 'ON' : 'OFF'), act: () => toggle('easy') }]);   // either way, SECTOR > SYSTEM ◄ ► and OPTIONS > FLIGHT change them later
 }
 function drawTutAsk() {
   setCam([0, 0, 0], G.titleB); CXv = CX; CYv = H * 0.5; drawSky(); render3D(); ctx.globalCompositeOperation = 'source-over';
@@ -21507,13 +21547,13 @@ function drawTutAsk() {
   const p = PERSONAS.find((q) => q.id === G.tutAsk);
   text('FIRST TIME?', CX, 30, { size: 3, align: 'center', grad: ['#ffffff', '#ffd27a', '#ff8a3a'], outline: '#1a0a2a' });
   text(p ? LN(p.name) : '', CX, 62, { size: 2, align: 'center', color: '#c8f0ff' });
-  wrapText('PART 1: ONE DEAD EASY GUIDED JOB. PART 2: A TOUR OF YOUR CRAFT AND HOW YOU WIN. ABOUT 8 MINUTES. △ SKIPS.', Math.floor(W * 0.8 / 6)).forEach((l, i) => text(l, CX, 86 + i * 11, { align: 'center', color: '#a8b0d0' }));
+  wrapText('PART 1: ONE DEAD EASY GUIDED JOB. PART 2: A TOUR OF YOUR CRAFT AND HOW YOU WIN. ABOUT 9 MINUTES. △ SKIPS.', Math.floor(W * 0.8 / 6)).forEach((l, i) => text(l, CX, 86 + i * 11, { align: 'center', color: '#a8b0d0' }));
   drawMenu(CX - 90, 130);
 }
 function startTutorial(persona) {
   const c = car(); refreshBoard(true); c.hull = Math.round(shipStats(c.ship).hull * 0.7); c.fuel = Math.max(c.fuel, 6);
   G.tut = { p: persona, i: 0, st: 0, steps: TUT[persona]() };
-  tutInject(); Save.save(); toTerm(0); Audio.sfx('assign');
+  telEv('TUTORIAL START'); tutInject(); Save.save(); toTerm(0); Audio.sfx('assign');
 }
 function tutInject() {   // the tutorial job sits at the top of the board until it is taken
   const c = car(), T0 = G.tut; if (!T0 || T0.taken) return;
@@ -21527,7 +21567,7 @@ function tutInject() {   // the tutorial job sits at the top of the board until 
   c.board.unshift(k); c.boardVis = (c.boardVis != null ? c.boardVis : c.board.length - 1) + 1;
 }
 function endTutorial(done) {
-  const T0 = G.tut; if (!T0) return; G.tut = null;
+  const T0 = G.tut; if (!T0) return; G.tut = null; telEv(done ? 'TUTORIAL END' : 'TUTORIAL SKIPPED AT STEP ' + T0.i);
   for (const k of ['c1', 'c2']) if (('tut_' + k) in Save.d) { Save.d[k] = Save.d['tut_' + k]; delete Save.d['tut_' + k]; }
   const c = car();
   if (c) {
