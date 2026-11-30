@@ -282,7 +282,7 @@ function mmfStrike(e, dir, src) {
   pop(e.x, e.z, e.y + 90, 'CLANG !', '#dfe8f4'); sparks(e.x, e.z, e.y + 62, dir, true);
   try { const t = SND.now(); tone(t, 2200, 1900, .6, .06, 'triangle'); tone(t, 3300, 3000, .45, .03, 'sine'); tone(t, 880, 820, .5, .04, 'square'); } catch (err) {}
   for (let k = 0; k < (e.strikes >= 3 ? 5 : 1); k++) fx.push({ k: 'sheet', x: e.x, z: e.z, y: e.y + 46, vx: dir * 30 + (Math.random() - .5) * 60, vy: 50 + Math.random() * 40, t: 3.2, ph: Math.random() * 6 });
-  quip(e, mSay('strike', Math.min(2, e.strikes - 1)), e.strikes >= 3 ? 3 : 1.6); if (src && src.meter !== undefined) src.meter = Math.min(100, src.meter + 15);
+  quip(e, mSay('strike', Math.min(2, e.strikes - 1)), e.strikes >= 3 ? 3 : 1.6); if (src && src.meter !== undefined) src.meter = Math.min(100, src.meter + 7.5);
   if (e.strikes >= 3) { e.state = 'leave'; e.lt = 0; e.inv = 99; fx = fx.filter(f => f.k !== 'memo'); for (const p of players) p.st = []; banner(LANG === 'fr' ? 'TROIS COUPS !' : 'THREE STRIKES!', -1, true, '#ffd23f'); }
 }
 function mmfLeave(e, dt) { e.lt += dt; e.face = -1;

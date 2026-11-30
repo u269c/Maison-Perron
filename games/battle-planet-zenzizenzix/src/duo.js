@@ -49,7 +49,7 @@ const DUO_CRY = [['ENSEMBLE !', 'TOGETHER!'], ['MAINTENANT !', 'NOW!']];
 function fitText(txt, x, y, size, maxW, col) { out.font = `900 ${size}px Impact, "Arial Black", sans-serif`; const w = out.measureText(txt).width; bigText(txt, x, y, w > maxW ? size * maxW / w : size, col); }
 function duoKey(a, b) { return [a, b].sort().join('+'); }
 function duoReady(p) { const q = players[1 - p.i]; return q && p.meter >= 100 && q.meter >= 100 && p.ko <= 0 && q.ko <= 0 && p.fall <= 0 && q.fall <= 0 && !p.hold && !q.hold && p.state !== 'special' && q.state !== 'special'
-  && Math.abs(p.x - q.x) < 150 && Math.abs(p.z - q.z) < 50 && !DUO.on && !scr.sky && duoTargets(p, q).length > 0; }
+  && Math.abs(p.x - q.x) < 150 && Math.abs(p.z - q.z) < 50 && !DUO.on && time >= (DUO.cd || 0) && !scr.sky && duoTargets(p, q).length > 0; }   // DUO.cd: a rest between duos
 function duoTargets(p, q) { const mx = (p.x + q.x) / 2, mz = (p.z + q.z) / 2, foes = enemies.filter(e => !e.dead && !e.heldBy && !e.under && e.state !== 'pile' && e.state !== 'drop' && e.state !== 'arrive' && e.state !== 'escape' && e.state !== 'kneel' && !(e.inv > 5) && e.type !== 'mmf' && e.x > camX && e.x < camX + VW);
   if (!foes.length) return []; const c = foes.reduce((a, b) => Math.abs(b.x - mx) + Math.abs(b.z - mz) < Math.abs(a.x - mx) + Math.abs(a.z - mz) ? b : a);
   return foes.filter(e => Math.abs(e.x - c.x) < 180 && Math.abs(e.z - c.z) < 60).slice(0, 6); }
@@ -95,7 +95,7 @@ function duoUpdate(dt) {
   // 8.6–10 s: back to back, the dust settling
   [a, b].forEach((p, k) => { p.y = 0; p.face = k ? 1 : -1; p.x = D.c + (k ? 14 : -14); p.duo = { sc: { k: 'st', s: 0 } }; });
   if (t >= DUO_T) duoEnd(); }
-function duoEnd() { const D = DUO; for (const e of enemies) e.duoY = undefined; D.on = false; DUOSLOW = 1; for (const p of [D.a, D.b]) { p.duo = null; p.inv = 1.2; p.safe = [p.x, p.z]; } for (const e of enemies) e.stun = 0; }
+function duoEnd() { const D = DUO; D.cd = time + 60; /* Nov 29: duos were too frequent — at least a minute between two */ for (const e of enemies) e.duoY = undefined; D.on = false; DUOSLOW = 1; for (const p of [D.a, D.b]) { p.duo = null; p.inv = 1.2; p.safe = [p.x, p.z]; } for (const e of enemies) e.stun = 0; }
 // the overlay: letterbox, the names storming across, the title stamp, the cries, the hit words, the DUO stamp
 function duoOverlay() { const D = DUO, t = D.t, L = LANG === 'fr' ? 0 : 1, a = D.a, b = D.b;
   out.setTransform(2, 0, 0, 2, 0, 0);

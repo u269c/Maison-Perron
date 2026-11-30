@@ -124,13 +124,13 @@ function w4Spawn(e, from) {
 function w4Hit(e, dmg, dir, src, kb) {
   if (!W4T[e.type]) return false;
   if (e.type === 'pretre') {
-    e.vx = dir * 25 * kb; if (src && src.meter !== undefined) src.meter = Math.min(100, src.meter + 5);
+    e.vx = dir * 25 * kb; if (src && src.meter !== undefined) src.meter = Math.min(100, src.meter + 2.5);
     if (e.state === 'drink' && (HITKIND === 'throw' || HITKIND === 'boom' || (src && src.dash > 0))) { e.state = 'hurt'; e.stun = 1.2; e.healCD = 18; quip(e, w4Say('pretre', 'broke'));
       for (let k = 0; k < 10; k++) fx.push({ k: 'debris', x: e.x, z: e.z, y: 60, vx: (Math.random() - .5) * 180, vy: 60 + Math.random() * 120, rot: 0, vr: 9, t: 1, col: k % 2 ? '#9ac8e8' : '#ffffff', w: 2 }); SFX.smash('bottles', .5, e.x); }
     if (e.hp <= 0) { pretreDown(e); return true; }
     SFX.impact(hitKind(src), Math.min(1, dmg / 3 + .2), e.x); if (Math.random() < .15) quip(e, w4Say('pretre', 'hurt')); return true; }
   if (W4BIG[e.type]) {   // the minibosses don't flinch from ordinary hits
-    e.vx = dir * 20 * kb; if (src && src.meter !== undefined) src.meter = Math.min(100, src.meter + 5);
+    e.vx = dir * 20 * kb; if (src && src.meter !== undefined) src.meter = Math.min(100, src.meter + 2.5);
     if (e.hp <= 0) { boneBurst(e, e.type === 'spider' ? OOZE : BONE, 30); if (WORLD.boss === e) WORLD.boss = null; return false; }
     SFX.impact(hitKind(src), Math.min(1, dmg / 3 + .2), e.x); return true; }
   if (W4SKEL[e.type] && e.hp <= 0) { skelCollapse(e); return true; }

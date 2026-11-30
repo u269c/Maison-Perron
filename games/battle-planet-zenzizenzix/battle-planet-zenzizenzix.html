@@ -715,10 +715,11 @@ function readInput(i) {
 // =====================================================================
 function hitPlayer(t, dmg, dir, src) {
   if (DEBUG.god) { t.inv = Math.max(t.inv, .3); return false; }
-  if (t.dodge > 0) { if (!t.dodged) { t.dodged = true; pop(t.x, t.z, t.y + 70, T[LANG].dodge, '#7dffc0'); RUM.dodge(t.i); SFX.dodged(t.x); t.meter = Math.min(100, t.meter + 10); } return false; }
+  if (t.dodge > 0) { if (!t.dodged) { t.dodged = true; pop(t.x, t.z, t.y + 70, T[LANG].dodge, '#7dffc0'); RUM.dodge(t.i); SFX.dodged(t.x); t.meter = Math.min(100, t.meter + 5); } return false; }
   if (t.ko > 0 || t.inv > 0 || t.fall > 0) return false; const friendly = src && src.w && src !== t;
   if (dmg > 0 && !friendly && WORLD.boss && !WORLD.boss.dead && (!src || src === WORLD.boss)) {   // boss fights hit softer: every lost point is skipped now and then
     t.bossDebt = (t.bossDebt || 0) + dmg * (1 - BOSS_EASE.dmg); if (t.bossDebt >= 1) { t.bossDebt -= 1; dmg -= 1; } }
+  if (dmg > 0 && !friendly) t.meter = Math.min(100, (t.meter || 0) + 4 * dmg);   // taking a hit fills the meter a bit (anger management)
   t.hp -= dmg; t.inv = .5; t.vx = dir * 150; jolt(t, -2.6, 1.8, (t.face === dir ? 3 : -4)); sparks(t.x, t.z, t.y + 40, dir, dmg >= 2); RUM.hit(t.i, dmg, friendly); t.hurtT = .35; t.hv = (Math.random() * 5) | 0; inkHit(t.x, t.z, t.y + 40, dmg >= 2 && !friendly, 'hurt');
   if (friendly) { src.ff++; t.ffTaken++; onFriendlyFire(src, t); pop(t.x, t.z, t.y + 70, T[LANG].ff, '#ffd23f'); SFX.impact(hitKind(src), .6, t.x); } else SFX.impact(src ? (src.look && WKIND[src.look.wpn]) || (src.type === 'brute' ? 'heavy' : 'punch') : 'zap', Math.min(1, dmg / 2 + .2), t.x);
   SFX.voice(t.w.id, t.hp <= 0 ? 'ko' : 'hurt', t.x);
@@ -730,11 +731,11 @@ function hitEnemy(e, dmg, dir, src, kb = 1) {
   if (src && src.w && CPU) dmg = buddyDmg(src, dmg);   // solo: the computer partner hits softer, and less when it's doing more than its share
   if (e.type === 'mmf') return mmfHit(e, dmg, dir, src); if (e.dead || e.inv > 0 || (e.under && e.state === 'under')) return false; if (e.type === 'calve' && !calveCanHit(e, src)) return false; e.hp -= dmg; e.flash = .14; jolt(e, -2.8 - dmg * .3, 1.8, e.face === dir ? 3 : -4.5); sparks(e.x, e.z, e.y + 40, dir, INK_STRONG); e.hv = (Math.random() * 5) | 0; inkHit(e.x, e.z, e.y + 40, INK_STRONG); if (Math.random() < .12 && e.type !== 'oscar') bark(e, 'hurt'); WORLD.shake = Math.max(WORLD.shake, 2);
   if (w4Hit(e, dmg, dir, src, kb)) return true;   // Zombimare (zombi.js)
-  if (e.type === 'calve') { calveHit(e, src); e.vx = dir * 25 * kb; if (src && src.meter !== undefined) src.meter = Math.min(100, src.meter + 5); if (e.hp <= 0) calveDown(e); else { SFX.impact(hitKind(src), Math.min(1, dmg / 3 + .2), e.x); if (Math.random() < .3) SFX.goon(e, 'hurt'); } return true; }
-  if (e.type === 'oscar') { oscarHit(e, src); e.vx = dir * 30 * kb; if (src && src.meter !== undefined) src.meter = Math.min(100, src.meter + 5); if (e.hp <= 0) { oscarDown(e); SFX.goon(e, 'down'); } else { SFX.impact(hitKind(src), Math.min(1, dmg / 3 + .2), e.x); if (Math.random() < .4) SFX.goon(e, 'hurt'); } return true; }
+  if (e.type === 'calve') { calveHit(e, src); e.vx = dir * 25 * kb; if (src && src.meter !== undefined) src.meter = Math.min(100, src.meter + 2.5); if (e.hp <= 0) calveDown(e); else { SFX.impact(hitKind(src), Math.min(1, dmg / 3 + .2), e.x); if (Math.random() < .3) SFX.goon(e, 'hurt'); } return true; }
+  if (e.type === 'oscar') { oscarHit(e, src); e.vx = dir * 30 * kb; if (src && src.meter !== undefined) src.meter = Math.min(100, src.meter + 2.5); if (e.hp <= 0) { oscarDown(e); SFX.goon(e, 'down'); } else { SFX.impact(hitKind(src), Math.min(1, dmg / 3 + .2), e.x); if (Math.random() < .4) SFX.goon(e, 'hurt'); } return true; }
   // a soldier winding up an attack keeps going through ordinary hits: only a well-timed charge stops it
   if (e.state === 'wind' || e.state === 'strike' || e.type === 'boss' && e.dashT > 0) e.vx = dir * 40 * kb; else { e.vx = dir * 150 * kb; e.stun = e.type === 'brute' || e.type === 'boss' ? .12 : .28; e.state = 'hurt'; }
-  if (src && src.meter !== undefined) src.meter = Math.min(100, src.meter + 5);
+  if (src && src.meter !== undefined) src.meter = Math.min(100, src.meter + 2.5);
   if (e.type === 'boss' && e.hp < e.max * .4 && e.state !== 'escape') { e.state = 'escape'; e.inv = 99; onBossEscape(e); banner(T[LANG].flee, -1, true, '#ff8a6a'); beep(110, .8, 'sawtooth', .07, 200); return true; }
   if (e.hp <= 0) { onEnemyDown(e); e.dead = 1.2; e.vy = 180; e.y = Math.max(1, e.y); e.vx = dir * 200; e.launchBy = src && src.w ? src : null; if (!enemies.some(o => o !== e && !o.dead && o.type !== 'oscar')) { slowMo(.55); camPunch(e.x, e.z, 40, .07); WORLD.winT = 2.6; WORLD.hfDone = false; } noise(.15, .06); if (src) rumble(src.i, .3, 80); SFX.impact(hitKind(src), 1, e.x); SFX.goon(e, 'down'); } else { SFX.impact(hitKind(src), Math.min(1, dmg / 3 + (INK_STRONG ? .4 : 0)), e.x); if (Math.random() < .35) SFX.goon(e, 'hurt'); }
   return true;
@@ -894,7 +895,7 @@ function update(dt) {
     p.inv = Math.max(0, p.inv - dt); p.hurtT = Math.max(0, (p.hurtT || 0) - dt); p.rage = Math.max(0, (p.rage || 0) - dt); p.comboT = Math.max(0, p.comboT - dt); if (p.comboT <= 0) p.combo = 0;
     if (p.ko > 0) { p.ko -= dt; const q = players[1 - p.i]; if (q.ko <= 0 && Math.abs(q.x - p.x) < 30 && Math.abs(q.z - p.z) < 18) p.rev += dt; else p.rev = Math.max(0, p.rev - dt * .5);
       if (p.rev > 1.5 || p.ko <= 0) { p.ko = 0; p.rev = 0; p.hp = Math.ceil(hpMax(p.w) / 2); p.inv = 2; banner(T[LANG].up, p.i); RUM.revived(p.i); beep(660, .2, 'triangle', .05, 300); } continue; }
-    p.meter = Math.min(100, p.meter + dt * 7);
+    p.meter = Math.min(100, p.meter + dt * 3.5);   // Nov 29: half as fast as before
     if (p.fall > 0) { p.fall -= dt; p.y -= (scr.sky ? 420 : 60) * dt; if (p.fall <= 0) { const [rx, rz] = respawnSpot(p); p.x = rx; p.z = rz; p.safe = [rx, rz]; p.y = Math.max(0, ground(p.x, p.z)); p.vy = 0; p.vx = 0; p.dash = 0; p.dodge = 0; p.pull = null; p.hp = scr.sky ? Math.max(1, p.hp - 1) : Math.max(0, p.hp - 2); p.inv = 2; if (p.hp <= 0) { p.ko = 8; RUM.ko(p.i); banner(T[LANG].ko, p.i); } } continue; }
     const airborne = p.y > Math.max(0, ground(p.x, p.z)) + 1; const spd = Math.max(airborne ? 125 : 0, (50 + p.w.st[1] * 15) * (p.rage > 0 ? 1.3 : 1)) * statusSpeed(p) * carrySpeed(p);
     if (p.pull) { p.x += (p.pull.x - p.x) * dt * 6; p.z += (p.pull.z - p.z) * dt * 6; p.pull.t -= dt; if (p.pull.t <= 0) p.pull = null; }
@@ -920,7 +921,7 @@ function update(dt) {
       for (const [o, isP] of victims(p, o => !p.dashHit.has(o) && Math.abs(o.x - p.x) < 22 && Math.abs(o.z - p.z) < 16 && Math.abs(o.y - p.y) < 40)) { p.dashHit.add(o);
         if (isP) { hitPlayer(o, 1, p.face, p); o.vx = p.face * 260; continue; }
         const melee = o.state === 'wind' && o.type !== 'gunner' && !(o.type === 'boss' && o.shoot);
-        if (melee) { o.state = 'hurt'; o.stun = .7; o.dash = false; o.cd = Math.max(o.cd, 1); pop(o.x, o.z, 70, T[LANG].counter, '#ffd23f'); RUM.counter(p.i); p.meter = Math.min(100, p.meter + 15); WORLD.shake = 4; SFX.counter(p.x); }
+        if (melee) { o.state = 'hurt'; o.stun = .7; o.dash = false; o.cd = Math.max(o.cd, 1); pop(o.x, o.z, 70, T[LANG].counter, '#ffd23f'); RUM.counter(p.i); p.meter = Math.min(100, p.meter + 7.5); WORLD.shake = 4; SFX.counter(p.x); }
         hitEnemy(o, 1, p.face, p, o.type === 'boss' ? 0 : 1.5); if (o.type === 'boss') o.vx = 0; } }
     const lockM = p.frozen > 0 || p.dash > 0 || p.dodge > 0 || p.state === 'special'; let mx = lockM ? 0 : inp.x, mz = lockM ? 0 : inp.z; if (p.state === 'roll') mx = 0;
     if (Math.abs(mx) > .1) p.face = Math.sign(mx);
@@ -4663,7 +4664,7 @@ function mmfStrike(e, dir, src) {
   pop(e.x, e.z, e.y + 90, 'CLANG !', '#dfe8f4'); sparks(e.x, e.z, e.y + 62, dir, true);
   try { const t = SND.now(); tone(t, 2200, 1900, .6, .06, 'triangle'); tone(t, 3300, 3000, .45, .03, 'sine'); tone(t, 880, 820, .5, .04, 'square'); } catch (err) {}
   for (let k = 0; k < (e.strikes >= 3 ? 5 : 1); k++) fx.push({ k: 'sheet', x: e.x, z: e.z, y: e.y + 46, vx: dir * 30 + (Math.random() - .5) * 60, vy: 50 + Math.random() * 40, t: 3.2, ph: Math.random() * 6 });
-  quip(e, mSay('strike', Math.min(2, e.strikes - 1)), e.strikes >= 3 ? 3 : 1.6); if (src && src.meter !== undefined) src.meter = Math.min(100, src.meter + 15);
+  quip(e, mSay('strike', Math.min(2, e.strikes - 1)), e.strikes >= 3 ? 3 : 1.6); if (src && src.meter !== undefined) src.meter = Math.min(100, src.meter + 7.5);
   if (e.strikes >= 3) { e.state = 'leave'; e.lt = 0; e.inv = 99; fx = fx.filter(f => f.k !== 'memo'); for (const p of players) p.st = []; banner(LANG === 'fr' ? 'TROIS COUPS !' : 'THREE STRIKES!', -1, true, '#ffd23f'); }
 }
 function mmfLeave(e, dt) { e.lt += dt; e.face = -1;
@@ -5003,13 +5004,13 @@ function w4Spawn(e, from) {
 function w4Hit(e, dmg, dir, src, kb) {
   if (!W4T[e.type]) return false;
   if (e.type === 'pretre') {
-    e.vx = dir * 25 * kb; if (src && src.meter !== undefined) src.meter = Math.min(100, src.meter + 5);
+    e.vx = dir * 25 * kb; if (src && src.meter !== undefined) src.meter = Math.min(100, src.meter + 2.5);
     if (e.state === 'drink' && (HITKIND === 'throw' || HITKIND === 'boom' || (src && src.dash > 0))) { e.state = 'hurt'; e.stun = 1.2; e.healCD = 18; quip(e, w4Say('pretre', 'broke'));
       for (let k = 0; k < 10; k++) fx.push({ k: 'debris', x: e.x, z: e.z, y: 60, vx: (Math.random() - .5) * 180, vy: 60 + Math.random() * 120, rot: 0, vr: 9, t: 1, col: k % 2 ? '#9ac8e8' : '#ffffff', w: 2 }); SFX.smash('bottles', .5, e.x); }
     if (e.hp <= 0) { pretreDown(e); return true; }
     SFX.impact(hitKind(src), Math.min(1, dmg / 3 + .2), e.x); if (Math.random() < .15) quip(e, w4Say('pretre', 'hurt')); return true; }
   if (W4BIG[e.type]) {   // the minibosses don't flinch from ordinary hits
-    e.vx = dir * 20 * kb; if (src && src.meter !== undefined) src.meter = Math.min(100, src.meter + 5);
+    e.vx = dir * 20 * kb; if (src && src.meter !== undefined) src.meter = Math.min(100, src.meter + 2.5);
     if (e.hp <= 0) { boneBurst(e, e.type === 'spider' ? OOZE : BONE, 30); if (WORLD.boss === e) WORLD.boss = null; return false; }
     SFX.impact(hitKind(src), Math.min(1, dmg / 3 + .2), e.x); return true; }
   if (W4SKEL[e.type] && e.hp <= 0) { skelCollapse(e); return true; }
@@ -5721,10 +5722,10 @@ function w5Spawn(e, from) {
 }
 // ---- hits ---------------------------------------------------------------------------------------------------------
 function w5Hit(e, dmg, dir, src, kb) {
-  if (e.type === 'panic') { e.vx = dir * 25 * kb; if (src && src.meter !== undefined) src.meter = Math.min(100, src.meter + 5);
+  if (e.type === 'panic') { e.vx = dir * 25 * kb; if (src && src.meter !== undefined) src.meter = Math.min(100, src.meter + 2.5);
     if (e.state === 'cane' && (HITKIND === 'throw' || (src && src.dash > 0))) { e.state = 'hurt'; e.stun = .8; }   // a throw or a charge breaks his little dance
     if (e.hp <= 0) { panicDown(e); return true; } SFX.impact(hitKind(src), Math.min(1, dmg / 3 + .2), e.x); if (Math.random() < .15) quip(e, w5Say('panic', 'hurt')); return true; }
-  if (e.type === 'hydra') { e.vx = dir * 10 * kb; if (src && src.meter !== undefined) src.meter = Math.min(100, src.meter + 5);
+  if (e.type === 'hydra') { e.vx = dir * 10 * kb; if (src && src.meter !== undefined) src.meter = Math.min(100, src.meter + 2.5);
     if (e.hp <= 0) { boneBurst(e, '#6a8a3a', 34); if (WORLD.boss === e) WORLD.boss = null; return false; } SFX.impact(hitKind(src), Math.min(1, dmg / 3 + .2), e.x); return true; }
   if (e.type === 'snake' && !e.puff && e.hp > 0) { e.puff = 4; e.state = 'walk'; pop(e.x, e.z, 50, LANG === 'fr' ? 'POUF !' : 'PUFF!', '#e8e0a0'); }   // a hit snake puffs up like a pufferfish
   if (e.type === 'vampire' && !e.bat && e.hp > 0 && !(e.batCD > time) && Math.random() < .22) { vampBat(e); return true; }
@@ -8802,7 +8803,7 @@ const DUO_CRY = [['ENSEMBLE !', 'TOGETHER!'], ['MAINTENANT !', 'NOW!']];
 function fitText(txt, x, y, size, maxW, col) { out.font = `900 ${size}px Impact, "Arial Black", sans-serif`; const w = out.measureText(txt).width; bigText(txt, x, y, w > maxW ? size * maxW / w : size, col); }
 function duoKey(a, b) { return [a, b].sort().join('+'); }
 function duoReady(p) { const q = players[1 - p.i]; return q && p.meter >= 100 && q.meter >= 100 && p.ko <= 0 && q.ko <= 0 && p.fall <= 0 && q.fall <= 0 && !p.hold && !q.hold && p.state !== 'special' && q.state !== 'special'
-  && Math.abs(p.x - q.x) < 150 && Math.abs(p.z - q.z) < 50 && !DUO.on && !scr.sky && duoTargets(p, q).length > 0; }
+  && Math.abs(p.x - q.x) < 150 && Math.abs(p.z - q.z) < 50 && !DUO.on && time >= (DUO.cd || 0) && !scr.sky && duoTargets(p, q).length > 0; }   // DUO.cd: a rest between duos
 function duoTargets(p, q) { const mx = (p.x + q.x) / 2, mz = (p.z + q.z) / 2, foes = enemies.filter(e => !e.dead && !e.heldBy && !e.under && e.state !== 'pile' && e.state !== 'drop' && e.state !== 'arrive' && e.state !== 'escape' && e.state !== 'kneel' && !(e.inv > 5) && e.type !== 'mmf' && e.x > camX && e.x < camX + VW);
   if (!foes.length) return []; const c = foes.reduce((a, b) => Math.abs(b.x - mx) + Math.abs(b.z - mz) < Math.abs(a.x - mx) + Math.abs(a.z - mz) ? b : a);
   return foes.filter(e => Math.abs(e.x - c.x) < 180 && Math.abs(e.z - c.z) < 60).slice(0, 6); }
@@ -8848,7 +8849,7 @@ function duoUpdate(dt) {
   // 8.6–10 s: back to back, the dust settling
   [a, b].forEach((p, k) => { p.y = 0; p.face = k ? 1 : -1; p.x = D.c + (k ? 14 : -14); p.duo = { sc: { k: 'st', s: 0 } }; });
   if (t >= DUO_T) duoEnd(); }
-function duoEnd() { const D = DUO; for (const e of enemies) e.duoY = undefined; D.on = false; DUOSLOW = 1; for (const p of [D.a, D.b]) { p.duo = null; p.inv = 1.2; p.safe = [p.x, p.z]; } for (const e of enemies) e.stun = 0; }
+function duoEnd() { const D = DUO; D.cd = time + 60; /* Nov 29: duos were too frequent — at least a minute between two */ for (const e of enemies) e.duoY = undefined; D.on = false; DUOSLOW = 1; for (const p of [D.a, D.b]) { p.duo = null; p.inv = 1.2; p.safe = [p.x, p.z]; } for (const e of enemies) e.stun = 0; }
 // the overlay: letterbox, the names storming across, the title stamp, the cries, the hit words, the DUO stamp
 function duoOverlay() { const D = DUO, t = D.t, L = LANG === 'fr' ? 0 : 1, a = D.a, b = D.b;
   out.setTransform(2, 0, 0, 2, 0, 0);

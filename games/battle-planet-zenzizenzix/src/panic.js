@@ -94,10 +94,10 @@ function w5Spawn(e, from) {
 }
 // ---- hits ---------------------------------------------------------------------------------------------------------
 function w5Hit(e, dmg, dir, src, kb) {
-  if (e.type === 'panic') { e.vx = dir * 25 * kb; if (src && src.meter !== undefined) src.meter = Math.min(100, src.meter + 5);
+  if (e.type === 'panic') { e.vx = dir * 25 * kb; if (src && src.meter !== undefined) src.meter = Math.min(100, src.meter + 2.5);
     if (e.state === 'cane' && (HITKIND === 'throw' || (src && src.dash > 0))) { e.state = 'hurt'; e.stun = .8; }   // a throw or a charge breaks his little dance
     if (e.hp <= 0) { panicDown(e); return true; } SFX.impact(hitKind(src), Math.min(1, dmg / 3 + .2), e.x); if (Math.random() < .15) quip(e, w5Say('panic', 'hurt')); return true; }
-  if (e.type === 'hydra') { e.vx = dir * 10 * kb; if (src && src.meter !== undefined) src.meter = Math.min(100, src.meter + 5);
+  if (e.type === 'hydra') { e.vx = dir * 10 * kb; if (src && src.meter !== undefined) src.meter = Math.min(100, src.meter + 2.5);
     if (e.hp <= 0) { boneBurst(e, '#6a8a3a', 34); if (WORLD.boss === e) WORLD.boss = null; return false; } SFX.impact(hitKind(src), Math.min(1, dmg / 3 + .2), e.x); return true; }
   if (e.type === 'snake' && !e.puff && e.hp > 0) { e.puff = 4; e.state = 'walk'; pop(e.x, e.z, 50, LANG === 'fr' ? 'POUF !' : 'PUFF!', '#e8e0a0'); }   // a hit snake puffs up like a pufferfish
   if (e.type === 'vampire' && !e.bat && e.hp > 0 && !(e.batCD > time) && Math.random() < .22) { vampBat(e); return true; }
