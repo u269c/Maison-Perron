@@ -1512,6 +1512,7 @@ const Audio = {
       case 'clank': this._noiseHit(t, 1200 + Math.random() * 1500, 0.2 * vol, 0.07, S); this._tone(t, 320, 170, 'square', 0.045 * vol, 0.07, S); this._metal(t, 420 * vr(0.2), 0.04 * vol, 0.25, S); break;
       case 'pop': this._noiseHit(t, 500, 0.3 * vol, 0.45, S, true); this._noiseHit(t + 0.02, 3000, 0.08 * vol, 0.3, S); break;
       case 'thud': this._noiseHit(t, 160, 0.6 * vol, 0.2, S, true); this._tone(t, 90, 40, 'sine', 0.4 * vol, 0.2, S); break;
+      case 'vault': this._noiseHit(t, 120, 0.8 * vol, 0.3, S, true); this._tone(t, 70, 32, 'sine', 0.45 * vol, 0.6, S); this._metal(t + 0.05, 330, 0.12 * vol, 0.4, S); break;   // a fortune: a big door, closing
       case 'made': ['C5', 'E5', 'G5', 'C6', 'E6'].forEach((k, i) => this.blip(n(k), 0.09, 'square', 0.16, t + i * 0.07)); break;
       // ship presence: the metal ticking as it cools after a burn, a relay in the panel, the engine catching on a bad hull
       case 'knock': { const j = vr(0.1); this._noiseHit(t, 1400 * j, 0.14 * vol, 0.03, S, true); this._metal(t, 520 * j, 0.07 * vol, 0.12, S); this._tone(t, 95 * j, 48, 'square', 0.06 * vol, 0.05, S); Stand.ev.push([Stand.cnt | 0, 'k']); break; }   // a rod knocking in the drive
@@ -3586,6 +3587,7 @@ function worldLog(c, k, g, p, who) { const w = world(c); if (!w) return; w.deeds
 const heldBy = (id, c) => { const w = world(c), h = w && w.hold[id]; return h ? h[0] : -1; };
 const holderName = (id) => { const g = heldBy(id); return g >= 0 ? gangName(g) : LORDS[id] ? LN(LORDS[id].n) : 'THE MILITIA'; };
 const WNEWS = {
+  fell: '{G} IS FINISHED. ITS SHIPS SCATTER, ITS BOSS IS ON THE RUN, ITS GROUND GOES BACK TO THE MILITIA.',
   takeSt: '{G} HAS TAKEN {P}! THE MILITIA EVACUATED THE DOCKS. THE BLACK FLAG FLIES OVER THE STATION.',
   take: '{G} NOW HOLDS THE APPROACHES TO {P}.',
   oust: '{G} DROVE {B} OUT OF {P}.',
@@ -3631,7 +3633,7 @@ function worldNews(w, k, a, b, p, big) { if (/take/.test(k) && a >= 0 && a < 8) 
   const n = { n: ++w.nid, d: w.day, k, a, b: b == null ? -1 : b, p: p || '', big: big ? 1 : 0 }; w.news.unshift(n); w.news.length = Math.min(w.news.length, 14); return n; }
 function worldFlip(w, id, g, how) {   // a place changes hands
   wEvent(w, 'flip', id, null, g >= 0 ? 'TAKEN BY ' + gangName(g) : 'BACK TO THE MILITIA');
-  const st = place(id).station, old = w.hold[id][0];
+  const st = place(id).station, old = w.hold[id][0]; if (how === 'you' && old >= 0 && w.gang[old]) w.gang[old].lastYou = w.day;   // your fingerprints: if it was their last place, they may fall
   if (g >= 0) { w.hold[id] = [g, 1]; worldNews(w, old >= 0 ? 'oust' : st ? 'takeSt' : 'take', g, old, id, st); }
   else { w.hold[id] = [-1, 2]; worldNews(w, how === 'you' ? 'you' : st ? 'freeSt' : 'free', old, -1, id, st); try { const c = car(); if (c && c.persona === 'police' && c.st && c.st.beat && c.st.beat[id] != null && c.date - c.st.beat[id] <= 5) achMax('takeBack', 1, c); } catch (e) { /* no career yet */ } }
 }
@@ -3644,7 +3646,7 @@ function wRel(w) {   // how the eight gangs feel about each other, -100 (blood f
 function worldDay(w) {
   w.day++; const K = worldPar(w), idx = (id) => PLACES.findIndex((p) => p.id === id);
   for (const g of wShuf(w)) {
-    const G0 = w.gang[g], mine = PLACES.filter((p) => w.hold[p.id][0] === g);
+    const G0 = w.gang[g], mine = PLACES.filter((p) => w.hold[p.id][0] === g); if (G0.fell) continue;   // a fallen gang is gone for good
     if (G0.succ > 0) { if (w.day >= G0.succ) { G0.succ = 0; worldNews(w, 'back', g); } else continue; }
     if (G0.war >= 0 && w.day >= G0.warEnd) { const o = G0.war; G0.war = -1; if (w.gang[o].war === g) { w.gang[o].war = -1; worldNews(w, 'truce', g, o); } }
     G0.s = clamp(G0.s + (0.02 + 0.035 * mine.length) * K.snow * WORLD_PACE, 1, 9);
@@ -3668,14 +3670,14 @@ function worldDay(w) {
     if (h[0] < 0) { if (h[1] < (p.station ? 4 : 3) && wR(w) < 0.14 * WORLD_PACE * K.law) h[1] += 1; continue; }
     if (wR(w) < (p.station ? 0.07 : 0.045) * (1 + lost * 0.12) * WORLD_PACE * K.law) { if (5 + wR(w) * 5 > h[1] * 1.1 + w.gang[h[0]].s * 0.5 + wR(w) * 5) { h[1] -= 1; if (h[1] <= 0) worldFlip(w, p.id, -1); } }
   }
-  wxDay(w, K); relayDay(w); mkModTick(w); ecoDay(w); ecoShock(w); ecoManip(w); ecoRecord(w);
+  gangFallCheck(w); wxDay(w, K); relayDay(w); mkModTick(w); ecoDay(w); ecoShock(w); ecoManip(w); ecoRecord(w);
 }
 // the wider system under the gangs: they creep out from the ground they hold into the colonies, mines and ports round the same worlds,
 // soft targets first (the poor and rough colonies, where they recruit: each one they hold sends them young blood). Never the capital,
 // never a prison; harder round the capital's world, where the law also pushes back twice as hard.
 function wxDay(w, K) {
   const X = genOf(w); if (!X.list.length || !X.by[X.cap]) return; const capH = X.by[X.cap].gen.host, R0 = wRel(w);
-  for (let g = 0; g < 8; g++) { const G0 = w.gang[g]; if (G0.succ > 0) continue;
+  for (let g = 0; g < 8; g++) { const G0 = w.gang[g]; if (G0.succ > 0 || G0.fell) continue;
     const mine = X.list.filter((x) => w.hold[x.id] && w.hold[x.id][0] === g), recruits = mine.filter((x) => x.gen.t === 'colony' && x.gen.q <= 1).length;
     G0.s = clamp(G0.s + 0.005 * recruits * K.snow * WORLD_PACE, 1, 9);
     if (wR(w) > 0.8 * WORLD_PACE * K.pace * K.agg[g]) continue;
@@ -3695,6 +3697,16 @@ function wxDay(w, K) {
 function wxFlip(w, id, g) {   // a place of the wider system changes hands: on the news now and then, not every time
   const old = w.hold[id][0]; w.hold[id] = g >= 0 ? [g, 1] : [-1, 2]; wEvent(w, 'flip', id, null, g >= 0 ? 'TAKEN BY ' + gangName(g) : 'BACK TO THE MILITIA');
   if (wR(w) < 0.35) worldNews(w, g >= 0 ? (old >= 0 ? 'oust' : 'take') : 'free', g >= 0 ? g : old, g >= 0 ? old : -1, id, false);
+}
+function gangFallCheck(w) {   // a gang falls only by a pilot's hand: you took its last place (worldFlip 'you'), and it stayed off the map for 30 days. Never naturally; three always remain
+  for (let g = 0; g < 8; g++) { const G0 = w.gang[g]; if (!G0 || G0.fell) continue; if (PLACES.some((p) => w.hold[p.id][0] === g)) { G0.hd = w.day; continue; }
+    if (G0.lastYou == null || G0.hd == null || G0.hd > G0.lastYou || G0.hd < G0.lastYou - 2 || w.day - G0.lastYou < 30) continue;
+    if (w.gang.filter((q) => q && q.fell).length >= 5) continue;
+    try { const c = car(); if (g === 0 && c && world(c) === w && storyOf(c) && !storyOf(c).over) continue; } catch (e) { /* no career */ }   // Novabeard stays until the story is told
+    G0.fell = { d: w.day }; G0.s = 1; if (G0.war >= 0) { if (w.gang[G0.war] && w.gang[G0.war].war === g) w.gang[G0.war].war = -1; G0.war = -1; }
+    for (const id of Object.keys(w.hold)) if (w.hold[id] && w.hold[id][0] === g) w.hold[id] = [-1, 2];
+    const n = worldNews(w, 'fell', g, -1, '', true); n.you = 1; wEvent(w, 'flip', gHome(w, g), null, gangName(g) + ' IS FINISHED');
+  }
 }
 function worldTick(c) {   // catch up on the days that went by
   const w = world(c); if (!w || G.tut) return; const today = Math.floor(c.date || 0); if (today < w.day) { w.day = today; return; }
@@ -4309,8 +4321,9 @@ const pirateBounty = (i) => i < 8 ? Math.round([6000, 5200, 4600, 4000, 3500, 31
 // pirates roam: who is seen in which sector changes every few stardays
 const piratesAt = (id) => PIRATES.map((_, i) => i).filter((i) => seenAt(i) === id);
 function localPirate(id) { const hg = heldBy(id); if (hg >= 0 && Math.random() < 0.7) return hg; const here = piratesAt(id).filter((i) => i >= 8 || Math.random() < 0.25); return here.length ? here[(Math.random() * here.length) | 0] : 8 + ((Math.random() * (PIRATES.length - 8)) | 0); }
-const VERSION = '0.99.83';
+const VERSION = '0.99.84';
 const CHANGELOG = [
+  ['0.99.84', 'HOW YOU WIN. THREE WAYS IN EVERY CAREER, ALWAYS OPEN: THE STORY (ANY OF ITS THREE ENDINGS), FORTUNE (CASH IN HAND AT A DOCK, DEBTS AND MARKERS PAID: 300 000 CR FOR A SMUGGLER, 200 000 FOR A SALVAGER, 150 000 FOR THE POLICE) AND THE CRAFT. THE TAKE: TWO GANGS FALL BY YOUR HAND, AND NEITHER EVER MARKED YOU (A GANG NOW FALLS FOR GOOD WHEN YOU TOOK ITS LAST PLACE AND IT STAYS OFF THE MAP FOR 30 DAYS; NEVER ON ITS OWN, AND THREE ALWAYS REMAIN). THE CATCH: CLOSE ALL OF KEPLER-90\'S TEN MOST WANTED; ONE OF THE TEN, BEATEN, MAY OFFER YOU AN ENVELOPE, AND SIX SOLD MAKES IT CATCH AND RELEASE. THE FIND: FIVE MASTERWORKS (AN EPIC OR LEGENDARY FIND MADE WHOLE AT MECHANIC LEVEL 4, A PERFECT TIER-3 OR TIER-4 TUNE, AT LEAST ONE OF EACH) AND A FIVE-STAR NAME, AND THE YARDS SAY YOUR NAME LIKE A TOOL. EACH WIN HAS ITS CARD, A LETTER THE MORNING AFTER AND A LINE ON RADIO KEPLER. A CAREER IS WON AT ITS FIRST WIN; ALL THREE IN ONE CAREER IS A HAT TRICK; THE GAME IS WON WHEN ALL THREE CAREERS OF A SAVE ARE, AND LES TROIS GOES ON THE AIR. YOU KEEP FLYING, AND A DEATH NEVER TAKES A WIN AWAY. HOW YOU WIN SITS IN HOME\'S DRAWER, ON ME > MEDALS > WINS (L1 R1: THE PLAQUES, THE PACE, THE OTHER CAREERS), ON THE ENDING CARD AND ON THE SAVE SLOTS (ALL NINE: A GOLD BORDER). NINE ACHIEVEMENTS SWAPPED FOR THE WINS (STILL 186), COLLECTOR IS NOW THE FULL SET, AND A NEW MANUAL PAGE.'],
   ['0.99.83', 'THE TAGLINES. EACH CAREER\'S CRAFT NOW HAS ITS NAME AND ITS SEAL, IN ONE COLOUR (MAGENTA) EVERYWHERE: THE TAKE FOR THE SMUGGLER (WHAT PAYS YOU WHILE OTHERS DO THE WORK), THE CATCH FOR THE POLICE (EVERY NAME YOU BRING IN, AND KEEP IN), THE FIND FOR THE SALVAGER (THE RIGHT WRECK, YOUR BENCH, YOUR NAME). YOU SEE IT WHEN YOU CHOOSE YOUR LIFE, ON THE CRAFT PAGES (THE WEB; CASES AND BOUNTIES, WITH HOW MANY OF KEPLER-90\'S TEN MOST WANTED YOU HAVE IN CUSTODY; THE WORKSHOP AND TUNING, WITH YOUR NAME IN STARS), ON HOME, IN THE MANUAL, IN THE LOG (THE CATCH: NOVABEARD, IN CUSTODY. 3 OF 10. THE FIND: YOUR NAME IS GROWING.) AND IN YOUR RANK-2 PROMOTION LETTER. NEXT: THE CRAFT BECOMES ONE OF THREE WAYS TO WIN.'],
   ['0.99.82', 'FIXES BEFORE THE WINS. TUNING CONTRACTS PAID FAR TOO WELL: A MECHANIC WHO SET PERFECT TRIMS MADE 2 200 TO 3 400 CR A DAY, TEN TIMES A SMUGGLER. NOW EACH STATION KEEPS ITS OWN OFFERS FOR SIX DAYS (HOPPING DOES NOT SHAKE NEW ONES LOOSE), THE BIG CLIENTS (TIER 4) COME ONCE EVERY TEN DAYS ACROSS THE SYSTEM, A JOB TAKES LONGER ON THE BENCH, AND IT PAYS ABOUT HALF: AN EXPERT DOING NOTHING BUT TUNING MAKES 360 TO 400 CR A DAY. THE STORY ENDING CARD NO LONGER CUTS ITS LAST LINE OFF THE RIGHT EDGE (SEVEN OF THE NINE DID). THE SMUGGLER\'S RECORD SHOWS THE NEXT RANK AGAIN (IT HID UNDER THE BOOKS), THE WORKSHOP LIST SCROLLS INSTEAD OF WRITING OVER ITS HINT, AND THE WEB KEEPS ITS STORIES UNDER THE RING, CLEAR OF WHAT YOU CAN DO (+N MORE IN FULL SCREEN).'],
   ['0.99.81', 'THE CONS, BALANCED (SMUGGLER). A BOT PLAYED THE PLAY BENCH FOR 150 DAYS AT A TIME AND LOST MONEY, SO: THE TAKEOVER COSTS LESS (450 BEFORE YOUR RANK, WAS 600), PAYS 400 WHEN THE PLACE FALLS (WAS 300), AND YOUR MONEY DIGS THEM IN (GRIP 3, NOT 1), SO YOUR PIECE OF THE TOLLS LASTS. IF YOUR GANG TAKES THE PLACE ON ITS OWN BEFORE THE DAY, YOU NO LONGER LOSE: HALF THE PIECE IS STILL YOURS. BACKING A RIVAL AT A PLACE WHERE YOU ALREADY HAVE A PIECE NOW SHOWS WHAT YOU WOULD THROW AWAY, IN THE PLAN\'S EV AND THE LEDGER. GREASE IS CHEAPER AND STRONGER (150 BEFORE RANK, +8% A ROLL, WAS 250 AND +6%). THE FRAME\'S RETAINER NOW RUNS AS LONG AS THE WAR IT STARTED, AT A LITTLE MORE A DAY, AND THE BENCH SAYS SO. RESULT: A CAREFUL RANK-4 SMUGGLER MAKES ABOUT +50 TO +150 CR A DAY FROM CONS ALONE, A BOLDER ONE +100 TO +200.'],
@@ -4721,7 +4734,7 @@ const CHANGELOG = [
   ['0.10', '80 FIGHTERS, 20 STARSHIPS', 'ROOMIER DOGFIGHTS'],
   ['0.9', 'CAREER: SPACE POLICE'],
 ];
-const CHANGE_DATES = { '0.99.83': '2026-11-29', '0.99.82': '2026-11-29', '0.99.81': '2026-11-29', '0.99.80': '2026-11-29', '0.99.79': '2026-11-29', '0.99.78': '2026-11-29', '0.99.77': '2026-11-29', '0.99.76': '2026-11-29', '0.99.75': '2026-11-29', '0.99.74': '2026-11-29', '0.99.73': '2026-11-29', '0.99.72': '2026-11-29', '0.99.71': '2026-11-29', '0.99.70': '2026-11-29', '0.99.69': '2026-11-29', '0.99.68': '2026-11-29', '0.99.67': '2026-11-29', '0.99.66': '2026-11-29', '0.99.65': '2026-11-29', '0.99.64': '2026-11-29', '0.99.63': '2026-11-29', '0.99.62': '2026-11-29', '0.99.61': '2026-11-29', '0.99.60': '2026-11-29', '0.99.59': '2026-11-29', '0.99.58': '2026-11-29', '0.99.57': '2026-11-29', '0.99.56': '2026-11-29', '0.99.55': '2026-11-29', '0.99.54': '2026-11-29', '0.99.53': '2026-11-29', '0.99.52': '2026-11-29', '0.99.51': '2026-11-29', '0.99.50': '2026-11-29', '0.99.49': '2026-11-29', '0.99.48': '2026-11-29', '0.99.47': '2026-11-29', '0.99.46': '2026-11-29', '0.99.45': '2026-11-29', '0.99.44': '2026-11-29', '0.99.43': '2026-11-29', '0.99.42': '2026-11-29', '0.99.41': '2026-11-29', '0.99.40': '2026-11-29', '0.99.39': '2026-11-29', '0.99.38': '2026-11-29', '0.99.37': '2026-11-29', '0.99.36': '2026-11-29', '0.99.35': '2026-11-28', '0.99.34': '2026-11-28', '0.99.33': '2026-11-28', '0.99.32': '2026-11-28', '0.99.31': '2026-11-28', '0.99.30': '2026-11-28', '0.99.29': '2026-11-28', '0.99.28': '2026-11-28', '0.99.27': '2026-11-28', '0.99.26': '2026-11-28', '0.99.25': '2026-11-28', '0.99.24': '2026-11-28', '0.99.23': '2026-11-28', '0.99.22': '2026-11-28', '0.99.21': '2026-11-28', '0.99.20': '2026-11-28', '0.99.19': '2026-11-28', '0.99.18': '2026-11-28', '0.99.17': '2026-11-28', '0.99.16': '2026-11-28', '0.99.15': '2026-11-28', '0.99.14': '2026-11-28', '0.99.13': '2026-11-28', '0.99.12': '2026-11-28', '0.99.11': '2026-11-28', '0.99.10': '2026-11-28', '0.99.9': '2026-11-28', '0.99.8': '2026-11-28', '0.99.7': '2026-11-28', '0.99.6': '2026-11-28', '0.99.5': '2026-11-28', '0.99.4': '2026-11-28', '0.99.3': '2026-11-28', '0.99.2': '2026-11-28', '0.99.1': '2026-11-27', '0.99': '2026-11-27', '0.98': '2026-11-27', '0.97': '2026-11-27', '0.96': '2026-11-27', '0.95.11': '2026-11-27', '0.95.10': '2026-11-26', '0.95.9': '2026-11-26', '0.95.8': '2026-11-26', '0.95.7': '2026-11-26', '0.95.6': '2026-11-26', '0.95.5': '2026-11-26', '0.95.4': '2026-11-26', '0.95.3': '2026-11-26', '0.95.2': '2026-11-26', '0.95.1': '2026-11-26', '0.95': '2026-11-26', '0.94.4': '2026-11-26', '0.94.3': '2026-11-26', '0.94.2': '2026-11-26', '0.94.1': '2026-11-26', '0.94': '2026-11-26', '0.93': '2026-11-26', '0.92.1': '2026-11-26', '0.92': '2026-11-26', '0.91': '2026-11-26', '0.90': '2026-11-26', '0.89': '2026-11-26', '0.88': '2026-11-26', '0.87': '2026-11-26', '0.86': '2026-11-26', '0.85': '2026-11-26', '0.84': '2026-11-26', '0.83': '2026-11-26', '0.82': '2026-11-24', '0.81.3': '2026-11-24', '0.81.2': '2026-11-24', '0.81.1': '2026-11-24', '0.81': '2026-11-24', '0.80': '2026-11-24', '0.79': '2026-11-24', '0.78': '2026-11-24', '0.77': '2026-11-24', '0.76.5': '2026-11-24', '0.76.4': '2026-11-23', '0.76.3': '2026-11-23', '0.76.2': '2026-11-23', '0.76.1': '2026-11-23', '0.76': '2026-11-23', '0.75': '2026-11-23', '0.74': '2026-11-23', '0.73': '2026-11-23', '0.72.4': '2026-11-23', '0.72.3': '2026-11-23', '0.72.2': '2026-11-23', '0.72.1': '2026-11-21', '0.72': '2026-11-21', '0.71.1': '2026-11-21', '0.71': '2026-11-21', '0.70.1': '2026-11-21', '0.70': '2026-11-21', '0.69': '2026-11-21', '0.68': '2026-11-21', '0.67': '2026-11-21', '0.66': '2026-11-21', '0.65': '2026-11-21', '0.64': '2026-11-21', '0.63.4': '2026-11-21', '0.63.3': '2026-11-21', '0.63.2': '2026-11-21', '0.63.1': '2026-11-21', '0.63': '2026-11-20', '0.62.1': '2026-11-20', '0.62': '2026-11-20', '0.61': '2026-11-20', '0.60': '2026-11-20', '0.53': '2026-11-20', '0.52': '2026-11-20', '0.51': '2026-11-19', '0.50': '2026-11-19', '0.49': '2026-11-19', '0.48': '2026-11-19', '0.47': '2026-11-19', '0.46': '2026-11-19', '0.45': '2026-11-19', '0.44': '2026-11-19', '0.43': '2026-11-19', '0.42': '2026-11-19', '0.41': '2026-11-19', '0.40': '2026-11-19', '0.39': '2026-11-19', '0.38': '2026-11-19', '0.37': '2026-11-19', '0.36': '2026-11-19', '0.35': '2026-11-19', '0.34': '2026-11-19', '0.33': '2026-11-19', '0.32': '2026-11-19', '0.31': '2026-11-19', '0.30': '2026-11-19', '0.29': '2026-11-19', '0.28': '2026-11-19', '0.27': '2026-11-19', '0.26': '2026-11-19', '0.25': '2026-11-19', '0.24': '2026-11-19', '0.23': '2026-11-19', '0.22': '2026-11-19', '0.21': '2026-11-19', '0.20': '2026-11-19', '0.19': '2026-11-18', '0.18': '2026-11-18', '0.17': '2026-11-18', '0.16': '2026-11-18', '0.15': '2026-11-18', '0.14': '2026-11-18', '0.13': '2026-11-18', '0.12': '2026-11-18', '0.11': '2026-11-18', '0.10': '2026-11-18', '0.9': '2026-11-18' };
+const CHANGE_DATES = { '0.99.84': '2026-11-29', '0.99.83': '2026-11-29', '0.99.82': '2026-11-29', '0.99.81': '2026-11-29', '0.99.80': '2026-11-29', '0.99.79': '2026-11-29', '0.99.78': '2026-11-29', '0.99.77': '2026-11-29', '0.99.76': '2026-11-29', '0.99.75': '2026-11-29', '0.99.74': '2026-11-29', '0.99.73': '2026-11-29', '0.99.72': '2026-11-29', '0.99.71': '2026-11-29', '0.99.70': '2026-11-29', '0.99.69': '2026-11-29', '0.99.68': '2026-11-29', '0.99.67': '2026-11-29', '0.99.66': '2026-11-29', '0.99.65': '2026-11-29', '0.99.64': '2026-11-29', '0.99.63': '2026-11-29', '0.99.62': '2026-11-29', '0.99.61': '2026-11-29', '0.99.60': '2026-11-29', '0.99.59': '2026-11-29', '0.99.58': '2026-11-29', '0.99.57': '2026-11-29', '0.99.56': '2026-11-29', '0.99.55': '2026-11-29', '0.99.54': '2026-11-29', '0.99.53': '2026-11-29', '0.99.52': '2026-11-29', '0.99.51': '2026-11-29', '0.99.50': '2026-11-29', '0.99.49': '2026-11-29', '0.99.48': '2026-11-29', '0.99.47': '2026-11-29', '0.99.46': '2026-11-29', '0.99.45': '2026-11-29', '0.99.44': '2026-11-29', '0.99.43': '2026-11-29', '0.99.42': '2026-11-29', '0.99.41': '2026-11-29', '0.99.40': '2026-11-29', '0.99.39': '2026-11-29', '0.99.38': '2026-11-29', '0.99.37': '2026-11-29', '0.99.36': '2026-11-29', '0.99.35': '2026-11-28', '0.99.34': '2026-11-28', '0.99.33': '2026-11-28', '0.99.32': '2026-11-28', '0.99.31': '2026-11-28', '0.99.30': '2026-11-28', '0.99.29': '2026-11-28', '0.99.28': '2026-11-28', '0.99.27': '2026-11-28', '0.99.26': '2026-11-28', '0.99.25': '2026-11-28', '0.99.24': '2026-11-28', '0.99.23': '2026-11-28', '0.99.22': '2026-11-28', '0.99.21': '2026-11-28', '0.99.20': '2026-11-28', '0.99.19': '2026-11-28', '0.99.18': '2026-11-28', '0.99.17': '2026-11-28', '0.99.16': '2026-11-28', '0.99.15': '2026-11-28', '0.99.14': '2026-11-28', '0.99.13': '2026-11-28', '0.99.12': '2026-11-28', '0.99.11': '2026-11-28', '0.99.10': '2026-11-28', '0.99.9': '2026-11-28', '0.99.8': '2026-11-28', '0.99.7': '2026-11-28', '0.99.6': '2026-11-28', '0.99.5': '2026-11-28', '0.99.4': '2026-11-28', '0.99.3': '2026-11-28', '0.99.2': '2026-11-28', '0.99.1': '2026-11-27', '0.99': '2026-11-27', '0.98': '2026-11-27', '0.97': '2026-11-27', '0.96': '2026-11-27', '0.95.11': '2026-11-27', '0.95.10': '2026-11-26', '0.95.9': '2026-11-26', '0.95.8': '2026-11-26', '0.95.7': '2026-11-26', '0.95.6': '2026-11-26', '0.95.5': '2026-11-26', '0.95.4': '2026-11-26', '0.95.3': '2026-11-26', '0.95.2': '2026-11-26', '0.95.1': '2026-11-26', '0.95': '2026-11-26', '0.94.4': '2026-11-26', '0.94.3': '2026-11-26', '0.94.2': '2026-11-26', '0.94.1': '2026-11-26', '0.94': '2026-11-26', '0.93': '2026-11-26', '0.92.1': '2026-11-26', '0.92': '2026-11-26', '0.91': '2026-11-26', '0.90': '2026-11-26', '0.89': '2026-11-26', '0.88': '2026-11-26', '0.87': '2026-11-26', '0.86': '2026-11-26', '0.85': '2026-11-26', '0.84': '2026-11-26', '0.83': '2026-11-26', '0.82': '2026-11-24', '0.81.3': '2026-11-24', '0.81.2': '2026-11-24', '0.81.1': '2026-11-24', '0.81': '2026-11-24', '0.80': '2026-11-24', '0.79': '2026-11-24', '0.78': '2026-11-24', '0.77': '2026-11-24', '0.76.5': '2026-11-24', '0.76.4': '2026-11-23', '0.76.3': '2026-11-23', '0.76.2': '2026-11-23', '0.76.1': '2026-11-23', '0.76': '2026-11-23', '0.75': '2026-11-23', '0.74': '2026-11-23', '0.73': '2026-11-23', '0.72.4': '2026-11-23', '0.72.3': '2026-11-23', '0.72.2': '2026-11-23', '0.72.1': '2026-11-21', '0.72': '2026-11-21', '0.71.1': '2026-11-21', '0.71': '2026-11-21', '0.70.1': '2026-11-21', '0.70': '2026-11-21', '0.69': '2026-11-21', '0.68': '2026-11-21', '0.67': '2026-11-21', '0.66': '2026-11-21', '0.65': '2026-11-21', '0.64': '2026-11-21', '0.63.4': '2026-11-21', '0.63.3': '2026-11-21', '0.63.2': '2026-11-21', '0.63.1': '2026-11-21', '0.63': '2026-11-20', '0.62.1': '2026-11-20', '0.62': '2026-11-20', '0.61': '2026-11-20', '0.60': '2026-11-20', '0.53': '2026-11-20', '0.52': '2026-11-20', '0.51': '2026-11-19', '0.50': '2026-11-19', '0.49': '2026-11-19', '0.48': '2026-11-19', '0.47': '2026-11-19', '0.46': '2026-11-19', '0.45': '2026-11-19', '0.44': '2026-11-19', '0.43': '2026-11-19', '0.42': '2026-11-19', '0.41': '2026-11-19', '0.40': '2026-11-19', '0.39': '2026-11-19', '0.38': '2026-11-19', '0.37': '2026-11-19', '0.36': '2026-11-19', '0.35': '2026-11-19', '0.34': '2026-11-19', '0.33': '2026-11-19', '0.32': '2026-11-19', '0.31': '2026-11-19', '0.30': '2026-11-19', '0.29': '2026-11-19', '0.28': '2026-11-19', '0.27': '2026-11-19', '0.26': '2026-11-19', '0.25': '2026-11-19', '0.24': '2026-11-19', '0.23': '2026-11-19', '0.22': '2026-11-19', '0.21': '2026-11-19', '0.20': '2026-11-19', '0.19': '2026-11-18', '0.18': '2026-11-18', '0.17': '2026-11-18', '0.16': '2026-11-18', '0.15': '2026-11-18', '0.14': '2026-11-18', '0.13': '2026-11-18', '0.12': '2026-11-18', '0.11': '2026-11-18', '0.10': '2026-11-18', '0.9': '2026-11-18' };
 // TNG-style stardate for a real date: year 2323 is stardate 0, a thousand per year
 function toStardate(iso) { const d = new Date(iso + 'T12:00:00Z'), y = d.getUTCFullYear(), start = Date.UTC(y, 0, 1), len = (Date.UTC(y + 1, 0, 1) - start); return ((y - 2323) * 1000 + (d - start) / len * 1000).toFixed(1); }
 const DIFF = [['FACILE', 'EASY', '#5aff8a'], ['MOYEN', 'MEDIUM', '#e0e05a'], ['DIFFICILE', 'HARD', '#ffa040'], ['IMPOSSIBLE', 'IMPOSSIBLE', '#ff4a4a']];
@@ -4783,12 +4796,161 @@ const TEN = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];   // Kepler-90's Ten Most Wanted: by
 const tenCaught = (c) => TEN.filter((i) => (c.caught || []).includes(i)).length;
 function craftVal(c) {   // the number each craft shows beside its tagline
   if (!c) return ''; if (c.persona === 'smuggler') return fmtCr(takeRate(c)) + '/DAY';
-  if (c.persona === 'police') return tenCaught(c) + '/10 MOST WANTED';
+  if (c.persona === 'police') return tenClosed(c) + '/10 MOST WANTED';
   const n = Math.round(mechOf(c).name || 0); return 'NAME ' + (n ? starsT(n) : '-');
 }
 function craftStrip(c, xr, y, val, colV) {   // right-aligned: [seal] THE X · value. Returns where it starts
   const C = CRAFT_OF[c && c.persona]; if (!C) return xr; const v = val == null ? craftVal(c) : val, wv = v ? txtW(v) + 8 : 0, x = xr - wv - txtW(C.n) - 10;
   sealGlyph(C.k, x, y, 1, SEAL_COL.craft); text(C.n, x + 10, y, { color: SEAL_COL.craft }); if (v) text(v, xr, y, { color: colV || '#ffc8f0', align: 'right' }); return x;
+}
+// ── HOW YOU WIN: three ways in every career, always open. STORY (an ending lands), FORTUNE (cash in hand, debts paid), and the craft (THE TAKE, THE CATCH, THE FIND).
+// A career is won at its first win; the game is won when all three careers of a save are (Les Trois); all three in one career is a HAT TRICK. You keep flying after every one.
+const WIN_CR = { smuggler: 300000, police: 150000, salvager: 200000 };   // unequal on purpose: the smuggler is richest, the police poorest; all near day 700 for a busy pilot
+const winNet = (c) => Math.round((c.credits || 0) - (c.debt || 0) - (c.markers || []).reduce((a, M) => a + (M.owe || 0), 0));
+function tenOf(c) {   // the Ten Most Wanted, each closed: B booked, S sold (let go for an envelope), X closed by the story
+  if (!c.ten || typeof c.ten !== 'object') c.ten = {}; for (const i of TEN) if (!c.ten[i] && (c.caught || []).includes(i)) c.ten[i] = 'B';
+  const F = (storyOf(c) || {}).flags || {}; if (c.persona === 'police' && !c.ten[0] && (F.father === 'arrested' || F.father === 'killed')) c.ten[0] = 'X'; return c.ten;
+}
+const tenClosed = (c) => TEN.filter((i) => tenOf(c)[i]).length, tenSold = (c) => TEN.filter((i) => tenOf(c)[i] === 'S').length;
+const gangsFell = (c) => { const w = world(c); return w ? [0, 1, 2, 3, 4, 5, 6, 7].filter((g) => w.gang[g] && w.gang[g].fell) : []; };
+const takeDown = (c) => gangsFell(c).filter((g) => !(c.everMarked || {})[g]).length;
+const mwOf = (c) => { const m = mechOf(c); if (!Array.isArray(m.mw)) m.mw = []; return m.mw; };
+function mwAdd(c, k, n) { const L = mwOf(c); L.push({ k, n: String(n || '').slice(0, 28), d: +c.date.toFixed(1) }); logLine('THE FIND: A MASTERWORK (' + (k === 'find' ? 'A FIND MADE WHOLE' : 'A PERFECT TUNE') + '). ' + Math.min(5, L.length) + ' OF 5.'); achBump('masterwork', 1, c); }
+function craftWon(c) {
+  if (c.persona === 'smuggler') return takeDown(c) >= 2;
+  if (c.persona === 'police') return tenClosed(c) >= 10;
+  const L = mwOf(c); return L.length >= 5 && L.some((q) => q.k === 'find') && L.some((q) => q.k === 'tune') && (mechOf(c).name || 0) >= 4.95;
+}
+function craftProg(c) {   // [have, need, the words on HOME and the WINS page]
+  if (c.persona === 'smuggler') { const n = takeDown(c), seen = gangsFell(c).length > n; return [n, 2, n + ' OF 2 GANGS DOWN · ' + (seen ? 'THEY KNOW' : 'UNSEEN')]; }
+  if (c.persona === 'police') { const n = tenClosed(c), s = tenSold(c); return [n, 10, n + ' OF THE TEN · ' + (s ? s + ' LET GO' : 'IN CUSTODY')]; }
+  const L = mwOf(c), nm = Math.round(mechOf(c).name || 0); return [Math.min(5, L.length) + (nm >= 5 ? 1 : 0), 6, 'MASTERWORKS ' + Math.min(5, L.length) + '/5 · NAME ' + (nm ? starsT(nm) : '-')];
+}
+const winDark = (c) => c.persona === 'police' && (sRoad(storyOf(c) || {}, {}) === 'D' || (c.bribes | 0) >= 7);
+const WIN_TXT = {   // title (24 max), the line, who says it (cast), how it is signed
+  smuggler: { money: ['LOADED', 'ODILE LEFT YOU A DEBT. LOOK AT YOU.', 'rivet', 'UNCLE RIVET'], craft: ['EVERYONE UNDER YOU', 'HOW ELEGANT. I NEVER SAW YOU COMING.', 'braise', 'COUNTESS EMBER (A SCENTED CARD)'] },
+  police: { money: ['FULL PENSION', 'YOU COULD RETIRE. YOU WILL NOT.', 'lapointe', 'LAPOINTE'], moneyD: ['THE ENVELOPES', 'I COUNTED. SO DID YOU.', 'givre', 'INSPECTOR FROST'],
+    craft: ['TEN FOR TEN', 'I STAMPED THE LAST POSTER MYSELF.', 'lapointe', 'LAPOINTE'], craftD: ['CATCH AND RELEASE', 'TEN. I HAVE STOPPED COUNTING.', 'givre', 'INSPECTOR FROST'] },
+  salvager: { money: ['THE GOLDEN CROWBAR', 'SOLID GOLD. I BIT IT. MOSTLY BRASS.', 'clou', 'OLD NAIL'], craft: ['IT HAS YOUR NAME ON IT', 'THEY SAY YOUR NAME LIKE A TOOL NOW.', 'clou', 'OLD NAIL'] },
+  hat: ['HAT TRICK', 'HATS ON THE ICE AT HALTE-PERRON.', 'oldkepler', 'OLD KEPLER, 90.9'],
+};
+const winKey = (c, k) => k === 'hat' ? 'hat' : k + ((c.wins && c.wins[k] && c.wins[k].dark && WIN_TXT[c.persona][k + 'D']) ? 'D' : '');
+const winTxt = (c, k) => k === 'hat' ? WIN_TXT.hat : WIN_TXT[c.persona][winKey(c, k)];
+const WIN_LETTER = {   // the morning after: one letter per win (spoiler-free: nobody alive who should not be, nobody awake who should not be)
+  smuggler: { money: ['rivet', 'KIDDO. THE BANK CALLED ME TO ASK IF YOU WERE REAL. I SAID MOSTLY. ODILE LEFT YOU A SHIP, A DEBT AND A RADIO STUCK ON 90.9. YOU COULD PAY THAT DEBT TEN TIMES AND STILL BUY THE BAR. DO NOT BUY THE BAR. RICH SMUGGLERS GET LAZY, AND LAZY SMUGGLERS GET A FUNERAL WITH LANTERNS. I HAVE LIT ENOUGH LANTERNS. BUY A GOOD LOCK. BUY YOUR UNCLE A MUG. THEN GO BACK TO WORK, SLOWER.'],
+    craft: ['braise', 'MY DEAR. TWO HOUSES FELL THIS SEASON, AND NEITHER KNOWS WHO PUSHED. I KNOW. I ALWAYS KNOW. EVERY TOLL ON THOSE LANES NOW CARRIES A LITTLE SLICE FOR SOMEONE NOBODY CAN DESCRIBE. ODILE NEVER LEARNED THIS. SHE CARRIED THINGS. YOU HAVE PEOPLE CARRY THINGS FOR YOU. I WOULD OFFER YOU A POSITION, BUT I SUSPECT YOU WOULD TAKE MINE. MY CONGRATULATIONS. MY CONDOLENCES TO THE OTHERS. - E.'] },
+  police: { money: ['lapointe', 'PARTNER. PAYROLL SENT ME YOUR FILE BY MISTAKE. DO NOT WORRY, I DID NOT READ IT. ...FINE. I READ IT. YOU HAVE ENOUGH PUT AWAY TO RETIRE ON A MOON WITH A LAKE AND NEVER SEE A FORM AGAIN. YOU WILL NOT GO. I KNOW YOU. YOU WILL STAY AND FILL IN THE FORM FOR NOT GOING. {CLEAN} I AM PROUD OF YOU. BLACK, NO SUGAR.'],
+    moneyD: ['givre', 'FROST, INTERNAL AFFAIRS. CONGRATULATIONS ON YOUR SAVINGS, OFFICER. A POLICE SALARY DOES NOT DO THAT. I CHECKED. I CHECKED TWICE, IN DIFFERENT INK. YOU HAVE A GOOD TAILOR, A BETTER ACCOUNTANT, AND AN ACCOUNT IN YOUR MOTHER\'S NAME THAT WOULD SURPRISE YOUR MOTHER. I AM NOT COMING FOR THE BILL YET. I AM LETTING IT GROW. IT IS A HOBBY. - F.'],
+    craft: ['lapointe', 'PARTNER. THE TEN MOST WANTED BOARD IN THE BULLPEN: EVERY POSTER STAMPED. THE NIGHT SHIFT STOOD AROUND IT LIKE A HOCKEY SCORE. SOMEONE WROTE YOUR NAME UNDER IT IN MARKER. UPSTAIRS HAD IT CLEANED. SOMEONE WROTE IT AGAIN. NEW FACES GO UP TOMORROW. THEY ALWAYS DO. BUT TONIGHT A FREIGHTER PILOT ON RUST IS SLEEPING WITH THE LIGHTS OFF. THAT IS THE CATCH. THAT IS THE WHOLE JOB.'],
+    craftD: ['givre', 'FROST. TEN, OFFICER. TEN OF KEPLER\'S MOST WANTED HAD YOUR EMP ON THEM, AND TEN OF THEM ARE STILL FLYING. SOME SEND YOU CARDS AT NEW YEAR. I HAVE STOPPED COUNTING. I HAVE STARTED ADDING. YOU CATCH THEM, YOU WEIGH THEM, YOU THROW THEM BACK. ON THE LAKES BACK HOME THEY CALL THAT SPORT. THE LAKE KEEPS COUNT ANYWAY. SO DO I. ENJOY THE SEASON. - F.'] },
+  salvager: { money: ['clou', 'PERRON. THE GUILD VOTED YOU A GOLDEN CROWBAR. IT IS NOT GOLD. I BIT IT. IT IS NOT MUCH OF A CROWBAR EITHER: IT BENDS. BUT THE YARD HAS NEVER SEEN A SCRAPPER WITH THAT MUCH IN THE BANK WHO STILL COMES IN WITH GREASE TO THE ELBOWS. DO NOT LET THE MONEY MAKE YOU CAREFUL. CAREFUL SCRAPPERS FIND NOTHING. HANG IT OVER THE BENCH. THEY SPELLED YOUR NAME WRONG ON THE TAG. THEY ALWAYS DO.'],
+    craft: ['clou', 'PERRON. A KID AT THE YARD ASKED ME FOR A {NAME} TODAY. I SAID A WHAT. HE SAID, YOU KNOW: WHEN IT IS DONE SO RIGHT IT HUMS. SO THAT IS YOU NOW. A WORD. LIKE A PHILLIPS. LIKE A ROBERTSON. THE THING YOU PULLED OUT OF THAT WRECK AND BROUGHT BACK ON YOUR BENCH HANGS IN THE YARD, YOUR NAME UNDER IT. NOBODY EVER ASKS FOR A NAIL. ...WELL. THEY DO. NOT LIKE THAT.'] },
+  hat: ['oldkepler', 'OLD KEPLER, 90.9, AFTER MIDNIGHT. THEY TELL ME A PILOT DID ALL OF IT: THE STORY, THE MONEY, AND THE CRAFT. WHERE I COME FROM, WHEN SOMEONE SCORES THREE, PEOPLE THROW THEIR HATS. SO THE DOCKHANDS AT HALTE-PERRON THREW THEIR HATS. INTO SPACE. WE WILL NOT GET THEM BACK. NOBODY MINDS. THIS NEXT ONE IS FOR YOU. IT IS THE WALTZ. IT IS ALWAYS THE WALTZ.'],
+};
+const WIN_AIR = {   // Radio Kepler, at the next calm moment
+  smuggler: { money: 'A SMUGGLER BOUGHT A ROUND FOR EVERY BAR ON RUST. THE MILITIA WOULD LIKE TO KNOW WITH WHAT.', craft: 'TWO GANGS FELL THIS YEAR. EACH BLAMES THE OTHER. SOMEBODY OUT THERE IS DOING VERY WELL.' },
+  police: { money: 'A POLICE PILOT HAS SAVED A FORTUNE ON SALARY ALONE. ECONOMISTS ARE BAFFLED. SO IS PAYROLL.', moneyD: 'AN OFFICER BOUGHT A YACHT ON A POLICE SALARY. INTERNAL AFFAIRS BOUGHT A NOTEBOOK.',
+    craft: 'ALL TEN OF KEPLER-90\'S MOST WANTED ARE IN CUSTODY. NEW POSTERS GO UP TOMORROW.', craftD: 'TEN OF THE MOST WANTED WERE ARRESTED THIS YEAR. ALL TEN ARE STILL FLYING. FUNNY, THAT.' },
+  salvager: { money: 'THE SCRAPPERS\' GUILD HANDED OUT A GOLDEN CROWBAR TONIGHT. IT IS BRASS. NOBODY CARES.', craft: 'THE YARDS HAVE A NEW WORD FOR A JOB DONE RIGHT. IT IS SOMEBODY\'S NAME.' },
+  hat: 'ONE PILOT, THREE WINS. AT HALTE-PERRON THEY ARE THROWING HATS. INTO SPACE.',
+};
+const WIN_LAB = (c, k) => k === 'story' ? 'THE STORY' : k === 'money' ? 'FORTUNE' : k === 'craft' ? CRAFT_OF[c.persona].n : 'HAT TRICK';
+const winsN = (c) => ['story', 'money', 'craft'].filter((k) => c && c.wins && c.wins[k]).length;
+function winCheck(c) {   // at every dock: anything newly won is stamped (and the career snapshot taken: a death right after a win never erases it)
+  if (!c || G.tut || G.mode !== 'career' || !CRAFT_OF[c.persona] || c.deadAt != null) return; const W0 = c.wins && typeof c.wins === 'object' ? c.wins : (c.wins = {}), S = storyOf(c), fresh = [];
+  const stamp = (k, v) => { if (W0[k]) return; W0[k] = Object.assign({ d: +c.date.toFixed(1) }, v || {}); fresh.push(k); };
+  if (S && S.over && S.ending) stamp('story', { road: S.ending });
+  const net = winNet(c); { const P0 = (Array.isArray(c.winPace) ? c.winPace : []).filter((q) => c.date - q[0] <= 45), L0 = P0[P0.length - 1]; if (!L0 || c.date - L0[0] >= 10) P0.push([+c.date.toFixed(1), net]); c.winPace = P0; }   // the pace, for the WINS page
+  if (net >= WIN_CR[c.persona]) stamp('money', { cr: net, dark: winDark(c) ? 1 : 0 });
+  if (craftWon(c)) stamp('craft', c.persona === 'police' ? { b: TEN.filter((i) => tenOf(c)[i] !== 'S').length, s: tenSold(c), dark: tenSold(c) >= 6 ? 1 : 0 } : c.persona === 'smuggler' ? { g: gangsFell(c).slice(0, 4) } : { mw: mwOf(c).length });
+  if (W0.story && W0.money && W0.craft) stamp('hat');
+  if (!fresh.length) return;
+  c.winQ = (c.winQ || []).concat(fresh.filter((k) => k !== 'story'));   // the story's own ending card is its win card
+  for (const k of fresh) { if (k !== 'hat') logLine('YOU WON: ' + WIN_LAB(c, k) + '. THE CAREER GOES ON.'); achBump('win_' + k, 1, c); }
+  careerSnap(c); try { troisCheck(c); } catch (e) { /* the broadcast can wait for the next dock */ } Save.save();
+}
+function winAfter(c, k) {   // when its card closes: the letter, and Radio Kepler
+  if (!c || !k) return; const key = k === 'hat' ? 'hat' : winKey(c, k), Lt = k === 'hat' ? WIN_LETTER.hat : WIN_LETTER[c.persona][key], air = k === 'hat' ? WIN_AIR.hat : WIN_AIR[c.persona][key];
+  if (Lt) { let t = Lt[1].replace('{NAME}', (pilotName() || 'PERRON').toUpperCase()).replace('{CLEAN}', (c.bribes | 0) > 0 ? 'MOST OF IT IS CLEAN. I DID NOT SEE THE REST. I AM VERY GOOD AT NOT SEEING.' : 'AND EVERY CREDIT OF IT IS CLEAN, WHICH IN THIS BUILDING IS RARER THAN A WORKING COFFEE MACHINE.'); storyMail(c, Lt[0], t); }
+  const S = storyOf(c); if (air && S) S.airQ = (S.airQ || []).concat([['radio', [air, air], { win: 1 }]]);
+}
+function winsOpen() { const T0 = G.term; TABS = tabsFor(); const ix = TABS.indexOf('medals'); if (ix < 0) return; goPage(ix); T0.medW = true; Audio.sfx('click'); }   // HOME's strip, tapped
+function winCardCheck(c) {   // one win card per dock, after any ending, promotion or act card
+  if (G.scard || G.promo || G.winShown || !c || !Array.isArray(c.winQ) || !c.winQ.length) return false;
+  const k = c.winQ.shift(); if (!c.wins || !c.wins[k]) return false; G.winShown = 1; G.scard = { k: 'win', c, w: k, t: 0 }; Save.save(); return true;
+}
+function winSeals(c, cx, y, big, stampK, t) {   // the three seals in a row: story, fortune, the craft. big: the card size; else small
+  const C = CRAFT_OF[c.persona], ks = ['story', 'fortune', winDark(c) && c.wins && c.wins.craft && c.wins.craft.dark ? 'catchD' : C.k], labs = ['STORY', 'FORTUNE', C.n], won = ['story', 'money', 'craft'].map((k) => !!(c.wins && c.wins[k])),
+    cols = [won[0] && c.wins.story.road ? ROAD_COL[c.wins.story.road][1] : SEAL_COL.story, SEAL_COL.fortune, ks[2] === 'catchD' ? SEAL_COL.dark : SEAL_COL.craft], gold = won[0] && won[1] && won[2], sz = big ? 26 : 16, gap = big ? 56 : 34, s = big ? 2 : 1;
+  for (let i = 0; i < 3; i++) { const x = Math.round(cx + (i - 1) * gap), on = won[i] && !(i === stampK && t < 1.7), half = sz / 2;
+    ctx.fillStyle = '#000000'; ctx.fillRect(x - half, y, sz, sz); ctx.fillStyle = on ? (gold ? '#ffd23a' : cols[i]) : '#2a2a3a'; ctx.fillRect(x - half, y, sz, 1); ctx.fillRect(x - half, y + sz - 1, sz, 1); ctx.fillRect(x - half, y, 1, sz); ctx.fillRect(x + half - 1, y, 1, sz);
+    const gx = x - 3.5 * s, gy = y + half - 3.5 * s;
+    if (on && i === stampK && t < 1.9) { const v = clamp((t - 1.7) / 0.16, 0, 1), k = 1 + (1 - v) * 1.6; ctx.save(); ctx.translate(x, y + half); ctx.scale(k, k); sealGlyph(ks[i], -3.5 * s, -3.5 * s, s, cols[i], v); ctx.restore(); }
+    else if (on) { glow(cols[i], x, y + half, half + 2, 0.35); sealGlyph(ks[i], gx, gy, s, cols[i]); } else sealGlyph(ks[i], gx, gy, s, '#2a2a3a');
+    if (big) tinyT(labs[i], x, y + sz + 3, on ? cols[i] : '#4a4a5a', 'center'); }
+}
+function drawWinCard(K, t) {   // the promotion card's family: a flash, turning rays, a bouncing title, the seal stamping in at 1.7 s
+  const c = K.c, p = c.persona, k = K.w, th = PROMO_TH[p] || PROMO_TH.smuggler, cx = W / 2, ey = 84, T0 = winTxt(c, k), dark = winKey(c, k).endsWith('D'), Wk = (c.wins || {})[k] || {};
+  const ray = k === 'money' ? SEAL_COL.fortune : dark ? SEAL_COL.dark : k === 'hat' ? '#ffd23a' : SEAL_COL.craft, grad = k === 'money' ? ['#ffffff', '#fff2a0', '#e0e05a'] : k === 'hat' ? PROMO_GOLD : dark ? ['#ffffff', '#ffb0a0', '#c84a3a'] : ['#ffffff', '#ffd0f4', '#ff4ad0'];
+  if (!K.fx) { K.fx = {}; Audio.sfx('promo_' + p); } const once = (n, at, fn) => { if (!K.fx[n] && t >= at) { K.fx[n] = 1; fn(); } };
+  once('thud', 0.12, () => Audio.sfx(k === 'money' ? 'vault' : 'thud')); once('stamp', 1.7, () => Audio.sfx('stamp'));
+  const shk = t > 1.72 && t < 2.0 ? (2.0 - t) * 12 : 0; if (shk) ctx.translate(Math.round((Math.random() - 0.5) * shk), Math.round((Math.random() - 0.5) * shk));
+  ctx.globalAlpha = Math.min(0.97, t * 2.8); ctx.fillStyle = dark ? '#140406' : th.bg; ctx.fillRect(-8, -8, W + 16, H + 16);
+  const ra = Math.min(1, t * 1.5) * 0.09; for (let q = 0; q < 14; q++) { const an = q / 14 * PI2 + t * 0.22; ctx.globalAlpha = ra * (q & 1 ? 0.45 : 1); ctx.fillStyle = ray; ctx.beginPath(); ctx.moveTo(cx, ey); ctx.lineTo(cx + Math.cos(an) * W, ey + Math.sin(an) * W); ctx.lineTo(cx + Math.cos(an + 0.12) * W, ey + Math.sin(an + 0.12) * W); ctx.closePath(); ctx.fill(); }
+  const kick = PERSONAS[['smuggler', 'police', 'salvager'].indexOf(p)].name + ' · ' + (k === 'hat' ? 'ALL THREE' : 'WIN ' + winsN(c) + ' OF 3 · ' + WIN_LAB(c, k));
+  ctx.globalAlpha = clamp((t - 0.2) * 4, 0, 1); text(LN(kick), cx, 6, { color: '#ffd27a', align: 'center', outline: '#000' });
+  const ttl = T0[0], ts = txtW(ttl, 4) <= W - 16 ? 4 : 3, hx = cx - txtW(ttl, ts) / 2, ty = 18 + (ts === 4 ? 0 : 3);
+  [...ttl].forEach((ch, i) => { const v = clamp((t - 0.32 - i * 0.035) / 0.45, 0, 1); if (v <= 0 || ch === ' ') return; ctx.globalAlpha = Math.min(1, v * 3); text(ch, hx + (i ? txtW(ttl.slice(0, i), ts) - txtW(' ', ts) + txtW(' ', ts) : 0), ty - 26 * (1 - pEaseBounce(v)), { size: ts, grad, outline: '#000' }); });
+  // the emblem drops in
+  const u = clamp((t - 0.1) / 0.6, 0, 1); ctx.save(); ctx.globalAlpha = u > 0 ? 1 : 0; ctx.translate(0, Math.round((1 - pEaseBack(u)) * -70));
+  if (k === 'money') { glow(SEAL_COL.fortune, cx, ey, 46, 0.35); for (let q = 0; q < 7; q++) { const y = ey + 22 - q * 7, w = 44 - (q % 2) * 4; ctx.fillStyle = '#3a2a06'; ctx.fillRect(cx - w / 2 - 1, y - 1, w + 2, 8); ctx.fillStyle = q === 6 ? '#fff2a0' : '#e0b030'; ctx.fillRect(cx - w / 2, y, w, 6); ctx.fillStyle = '#8a6a10'; ctx.fillRect(cx - w / 2, y + 4, w, 2); }
+    for (const sd of [-1, 1]) { const x = cx + sd * 46; for (let q = 0; q < 4; q++) { const y = ey + 22 - q * 7; ctx.fillStyle = '#3a2a06'; ctx.fillRect(x - 13, y - 1, 26, 8); ctx.fillStyle = '#c89a20'; ctx.fillRect(x - 12, y, 24, 6); ctx.fillStyle = '#7a5a10'; ctx.fillRect(x - 12, y + 4, 24, 2); } } }
+  else if (k === 'hat') { const ks = ['story', 'fortune', CRAFT_OF[p].k]; glow('#ffd23a', cx, ey, 50, 0.4); ks.forEach((g, i) => { const x = cx + (i - 1) * 44; sealGlyph(g, x - 14, ey - 14, 4, i === 0 ? '#ffffff' : i === 1 ? SEAL_COL.fortune : SEAL_COL.craft); });
+    for (let q = 0; q < 9; q++) { const a0 = q / 9 * PI2 + t * 0.9, r0 = 34 + (q % 3) * 6; ctx.fillStyle = ['#c84a3a', '#3a6ad0', '#e0e05a'][q % 3]; ctx.fillRect(Math.round(cx + Math.cos(a0) * r0 * 1.6) - 4, Math.round(ey - 6 + Math.sin(a0) * r0 * 0.5) - 2, 8, 3); ctx.fillRect(Math.round(cx + Math.cos(a0) * r0 * 1.6) - 2, Math.round(ey - 6 + Math.sin(a0) * r0 * 0.5) - 5, 4, 3); } }   // hats, flying
+  else { const g = dark ? 'catchD' : CRAFT_OF[p].k, col = dark ? SEAL_COL.dark : SEAL_COL.craft; glow(col, cx, ey, 44, 0.4); sealGlyph(g, cx - 21, ey - 24, 6, col);
+    if (p === 'police') for (let q = 0; q < 10; q++) { const x = Math.round(cx - 5 * 13 + q * 13 + 2), y = ey + 24; ctx.fillStyle = '#1a1a2a'; ctx.fillRect(x, y, 10, 10); ctx.fillStyle = tenOf(c)[q] === 'S' ? '#e0b030' : col; if (tenOf(c)[q] === 'S') ctx.fillRect(x + 1, y + 3, 8, 5); else { for (let d = 0; d < 8; d++) { ctx.fillRect(x + 1 + d, y + 1 + d, 1, 1); ctx.fillRect(x + 8 - d, y + 1 + d, 1, 1); } } } }
+  ctx.restore(); ctx.globalAlpha = 1;
+  // the big line, the brag, the quote
+  if (t > 2.15) { const v = clamp((t - 2.15) / 0.8, 0, 1); let s; if (k === 'money') s = fmtCr(Math.round((Wk.cr || WIN_CR[p]) * (1 - Math.pow(1 - v, 3)) / 10) * 10); else { ctx.globalAlpha = v; s = k === 'hat' ? 'ALL THREE' : p === 'smuggler' ? 'TWO HOUSES FELL' : p === 'police' ? (dark ? 'TEN STILL FLYING' : 'THE TEN ARE IN') : 'IT HANGS IN THE YARD'; }
+    text(s, cx, 124, { size: 3, align: 'center', color: k === 'money' ? SEAL_COL.fortune : dark ? '#ff8a7a' : k === 'hat' ? '#ffd23a' : SEAL_COL.craft, outline: '#000' }); ctx.globalAlpha = 1; }
+  if (t > 1.25) { ctx.globalAlpha = clamp((t - 1.25) * 3, 0, 1); const sub = 'DAY ' + Math.floor((Wk.d || c.date) - 52350) + ' · ' + (k === 'money' ? 'CASH IN HAND, DEBTS PAID' : k === 'hat' ? 'THE STORY, THE MONEY AND ' + CRAFT_OF[p].n : p === 'smuggler' ? 'NEITHER OF THEM EVER KNEW IT WAS YOU' : p === 'police' ? 'BOOKED ' + (Wk.b | 0) + ' · LET GO ' + (Wk.s | 0) : 'FIVE MASTERWORKS · YOUR NAME ' + starsT(5));
+    text(fitText(sub, W - 20), cx, 144, { align: 'center', color: '#c8f0ff', outline: '#000' }); ctx.globalAlpha = 1; }
+  if (t > 2.9) { const q = '"' + T0[1] + '"', sh = q.slice(0, Math.floor((t - 2.9) * 30)); text(sh, cx - txtW(q) / 2, 158, { color: '#ffffff', outline: '#000' }); if (sh.length >= q.length) text('- ' + T0[3], cx, 168, { align: 'center', color: castOf(c, T0[2])[1] || '#ff7eb6', outline: '#000' }); }
+  winSeals(c, cx, 184, true, k === 'story' ? 0 : k === 'money' ? 1 : k === 'craft' ? 2 : -1, t);
+  if (t > 3.3) text(Input.last === 'touch' ? 'TAP: KEEP FLYING' : '✕ KEEP FLYING', W - 8, H - 12, { color: blink(1.4) ? '#ffffff' : th.a, align: 'right', outline: '#000' }); else text('✕ SKIP', W - 8, H - 12, { color: '#5a5a6a', align: 'right', outline: '#000' });
+  if (t < 0.45) { ctx.globalAlpha = Math.max(0, 0.45 - t) * 1.8; ctx.fillStyle = '#ffffff'; ctx.fillRect(-8, -8, W + 16, H + 16); ctx.globalAlpha = 1; }
+}
+function winStrip(c, xr, y) {   // HOME's drawer: HOW YOU WIN, a glyph and a mini bar for each way (it is empty there otherwise)
+  if (!c || !CRAFT_OF[c.persona]) return; const S = storyOf(c), W0 = c.wins || {}, B = sBeat(c, S), act = S && S.over ? 6 : B ? B.act : 0, net = winNet(c), cp = craftProg(c);
+  const items = [['story', W0.story ? 1 : act / 6, W0.story ? 'WON' : act ? 'ACT ' + ['0', 'I', 'II', 'III', 'IV', 'V', 'VI'][clamp(act, 0, 6)] : 'PROLOGUE', SEAL_COL.story], ['fortune', W0.money ? 1 : clamp(net / WIN_CR[c.persona], 0, 1), W0.money ? 'WON' : Math.round(clamp(net / WIN_CR[c.persona], 0, 1) * 100) + '%', SEAL_COL.fortune], [CRAFT_OF[c.persona].k, W0.craft ? 1 : cp[0] / cp[1], W0.craft ? 'WON' : cp[0] + '/' + cp[1], SEAL_COL.craft]];
+  let x = xr; for (let i = items.length - 1; i >= 0; i--) { const [g, v, s, col] = items[i], w = txtW(s); x -= w; text(s, x, y, { color: v >= 1 ? col : '#c8c8d8' }); x -= 28; ctx.fillStyle = '#2a2a3a'; ctx.fillRect(x, y + 2, 24, 3); ctx.fillStyle = col; ctx.fillRect(x, y + 2, Math.round(24 * clamp(v, 0, 1)), 3); x -= 10; const bl = v >= 0.9 && v < 1 && !blink(1.4); if (!bl) sealGlyph(g, x, y, 1, col); x -= 10; }
+  text('HOW YOU WIN', x - 4, y, { color: TD, align: 'right' }); G.term.rects.push([x - 72, y - 2, xr - x + 74, 11, 'winsgo', 0]);
+}
+function drawWins(px, y, pw, bottom) {   // ME > MEDALS > WINS: three plaques, and the numbers for nerds
+  const T0 = G.term, c = car(); if (!c || !CRAFT_OF[c.persona]) return; T0.wsel = clamp(T0.wsel | 0, 0, 2); const W0 = c.wins || {}, S = storyOf(c), B = sBeat(c, S), act = S && S.over ? 6 : B ? B.act : 0, net = winNet(c), cp = craftProg(c), C = CRAFT_OF[c.persona], dk = W0.craft && W0.craft.dark;
+  text('DAY ' + Math.floor(c.date - 52350) + ' OF YOUR CAREER', px + pw - 40, y - 14, { color: TD, align: 'right' });
+  const pl = [['story', 'STORY', W0.story ? 'WON · ' + LN(STORIES[c.persona].roads[W0.story.road]) : act ? 'ACT ' + ['0', 'I', 'II', 'III', 'IV', 'V', 'VI'][clamp(act, 0, 6)] + ' OF VI' : 'THE PROLOGUE', W0.story ? 1 : act / 6, LN(STORIES[c.persona].title), W0.story && ROAD_COL[W0.story.road] ? ROAD_COL[W0.story.road][1] : SEAL_COL.story],
+    ['fortune', 'FORTUNE', W0.money ? 'WON · DAY ' + Math.floor(W0.money.d - 52350) : Math.max(0, net).toLocaleString('en').replace(/,/g, ' ') + ' / ' + (WIN_CR[c.persona] / 1000) + 'K', W0.money ? 1 : clamp(net / WIN_CR[c.persona], 0, 1), 'CASH, DEBTS PAID', SEAL_COL.fortune],
+    [dk ? 'catchD' : C.k, C.n, W0.craft ? 'WON · DAY ' + Math.floor(W0.craft.d - 52350) : c.persona === 'smuggler' ? 'GANGS DOWN ' + cp[0] + '/2' : c.persona === 'police' ? cp[0] + ' OF THE TEN' : 'MASTERWORKS ' + Math.min(5, mwOf(c).length) + '/5', W0.craft ? 1 : cp[0] / cp[1], c.persona === 'smuggler' ? 'TWO GANGS, UNSEEN' : c.persona === 'police' ? 'THE TEN MOST WANTED' : 'PLUS NAME ' + starsT(5), dk ? SEAL_COL.dark : SEAL_COL.craft]];
+  const gap = 8, w = Math.floor((pw - gap * 2) / 3), h = 56;
+  pl.forEach(([g, n, st, v, foot, col], i) => { const x = px + i * (w + gap), on = T0.wsel === i, won = v >= 1;
+    if (won) { ctx.globalAlpha = 0.18; ctx.fillStyle = col; ctx.fillRect(x, y, w, h); ctx.globalAlpha = 1; }
+    ctx.strokeStyle = on ? col : TF; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1); if (on) { ctx.fillStyle = col; ctx.fillRect(x + w / 2 - 3, y + h + 2, 7, 2); }
+    sealGlyph(g, x + w / 2 - 7, y + 4, 2, won ? col : TD); text(n, x + w / 2, y + 20, { align: 'center', color: col }); text(fitText(st, w - 6), x + w / 2, y + 30, { align: 'center', color: '#ffffff' });
+    ctx.fillStyle = '#2a2a3a'; ctx.fillRect(x + 8, y + 40, w - 16, 3); ctx.fillStyle = col; ctx.fillRect(x + 8, y + 40, Math.round((w - 16) * clamp(v, 0, 1)), 3); text(fitText(foot, w - 6), x + w / 2, y + 46, { align: 'center', color: TD });
+    T0.rects.push([x, y, w, h, 'winp', i]); });
+  y += h + 6; const i = T0.wsel, k = ['story', 'money', 'craft'][i];
+  const rule = i === 0 ? 'SEE ' + LN(STORIES[c.persona].title) + ' TO ONE OF ITS THREE ENDINGS.' : i === 1 ? 'HAVE ' + fmtCr(WIN_CR[c.persona]) + ' AT A DOCK, DEBTS AND MARKERS PAID.' : c.persona === 'smuggler' ? 'TWO GANGS FALL BY YOUR HAND. NEITHER MAY EVER MARK YOU.' : c.persona === 'police' ? 'CLOSE ALL TEN MOST WANTED. SELL SIX AND IT IS CATCH AND RELEASE.' : 'FIVE MASTERWORKS (AN EPIC FIND MADE WHOLE AT LEVEL 4+, A PERFECT TIER-3 TUNE: ONE OF EACH) AND NAME ' + starsT(5) + '.';
+  for (const l of wrapT(rule, Math.floor(pw / 6.3))) { text(l, px, y, { color: i === 1 ? SEAL_COL.fortune : i === 2 ? SEAL_COL.craft : '#ffffff' }); y += 9; }
+  if (i === 1 && !W0.money) { const s0 = (c.winPace || [])[0], pace = s0 && c.date - s0[0] > 3 ? (net - s0[1]) / (c.date - s0[0]) : 0; text(pace > 0 ? 'PACE ' + fmtCr(Math.round(pace)) + '/DAY · AT THIS PACE: ' + Math.ceil((WIN_CR[c.persona] - net) / pace) + ' DAYS' : 'NO PACE YET: SPEND LESS THAN YOU EARN.', px, y, { color: TD }); y += 9; }
+  if (i === 2 && c.persona === 'police') { text('THE TEN: ' + TEN.map((q) => (tenOf(c)[q] === 'S' ? '$' : tenOf(c)[q] ? 'X' : '.')).join(' ') + '   (X IN, $ LET GO)', px, y, { color: TD }); y += 9; }
+  if (i === 2 && c.persona === 'salvager') { const L = mwOf(c); text(fitText(L.length ? 'MASTERWORKS: ' + L.map((q) => q.n || (q.k === 'find' ? 'A FIND' : 'A TUNE')).join(', ') : 'NO MASTERWORK YET.', pw), px, y, { color: TD }); y += 9; }
+  if (i === 2 && c.persona === 'smuggler') { const F = gangsFell(c); text(fitText(F.length ? 'FALLEN: ' + F.map((g) => gangName(g) + ((c.everMarked || {})[g] ? ' (THEY KNEW)' : '')).join(', ') : 'NO GANG HAS FALLEN. TAKE A GANG\'S LAST PLACE, AND KEEP IT OFF THE MAP FOR 30 DAYS.', pw), px, y, { color: TD }); y += 9; }
+  text(W0[k] && i > 0 ? '✕ WATCH THE CARD AGAIN' : '◄ ► PICK · ✕ GO THERE · L1 R1 RANKS', px, Math.min(y + 2, bottom - 26), { color: W0[k] && i > 0 ? (blink(1.6) ? '#ffffff' : '#e0e05a') : TD });
+  const others = ['smuggler', 'police', 'salvager'].filter((q) => q !== c.persona); let ox = px; const oy = bottom - 14; text('OTHER CAREERS', ox, oy, { color: TD }); ox += 84;
+  for (const q of others) { const cc = troisCar(q); text(LN(PERSONAS[['smuggler', 'police', 'salvager'].indexOf(q)].name), ox, oy, { color: cc ? TG : TF }); ox += txtW(LN(PERSONAS[['smuggler', 'police', 'salvager'].indexOf(q)].name)) + 4;
+    ['story', 'fortune', CRAFT_OF[q].k].forEach((g, j) => { const won = cc && cc.wins && cc.wins[['story', 'money', 'craft'][j]]; sealGlyph(g, ox, oy, 1, won ? [SEAL_COL.story, SEAL_COL.fortune, SEAL_COL.craft][j] : '#3a3a5a'); ox += 9; }); ox += 8; }
+  const won3 = ['smuggler', 'police', 'salvager'].filter((q) => { const cc = troisCar(q); return cc && winsN(cc) > 0; }).length; text('CAREERS WON ' + won3 + '/3', px + pw, oy, { color: won3 === 3 ? '#ffd23a' : '#ffd27a', align: 'right' });
 }
 function wantedList() {
   const c = car(), list = PIRATES.map((p, i) => ({ name: LN(p.n), bounty: pirateBounty(i), pi: i, crime: ['PIRACY', 'BOARDINGS', 'CARGO THEFT'][i % 3] }));
@@ -7616,6 +7778,11 @@ const SUSPECT_TIPS = ['THE ORANGE CAT AT HALTE-PERRON? HE HANGS AROUND THE CONTA
 function suspectTalkTick() {
   if (!isPolice() || G.scene || G.tut || !P.alive || Air.cur) return; const c = car(); if (!c) return;
   for (const e of G.enemies) {
+    if (e.huntBoss && TEN.includes(e.pirate) && !e.talked && e.hp <= (e.maxHp || e.type.hp) / 3 && !tenOf(c)[e.pirate]) { e.talked = true; const who = e.wName || e.label || LN(PIRATES[e.pirate].n), amt = Math.round(pirateBounty(e.pirate) * 0.4 / 50) * 50; e.stun = 99;   // one of the Ten: an envelope, or a cell
+      airSay('suspect', 'YOU AND ME BOTH KNOW HOW THIS ENDS, OFFICER. ' + amt.toLocaleString('en') + ' CREDITS, AND I WAS NEVER IN YOUR SIGHTS.', { name: who, tag: P_OPEN.tag, ch: ['BOOK HIM', 'TAKE THE ENVELOPE'], wait: 12, def: 0, cb: (i) => { e.stun = 0;
+        if (i === 1 && G.enemies.includes(e)) { earn(c, amt); c.bribes = (c.bribes || 0) + 1; tenOf(c)[e.pirate] = 'S'; sceneMeter(-1); e.dead = true; G.enemies.splice(G.enemies.indexOf(e), 1); G.encStats.escaped++; G.encStats.sold = 1; toast('CATCH AND RELEASE · +' + fmtCr(amt)); logLine('THE CATCH: ' + LN(PIRATES[e.pirate].n) + ', LET GO FOR AN ENVELOPE. ' + tenClosed(c) + ' OF 10.');
+          if (c.bribes === 3 || c.bribes === 7) storyMail(c, 'givre', c.bribes === 3 ? 'FROST, INTERNAL AFFAIRS. SUSPECTS KEEP EVAPORATING ON YOUR ASSIGNMENTS. I SAY NOTHING. I TAKE NOTES.' : 'FROST. SEVEN. I AM COUNTING, OFFICER. ONE DAY, I WILL COME FOR THE BILL.'); } } });
+      return; }
     if (!e.suspect || e.huntBoss || e.talked || e.hp > (e.maxHp || e.type.hp) / 3) continue; e.talked = true; const r = Math.random(), who = e.wName || e.label || '?';
     if (r < 0.2 && !e.tutDummy) {   // money: look away and they are gone, your integrity with them
       const amt = Math.round((300 + Math.random() * 500 + (G.encDiff || 0) * 400) / 50) * 50; e.stun = 99;
@@ -9739,6 +9906,8 @@ function drawMedal(c, r, cx, cy, R, lit, sel) {
 }
 function drawMedals(px, y, pw, bottom) {
   const T0 = G.term, c = car(), cur = careerRank(c), n = 6, recs = c.promos || [];
+  { let x = px + 10; ['RANKS', 'WINS'].forEach((lb, i) => { const on = !!T0.medW === (i === 1), w = txtW(lb) + 8; ctx.strokeStyle = on ? '#e0e05a' : TF; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y - 2.5, w, 11); text(lb, x + 4, y, { color: on ? '#ffffff' : TD }); T0.rects.push([x, y - 3, w, 12, 'medw', i]); x += w + 6; }); text('L1 R1', px + pw, y, { color: TF, align: 'right' }); y += 14; }   // ranks, or how you win
+  if (T0.medW) { drawWins(px, y, pw, bottom); return; }
   T0.sel = clamp(T0.sel | 0, 0, n - 1);
   text('MEDALS' + ' · ' + rankLabel(cur, c), px, y, { color: TG }); text('○ BACK', px + pw, y, { color: TF, align: 'right' }); y += 14;
   const cw = Math.floor(pw / n), R = clamp(Math.floor(cw * 0.26), 9, 18), my = y + R + 6;
@@ -9762,6 +9931,10 @@ function drawMedals(px, y, pw, bottom) {
 }
 function medalsInput(E) {
   const T0 = G.term, c = car();
+  if (E.l1 || E.r1) { T0.medW = !T0.medW; Audio.sfx('switch'); return; }
+  if (T0.medW) { if (E.left || E.up) { T0.wsel = ((T0.wsel | 0) + 2) % 3; Audio.sfx('move'); } if (E.right || E.down) { T0.wsel = ((T0.wsel | 0) + 1) % 3; Audio.sfx('move'); }
+    if (E.confirm) { const k = ['story', 'money', 'craft'][T0.wsel | 0]; if (k !== 'story' && c.wins && c.wins[k]) { G.scard = { k: 'win', c, w: k, t: 0 }; } else if (k === 'story' && c.wins && c.wins.story && storyOf(c)) { G.scard = { k: 'end', c, road: c.wins.story.road, t: 0 }; } else { const go = k === 'story' ? 'comms' : k === 'money' ? 'file' : c.persona === 'smuggler' ? 'web' : c.persona === 'police' ? 'bounties' : 'bench'; T0.mode = 'list'; T0.medW = false; TABS = tabsFor(); const ix = TABS.indexOf(go); if (ix >= 0) goPage(ix); Audio.sfx('click'); } }
+    if (E.back) { T0.mode = 'list'; T0.sel = FILE_BOOKS.indexOf('medals'); Audio.sfx('click'); } return; }
   if (E.left || E.up) { T0.sel = (T0.sel + 5) % 6; Audio.sfx('move'); } if (E.right || E.down) { T0.sel = (T0.sel + 1) % 6; Audio.sfx('move'); }
   if (E.confirm) { if (T0.sel >= 1 && T0.sel <= careerRank(c)) promoReplay(c, T0.sel); else Audio.sfx('empty'); }
   if (E.back) { T0.mode = 'list'; T0.sel = FILE_BOOKS.indexOf('medals'); Audio.sfx('click'); }
@@ -10940,16 +11113,22 @@ const hikerName = (h) => h.granny ? LN(GRANNY_N) : LN(HIKERS[h.who] || HIKERS[0]
 const TROIS = { smuggler: { L: 'A SMUGGLER BROUGHT ODILE VARGAS HOME.', G: 'A SMUGGLER GOT RICH, AND ODILE VARGAS STAYED A LEGEND.', D: 'A SMUGGLER SOLD WHAT THEY KNEW TO THE HIGHEST BIDDER.' },
   police: { L: 'THE MARSHAL OF KEPLER PUT BOISVERT BEHIND BARS.', G: 'THE COMMISSIONER MADE VERY FINE NUMBERS.', D: 'THE BAGMAN KEPT THE BADGE AND THE ENVELOPES.' },
   salvager: { L: 'ÉLISE\'S TUG WOKE ÉLISE PERRON AND MARTHE LUNE.', G: 'THE COLD HULL\'S PODS JOINED A PRIVATE COLLECTION.', D: 'THE COLD HULL GAVE BACK NOTHING BUT THE VOICE.' } };
+// a career won another way than its story: its line in the broadcast (M: the money, C: the craft)
+Object.assign(TROIS.smuggler, { M: 'A SMUGGLER PAID OFF ODILE VARGAS\'S DEBT, TEN TIMES OVER.', C: 'A SMUGGLER TOPPLED TWO GANGS, AND NEITHER KNOWS WHO.' });
+Object.assign(TROIS.police, { M: 'A POLICE PILOT GOT RICH, AND STAYED ON DUTY.', C: 'A POLICE PILOT CLOSED ALL TEN OF THE MOST WANTED.' });
+Object.assign(TROIS.salvager, { M: 'A SCRAPPER HUNG A GOLDEN CROWBAR OVER THE BENCH.', C: 'A SCRAPPER BECAME A WORD THE YARDS USE FOR A JOB DONE RIGHT.' });
 const troisCar = (p) => Save.d.car && Save.d.car.persona === p ? Save.d.car : Save.d.careers && Save.d.careers[p];   // the careers of this save slot, the one you fly and the two parked
-function troisEndings() { const out = {}; for (const p of ['smuggler', 'police', 'salvager']) { const cc = troisCar(p), S = cc && cc.story; if (!S || !S.over || S.trois || !TROIS[p][S.ending]) return null; out[p] = S.ending; } return out; }
+function troisEndings() {   // every career of the save won: by its story's ending, or else by its craft (C) or its money (M). The game is won
+  const out = {}; for (const p of ['smuggler', 'police', 'salvager']) { const cc = troisCar(p), S = cc && cc.story, Wn = (cc && cc.wins) || {}; if (!S || S.trois) return null;
+    if (S.over && TROIS[p][S.ending]) out[p] = S.ending; else if (Wn.craft) out[p] = 'C'; else if (Wn.money) out[p] = 'M'; else return null; } return out; }
 function troisCheck(c) {
-  if (!c || G.tut || !c.story || !c.story.over || c.story.trois) return; const E = troisEndings(); if (!E) return; for (const p of Object.keys(E)) troisCar(p).story.trois = 1;
+  if (!c || G.tut || !c.story || c.story.trois) return; const E = troisEndings(); if (!E) return; for (const p of Object.keys(E)) troisCar(p).story.trois = 1;
   const nL = Object.values(E).filter((r) => r === 'L').length, nD = Object.values(E).filter((r) => r === 'D').length;
   const end = nL === 3 ? 'THREE PILOTS, THREE STRAIGHT ROADS. TONIGHT OLD KEPLER PLAYS FOR MARTHE, ODILE KEEPS RIGHT, AND HALTE-PERRON LIGHTS EVERY LAMP. GOOD NIGHT, YOU THREE.'
     : nD >= 2 ? 'THREE PILOTS, AND THE SYSTEM IS A LITTLE COLDER THAN BEFORE. COFFEE STILL COSTS DOUBLE. SOMEWHERE, BARON GIVRE IS SMILING.'
     : 'THREE PILOTS. THREE ROADS, NOT ALL OF THEM STRAIGHT. COFFEE AT HALTE-PERRON IS BACK TO ONE PRICE. THIS NEXT ONE IS FOR THE THREE OF YOU.';
   const t = 'THE THREE. ' + ['smuggler', 'police', 'salvager'].map((p) => TROIS[p][E[p]]).join(' ') + ' ' + end;
-  storyMail(c, 'radio', t, { trois: 1 }); troisBroadcast(c, E); logLine('THE THREE: ALL THREE OF YOUR STORIES ARE DONE. RADIO KEPLER HAS A MESSAGE.'); Save.save();
+  storyMail(c, 'radio', t, { trois: 1 }); troisBroadcast(c, E); logLine(Object.values(E).every((r) => 'LGD'.includes(r)) ? 'THE THREE: ALL THREE OF YOUR STORIES ARE DONE. RADIO KEPLER HAS A MESSAGE.' : 'THE THREE: ALL THREE OF YOUR CAREERS ARE WON. THE GAME IS WON. RADIO KEPLER HAS A MESSAGE.'); Save.save();
 }
 // Les Trois on the air: the late edition, read in flight at the next calm moment, the waltz under it (the mail copy stays)
 const TROIS_AIR = {
@@ -10962,7 +11141,8 @@ function troisBroadcast(c, E) {
   const S = storyOf(c); if (!S) return; const fl = (p) => ((troisCar(p) || {}).story || {}).flags || {}, Fp = fl('police'), Fs = fl('smuggler');
   const nL = Object.values(E).filter((r) => r === 'L').length, nD = Object.values(E).filter((r) => r === 'D').length, R = (who, t) => [who, [t, t], { trois: 1 }];
   const out = [R('radio', 'RADIO KEPLER, LATE EDITION. THREE STORIES TONIGHT, AND FOR ONCE THEY ARE THE SAME STORY.')];
-  for (const p of ['smuggler', 'police', 'salvager']) out.push(R('radio', TROIS_AIR[p][E[p]]));
+  for (const p of ['smuggler', 'police', 'salvager']) out.push(R('radio', TROIS_AIR[p][E[p]] || TROIS[p][E[p]]));
+  if (['smuggler', 'police', 'salvager'].every((p) => { const cc = troisCar(p); return cc && cc.wins && cc.wins.craft; })) out.push(R('radio', 'A SMUGGLER, A COP AND A SCRAPPER WALK INTO A BAR. ONE PAYS, ONE COUNTS, ONE FIXES THE STOOL.'));
   const braid = [];   // the careers talk to each other: the first two that are true
   if (E.police === 'D') braid.push('THE WEASEL WAS JAILED ON TUESDAY. ON WEDNESDAY AN OLD LADY WAS SEEN HITCHHIKING. NOBODY CAN EXPLAIN IT.');   // the wink: the Weasel is Odile
   if (Fp.veuve === 'passed') braid.push('THE GREY WIDOW MADE IT TO RUST AFTER ALL. SHE WOULD LIKE HER LOGBOOK BACK.');
@@ -10971,7 +11151,7 @@ function troisBroadcast(c, E) {
   if (E.smuggler !== 'G') braid.push('A WOMAN CALLED CIPHER WAS ASKING ABOUT ODILE VARGAS AGAIN. NOBODY ANSWERED.');
   for (const b of braid.slice(0, 2)) out.push(R('radio', b));
   out.push(R('radio', nL === 3 ? 'COFFEE AT HALTE-PERRON IS BACK TO ONE PRICE. THAT IS THE NEWS. FOR ONCE, IT IS GOOD.' : nD >= 2 ? 'THE SYSTEM IS A LITTLE COLDER TONIGHT. COFFEE STILL COSTS DOUBLE. SOMEWHERE, BARON GIVRE IS SMILING.' : 'THREE ROADS, NOT ALL OF THEM STRAIGHT. COFFEE IS BACK TO ONE PRICE. MOSTLY. THAT IS THE NEWS.'));
-  out.push(R('oldkepler', { L: 'OLD KEPLER, 90.9. THIS NEXT ONE IS FOR THE THREE OF YOU. MARTHE SAYS I PLAY IT TOO FAST.', G: 'OLD KEPLER, 90.9. THIS NEXT ONE GOES OUT TO A GLASS CASE. SHE CAN HEAR IT. I CHECKED.', D: 'OLD KEPLER, 90.9. THIS ONE IS FOR HER, SAME AS EVERY NIGHT. SOMETHING ELSE ANSWERS NOW. STAY TUNED.' }[E.salvager]));
+  out.push(R('oldkepler', { M: 'OLD KEPLER, 90.9. THIS NEXT ONE IS FOR THE THREE OF YOU. SOME STORIES ARE NOT OVER. THE WALTZ IS.', C: 'OLD KEPLER, 90.9. THIS NEXT ONE IS FOR THE THREE OF YOU. SOME STORIES ARE NOT OVER. THE WALTZ IS.', L: 'OLD KEPLER, 90.9. THIS NEXT ONE IS FOR THE THREE OF YOU. MARTHE SAYS I PLAY IT TOO FAST.', G: 'OLD KEPLER, 90.9. THIS NEXT ONE GOES OUT TO A GLASS CASE. SHE CAN HEAR IT. I CHECKED.', D: 'OLD KEPLER, 90.9. THIS ONE IS FOR HER, SAME AS EVERY NIGHT. SOMETHING ELSE ANSWERS NOW. STAY TUNED.' }[E.salvager]));
   if (E.salvager === 'L') out.push(R('marthe90', 'GOOD NIGHT, YOU THREE.'));
   S.airQ = (S.airQ || []).concat(out);
 }
@@ -11055,7 +11235,7 @@ function toTerm(tab) {
   if (G.tut && tab === 0) tab = tabIx(isSalv() ? 'sites' : isPolice() ? 'jobs' : 'contracts');   // the tutorial starts on the board, not on HOME
   if (G.dash && G.port) { TABS = tabsFor(); G.term.tab = clamp((tab != null ? tab : G.term.tab) | 0, 0, TABS.length - 1); G.term.sel = 0; G.term.mode = 'list'; return; }   // from the dash terminal: just change screens
   if (car() && car().deadAt != null) { careerDeath(); return; }   // a pilot who died and has not chosen yet
-  portLeave(); G.paco = null; G.stall = null; careerFixup(); TABS = tabsFor(); rankUpCheck(car()); gLayoff(car()); G.sortieLogged = false; G.closeLogged = false; G.fieldFix = false;
+  portLeave(); G.paco = null; G.stall = null; careerFixup(); TABS = tabsFor(); rankUpCheck(car()); G.winShown = 0; try { winCheck(car()); } catch (e) { /* a win can wait a dock */ } gLayoff(car()); G.sortieLogged = false; G.closeLogged = false; G.fieldFix = false;
   { const c = car(); if (c && !G.tut) { almUnlock('star'); almUnlock('x:lagrange'); almUnlock('p:' + c.loc); for (const id of c.owned || []) almUnlock('s:' + id); c.visited = c.visited || []; if (!c.visited.includes(c.loc)) c.visited.push(c.loc); trinketCheck(); } }
   { const c = car(); if (c) mslStore(c); }   // EMP missiles come with arrest contracts now (4 each, they stack); everyone gets a missile store
   G.state = 'term'; G.mode = 'career'; G.term.tab = clamp((tab != null ? tab : G.term.tab) | 0, 0, TABS.length - 1); G.term.sel = 0; G.term.mode = 'list'; G.panel = false; G.term.tabSeen = null; G.pj = null; G.pjE = null;
@@ -11364,6 +11544,9 @@ function termTap(x, y) {
     else if (r[4] === 'mtrip') termInput({ right: true });
     else if (r[4] === 'medal') { if (G.term.sel === r[5]) termInput({ confirm: true }); else { G.term.sel = r[5]; Audio.sfx('move'); } }
     else if (r[4] === 'medalgo') { G.term.sel = r[5]; termInput({ confirm: true }); }
+    else if (r[4] === 'winsgo') { winsOpen(); }
+    else if (r[4] === 'medw') { G.term.medW = r[5] === 1; Audio.sfx('switch'); }
+    else if (r[4] === 'winp') { if (G.term.wsel === r[5]) termInput({ confirm: true }); else { G.term.wsel = r[5]; Audio.sfx('move'); } }
     else if (r[4] === 'sqrow') { G.term.sel = r[5]; Audio.sfx('move'); }
     else if (r[4] === 'mwait') mapWait(car(), true);
     else if (r[4] === 'msub') { if ((T0.msub || 0) !== r[5]) termInput({ right: true }); }
@@ -11439,6 +11622,7 @@ function drawTerm0() {
       text(lb, x, dy + 3, { color: on ? '#ffffff' : TG }); if (on) { ctx.fillStyle = TG; ctx.fillRect(x - 1, dy + 11, w + 1, 1); }   // a one-pixel underline
       T0.rects.push([x - 3, dy, w + 6, 13, 'tab', TABS.indexOf(q)]); x += w + gap; });
     if (showH) hint('L2 R2', dy + 3);
+    if (cur === 'home' && pg.length === 1) winStrip(c, px + pw - 4, dy + 3);   // HOME's drawer is empty: how you win goes there
     y = dy + 15;
     // row 3, the branch: under the open page, outlined chips, the open one in amber
     if (tr) { const ox = (pgX[cur] || [px + 6])[0], bw = tr.labels.reduce((a0, lb) => a0 + lb.length * 6 + 12, 9), bx = Math.max(px + 6, Math.min(ox + 2, px + pw - 30 - bw));
@@ -11493,7 +11677,7 @@ function drawTerm0() {
     });
     drawDropdown(px, barY, pw, bottom);
   } else if (tab === 'bounties') {
-    text('WANTED: BRING THEM IN ALIVE', px, y, { color: '#ff6a6a' }); craftStrip(c, px + pw, y, tenCaught(c) + '/10'); y += 13;
+    text('WANTED: BRING THEM IN ALIVE', px, y, { color: '#ff6a6a' }); craftStrip(c, px + pw, y, tenClosed(c) + '/10'); y += 13;
     const WL = policeWanted(), per = Math.max(1, Math.floor((bottom - y) / 12)), st0 = win(T0.sel, per, WL.length, 2);
     WL.slice(st0, st0 + per).forEach((w, j) => { const i = st0 + j; row(i, 11); const need = huntRank(w.pos), low = c.rank < need, shut = !isOpen(seenAt(w.i)), off = w.caught || low || shut;
       text(String(w.pos).padStart(2, ' ') + '. ' + fitText(LN(w.p.n), pw - 222), px + 2, y, { color: off ? TF : TG });   // greyed out when you cannot take the hunt
@@ -12243,7 +12427,7 @@ function tjDeliver(c, rig) {
   if (c.loc !== rig.at) { termMsg('THE SHIP IS AT ' + placeShort(rig.at) + '.'); Audio.sfx('empty'); return; }
   const D = tjDef(rig), ev = tjEval(rig), dd = tjWorkDays(c, rig); advanceTime(c, dd, 'bench'); const late = c.date > rig.due, vmax = Math.max(...rig.parts.map((k) => Math.abs(rig.tw[k].v)));
   const pay = Math.round(rig.pay * (ev.great ? 1.35 : ev.ok ? 1 : 0.4) * (late ? 0.7 : 1) * (D.bonusV ? 1 + 0.12 * (vmax - 1) : 1) * (tjStars(c, 'power') >= 3 && vmax >= 3 ? 1.15 : 1) / 10) * 10;
-  earn(c, pay); tjRepAdd(c, rig.sp, ev.great ? 0.35 : ev.ok ? 0.18 : -0.45); tjRepAdd(c, 'speed', late ? -0.25 : rig.due - c.date > 1 ? 0.1 : 0); const m = mechOf(c); mechNameAdd(c, ev.ok ? 0.12 : -0.1);
+  earn(c, pay); tjRepAdd(c, rig.sp, ev.great ? 0.35 : ev.ok ? 0.18 : -0.45); tjRepAdd(c, 'speed', late ? -0.25 : rig.due - c.date > 1 ? 0.1 : 0); const m = mechOf(c); mechNameAdd(c, ev.ok ? 0.12 : -0.1); if (rig.tier >= 3 && ev.great && !late) mwAdd(c, 'tune', rig.ship + ' FOR ' + rig.who);   // a perfect top-tier tune: a Masterwork
   mechXp(c, 5 + 3 * rig.tier + (ev.great ? 4 : 0)); if (rig.gang >= 0 && ev.ok) worldStand(c, rig.gang, 3);
   const rec = 'RECORDER: ' + (rig.spec.kind === 'band' ? 'KNOCK ' + Math.round(ev.v * 100) + '% ON THE STAND (ASKED ' + Math.round(rig.spec.lo * 100) + ' TO ' + Math.round(rig.spec.hi * 100) + ')' : 'WORST ' + Math.round(ev.v * 100) + '% AT ' + ev.g + ' G (ASKED UNDER ' + Math.round(rig.spec.lim * 100) + '%' + (rig.spec.g > 1 ? ' TO ' + rig.spec.g + ' G' : '') + ')');
   const body = (ev.great ? D.tail[0] : ev.ok ? D.tail[1] : D.tail[2]) + ' ' + rec + '.' + (late ? ' AND IT WAS LATE.' : '') + (D.shady && ev.ok ? ' NEVER CALL THIS NUMBER.' : '');
@@ -12278,7 +12462,8 @@ const rfDays = (it) => +(0.2 + it.size * 0.03).toFixed(2);
 function refurb(c, it) {
   const lv = Math.max(0, mechLv(c)), parts = Math.round(it.value * 0.05 / 5) * 5; if (c.credits < parts) return null;
   c.credits -= parts; achBump('bench', 1, c); const ruin = Math.random() < RF_RUIN[lv], k = ruin ? 0.3 : RF_K[lv][0] + Math.random() * (RF_K[lv][1] - RF_K[lv][0]), was = it.value; it.value = Math.max(1, Math.round(it.value * k)); it.rf = ruin ? 2 : 1;
-  const dd = mechDays(c, rfDays(it)); mechXp(c, 5); return { was, now: it.value, ruin, dd };
+  const dd = mechDays(c, rfDays(it)); mechXp(c, 5); if (!ruin && it.rarity >= 2 && lv >= 4) mwAdd(c, 'find', LN(it.n || it.name || (it.part && it.part.n) || 'A LEGENDARY PART'));   // a legendary find, made whole: a Masterwork
+  return { was, now: it.value, ruin, dd };
 }
 // ── repair contracts: other people's ships, a price to name, and other mechanics after the same job ──
 const MJ_N = [['SHIELD EMITTERS', 0.5, 300, 2], ['THRUSTER REBUILD', 0.8, 520, 2], ['HULL PLATES', 1.2, 700, 2], ['RADIATOR FLUSH', 0.3, 150, 2], ['RADAR REWIRING', 0.6, 380, 3], ['BENT GYROS', 0.7, 450, 3], ['TURRET RING', 3, 2400, 4], ['REACTOR CORE', 2.2, 1800, 5]];
@@ -12806,7 +12991,7 @@ function caseLinkPay(c, q, alive) {   // the case closes: what the link adds
   const l0 = linkOf(q.pi, c); if (!l0) return []; const mp = linkMatePi(l0, q.pi), caught = c.caught || (c.caught = []), mq = casesOf(c).find((x) => x.pi === mp), mn = LN(PIRATES[mp].n);
   if (l0.kind === 'meet') { if (mq) { caseFlee(c, mq); logLine(mn + ' HEARD ABOUT IT AND RAN.'); } return mq ? ['HIS CONTACT ' + mn + ' RAN'] : []; }
   if (caught.includes(mp) || (l0.kind === 'crew' && !alive)) return [];
-  const b2 = mq ? caseBounty(mq) : pirateBounty(mp); earn(c, b2); if (alive) { caught.push(mp); if (TEN.includes(mp) && caught === c.caught) logLine('THE CATCH: ' + LN(PIRATES[mp].n) + ', IN CUSTODY. ' + tenCaught(c) + ' OF 10.'); } if (mq) c.cases = c.cases.filter((x) => x !== mq); achBump(l0.kind === 'same' ? 'linkSame' : 'linkCrew', 1, c);
+  const b2 = mq ? caseBounty(mq) : pirateBounty(mp); earn(c, b2); if (alive) { caught.push(mp); if (TEN.includes(mp) && caught === c.caught) { tenOf(c); logLine('THE CATCH: ' + LN(PIRATES[mp].n) + ', IN CUSTODY. ' + tenClosed(c) + ' OF 10.'); } } if (mq) c.cases = c.cases.filter((x) => x !== mq); achBump(l0.kind === 'same' ? 'linkSame' : 'linkCrew', 1, c);
   logLine(l0.kind === 'same' ? 'THE PRINTS MATCH: ALSO WANTED AS ' + mn + '. +' + fmtCr(b2) : 'HIS CREWMATE GIVES UP TOO: ' + mn + '. +' + fmtCr(b2));
   return [(l0.kind === 'same' ? 'ALSO WANTED AS ' : 'HIS CREWMATE: ') + mn + '  +' + fmtCr(b2)];
 }
@@ -12920,7 +13105,7 @@ function drawCases(px, y, pw, bottom) {
     if (k0 && B.mode === 'stake' && B.st) { cr.push('STAKEOUT · ' + placeShort(B.st.a) + ' - ' + placeShort(B.st.b)); if (B.st.contact) cr.push('CONTACT!'); }
     let x = px; const last = cr.length - 1;   // the same chips as every other sub-menu: the step you are on is filled, the others are a tap back
     const info = k0 && B.mode === 'board' ? fmtCr(caseBounty(k0)) + ' · COLD IN ' + Math.max(0, Math.ceil(k0.cold - c.date)) + ' D' : k0 && B.mode === 'file' && cr.length === 2 ? fmtCr(caseBounty(k0)) + ' · COLD IN ' + Math.max(0, Math.ceil(k0.cold - c.date)) + ' D' : '';   // the file's own numbers ride on the bar
-    if (info) text(info, px + pw, yy, { color: TD, align: 'right' }); else if (cr.length === 1) craftStrip(c, px + pw, yy, tenCaught(c) + '/10');   // the cases list wears the craft's name
+    if (info) text(info, px + pw, yy, { color: TD, align: 'right' }); else if (cr.length === 1) craftStrip(c, px + pw, yy, tenClosed(c) + '/10');   // the cases list wears the craft's name
     cr.forEach((t0, i) => {
       const room = px + pw - x - 10 - (last - i) * 40 - (info ? info.length * 6 + 10 : 0), t = fitText(t0, Math.max(30, i === last ? room : Math.min(room, 150))), w = t.length * 6 + 10, on = i === last;
       const alarm = on && B.mode === 'stake' && B.st && B.st.contact; ctx.fillStyle = on ? (alarm && blink(3) ? '#ff6a6a' : TG) : TK; ctx.fillRect(x, yy - 2, w, 11);
@@ -14969,23 +15154,25 @@ const END_CARD = {
 const ROAD_COL = { L: ['#ffffff', '#b0ffc8', '#5aff8a'], G: ['#ffffff', '#fff0a0', '#e0e05a'], D: ['#ffffff', '#ffb0a0', '#ff6a4a'] };
 function storyCardCheck() {   // what card is due: the act that just started, or the ending that just landed
   const c = car(); if (G.scard || G.promo || !c || G.tut || G.mode !== 'career' || G.state !== 'term' || !STORIES[c.persona]) return; const S = storyOf(c); if (!S) return;
-  if (S.over && S.ending && !S.endCard && END_CARD[c.persona] && END_CARD[c.persona][S.ending]) { S.endCard = 1; S.actSeen = 5; G.scard = { k: 'end', c, road: S.ending, t: 0 }; Save.save(); return; }
-  if (S.over) return; const B = sBeat(c, S), a = B ? B.act : null; if (a == null) return;
-  if (S.actSeen == null || a > S.actSeen) { S.actSeen = a; G.scard = { k: 'act', c, act: a, t: 0 }; Save.save(); }
+  if (S.over && S.ending && !S.endCard && END_CARD[c.persona] && END_CARD[c.persona][S.ending]) { try { winCheck(c); } catch (e) { /* stamped at the next dock */ } S.endCard = 1; S.actSeen = 5; G.scard = { k: 'end', c, road: S.ending, t: 0 }; Save.save(); return; }
+  if (!S.over) { const B = sBeat(c, S), a = B ? B.act : null; if (a != null && (S.actSeen == null || a > S.actSeen)) { S.actSeen = a; G.scard = { k: 'act', c, act: a, t: 0 }; Save.save(); return; } }
+  winCardCheck(c);   // then a win, one per dock
 }
 function storyCardInput(E) {
   const K = G.scard; if (!K || !(E.confirm || E.back || E.c1 || E.c2 || E.erase)) return;
   const min = K.k === 'end' ? 1.2 : 0.6; if (K.t < min) return;
-  if (K.k === 'end' && K.t < 3) { K.t = 3; return; }   // the first press finishes the typing, the next one leaves
+  if (K.k === 'end' && K.t < 3) { K.t = 3; return; }
+  if (K.k === 'win' && K.t < 3.3) { K.t = 3.6; K.fx = Object.assign(K.fx || {}, { thud: 1, stamp: 1 }); return; }   // the first press shows it all, the next one leaves   // the first press finishes the typing, the next one leaves
   storyCardClose(); Audio.sfx('click');
 }
-function storyCardClose() { const K = G.scard; G.scard = null; if (K && K.k === 'end') { const T0 = G.term; TABS = tabsFor(); const ix = TABS.indexOf('comms'); if (ix >= 0) { goPage(ix); T0.mlab = MAIL_LABS.indexOf('STORY'); T0.sel = 0; } } }
+function storyCardClose() { const K = G.scard; G.scard = null; if (K && K.k === 'win') { winAfter(K.c, K.w); Save.save(); return; } if (K && K.k === 'end') { const T0 = G.term; TABS = tabsFor(); const ix = TABS.indexOf('comms'); if (ix >= 0) { goPage(ix); T0.mlab = MAIL_LABS.indexOf('STORY'); T0.sel = 0; } } }
 function drawStoryCard() {
   storyCardCheck(); const K = G.scard; if (!K) return; if (K.c !== car() || G.state !== 'term') { G.scard = null; return; }
-  const c = K.c, p = c.persona, th = PROMO_TH[p] || PROMO_TH.smuggler, t = (K.t += 1 / 60), dur = K.k === 'end' ? 9 : 3.4;
+  const c = K.c, p = c.persona, th = PROMO_TH[p] || PROMO_TH.smuggler, t = (K.t += 1 / 60), dur = K.k === 'end' ? 9 : K.k === 'win' ? 1e9 : 3.4;   // a win card waits for you
   if (t > dur) { storyCardClose(); return; }
   const fin = clamp((t - (dur - 0.5)) / 0.5, 0, 1), a = clamp(t / 0.4, 0, 1) * (1 - fin), cx = W / 2, title = LN(STORIES[p].title);
   ctx.save(); ctx.globalCompositeOperation = 'source-over'; resetT();
+  if (K.k === 'win') { drawWinCard(K, t); ctx.restore(); return; }
   ctx.globalAlpha = a * 0.96; ctx.fillStyle = th.bg; ctx.fillRect(-8, -8, W + 16, H + 16);
   if (K.k === 'act') {
     const act = K.act, tt = ACT_TITLE[act], name = LN(tt[p] || tt), sub = ACT_SUB[p][act];
@@ -14999,12 +15186,13 @@ function drawStoryCard() {
   } else {
     const E0 = END_CARD[p][K.road], F = (storyOf(c).flags || {}), line = typeof E0[1] === 'function' ? E0[1](F) : E0[1], col = ROAD_COL[K.road];
     ctx.globalAlpha = a * 0.05; ctx.fillStyle = col[2]; for (let k = 0; k < 14; k++) { const an = k / 14 * PI2 + t * 0.15; ctx.beginPath(); ctx.moveTo(cx, 60); ctx.lineTo(cx + Math.cos(an) * W, 60 + Math.sin(an) * W); ctx.lineTo(cx + Math.cos(an + 0.12) * W, 60 + Math.sin(an + 0.12) * W); ctx.closePath(); ctx.fill(); }
-    ctx.globalAlpha = a; text(title, cx, 18, { color: '#ffd27a', align: 'center' });
+    ctx.globalAlpha = a; text('YOU WON · ' + title, cx, 18, { color: '#ffd27a', align: 'center' });
     text(E0[0], cx, 34, { size: E0[0].length > 18 ? 3 : 4, align: 'center', grad: col, outline: '#000' });
     const [, ccol] = castOf(c, E0[2]); ctx.fillStyle = ccol; ctx.fillRect(Math.round(cx - 130) - 2, 82, 52, 52); ctx.save(); ctx.imageSmoothingEnabled = false; ctx.drawImage(artSprite(castArt(c, E0[2]), false), Math.round(cx - 130), 84, 48, 48); ctx.restore();
     let left = Math.floor(Math.max(0, t - 0.8) * 30), yy = 92; for (const l of wrapT(line, Math.max(14, Math.floor((W - (cx - 70) - 8) / txtW('M', 2))))) { if (left > 0) text(l.slice(0, left), cx - 70, yy, { size: 2, color: '#ffffff' }); left -= l.length + 1; yy += 18; }   // wrapped once to the room on screen, then typed: the words never jump, never leave the edge
     if (t > 0.8 + line.length / 30) text('- ' + E0[3], cx - 70, yy + 6, { color: ccol });
     text('THE END', cx, 168, { size: 2, align: 'center', color: '#ffffff' }); text(title + ' · ' + LN(STORIES[p].roads[K.road]), cx, 186, { align: 'center', color: col[2] });
+    if (CRAFT_OF[p] && c.wins) { ctx.globalAlpha = a; winSeals(c, cx, 200, false, 0, t); }   // the story is one of three ways to win
     if (t > 3) { ctx.globalAlpha = a * 0.6; text(Input.last === 'touch' ? 'TAP: THE LETTER' : '✕ THE LETTER', W - 8, H - 12, { color: '#8088a8', align: 'right' }); }
   }
   ctx.restore();
@@ -15484,8 +15672,9 @@ function runPoliceStep(m, s) {
     startEncounter({ diff: k.diff, huntPirate: k.pirate, boss: f.boss, escorts: Math.max(0, f.esc + LATE_ESC[tier] + (k.temper === 0 ? 1 : k.temper === 2 ? 2 : k.temper === 1 ? -1 : 0)), pirate: k.pirate, bounty: k.budget, late: tier, temper: k.temper, clean: k.clean }, () => {
       const st = G.encStats, alive = st.arrested > 0, gone = !alive && st.escaped > 0 && !st.killed, pay = gone ? 0 : Math.round(k.budget * (alive ? 1 : 0.4) * LATE_PAY_POL[tier] * jurK(k)); if (!gone) precDone(c, k);
       mlogAdd(c, m, gone ? 'esc' : !alive ? 'dead' : tier ? 'late' : 'ok', pay, tier); earn(c, crewPay(c, pay)); c.done++; c.active = null;
+      if (gone && st.sold) { logLine(LN(PIRATES[k.pirate].n) + ' FLEW OFF WITH YOUR BLESSING. THE FILE SAYS: ESCAPED.'); Save.save(); toTerm(0); return; }
       if (gone) { logLine(LN(PIRATES[k.pirate].n) + ' SLIPPED THROUGH YOUR FINGERS. NO BOUNTY.'); bumpRep(c, clientOf(k), -1); Save.save(); toTerm(0); return; }
-      if (alive) { c.caught.push(k.pirate); c.arrests++; logLine(LN(PIRATES[k.pirate].n) + ' IS BEHIND BARS! BOUNTY: ' + fmtCr(pay)); if (TEN.includes(k.pirate)) logLine('THE CATCH: ' + LN(PIRATES[k.pirate].n) + ', IN CUSTODY. ' + tenCaught(c) + ' OF 10.'); }
+      if (alive) { c.caught.push(k.pirate); c.arrests++; logLine(LN(PIRATES[k.pirate].n) + ' IS BEHIND BARS! BOUNTY: ' + fmtCr(pay)); if (TEN.includes(k.pirate)) { tenOf(c); logLine('THE CATCH: ' + LN(PIRATES[k.pirate].n) + ', IN CUSTODY. ' + tenClosed(c) + ' OF 10.'); } }
       else logLine(LN(PIRATES[k.pirate].n) + ' IS DEAD, NOT ARRESTED. REDUCED BOUNTY: ' + fmtCr(pay));
       promoCheck(); Save.save(); toTerm(0);
     });
@@ -17835,6 +18024,7 @@ const SHOTS = {
     Object.assign(WB(), { sel: 2, act: 1, mode: 'acts', say: null }); }),
   phear: () => termShot('police', 'cases', (c) => { c.rank = 3; caseOffers(c); const pi = (c.caseOff || [])[0] != null ? c.caseOff[0] : 3, k = caseOpen(c, pi); k.leads.unshift(leadMake(c, k, 'rec')); k.leads.unshift({ s: 'eye', k: 'at', p: k.pos, d: +(c.date - 1).toFixed(1), got: +c.date.toFixed(1), ok: true });
     const R0 = Math.random; Math.random = mulberry(11); caseDeed(c, { k: { case: k.id, kind: 'hunt', clean: true, budget: 2000 }, at: c.loc }, 'ok', 2000); Math.random = R0; c.mnote = null; const B = CS(); B.mode = 'hear'; B.hid = (c.hear || [])[0] ? c.hear[0].id : null; B.sel3 = 0; B.res = null; }),
+  swins: () => termShot('police', 'medals', (c) => { c.credits = 61200; c.caught = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]; winCheck(c); c.winQ = []; c.credits = 61200; G.term.mode = 'medals'; G.term.medW = true; G.term.wsel = 1; }),
   stune: () => termShot('salvager', 'bench', (c) => { mechOf(c).xp = MECH_XP[4]; c.mech.sp = { stab: 2.4, power: 1.2, finesse: 0.4, guns: 0, speed: 1.1 }; c.mech.name = 2.6; c.loc = 'halte';
     c.toffers = ['interceptor', 'racer', 'hotrod'].map((id) => tjMake(c, TJ_CL.find((d) => d.id === id))); c.tshop = [tjMake(c, TJ_CL.find((d) => d.id === 'diag'))]; c.tjAt = c.loc; c.tjDate = c.date; const B = BN(); B.mode = 'tjobs'; B.rig = null; B.sel2 = 1; }),
   sstand: () => termShot('salvager', 'bench', (c) => { mechOf(c).xp = MECH_XP[2]; const tw = twOf(c.ship); tw.thrust = { v: 2, q: 0.97, s: 3.4, tr: 1 }; tw.gun = { v: 1, q: 0.98, s: 0.3, tr: 0 }; tw.weapon = { v: -2, q: 0.97, s: -0.2, tr: 0 };
@@ -18158,6 +18348,10 @@ const MANUAL = [
     { shot: 'bayenv', t: 'FLIGHT ENVELOPE', i: 'SIX AXES, SCALED TO THE BEST IN THE GAME.', n: (A) => [
       N([A.px + 62, A.listY + 72], 'YOUR SHIP', 'YELLOW: AS FITTED. DOTS: STOCK. WHITE DASHES: HULL MAXIMUM. BLUE: COMPARISON (✕).'),
       N([A.px + 200, A.listY + 116], 'RATING', 'D TO S. SPECS AND LOGBOOK ARE ON THE NEXT PAGES.')] },
+    { shot: 'swins', t: 'HOW YOU WIN', i: 'THREE WAYS IN EVERY CAREER, ALWAYS OPEN. ME > MEDALS > WINS (L1 R1).', n: (A) => [
+      N([A.px + 60, A.listY + 30], 'STORY · FORTUNE · THE CRAFT', 'AN ENDING LANDS; ' + fmtCr(WIN_CR.smuggler) + ' / ' + fmtCr(WIN_CR.salvager) + ' / ' + fmtCr(WIN_CR.police) + ' IN HAND (SMUGGLER, SALVAGER, POLICE); OR YOUR CRAFT: THE TAKE, THE CATCH, THE FIND.'),
+      N([A.px + 300, A.listY + 30], 'THE CRAFT', 'SMUGGLER: TWO GANGS FALL BY YOUR HAND, NEITHER EVER MARKED YOU. POLICE: ALL TEN MOST WANTED. SALVAGER: FIVE MASTERWORKS AND A FIVE-STAR NAME.'),
+      N([A.px + 60, A.listY + 92], 'WON', 'A CAREER IS WON AT ITS FIRST WIN; THE GAME, WHEN ALL THREE CAREERS ARE. ALL THREE IN ONE CAREER: A HAT TRICK. YOU KEEP FLYING. WINS ARE FOREVER.')] },
     { shot: 'file', t: 'YOUR FILE', i: 'WHAT THE POLICE KNOWS ABOUT YOU.', n: (A) => [
       N([A.px + 60, A.listY + 18], 'TITLE', 'EARNED BY WHAT YOU DO, NOT CHOSEN.'),
       N([A.px + 160, A.listY + 38], 'HONOUR', 'ILLEGAL JOBS SLIDE YOU TOWARD PIRATE.'),
@@ -18631,7 +18825,9 @@ function drawSlots() {
         text('DATE ' + c.date.toFixed(1), rx, y + 6, { color: '#7a84a8', align: 'right' });
         text(fmtCr(c.credits), rx, y + 19, { color: '#e0e05a', align: 'right' });
         text(police ? (c.arrests || 0) + ' ARRESTS' : (c.done || 0) + ' JOBS', rx, y + 30, { color: '#a8b2e0', align: 'right' });
-        text(LN((SHIPS[c.ship] || SHIPS.harfang).name), rx, y + 41, { color: '#5a6488', align: 'right' });
+        { let gx = rx; const all = [];   // which careers this pilot has, and what each has won: three seals each
+          for (const [p, nm, col] of SLOT_P.slice().reverse()) { const cc = (S.car && S.car.persona === p) ? S.car : S.careers && S.careers[p]; ['craft', 'money', 'story'].forEach((k, j) => { const g = j === 0 ? CRAFT_OF[p].k : j === 1 ? 'fortune' : 'story', won = cc && cc.wins && cc.wins[k]; all.push(!!won); gx -= 9; sealGlyph(g, gx, y + 41, 1, won ? (k === 'craft' ? SEAL_COL.craft : k === 'money' ? SEAL_COL.fortune : SEAL_COL.story) : (cc ? '#2a3456' : '#161c34')); }); gx -= 3; gx -= tinyT(LN(nm)[0], gx, y + 42, cc ? col : '#3a4468', 'right') + 6; }
+          if (all.every(Boolean)) { ctx.fillStyle = '#ffd23a'; ctx.fillRect(x, y, w, 1); ctx.fillRect(x, y + h - 1, w, 1); ctx.fillRect(x, y, 2, h); ctx.fillRect(x + w - 2, y, 2, h); text('· LEGEND', tx + txtW(S.name, 2) + 6, y + 9, { color: '#ffd23a' }); } }
       }
       if (SlotUI.newPick === i) { const ox = x + 34 + Math.min(56, h - 8) + 6; ctx.fillStyle = '#14203e'; ctx.fillRect(ox, y + 20, Math.max(60, x + w - 10 - 112 - ox), 24);
         text('NEW CAREER: ✕ TO CHOOSE', x + 34 + Math.min(56, h - 8) + 10, y + 26, { color: '#ffffff' }); }
@@ -19344,7 +19540,7 @@ function careerSnap(c) { try { const keep = c.snap; delete c.snap; const js = JS
 function careerDeath(why) {
   const c = car(), name = pilotName(); let rk = null; try { rk = c.snap ? JSON.parse(c.snap) : null; } catch (e) { rk = null; }
   DeathUI = { t: 0, sel: 0, rects: [], name, title: c.persona === 'police' ? LN(RANKS[c.rank || 0]) : c.persona === 'salvager' ? LN(SALV_RANKS[salvRank(c)]) : careerTitle(c), date: c.date, done: c.done, persona: c.persona, restarts: c.restarts || 0,
-    back: rk ? rankLabel(careerRank(rk), rk) : null, backDate: rk ? rk.date : null, why: why || null, jail: why ? (() => { const P0 = XGEN.list.filter((x) => x.gen.t === 'prison'); return P0.length ? P0.sort((a, b) => (b.gen.big ? 1 : 0) - (a.gen.big ? 1 : 0))[why === 'warrant' ? 0 : P0.length - 1].name : 'A PRISON MOON'; })() : null };
+    back: rk ? rankLabel(careerRank(rk), rk) : null, backDate: rk ? rk.date : null, why: why || null, wins: ['story', 'money', 'craft'].filter((k) => c.wins && c.wins[k]).map((k) => WIN_LAB(c, k)), jail: why ? (() => { const P0 = XGEN.list.filter((x) => x.gen.t === 'prison'); return P0.length ? P0.sort((a, b) => (b.gen.big ? 1 : 0) - (a.gen.big ? 1 : 0))[why === 'warrant' ? 0 : P0.length - 1].name : 'A PRISON MOON'; })() : null };
   if (c.deadAt == null) { if (why) achBump('jailed', 1, c); c.deadAt = c.date; Save.save(); Audio.playMusic('title', true); Audio.sfx('over'); }   // the dead career stays on file until you choose (closing the game is not a way out)
   G.state = 'dead'; G.salv = null; G.port = null; G.scene = null;
 }
@@ -19370,6 +19566,7 @@ function drawDeath() {
   text(D.name || 'PILOT', CX, 68, { size: 3, align: 'center', color: '#ffffff' }); text(D.title, CX, 94, { size: 2, align: 'center', color: '#ffd27a' });
   text(fitText(D.why ? 'THE MILITIA FISHED YOU OUT OF THE WRECK ' + (D.why === 'cargo' ? 'WITH THE CARGO' : 'ON A WARRANT') + '. TWENTY YEARS AT ' + D.jail + '.' : 'DESTROYED AGAIN BEFORE PAYING OFF THE DEBT.', W - 20), CX, 116, { align: 'center', color: '#c8a0a0' });
   text('STARDATE ' + D.date.toFixed(1) + '  ·  ' + D.done + ' JOBS' + (D.restarts ? '  ·  ' + D.restarts + ' RESTART(S)' : ''), CX, 128, { align: 'center', color: '#a08080' });
+  if (D.wins && D.wins.length) text(fitText('WON: ' + D.wins.join(', ') + '. WINS ARE FOREVER. CAREERS ARE NOT.', W - 20), CX, 139, { align: 'center', color: '#ffd27a' });
   if (D.t > 1.5) {
     const opts = [[D.back ? 'START AGAIN FROM YOUR LAST PROMOTION' : 'START AGAIN FROM THE BEGINNING', D.back ? D.back + ' · DATE ' + D.backDate.toFixed(1) + ' · AS IT WAS, 0 CREDITS' : 'SAME PILOT, NEW CAREER, 0 CREDITS'],
       ['CALL IT QUITS', 'THE CAREER IS ERASED']];
@@ -19694,7 +19891,7 @@ function webInit(c) {   // the smuggler's books
   if (!c.take || typeof c.take !== 'object') c.take = { src: [], paid: 0, last: +c.date.toFixed(1) }; if (!Array.isArray(c.take.src)) c.take.src = []; if (!Array.isArray(c.pend)) c.pend = []; if (!(c.rid > 0)) c.rid = 1; if (!Array.isArray(c.cons)) c.cons = [];
   return c;
 }
-const gangAlive = (w, g) => PLACES.some((p) => w.hold[p.id][0] === g) || w.gang[g].s > 1.5;
+const gangAlive = (w, g) => !(w.gang[g] && w.gang[g].fell) && PLACES.some((p) => w.hold[p.id][0] === g) || w.gang[g].s > 1.5;
 const heldOf = (w, g) => PLACES.filter((p) => w.hold[p.id][0] === g);
 function rumMake(c, src, opt = {}) {   // a story about a gang: true or not, depending on who it came from
   const w = webW(c); webInit(c); const R = Math.random, gs = [0, 1, 2, 3, 4, 5, 6, 7].filter((g) => gangAlive(w, g) && g !== opt.not);
@@ -19713,7 +19910,7 @@ const takeRate = (c) => (webInit(c).take.src || []).filter((q) => takeOn(c, q)).
 function takeOn(c, q) { const w = webW(c); if (!w || c.date > q.until) return false; if (q.k === 'piece') return w.hold[q.p] && w.hold[q.p][0] === q.g && c.wst[q.g] > -10; if (q.k === 'broker') return w.gang[q.a].war !== q.b; if (q.k === 'retainer') return w.gang[q.g].war === q.b; return true; }
 function exposeAdd(c, g, d, why) {   // they start to wonder who keeps feeding them bad stories
   webInit(c); if (g < 0 || g > 7) return; if (d > 0 && G.conCover) d *= G.conCover; c.expo[g] = clamp((c.expo[g] || 0) + d, 0, 100);
-  if (c.expo[g] >= 100) { c.expo[g] = 40; worldStand(c, g, -40); c.mark = c.mark || {}; c.mark[g] = +(c.date + 20).toFixed(1);
+  if (c.expo[g] >= 100) { c.expo[g] = 40; worldStand(c, g, -40); c.mark = c.mark || {}; c.mark[g] = +(c.date + 20).toFixed(1); c.everMarked = c.everMarked || {}; c.everMarked[g] = 1;   // they knew: THE TAKE will not count them
     mailAdd(c, 'GANGS', gangName(g), 'WE KNOW IT WAS YOU', 'EVERY BAD STORY THAT REACHED US HAD YOUR SMELL ON IT. ' + (why || '') + ' STAY OUT OF OUR LANES. IF WE SEE YOUR SHIP, WE SHOOT.'); logLine(gangName(g) + ' HAS MARKED YOU.'); }
 }
 const webCost = (c, base) => Math.round(base * (1 + 0.15 * smugRank(c)) / 10) * 10;
@@ -19740,7 +19937,7 @@ function webResolve(c, P0) {   // a plant comes due: the world moves, and somebo
   const pay = (amt, why) => { const v = Math.round(amt / 10) * 10; earn(c, v); achBump('webPaid', v, c); mailAdd(c, 'GANGS', fixerOf(w, h), why, 'YOUR SHARE: ' + fmtCr(v) + '. THE BOSS SAYS THANK YOU. THE BOSS DOES NOT SAY THAT OFTEN.'); return v; };
   if (r.k === 'convoy') { if (r.t) { G0.s = Math.max(1, G0.s - 0.6); H.s = Math.min(9, H.s + 0.3); rel(-15); you(worldNews(w, 'raid', h, g, r.p)); { const gd = ['food', 'tech', 'fuel', 'parts'][r.id % 4]; mkMod(w, 'raid', r.p, gd, 1.3, 5); ecoMove(c, r.p, gd, 0.08); wEvent(w, 'shock', r.p, gd, 'CONVOY HIT: ' + ECO_N[gd] + ' SHORT'); } worldStand(c, h, 4); pay(200 + 100 * G0.s, 'THE CONVOY WAS THERE'); }
     else { rel(-4); you(worldNews(w, 'raidMiss', h, g, r.p)); worldStand(c, h, -5); exposeAdd(c, h, 12 + 20 * (1 - r.cred), 'THAT CONVOY NEVER EXISTED.'); } }
-  else if (r.k === 'weak') { const hd = w.hold[r.p]; if (r.t && hd && hd[0] === g) { hd[1] -= 2; rel(-10); worldStand(c, h, 3); if (hd[1] <= 0) { worldFlip(w, r.p, h); you(w.news[0]); const cr = place(r.p).station ? 50 : 20; c.take.src.push({ k: 'piece', g: h, p: r.p, cr, until: +(c.date + 60).toFixed(1) }); pay(200, placeShort(r.p) + ' IS OURS'); mailAdd(c, 'GANGS', gangName(h), 'YOUR PIECE OF ' + placeShort(r.p), 'WITHOUT YOUR TIP WE WOULD STILL BE OUTSIDE. YOU FLY THROUGH ' + placeShort(r.p) + ' FREE, AND YOU GET ' + fmtCr(cr) + ' A DAY OF WHAT WE COLLECT THERE. FOR AS LONG AS WE HOLD IT, AND YOU STAY FRIENDLY.'); } else pay(200, 'WE HURT THEM AT ' + placeShort(r.p)); }
+  else if (r.k === 'weak') { const hd = w.hold[r.p]; if (r.t && hd && hd[0] === g) { hd[1] -= 2; rel(-10); worldStand(c, h, 3); if (hd[1] <= 0) { worldFlip(w, r.p, h, 'you'); you(w.news[0]); const cr = place(r.p).station ? 50 : 20; c.take.src.push({ k: 'piece', g: h, p: r.p, cr, until: +(c.date + 60).toFixed(1) }); pay(200, placeShort(r.p) + ' IS OURS'); mailAdd(c, 'GANGS', gangName(h), 'YOUR PIECE OF ' + placeShort(r.p), 'WITHOUT YOUR TIP WE WOULD STILL BE OUTSIDE. YOU FLY THROUGH ' + placeShort(r.p) + ' FREE, AND YOU GET ' + fmtCr(cr) + ' A DAY OF WHAT WE COLLECT THERE. FOR AS LONG AS WE HOLD IT, AND YOU STAY FRIENDLY.'); } else pay(200, 'WE HURT THEM AT ' + placeShort(r.p)); }
     else { H.s = Math.max(1, H.s - 0.3); worldStand(c, h, -6); exposeAdd(c, h, 20, 'THAT HOLD WAS NOT THIN AT ALL.'); } }
   else if (r.k === 'deal') { rel(-30); you(worldNews(w, 'feud', h, g)); if (R0[h][g] <= -60 && H.war < 0 && G0.war < 0) { H.war = g; G0.war = h; H.warEnd = G0.warEnd = w.day + 10 + ((Math.random() * 10) | 0); you(worldNews(w, 'war', h, g)); }
     pay(200, 'GOOD TO KNOW'); if (!r.t && Math.random() < 0.3) exposeAdd(c, g, 30, 'WE NEVER SOLD ANYONE TO THE MILITIA.'); }
@@ -19965,7 +20162,7 @@ function conResolve0(c, k) {   // the last roll
   else if (k.kind === 'takeover') { const hd = w.hold[k.p], def = hd[0];
     if (def === k.a) { hd[1] = Math.max(hd[1], 3); const cr = place(k.p).station ? 35 : 15; c.take.src.push({ k: 'piece', g: k.a, p: k.p, cr, until: +(c.date + 60).toFixed(1) }); worldStand(c, k.a, 6);   // they took it before the day, mostly on their own: half the piece
       mailAdd(c, 'GANGS', gangName(k.a), placeShort(k.p) + ' IS OURS', 'WE COULD NOT WAIT: WE TOOK IT EARLY, MOSTLY ON OUR OWN. HALF THE PIECE, THEN: ' + fmtCr(cr) + ' A DAY OF WHAT WE COLLECT THERE, FOR TWO MONTHS.'); conLog(c, k, true, gangName(k.a) + ' TOOK ' + placeShort(k.p) + ' EARLY'); }
-    else if (win) { worldFlip(w, k.p, k.a); w.hold[k.p][1] = 3; you(w.news[0]); you(worldNews(w, 'backed', k.a, -1, k.p)); if (def >= 0) { R0[k.a][def] = R0[def][k.a] = clamp(R0[k.a][def] - 25, -100, 100); exposeAdd(c, def, 10); }
+    else if (win) { worldFlip(w, k.p, k.a, 'you'); w.hold[k.p][1] = 3; you(w.news[0]); you(worldNews(w, 'backed', k.a, -1, k.p)); if (def >= 0) { R0[k.a][def] = R0[def][k.a] = clamp(R0[k.a][def] - 25, -100, 100); exposeAdd(c, def, 10); }
       const cr = place(k.p).station ? 70 : 30; c.take.src.push({ k: 'piece', g: k.a, p: k.p, cr, until: +(c.date + 60).toFixed(1) }); worldStand(c, k.a, 10);
       pay(400, gangName(k.a), placeShort(k.p) + ' IS OURS', 'YOUR MONEY, OUR GUNS. ' + fmtCr(cr) + ' A DAY OF WHAT WE COLLECT THERE IS YOURS FOR THE NEXT TWO MONTHS. AND A LITTLE EXTRA NOW:'); conLog(c, k, true, gangName(k.a) + ' TOOK ' + placeShort(k.p)); }
     else { w.gang[k.a].s = Math.max(1, w.gang[k.a].s - 0.5); if (def >= 0) { exposeAdd(c, def, 25, 'WE KNOW WHO PAID FOR THAT ATTACK.'); w.gang[def].s = Math.min(9, w.gang[def].s + 0.2); } worldStand(c, k.a, -4); conLog(c, k, false, 'THE ATTACK ON ' + placeShort(k.p) + ' FAILED'); mailAdd(c, 'GANGS', gangName(k.a), 'IT DID NOT WORK', 'WE LOST SHIPS AT ' + placeShort(k.p) + '. YOUR MONEY IS AT THE BOTTOM OF THE GRAVITY WELL WITH THEM.'); } }
@@ -19991,7 +20188,7 @@ function conTick(c) {   // at each dock: windows close, docks count, waits end, 
 }
 function webTip(c, g) {   // the captain hits a gang where it is weakest, on your word
   const w = webW(c); if (!(c.capt > 0)) return { err: 'THE CAPTAIN OWES YOU NOTHING. PAY FIRST.' }; const mine = heldOf(w, g); if (!mine.length) return { err: 'THEY HOLD NOTHING THE MILITIA CAN HIT.' };
-  c.capt--; advanceTime(c, 0.2, 'web'); const q = mine.slice().sort((a, b) => w.hold[a.id][1] - w.hold[b.id][1])[0], hd = w.hold[q.id]; hd[1] -= 2; const n = worldNews(w, 'mraid', g, -1, q.id); n.you = 1; if (hd[1] <= 0) { worldFlip(w, q.id, -1); w.news[0].you = 1; }
+  c.capt--; advanceTime(c, 0.2, 'web'); const q = mine.slice().sort((a, b) => w.hold[a.id][1] - w.hold[b.id][1])[0], hd = w.hold[q.id]; hd[1] -= 2; const n = worldNews(w, 'mraid', g, -1, q.id); n.you = 1; if (hd[1] <= 0) { w.gang[g].lastYou = w.day; worldFlip(w, q.id, -1); w.news[0].you = 1; }
   earn(c, 300); exposeAdd(c, g, 15, 'SOMEONE CALLED THE MILITIA ON US.'); achBump('tipped', 1, c); Save.save(); return { say: 'THE MILITIA HIT ' + gangName(g) + ' AT ' + placeShort(q.id) + '. A 300 CR REWARD, CASH, NO NAME.' };
 }
 // THE WEB, the screen: the bosses in a ring (size is strength, the red arc is how much they suspect you), grudges and alliances as lines,
@@ -20432,7 +20629,7 @@ const ACH = [
   ['s_final', 'S', 0, 'THE FINAL FRONTIER', 'FINISH ACT V, ON ANY ROAD.', 1, () => ends()],
   // shared · silver
   ['s_world', 'S', 1, 'OUT OF THIS WORLD', 'VISIT ALL 10 PLACES OF KEPLER-90 IN ONE CAREER.', 10, (c) => PLACES.filter((p) => c && c.seen && c.seen[p.id]).length],
-  ['s_silver', 'S', 1, 'SILVER RINGS', 'EARN SILVER OR BETTER ON 5 RING COURSES.', 5, () => medalN(2)],
+  ['s_three', 'S', 1, 'THE TAKE, THE CATCH, THE FIND', 'WIN THE CRAFT IN ALL THREE CAREERS OF ONE SAVE.', 3, () => ['smuggler', 'police', 'salvager'].filter((q) => { const cc = troisCar(q); return cc && cc.wins && cc.wins.craft; }).length],
   ['s_luxe', 'S', 1, 'TWO L\'S, AS IN LUXURY', 'FIND THE BOUSSOLLE DE PACOTILLE.', 1, () => (trkHas('boussolle') ? 1 : 0)],
   ['s_broc', 'S', 1, 'LA BROCANTE', 'REACH MONSIEUR PACOTILLE\'S BROCANTE.', 1, () => gst('brocante')],
   ['s_worth', 'S', 1, 'WORTH EVERY CREDIT (IT WAS NOT)', 'FETCH ALL 6 SPAM TROPHIES.', 6, () => SPAM_T.filter((t) => trkHas(t.id)).length],
@@ -20442,7 +20639,7 @@ const ACH = [
   ['s_dark', 'S', 1, 'THE DARK ROAD', 'FINISH THE STORY ON THE DARK ROAD.', 1, () => (achS().ends && achS().ends.D ? 1 : 0)],
   ['s_shelf', 'S', 1, 'HALF A SHELF', 'OWN 14 COCKPIT TRINKETS.', 14, () => trkN()],
   // shared · gold
-  ['s_leader', 'S', 2, 'RING LEADER', 'EARN GOLD ON 5 RING COURSES.', 5, () => medalN(3)],
+  ['s_hat', 'S', 2, 'HAT TRICK', 'WIN THE STORY, THE MONEY AND THE CRAFT IN ONE CAREER.', 1, () => (['smuggler', 'police', 'salvager'].some((q) => { const cc = troisCar(q); return cc && winsN(cc) === 3; }) ? 1 : 0)],
   ['s_roads', 'S', 2, 'ALL ROADS', 'SEE ALL THREE ENDINGS.', 3, () => ends()],
   ['s_stop', 'S', 2, 'PLEASE STOP CLICKING THINGS', 'LOSE 100,000 CR TO SPAM, ALL CAREERS TOGETHER.', 100000, () => gst('scamLost'), 1],
   ['s_galaxy', 'S', 2, 'GALAXY BRAIN', 'UNLOCK EVERY ALMANAC ENTRY.', 1, () => (almList().every((e) => almHas(e.k)) ? 1 : 0)],
@@ -20497,10 +20694,10 @@ const ACH = [
   ['m_king', 'M', 2, 'KINGMAKER', 'DO 3 CONTRACTS FOR ONE GANG, THEN SEE IT TAKE A PLACE WITHIN 10 DAYS.', 1, (c) => cst(c, 'kingmaker')],
   ['m_economy', 'M', 2, 'BOTH OF THEM? IN THIS ECONOMY?', 'HAVE BOTH LISTED RIVALS IN A CELL AT THE SAME TIME.', 1, (c) => cst(c, 'bothCell'), 1],
   ['m_never', 'M', 2, 'NEVER ON THE LIST', 'FINISH THE STORY WITHOUT EVER REACHING 40 HEAT.', 1, (c) => cst(c, 'neverList')],
-  ['m_astro', 'M', 2, 'ASTRONOMICAL', 'EARN 1,000,000 CR IN ONE SMUGGLER CAREER.', 1000000, (c) => cst(c, 'earned')],
+  ['m_loaded', 'M', 2, 'LOADED', 'SMUGGLER: WIN THE MONEY. 300,000 CR TO YOUR NAME.', 1, (c) => (c && c.persona === 'smuggler' && c.wins && c.wins.money ? 1 : 0)],
   // smuggler · platinum
   ['m_boards', 'M', 3, 'EVERY BOARD IN THE SYSTEM', 'COMPLETE 300 CONTRACTS IN ONE CAREER.', 300, (c) => jobsOk(c)],
-  ['m_eight', 'M', 3, 'FRIEND OF ALL EIGHT', 'HOLD +40 STANDING WITH ALL 8 GANGS AT ONCE.', 8, (c) => gangsAt(c, 40)],
+  ['m_under', 'M', 3, 'EVERYONE UNDER YOU', 'SMUGGLER: WIN THE TAKE. TWO GANGS FALL, NEITHER KNOWS.', 1, (c) => (c && c.persona === 'smuggler' && c.wins && c.wins.craft ? 1 : 0)],
   // police · bronze
   ['p_badge', 'P', 0, 'BADGE', 'COMPLETE YOUR FIRST ASSIGNMENT.', 1, (c) => jobsOk(c)],
   ['p_ast', 'P', 0, 'ASTEROID AND BATTERY', 'MAKE YOUR FIRST ARREST.', 1, (c) => (c && c.arrests) || 0],
@@ -20540,12 +20737,12 @@ const ACH = [
   ['p_hot', 'P', 1, 'HOT PURSUIT', 'CATCH A PIRATE WITHIN 2 DAYS OF OPENING THEIR CASE.', 1, (c) => cst(c, 'fastCatch')],
   ['p_back', 'P', 1, 'TAKE IT BACK', 'BEAT A GANG AT A PLACE IT HOLDS, THEN SEE THE MILITIA TAKE IT BACK WITHIN 5 DAYS.', 1, (c) => cst(c, 'takeBack')],
   ['p_100', 'P', 1, 'HUNDRED COLLARS', 'MAKE 100 ARRESTS.', 100, (c) => (c && c.arrests) || 0],
-  ['p_salary', 'P', 1, 'SALARY MAN', 'EARN 50,000 CR IN SALARY.', 50000, (c) => cst(c, 'salary')],
+  ['p_pension', 'P', 1, 'FULL PENSION', 'POLICE: WIN THE MONEY, CLEAN OR NOT.', 1, (c) => (c && c.persona === 'police' && c.wins && c.wins.money ? 1 : 0)],
   ['p_deja', 'P', 1, 'DÉJÀ VU', 'CATCH THE SAME PIRATE THREE TIMES.', 3, (c) => (c && c.st && c.st.got ? Math.max(0, ...Object.values(c.st.got)) : 0), 1],
   // police · gold
   ['p_r5', 'P', 2, 'SUPREME INQUISITOR', 'REACH SUPREME INQUISITOR.', 5, (c) => careerRank(c)],
-  ['p_eight', 'P', 2, 'ALL EIGHT', 'CATCH EVERY PIRATE ON THE WANTED LIST AT LEAST ONCE.', 8, (c) => Object.keys((c && c.st && c.st.got) || {}).length],
-  ['p_safe', 'P', 2, 'SAFE LANES', 'HAVE A DAY WHEN NO GANG HOLDS ANY PLACE IN KEPLER-90.', 1, (c) => cst(c, 'safeDay')],
+  ['p_tenten', 'P', 2, 'TEN FOR TEN', 'POLICE: CATCH ALL TEN OF KEPLER-90\'S MOST WANTED.', 10, (c) => (c && c.persona === 'police' ? TEN.filter((i) => tenOf(c)[i] === 'B' || tenOf(c)[i] === 'X').length : 0)],
+  ['p_release', 'P', 2, 'CATCH AND RELEASE', 'POLICE: LET TEN OF THE MOST WANTED BUY THEIR WAY OUT.', 10, (c) => (c && c.persona === 'police' ? tenSold(c) : 0)],
   ['p_unbroken', 'P', 2, 'UNBROKEN', 'CLOSE 20 CASES IN A ROW WITHOUT ONE GOING COLD.', 20, (c) => cst(c, 'caseStreakMax')],
   ['p_book', 'P', 2, 'BY THE BOOK, ALL THE WAY', 'FINISH THE POLICE STORY ON THE LIGHT ROAD.', 1, (c) => cst(c, 'endL')],
   // police · platinum
@@ -20589,17 +20786,17 @@ const ACH = [
   ['v_grease', 'V', 1, 'GREASE UNDER THE NAILS', 'REACH MECHANIC LEVEL 4.', 4, (c) => Math.max(0, mechLv(c))],
   ['v_shop', 'V', 1, 'REPAIR SHOP', 'FINISH 10 WORKSHOP CONTRACTS.', 10, (c) => cst(c, 'wjob')],
   ['v_clean', 'V', 1, 'PICKED CLEAN', 'TAKE EVERY ITEM FROM A SINGLE SITE.', 1, (c) => cst(c, 'picked')],
-  ['v_coll', 'V', 1, 'COLLECTOR', 'FIND EVERY PART TYPE IN RARE OR BETTER.', SALV_PART.length, (c) => Object.keys((c && c.st && c.st.rparts) || {}).length],
+  ['v_coll', 'V', 1, 'THE FULL SET', 'FIND EVERY PART TYPE IN RARE OR BETTER.', SALV_PART.length, (c) => Object.keys((c && c.st && c.st.rparts) || {}).length],
   ['v_hoard', 'V', 1, 'IT\'S NOT HOARDING, IT\'S A COLLECTION', 'KEEP ONE ITEM IN YOUR HOLD FOR 100 DAYS.', 100, (c) => ((c && c.hold) || []).reduce((m, it) => Math.max(m, Math.floor(c.date - it.date)), 0), 1],
   ['v_trash', 'V', 1, 'ONE PILOT\'S TRASH IS ANOTHER PILOT\'S TRASH', 'SELL 20 OR MORE ITEMS AT ONCE, ALL COMMON.', 1, (c) => cst(c, 'trash'), 1],
   // salvager · gold
   ['v_r5', 'V', 2, 'SCRAP LEGEND', 'REACH SCRAP LEGEND.', 5, (c) => careerRank(c)],
   ['v_master', 'V', 2, 'MASTER MECHANIC', 'REACH THE TOP MECHANIC LEVEL.', 6, (c) => Math.max(0, mechLv(c))],
-  ['v_bay', 'V', 2, 'FULL BOT BAY', 'OWN ONE BOT FROM EVERY FAMILY.', BOT_FAM.length, (c) => new Set(((c && c.bots) || []).map((id) => id.replace(/\d$/, ''))).size],
+  ['v_name', 'V', 2, 'IT HAS YOUR NAME ON IT', 'SALVAGER: WIN THE FIND. A MASTERWORK, NAMED AFTER YOU.', 1, (c) => (c && c.persona === 'salvager' && c.wins && c.wins.craft ? 1 : 0)],
   ['v_crash', 'V', 2, 'MARKET CRASH', 'SELL ENOUGH AT ONE MARKET TO PUSH ITS PARTS PRICE DOWN TO HALF.', 1, (c) => cst(c, 'crash')],
   // salvager · platinum
   ['v_300', 'V', 3, 'THREE HUNDRED SITES', 'WORK 300 WRECK SITES IN ONE CAREER.', 300, (c) => cst(c, 'sites')],
-  ['v_mil', 'V', 3, 'A MILLION IN SCRAP', 'EARN 1,000,000 CR IN MARKET SALES IN ONE CAREER.', 1000000, (c) => cst(c, 'saleCr')],
+  ['v_crowbar', 'V', 3, 'THE GOLDEN CROWBAR', 'SALVAGER: WIN THE MONEY. IT IS BRASS.', 1, (c) => (c && c.persona === 'salvager' && c.wins && c.wins.money ? 1 : 0)],
 ].map(([id, set, tier, n, h, goal, v, hide]) => ({ id, set, tier, n, h, goal, v, hide: !!hide }));
 // ── ACHIEVEMENT TRINKETS: every silver, gold and platinum puts a piece on the shelf. Shapes by what it was for, metal by tier ──
 const AT_PAL = [null, ['#ffffff', '#c0c8d8', '#5a6070'], ['#fff0a0', '#f0c040', '#8a6010'], ['#e8ffff', '#9af0ff', '#3a7a90']];
@@ -20625,13 +20822,13 @@ const AT_SHAPE = {
 };
 const AT_NOUN = { cup: 'CUP', star: 'STAR', planet: 'GLOBE', coin: 'COIN', moon: 'MOON', skull: 'SKULL', key: 'KEY', bell: 'BELL', badge: 'BADGE', heart: 'HEART', bolt: 'BOLT', medal: 'MEDAL', gem: 'GEM', crate: 'CRATE', cog: 'COG', rocket: 'ROCKET', crown: 'CROWN' };
 const AT_HANG = { star: 1, moon: 1, key: 1, bell: 1, medal: 1 };
-const AT_FOR = { s_world: 'planet', s_silver: 'cup', s_luxe: 'star', s_broc: 'gem', s_worth: 'crate', s_moon: 'coin', s_light: 'star', s_grey: 'moon', s_dark: 'skull', s_shelf: 'crate',
+const AT_FOR = { s_world: 'planet', s_three: 'cup', s_luxe: 'star', s_broc: 'gem', s_worth: 'crate', s_moon: 'coin', s_light: 'star', s_grey: 'moon', s_dark: 'skull', s_shelf: 'crate',
   m_wiped: 'key', m_snitch: 'bell', m_grudge: 'skull', m_r4: 'badge', m_friend: 'heart', m_moon: 'moon', m_full: 'cup', m_eclipse: 'moon', m_waiting: 'bolt',
-  p_r4: 'badge', p_nova: 'medal', p_granny: 'medal', p_sweep: 'key', p_hot: 'bolt', p_back: 'badge', p_100: 'medal', p_salary: 'coin', p_deja: 'medal',
+  p_r4: 'badge', p_nova: 'medal', p_granny: 'medal', p_sweep: 'key', p_hot: 'bolt', p_back: 'badge', p_100: 'medal', p_pension: 'coin', p_deja: 'medal',
   v_r4: 'badge', v_nova: 'gem', v_mk5: 'rocket', v_grease: 'cog', v_shop: 'cog', v_clean: 'crate', v_coll: 'gem', v_hoard: 'crate', v_trash: 'skull',
-  s_leader: 'cup', s_roads: 'star', s_stop: 'coin', s_galaxy: 'planet', s_haul: 'rocket', m_r5: 'badge', m_king: 'crown', m_economy: 'key', m_never: 'star', m_astro: 'coin',
-  p_r5: 'badge', p_eight: 'medal', p_safe: 'planet', p_unbroken: 'cup', p_book: 'badge', v_r5: 'badge', v_master: 'cog', v_bay: 'rocket', v_crash: 'bolt',
-  s_rings: 'cup', s_cockpit: 'crown', s_186: 'planet', m_boards: 'crown', m_eight: 'heart', p_500: 'medal', p_clean: 'planet', v_300: 'cog', v_mil: 'coin' };
+  s_hat: 'cup', s_roads: 'star', s_stop: 'coin', s_galaxy: 'planet', s_haul: 'rocket', m_r5: 'badge', m_king: 'crown', m_economy: 'key', m_never: 'star', m_loaded: 'coin',
+  p_r5: 'badge', p_tenten: 'medal', p_release: 'planet', p_unbroken: 'cup', p_book: 'badge', v_r5: 'badge', v_master: 'cog', v_name: 'rocket', v_crash: 'bolt',
+  s_rings: 'cup', s_cockpit: 'crown', s_186: 'planet', m_boards: 'crown', m_under: 'heart', p_500: 'medal', p_clean: 'planet', v_300: 'cog', v_crowbar: 'coin' };
 const AT_FX = [null, 'SILVER, POLISHED BY HAND.', 'GOLD. HEAVIER THAN IT LOOKS.', 'PLATINUM. IT HUMS A LITTLE.'];
 const ACH_T = ACH.filter((a) => a.tier >= 1).map((a) => { const sh = AT_FOR[a.id] || ['cup', 'star', 'medal', 'gem'][a.tier], art = AT_SHAPE[sh](AT_PAL[a.tier], AT_ACC[a.set]);
   return Object.assign({ id: 'a_' + a.id, ach: a.id, slot: AT_HANG[sh] ? 'hang' : 'dash', n: [a.n + ' ' + AT_NOUN[sh], a.n + ' ' + AT_NOUN[sh]], how: ['', 'ACHIEVEMENT: ' + (a.hide ? '???' : a.n)], fx: ['', AT_FX[a.tier]] }, art); });
@@ -20678,12 +20875,12 @@ function achEarn(a, c, quiet) {
 }
 // the page: ◄ ► set · △ filter · ▲ ▼ rows · ✕ go where you'd earn it
 const ACH_FILT = ['NEXT UP', 'ALL', 'EARNED', 'LOCKED'];
-const ACH_GO = { s_ring: 'map', s_bronzer: 'map', s_silver: 'map', s_leader: 'map', s_rings: 'map', s_traffic: 'map', s_world: 'map', s_sights: 'map', s_mail: 'comms', s_inbox: 'comms', s_prince: 'comms', s_filter: 'comms', s_authentic: 'comms', s_moon: 'comms', s_stop: 'comms', s_news: 'news',
+const ACH_GO = { s_ring: 'map', s_bronzer: 'map', s_three: 'map', s_hat: 'map', s_rings: 'map', s_traffic: 'map', s_world: 'map', s_sights: 'map', s_mail: 'comms', s_inbox: 'comms', s_prince: 'comms', s_filter: 'comms', s_authentic: 'comms', s_moon: 'comms', s_stop: 'comms', s_news: 'news',
   s_knick: 'file', s_shelf: 'file', s_cockpit: 'file', s_worth: 'home', s_notes: 'almanac', s_galaxy: 'almanac', s_star: 'album', s_champ: 'markets', s_charts: 'map', s_wide: 'map', s_hop: 'map', s_every: 'map', s_capital: 'map', s_fumes: 'yard', s_space: 'ships',
-  m_gravity: 'wanted', m_top10: 'wanted', m_fixed: 'wanted', m_wiped: 'wanted', m_snitch: 'wanted', m_eclipse: 'wanted', m_economy: 'wanted', m_waiting: 'wanted', m_pass: 'control', m_know: 'control', m_friend: 'control', m_eight: 'control', m_king: 'control', m_toll: 'control',
-  m_wing: 'crew', m_grease: 'web', p_warrant: 'jobs', p_beat: 'precinct', p_top: 'precinct', p_safe: 'control', p_back: 'control', p_clean: 'control', m_walk: 'web',
-  v_relay: 'sites', v_relay10: 'sites', v_fam: 'shop', v_mk5: 'shop', v_bay: 'shop', v_bench: 'bench', m_jail: 'home', v_lvl: 'bench', v_client: 'bench', v_shop: 'bench', v_grease: 'bench', v_master: 'bench',
-  v_sold: 'market', v_junkie: 'market', v_haul: 'market', v_trash: 'market', v_crash: 'market', v_mil: 'market', v_hold: 'hold', v_hoard: 'hold', v_load: 'hold' };
+  m_gravity: 'wanted', m_top10: 'wanted', m_fixed: 'wanted', m_wiped: 'wanted', m_snitch: 'wanted', m_eclipse: 'wanted', m_economy: 'wanted', m_waiting: 'wanted', m_pass: 'control', m_know: 'control', m_friend: 'control', m_under: 'control', m_king: 'control', m_toll: 'control',
+  m_wing: 'crew', m_grease: 'web', p_warrant: 'jobs', p_beat: 'precinct', p_top: 'precinct', p_release: 'control', p_back: 'control', p_clean: 'control', m_walk: 'web',
+  v_relay: 'sites', v_relay10: 'sites', v_fam: 'shop', v_mk5: 'shop', v_name: 'shop', v_bench: 'bench', m_jail: 'home', v_lvl: 'bench', v_client: 'bench', v_shop: 'bench', v_grease: 'bench', v_master: 'bench',
+  v_sold: 'market', v_junkie: 'market', v_haul: 'market', v_trash: 'market', v_crash: 'market', v_crowbar: 'market', v_hold: 'hold', v_hoard: 'hold', v_load: 'hold' };
 const achGo = (a) => ACH_GO[a.id] || (/_a\d$|_r\d$/.test(a.id) ? 'home' : { S: 'home', M: 'contracts', P: 'cases', V: 'sites' }[a.set]);
 function achRows(c) {
   const T0 = G.term, set = ACH_SETS[T0.aset | 0], f = T0.afilt | 0;
