@@ -2835,7 +2835,9 @@ function stepPlay(dt, I) {
   if (G.port && G.port.cine) { cineTick(G.port, dt, E); for (const k in E) E[k] = false; I.pitch = I.yaw = I.roll = I.thrust = I.retro = I.lookX = I.lookY = I.strafeX = I.strafeY = 0; I.fire = I.alt = false; }
   if (G.cut) { if (!G.scene) G.cut = null; else { cutTick(dt, E); for (const k in E) E[k] = false; I.pitch = I.yaw = I.roll = I.thrust = I.retro = I.lookX = I.lookY = I.strafeX = I.strafeY = 0; I.fire = I.alt = false; } }   // a cutaway: hands off, any button skips
   lapTick(dt);
-  if (G.dash && G.port) { G.termI = I; dashInput(E); for (const k in E) E[k] = false; I.pitch = I.yaw = I.roll = I.thrust = I.retro = I.lookX = I.lookY = 0; I.fire = I.alt = false; if (G.state !== 'play' || !G.port) return; }
+  if (G.dash && !G.port && !dashFlyOk()) { G.dash = false; G.lap = null; }   // the flight changed under it (a jump, a cutaway, the end): the laptop folds away
+  if (!G.dash && !G.port && E.back && !G.areaMap && !G.panel && dashFlyOk()) { E.back = false; dashOpen(); }   // ○ in open flight: the laptop, offline
+  if (G.dash) { G.termI = I; dashInput(E); for (const k in E) E[k] = false; I.pitch = I.yaw = I.roll = I.thrust = I.retro = I.lookX = I.lookY = I.strafeX = I.strafeY = 0; I.fire = I.alt = false; if (G.state !== 'play') return; }   // hands on the keys: the ship drifts, the alarms still ring
   if (G.areaMap && P.alive) { areaInput(E); E.confirm = E.back = E.up = E.down = E.left = E.right = E.missile = false; I.pitch = I.yaw = 0; I.fire = I.alt = false;
     if (Math.abs(I.lookX) > 0.12 || Math.abs(I.lookY) > 0.12) mapTurn(I.lookX * dt * 2.2, -I.lookY * dt * 1.4);   // the right stick turns and tilts the map
     I.lookX = I.lookY = 0; }
@@ -3867,7 +3869,7 @@ function drawWorld(px, y, pw, bottom) {
     for (let k = 0; k < 9; k++) { ctx.fillStyle = k < Math.round(G0.s) ? GANG_COL[g] : TF; ctx.fillRect(x + half - 84 + k * 3, y2 + 1, 2, 5); }
     text((st > 0 ? '+' : '') + st, x + half - 8, y2, { color: st >= 40 ? '#7affe0' : st <= -25 ? '#ff6a6a' : TG, align: 'right' }); }
   yy += 4 * rh + 2;
-  if (yy <= bottom - 34) { text(fitText('STANDING +40: FREE PASSAGE · -25: HUNTED · BETWEEN: TOLL', pw), px, yy, { color: TF }); yy += 10; }   // a short screen keeps the tables and drops the notes
+  if (yy <= bottom - 24) { text(fitText('STANDING +40: FREE PASSAGE · -25: HUNTED · BETWEEN: TOLL', pw), px, yy, { color: TF }); yy += 10; }   // a short screen keeps the tables and drops the notes
   if (XGEN.list.length && !G.tut && bottom - yy > 60) {   // the wider system: what you know round each world, and whose ground it is
     text('THE WIDER SYSTEM · PLACES YOU KNOW / ALL · GANG GROUND', px, yy, { color: TD }); yy += 10;
     PLANETS.forEach((h, i) => { const all = XGEN.list.filter((x) => x.gen.host === h), kn = all.filter((x) => xKnown(c, x.id)), x = px + (i % 2) * half, y2 = yy + (i >> 1) * 9, cap = XGEN.cap && XGEN.by[XGEN.cap].gen.host === h;
@@ -3875,7 +3877,7 @@ function drawWorld(px, y, pw, bottom) {
       let dx = x + 98; for (const q of kn) { const g = heldBy(q.id, c); if (g < 0) continue; ctx.fillStyle = GANG_COL[g]; ctx.fillRect(dx, y2 + 1, 3, 5); dx += 4; if (dx > x + half - 70) break; }
       const pc = precName(precOf(h)); text(fitText(pc, 64), x + half - 6, y2, { color: TF, align: 'right' }); });
     yy += 4 * 9 + 2; text(fitText('* THE CAPITAL\'S WORLD · RIGHT: ITS PRECINCT · THE LOG > SYSTEM, L3: BUY A WORLD\'S CHARTS', pw), px, yy, { color: TF }); yy += 10; }
-  if (c.persona === 'smuggler' && yy <= bottom - 34) { let x = px; for (const [g0, t, col] of [['?', 'A STORY', '#c0c0ff'], ['*', 'YOUR PLAY', '#ff78ff'], ['!', 'YOUR WORK', '#ffd27a'], ['$', 'YOUR PIECE', '#5aff8a']]) { text(g0, x, yy, { color: col }); text(t, x + 8, yy, { color: TF }); x += 16 + t.length * 6; } yy += 10; }
+  if (c.persona === 'smuggler' && yy <= bottom - 24) { let x = px; for (const [g0, t, col] of [['?', 'A STORY', '#c0c0ff'], ['*', 'YOUR PLAY', '#ff78ff'], ['!', 'YOUR WORK', '#ffd27a'], ['$', 'YOUR PIECE', '#5aff8a']]) { text(g0, x, yy, { color: col }); text(t, x + 8, yy, { color: TF }); x += 16 + t.length * 6; } yy += 10; }
   yy += 2; if (yy > bottom - 34) return;
   text('LATEST NEWS', px, yy, { color: TD }); yy += 10;
   const heard = worldHeard(c); if (!heard.length) text('NOTHING TO REPORT. FOR NOW.', px, yy, { color: TF });
@@ -4265,7 +4267,7 @@ function drawDeals(px, y, pw, bottom) {
   }
   const Q = prQuote(c, F), fix = F.venue === 'fix', side = F.t === 'sell', rows = [['SIDE', side ? '▼ SHORT' : '▲ LONG'], ['PLACE', placeShort(F.p) + (trBlack(c, F.p) ? ' · BLACK' : '')], ['GOOD', ECO_N[F.k]], ['SIZE', F.n + ' T (MAX ' + Q.cap + ')'], ['EXPIRY', F.days + ' D'], ['WITH', fix ? (Q.g >= 0 ? 'FIXER ' + Math.round(Q.rate * 100) + '%' : 'NO FIXER') : 'EXCHANGE ' + Math.round(Q.rate * 100) + '%']];
   if (prVenues(c).length < 2) rows.pop(); F.row = clamp(F.row, 0, rows.length);
-  const gridH = Math.ceil(rows.length / 2) * 10 + 12, chartH = Math.max(26, bottom - 18 - y - gridH - 14), up10 = Math.round(Q.L * 1.1), dn10 = Math.round(Q.L * 0.9), cp = Q.err ? Q.L : futCallPx({ L: Q.L, t: F.t, margin: Q.margin, m0: Q.margin, venue: F.venue, n: F.n, done: 0 });   // the same sum the contract will use
+  const gridH = Math.ceil(rows.length / 2) * 10 + 12, chartH = Math.max(26, bottom - y - gridH - 16), up10 = Math.round(Q.L * 1.1), dn10 = Math.round(Q.L * 0.9), cp = Q.err ? Q.L : futCallPx({ L: Q.L, t: F.t, margin: Q.margin, m0: Q.margin, venue: F.venue, n: F.n, done: 0 });   // the same sum the contract will use
   drawFutChart(c, F.p, F.k, gx, y, gw, chartH, { lines: [{ v: Q.L, t: 'CONTRACT ' + Q.L, col: '#ffd27a' }, { v: cp, t: 'CALL AT ' + cp, col: '#ff6a6a', dash: [2, 3] }], days: F.days, band: { hi: up10, mid: Q.L, lo: dn10, upGood: !side } });
   const win = Math.round(Q.notional * 0.1 * 0.9), lose = Math.round(Q.notional * 0.1);
   let yy = futColRows(rx, y, rw, [['CONTRACT', Q.L + '/T', '#ffd27a'], ['NOTIONAL', fmtCr(Q.notional)], [rw < 132 ? 'MARGIN' : 'INIT MARGIN', fmtCr(Q.margin)], ['COMMISSION', fmtCr(Q.fee)], [side ? 'FALLS 10%' : 'RISES 10%', '+' + fmtCr(win), '#5aff8a'], [side ? 'RISES 10%' : 'FALLS 10%', '-' + fmtCr(lose), '#ff6a6a'], ['CALL AT', cp, '#ff6a6a'], null,
@@ -4443,7 +4445,7 @@ function drawMkFull(sx, sy, sw, sh) {
 function drawMkScan(px, y, pw, bottom) {
   const c = car(), B = MKS(), T1 = G.term; mkHead(c, px, y, pw, 'THE SCAN · CHEAP OR DEAR AGAINST ITS OWN 21 DAYS'); y += 12;
   const cx0 = px + 66, cwd = clamp(Math.floor((pw - 66 - 34 - 110) / ECO.length), 26, 38), rh = 11,   // the cells give way so SIGNALS keeps a column on a small screen
-    sig = [], NG = ECO.length; ECO.forEach((k, i) => text(ECO_N[k], cx0 + i * cwd + cwd / 2, y, { color: TD, align: 'center' })); text('AGE', cx0 + NG * cwd + 26, y, { color: TD, align: 'right' }); text(mkScopeTag(), px, y, { color: TF }); y += 10;
+    sig = [], NG = ECO.length; ECO.forEach((k, i) => text(cwd >= 38 ? ECO_N[k] : ECO_N[k].slice(0, Math.max(3, Math.floor((cwd - 2) / 6))), cx0 + i * cwd + cwd / 2, y, { color: TD, align: 'center' })); text('AGE', cx0 + NG * cwd + 26, y, { color: TD, align: 'right' }); text(mkScopeTag(), px, y, { color: TF }); y += 10;
   const PL = mkPlaces(c), vis = Math.max(4, Math.floor((bottom - y - 26) / rh)); B.sr = clamp(B.sr | 0, 0, PL.length - 1); const top = clamp(B.sr - vis + 2, 0, Math.max(0, PL.length - vis)), y00 = y;
   chartBg(cx0, y - 1, NG * cwd, Math.min(vis, PL.length) * rh + 1); if (top > 0) text('▲', px + 60, y - 10, { color: TD }); if (top + vis < PL.length) text('▼ ' + (PL.length - top - vis), px, y + vis * rh + 1, { color: TD });
   PL.forEach((q, r) => { if (r < top || r >= top + vis) return; text(fitText((q.gen ? ' ' : '') + placeShort(q.id), 62), px, y + 2, { color: q.id === c.loc ? '#e0e05a' : q.gen ? XCOL[xKind(q)] : TG });
@@ -4516,8 +4518,9 @@ const pirateBounty = (i) => i < 8 ? Math.round([6000, 5200, 4600, 4000, 3500, 31
 // pirates roam: who is seen in which sector changes every few stardays
 const piratesAt = (id) => PIRATES.map((_, i) => i).filter((i) => seenAt(i) === id);
 function localPirate(id) { const hg = heldBy(id); if (hg >= 0 && Math.random() < 0.7) return hg; const here = piratesAt(id).filter((i) => i >= 8 || Math.random() < 0.25); return here.length ? here[(Math.random() * here.length) | 0] : 8 + ((Math.random() * (PIRATES.length - 8)) | 0); }
-const VERSION = '0.99.123';
+const VERSION = '0.99.124';
 const CHANGELOG = [
+  ['0.99.124', 'THE LAPTOP IN OPEN FLIGHT. ○ OPENS IT ANYWHERE YOU FLY FREE (NOT IN A JUMP). THE GAME GOES ON: YOUR HANDS ARE ON THE KEYS, SO THE SHIP DRIFTS, AND THE ALARMS STILL RING. OUT THERE IS NO K-NET: IT LOGS ON TO A LOCAL SESSION (NO CARRIER, CACHED CREDENTIALS), THE SCREEN TAKES AN AMBER CAST, AND EVERY NETWORK PAGE SHOWS FROM THE CACHE, READ ONLY, WITH THE STARDATE IT LAST SYNCED. YOUR SHIP AND OTHER SHIPS CANNOT BE CHANGED FROM IT; THE BIG OPERATIONS NEED THEIR MODULES. ALSO: FIXES FROM A REVIEW (THE TUTORIAL MAP, THE FUTURES CHART, MEDALS, THE SCAN\'S COLUMN TITLES, THE WEB)'],
   ['0.99.123', 'THE SHIP\'S LAPTOP ON A SMALL SCREEN. ITS SCREEN IS WIDER AND TALLER AT 852 X 480, AND THE CROWDED PAGES FIT: THE WEB\'S ACTIONS SCROLL, THE CHART\'S COLUMN STOPS ABOVE THE KEYS, THE NEW-CONTRACT FORM\'S CHART GIVES WAY, THE SYSTEM MAP KEEPS ITS BURN AND TANK LINE, CONTROL PUTS THE PLACES IN THREE COLUMNS, THE SCAN\'S CELLS NARROW SO SIGNALS KEEPS A COLUMN, AND A RANK\'S NAME USES THE SMALL TYPE WHEN THERE IS NO ROOM'],
   ['0.99.122', 'FIXES FROM A REVIEW. THE MISSION CLOCK RUNS AGAIN (0.99.120 STOPPED IT, AND THE VISION FILTERS). TAPS WHILE THE LAPTOP COMES IN PUT IT IN FRONT OF YOU INSTEAD OF HITTING THE HIDDEN SCREEN. TURNING IT BACK HALF WAY RUNS FROM THE SAME POINT. DOCKING CLEARS IT. THE CHIN\'S TEXT IS READABLE ON THE SILVER AND PEACH ONES. THE SHIP\'S TERMINAL KEEPS ITS PAGES INSIDE ITS SCREEN, AND ITS NETWORK RANGE FOLLOWS THE K-NET LINE. NO PARKED LAPTOP AFTER EJECTING. MAIL AND STORY LETTERS FIT A SMALL SCREEN; THE MARKET ROWS SHOW ▲ ▼ WHEN THERE ARE MORE. MORE TIMERS COUNT REAL SECONDS'],
   ['0.99.121', 'THE SHIP\'S LAPTOP. YOUR SHIP\'S TERMINAL IS A LAPTOP ON AN ARM BY YOUR SEAT. OPEN IT (○ NEAR A PORT) AND THE SEAT RECLINES A TOUCH, THE LAPTOP SWINGS IN CLOSED FROM THE RIGHT, THE LID TILTS OPEN AND THE SCREEN COMES ON, THE TOP OF ITS KEYBOARD UNDER THE VIEW; CLOSING RUNS IT BACK, FASTER. A PRESS SKIPS IT; OPTIONS > LAPTOP ANIMATION TURNS IT OFF. IT LOOKS ITS GRADE: JUNK IS CRACKED BEIGE PLASTIC WITH KEYS MISSING AND TAPE ON A CORNER, THEN GREY, CHARCOAL, BLUE GRAPHITE, BRUSHED SILVER, AND THE TOO-PRETTY ONE IN PEACH METAL. LOOK RIGHT IN FREE LOOK AND IT IS THERE, FOLDED ON ITS ARM. SHIP > MODULES SELLS IT AS THE LAPTOP (IT WAS THE TUBE)'],
@@ -9224,7 +9227,7 @@ function portTick(dt) {
   const Q = G.port; if (!Q) return; const D = Q.D, c = car();
   Q.t += dt; Q.S.pos = add(Q.S.pos, mul(Q.S.vel, dt)); portPartsTick(Q); trafTick(Q, dt);
   for (const k in Q.warn) if (Q.warn[k] > 0) Q.warn[k] -= dt;
-  knetTick(Q);
+  knetTick(Q); if (G.dash && dashInRange()) kSync(car());
   for (const r of Q.radio) { r.age += dt; r.life -= dt; } Q.radio = Q.radio.filter((r) => r.life > 0);
   for (const f of Q.flashes) f.t += dt; Q.flashes = Q.flashes.filter((f) => f.t < 1.2);
   for (const s of Q.say) s[0] -= dt;
@@ -10115,19 +10118,22 @@ const PORT_ATC = {
 // ── the dash terminal: Kepler-Net on a screen in your dashboard, while you fly. Time keeps running and the ship
 //    holds still beside the port. Close to a port you have the network; the shipyard and the market need you docked. ──
 const DASH_RANGE = 15000, DOCK_TABS = ['yard', 'market', 'mods'], NET_TABS = ['contracts', 'jobs', 'sites', 'bounties', 'wanted', 'shop', 'crew'];
-function dashOpen() { const Q = G.port; if (!Q) return; Q.knMsg = null; achBump('dash'); G.dash = true; lapStart('open'); if (car()) dashPostStart(car()); Q.keep = null; Q.auto = false; TABS = tabsFor(); Object.assign(G.term, { mode: 'list', sel: 0, bar: null, drop: null, recap: false, logBack: null, homeBack: null }); G.term.tab = clamp(G.term.tab | 0, 0, TABS.length - 1); refreshBoard(); Audio.sfx('switch'); almUnlock('x:lightlag'); }
+function dashOpen() { const Q = G.port; if (!Q && !dashFlyOk()) return; if (Q) { Q.knMsg = null; Q.keep = null; Q.auto = false; } achBump('dash'); G.dash = true; lapStart('open'); if (car()) { if (dashInRange()) kSync(car()); dashPostStart(car()); } TABS = tabsFor(); Object.assign(G.term, { mode: 'list', sel: 0, bar: null, drop: null, recap: false, logBack: null, homeBack: null }); G.term.tab = clamp(G.term.tab | 0, 0, TABS.length - 1); if (dashInRange()) refreshBoard(); Audio.sfx('switch'); if (Q) almUnlock('x:lightlag'); }
 function dashClose() { G.dash = false; lapStart('close'); G.term.logBack = null; G.term.homeBack = null; if (G.port) G.port.keep = null; Audio.sfx('switch'); P.speed = dot(P.vel, P.B.f); }
-const dashInRange = () => !G.port || G.port.dist == null || (G.port.knIn != null ? G.port.knIn : G.port.dist < DASH_RANGE);   // the same band as the K-NET line
-function dashBlocked(tab) { if (!G.dash) return null; if (DOCK_TABS.includes(tab) || DOCK_TABS.includes(TABS[G.term.tab])) return 'dock'; const need = dashModNeed(car()); if (need) return 'mod:' + need; if (NET_TABS.includes(tab) && !dashInRange()) return 'net'; return null; }
+const dashInRange = () => !!G.port && (G.port.dist == null || (G.port.knIn != null ? G.port.knIn : G.port.dist < DASH_RANGE));   // the same band as the K-NET line; out in the open there is no network
+const dashOffline = () => G.dash && !dashInRange();
+function kSync(c) { if (c) c.kSync = +c.date.toFixed(1); }   // the last time the laptop's cache saw the network
+const dashFlyOk = () => G.state === 'play' && G.mode === 'career' && !G.port && !G.tut && !G.tour && !G.pj && !G.cut && !G.faint && !G.ejected && P.alive && car() && !outsideNow();   // open flight: the laptop works, offline, and the ship drifts
+function dashBlocked(tab) { if (!G.dash) return null; if (DOCK_TABS.includes(tab) || DOCK_TABS.includes(TABS[G.term.tab])) return 'dock'; const need = dashModNeed(car()); if (need) return 'mod:' + need; if ((NET_TABS.includes(tab) || MOD_GATE[tab] || MOD_GATE[TABS[G.term.tab]]) && !dashInRange()) return 'net'; return null; }   // 'net': the page shows from the cache, read only
 const DASH_DOCK_MSG = () => 'DOCKING REQUIRED';
 function dashRect() { return H < 300 ? [18, 8, W - 36, H - 40] : [30, 12, W - 60, H - 46]; }   // the laptop's screen: its chin and the top of the keyboard sit below
 function drawDashFrame() {   // the laptop's chin under the screen: the status line and ○ CLOSE
   const [x0, y0, w0, h0] = dashRect(), Q = G.port, LK = lapLook();
   ctx.globalCompositeOperation = 'source-over';
   const lag = Q && Q.dist != null ? Q.dist / 299792458 : 0, inR = dashInRange();
-  const info = 'SHIP\'S TERMINAL · KN-OS ' + KN_FW[(car() && car().kn) | 0] + ' · ' + (inR ? 'NETWORK OK · LIGHT DELAY ' + (lag * 1e6).toFixed(lag < 1e-5 ? 1 : 0) + ' MICROSECONDS' : 'OUT OF RANGE');
+  const info = 'SHIP\'S TERMINAL · KN-OS ' + KN_FW[(car() && car().kn) | 0] + ' · ' + (inR ? 'NETWORK OK · LIGHT DELAY ' + (lag * 1e6).toFixed(lag < 1e-5 ? 1 : 0) + ' MICROSECONDS' : 'K-NET OFFLINE · LOCAL CACHE ' + (car() && car().kSync != null ? car().kSync.toFixed(1) : '----'));
   const dim = LK.metal ? '#3a3e48' : '#5a9a8a';
-  text(fitText(info, w0 - 120), x0, y0 + h0 + 3, { color: inR ? (LK.peach ? '#c89a80' : LK.metal ? '#8a96a4' : dim) : '#ff6a6a' });
+  text(fitText(info, w0 - 120), x0, y0 + h0 + 3, { color: inR ? (LK.peach ? '#c89a80' : LK.metal ? '#8a96a4' : dim) : '#ffb040' });
   text('○ CLOSE', x0 + w0, y0 + h0 + 3, { color: LK.peach ? '#e0b8a0' : '#8a94b8', align: 'right' });
   if (Input.last === 'touch') G.term.rects.push([x0 + w0 - 60, y0 + h0, 60, 12, 'dashclose']);
   drawLaptopOver();
@@ -10149,7 +10155,7 @@ function lapStart(k) { const A = G.lap; if (Save.d.noLapAnim) { G.lap = null; re
 function lapTick(dt) { const A = G.lap; if (!A) return; A.t += dt; if (A.t >= (A.k === 'open' ? LAP_OPEN : LAP_SHUT)) G.lap = null; }
 function lapState() {   // how far along: w the reclined view, s the swing in, lid the lid open (all 0..1)
   const A = G.lap; if (!A) return G.dash ? { w: 1, s: 1, lid: 1 } : null; const t = A.t;
-  if (A.k === 'open') return { w: lapSeg(t, 0, 0.35), s: lapSeg(t, 0.1, 0.8), lid: lapSeg(t, 0.75, 1.25) };
+  if (A.k === 'open') return { w: lapSeg(t, 0, 0.35), s: lapSeg(t, 0.1, 0.8), lid: lapSeg(t, 0.75, LAP_OPEN) };   // the lid lands as the screen comes on
   return { w: 1 - lapSeg(t, 0.3, 0.6), s: 1 - lapSeg(t, 0.12, 0.5), lid: 1 - lapSeg(t, 0, 0.2) };
 }
 const lapRnd = (i) => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
@@ -10235,6 +10241,15 @@ function drawLaptopOver() {   // on top of the open terminal: what the lid adds 
   if (LK.tape) { ctx.save(); ctx.fillStyle = 'rgba(210,190,130,0.6)'; ctx.translate(x0 + 6, top + hgt - 14); ctx.rotate(-0.5); ctx.fillRect(0, 0, 30, 6); ctx.restore(); }   // tape holding a corner together
   if (LK.sheen) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; lapSheen(g.x0, g.y0, g.w0, g.h0, LK.sheen * 0.12); ctx.restore(); }   // a reflection drifting across the glass
 }
+function drawOfflineWash() {   // offline: the whole screen takes an amber cast and a frame, so it is never mistaken for live
+  const [x0, y0, w0, h0] = dashRect(), sx = x0 + 6, sy = y0 + 6, sw = w0 - 12, sh = h0 - 14; ctx.save(); ctx.globalCompositeOperation = 'source-over';
+  ctx.fillStyle = 'rgba(255,150,40,0.07)'; ctx.fillRect(sx, sy, sw, sh); ctx.fillStyle = 'rgba(0,0,0,0.10)'; for (let yy = sy; yy < sy + sh; yy += 3) ctx.fillRect(sx, yy, sw, 1);
+  ctx.strokeStyle = blink(1.2) ? '#c89a40' : '#7a5a20'; ctx.lineWidth = 1; ctx.strokeRect(sx + 0.5, sy + 0.5, sw - 1, sh - 1); ctx.restore();
+}
+function drawCacheBanner() {   // a cached page: when it was last seen, and that nothing on it can be done from here
+  const c = car(), [x0, y0, w0, h0] = dashRect(), at = c && c.kSync != null ? c.kSync.toFixed(1) : '----', t0 = ['K-NET OFFLINE · CACHED ' + at + ' · READ ONLY', 'OFFLINE · CACHED ' + at, 'CACHED ' + at].find((q) => q.length * 6 + 12 <= w0 - 40) || 'CACHED', bw = t0.length * 6 + 12, bx = x0 + w0 - bw - 14, by = y0 + h0 - 33;
+  ctx.fillStyle = 'rgba(40,20,6,0.94)'; ctx.fillRect(bx, by, bw, 11); ctx.strokeStyle = '#ff9a40'; ctx.strokeRect(bx + 0.5, by + 0.5, bw - 1, 10); text(fitText(t0, bw - 8), bx + bw / 2, by + 2, { color: '#ffb060', align: 'center' });
+}
 function drawDashBlock(why, px, y, pw, bottom) {   // a whole tab you can't use from here
   const mid = Math.round((y + bottom) / 2) - 8;
   if (why === 'net') { for (let k = 0; k < 160; k++) { ctx.fillStyle = Math.random() < 0.5 ? TF : TK; ctx.fillRect(px + Math.random() * pw, y + Math.random() * (bottom - y), 2, 1); } }
@@ -10312,12 +10327,12 @@ function drawMedals(px, y, pw, bottom) {
   }
   let dy = y + R * 2 + 50; ctx.fillStyle = TF; ctx.fillRect(px, dy - 4, pw, 1);
   const r = T0.sel, rec = recs.find((p) => p.r === r), lit = r <= cur;
-  const bigH = bottom - dy >= 46; text(rankLabel(r, c), px, dy, { size: bigH ? 2 : 1, color: lit ? '#e0e05a' : TF }); dy += bigH ? 20 : 11;   // a short screen: the rank's name in the small type
-  if (dy > bottom - 22) return;
+  const bigH = bottom - dy >= 36; text(rankLabel(r, c), px, dy, { size: bigH ? 2 : 1, color: lit ? '#e0e05a' : TF }); dy += bigH ? 20 : 11;   // a short screen: the rank's name in the small type
+  if (dy > bottom - 10) return;
   if (r === 0) text('WHERE EVERYONE STARTS. NO CEREMONY, JUST A BADGE AND AN OLD SHIP.', px, dy, { color: TD });
   else if (!lit) text(fitText('NOT YET. ' + (r === cur + 1 ? 'IT IS THE NEXT ONE: YOUR FILE SAYS WHAT IS LEFT TO DO.' : 'A LONG WAY TO GO.'), pw), px, dy, { color: TD });
   else {
-    text(rec ? 'EARNED ON STARDATE ' + rec.d.toFixed(1) + (rec.b ? ' · BONUS ' + fmtCr(rec.b) : '') : 'EARNED BEFORE THE RECORDS BEGAN', px, dy, { color: TG }); dy += 11; if (dy > bottom - 22) return;
+    text(rec ? 'EARNED ON STARDATE ' + rec.d.toFixed(1) + (rec.b ? ' · BONUS ' + fmtCr(rec.b) : '') : 'EARNED BEFORE THE RECORDS BEGAN', px, dy, { color: TG }); dy += 11; if (dy > bottom - 10) return;
     text('✕ WATCH THE CEREMONY AGAIN', px, dy, { color: blink(1.6) ? '#ffffff' : '#e0e05a' }); T0.rects.push([px, dy - 2, 160, 11, 'medalgo', r]);
   }
 }
@@ -11636,14 +11651,14 @@ function toTerm(tab) {
   if (G.term) { G.term.logBack = null; G.term.homeBack = null; }   // a new visit: no way back into the last one
   if (tab === undefined) tab = tabIx('home');   // no page named: HOME (0 is the hangar now, the first page of SHIP)
   if (G.tut && tab === tabIx('home')) tab = tabIx(isSalv() ? 'sites' : isPolice() ? 'jobs' : 'contracts');   // the tutorial starts on the board, not on HOME
-  if (G.dash && G.port) { TABS = tabsFor(); G.term.tab = clamp((tab != null ? tab : G.term.tab) | 0, 0, TABS.length - 1); G.term.sel = 0; G.term.mode = 'list'; return; }   // from the dash terminal: just change screens
+  if (G.dash && G.state === 'play') { TABS = tabsFor(); G.term.tab = clamp((tab != null ? tab : G.term.tab) | 0, 0, TABS.length - 1); G.term.sel = 0; G.term.mode = 'list'; return; }   // from the dash terminal: just change screens
   if (car() && car().deadAt != null) { careerDeath(); return; }   // a pilot who died and has not chosen yet
   if (car() && car().loss && !G.tut) { lossOpen(car()); return; }   // a bill or an officer waiting: choose first
   const still = G.state === 'term' && !G.dash;   // already at this terminal (the cargo just loaded, a page sent you on): no second logon
   portLeave(); G.paco = null; G.stall = null; careerFixup(); TABS = tabsFor(); rankUpCheck(car()); G.winShown = 0; try { winCheck(car()); } catch (e) { /* a win can wait a dock */ } if (G.payday) { toast(G.payday); G.payday = null; } try { const md = mileCheck(car()); postCheck(car(), md); pjOffer(car()); } catch (e) { /* next dock */ } dockSnap(car()); gLayoff(car()); G.sortieLogged = false; G.closeLogged = false; G.fieldFix = false;
   { const c = car(); if (c && !G.tut) { almUnlock('star'); almUnlock('x:lagrange'); almUnlock('p:' + c.loc); for (const id of c.owned || []) almUnlock('s:' + id); c.visited = c.visited || []; if (!c.visited.includes(c.loc)) c.visited.push(c.loc); trinketCheck(); } }
   { const c = car(); if (c) mslStore(c); }   // EMP missiles come with arrest contracts now (4 each, they stack); everyone gets a missile store
-  G.state = 'term'; G.mode = 'career'; if (!still) termBootStart(car()); G.term.tab = clamp((tab != null ? tab : G.term.tab) | 0, 0, TABS.length - 1); G.term.sel = 0; G.term.mode = 'list'; G.panel = false; G.term.tabSeen = null; G.pj = null; G.pjE = null;
+  G.state = 'term'; G.mode = 'career'; kSync(car()); if (!still) termBootStart(car()); G.term.tab = clamp((tab != null ? tab : G.term.tab) | 0, 0, TABS.length - 1); G.term.sel = 0; G.term.mode = 'list'; G.panel = false; G.term.tabSeen = null; G.pj = null; G.pjE = null;
   Hum.set(0, false, false); Audio.playMusic('title', true); refreshBoard();
   { const c = car(); if (c && c.persona === 'salvager') tjReports(c); }   // the clients' verdicts, and ships left too long
   { const c = car(); if (c && c.persona === 'police') policeTick(c); }   // hearings, cold files, tips, the leak
@@ -12266,6 +12281,8 @@ function dashPostLines(c) {
   const L = [['KN-OS ' + KN_FW[c.kn | 0] + ' · SHIP\'S TERMINAL · SN ' + String(1000 + (pilotPw().charCodeAt(0) * 37) % 9000) + '-' + String.fromCharCode(65 + ((c.tsN | 0) % 6)), '#d8d8d8'], ['SELF-TEST', '#9a9a9a'], ['LAPTOP ............... ' + ST_TIER[c.tube || 1], '#d8d8d8'], ['MEMORY ............... 64K OK', '#d8d8d8']];
   const ms = modFor(c).filter((m) => modOf(c, m.id)); if (!ms.length) L.push(['MODULES .............. NONE · ' + modFor(c).length + ' SLOTS EMPTY', '#9a9a9a']);
   for (const m of ms) { const o = modOf(c, m.id), old = modOld(c, m), paper = m.id === 'printer' && ((c.tsN | 0) % 4 === 0); L.push([(m.n + ' ' + m.fw[o.g] + ' ').padEnd(22, '.') + ' ' + (old ? 'OLD FIRMWARE' : paper ? 'PAPER LOW' : 'OK'), old || paper ? '#ffb040' : '#d8d8d8']); }
+  if (!dashInRange()) {   // no network out here: a local session on the cache
+    L[0][0] = L[0][0].replace(" · SHIP'S TERMINAL", " · LOCAL SESSION"); L.push(['K-NET ................ NO CARRIER', '#ff6a6a'], ['CREDENTIALS .......... CACHED', '#ffb040'], ['LOCAL CACHE .......... ' + (c.kSync != null ? c.kSync.toFixed(1) : 'EMPTY'), '#ffb040'], ['READY (OFFLINE). WHAT YOU SEE IS WHAT YOU LAST SAW.', '#ffd27a']); return L; }
   L.push(['READY.', '#ffffff']); return L;
 }
 function dashPostDraw() {   // the ship's terminal checks itself when it powers on: the list grows as the ship does
@@ -12348,7 +12365,7 @@ function scrollMark(s0, per, n, x, y, bottom) {
   if (n <= per) return; const h = bottom - y; ctx.fillStyle = TF; ctx.fillRect(x, y, 1, h); ctx.fillStyle = TG;
   ctx.fillRect(x - 1, y + Math.round(h * s0 / n), 3, Math.max(4, Math.round(h * per / n)));
 }
-function drawTerm() { const h0 = HL_ON; HL_ON = !Save.d.noHl; TFONT = cs() >= 2 ? termFont() : null; let clipT = false; try { if (G.dash) { const [ca, cb, cc, cd] = dashRect(); ctx.save(); clipT = true; ctx.beginPath(); ctx.rect(ca, cb, cc, cd); ctx.clip(); } drawTerm0(); if (clipT) { ctx.restore(); clipT = false; } if (G.dash) { if (dashBlocked(baseTab(TABS[G.term.tab])) === 'mod:feed' && !G.term.post) { const [x0, y0, w0, h0] = dashRect(), t0 = ['AS LAST SEEN · NO PRICE FEED · READ ONLY · SHIP > MODULES', 'AS LAST SEEN · READ ONLY · FEED: SHIP > MODULES', 'LAST SEEN · READ ONLY'].find((q) => q.length * 6 + 12 <= w0 - 40) || 'READ ONLY', bw = t0.length * 6 + 12, bx = x0 + w0 - bw - 14, by = y0 + h0 - 33; ctx.fillStyle = 'rgba(40,28,6,0.92)'; ctx.fillRect(bx, by, bw, 11); ctx.strokeStyle = '#c89a40'; ctx.strokeRect(bx + 0.5, by + 0.5, bw - 1, 10); text(fitText(t0, bw - 8), bx + bw / 2, by + 2, { color: '#ffd27a', align: 'center' }); }
+function drawTerm() { const h0 = HL_ON; HL_ON = !Save.d.noHl; TFONT = cs() >= 2 ? termFont() : null; let clipT = false; try { if (G.dash) { const [ca, cb, cc, cd] = dashRect(); ctx.save(); clipT = true; ctx.beginPath(); ctx.rect(ca, cb, cc, cd); ctx.clip(); } drawTerm0(); if (clipT) { if (dashOffline() && !G.term.post) drawOfflineWash(); ctx.restore(); clipT = false; } if (G.dash) { if (dashBlocked(baseTab(TABS[G.term.tab])) === 'net' && !G.term.post) drawCacheBanner(); if (dashBlocked(baseTab(TABS[G.term.tab])) === 'mod:feed' && !G.term.post) { const [x0, y0, w0, h0] = dashRect(), t0 = ['AS LAST SEEN · NO PRICE FEED · READ ONLY · SHIP > MODULES', 'AS LAST SEEN · READ ONLY · FEED: SHIP > MODULES', 'LAST SEEN · READ ONLY'].find((q) => q.length * 6 + 12 <= w0 - 40) || 'READ ONLY', bw = t0.length * 6 + 12, bx = x0 + w0 - bw - 14, by = y0 + h0 - 33; ctx.fillStyle = 'rgba(40,28,6,0.92)'; ctx.fillRect(bx, by, bw, 11); ctx.strokeStyle = '#c89a40'; ctx.strokeRect(bx + 0.5, by + 0.5, bw - 1, 10); text(fitText(t0, bw - 8), bx + bw / 2, by + 2, { color: '#ffd27a', align: 'center' }); }
     if (G.term.post) dashPostDraw(); else { const [x0, y0, w0, h0] = dashRect(); sheetDraw(x0 + 6, y0 + 6, w0 - 12, h0 - 14); } dashGlassDraw(); } if (!G.dash) { const B = G.term.boot; if (B && bootSeg(B).k !== 'reveal') termBootDraw(B); else { termFxDraw(); heatDraw(); sheetDraw(...stGlassRect()); if (B) termRevealDraw(B); } termGlassDraw(); } } finally { if (clipT) ctx.restore(); HL_ON = h0; TFONT = null; } }
 function drawTerm0() {
   TABS = tabsFor();
@@ -12382,7 +12399,7 @@ function drawTerm0() {
   const px = sx + 5, pw = sw - 10; let y = sy + 4;
   text(fitText((isSalv() ? 'SCRAP-NET // ' + LN(SALV_RANKS[salvRank(c)]) : isPolice() ? 'SPACE POLICE // ' + LN(RANKS[c.rank]) : 'KEPLER-NET // ' + rankLabel(careerRank(c), c)) + (pilotName() ? ' // ' + pilotName() : ''), pw - 150), px, y, { color: TG });
   text('STARDATE ' + c.date.toFixed(1), px + pw, y, { color: TG, align: 'right' }); y += 10;
-  text(fitText((G.dash ? 'IN FLIGHT: ' : place(c.loc).station ? 'DOCKED: ' : genP(c.loc) ? 'LANDED: ' : 'IN ORBIT: ') + placeName(c.loc) + (!G.dash && G.term.thw ? ' · ' + G.term.thw[1] : ''), pw - 80), px, y, { color: G.dash ? '#7affe0' : TD });
+  text(fitText((G.dash && !G.port ? 'OPEN SPACE · NEAR ' : G.dash ? 'IN FLIGHT: ' : place(c.loc).station ? 'DOCKED: ' : genP(c.loc) ? 'LANDED: ' : 'IN ORBIT: ') + placeName(c.loc) + (!G.dash && G.term.thw ? ' · ' + G.term.thw[1] : ''), pw - 80), px, y, { color: G.dash ? '#7affe0' : TD });
   text(fmtCr(c.credits) + (c.debt > 0 ? '  DEBT ' + fmtCr(c.debt) : ''), px + pw, y, { color: c.debt > 0 ? '#ff6a6a' : '#e0e05a', align: 'right' }); y += 12;
   // the bar: the six sections on top, the pages of the open one in a black drawer under them, and the pages of the open page hanging from it
   syncPage(); { const gs = grpSet(), gi = grpOfPage(TABS[T0.tab]), gw = Math.floor((pw + 2) / gs.length), tint = isPolice() ? '#06122a' : isSalv() ? '#2a1806' : TK;
@@ -12421,14 +12438,14 @@ function drawTerm0() {
     y -= 1;
   }
   y += 13; ctx.fillStyle = TD; ctx.fillRect(px, y, pw, 1); y += 4;
-  const tab = baseTab(TABS[T0.tab]), bottom = sy + sh - 13 - (G.dash && dashBlocked(tab) === 'mod:feed' ? 12 : 0);   // without a price feed the banner takes the bottom line
+  const tab = baseTab(TABS[T0.tab]), bottom = sy + sh - 13 - (G.dash && (dashBlocked(tab) === 'mod:feed' || dashBlocked(tab) === 'net') ? 12 : 0);   // without a price feed the banner takes the bottom line
   const row = (i, h, ry, rx, rw) => {
     const y0 = ry != null ? ry : y, on = i === T0.sel && T0.bar == null && !T0.drop, X0 = rx != null ? rx : px, W0 = rw != null ? rw : pw;
     if (on) { ctx.fillStyle = isPolice() ? '#142a45' : isSalv() ? '#3a2610' : '#10401f'; ctx.fillRect(X0 - 2, y0 - 2, W0 + 4, h); ctx.strokeStyle = TD; ctx.lineWidth = 1; ctx.strokeRect(X0 - 1.5, y0 - 1.5, W0 + 3, h - 1); ctx.fillStyle = TG; ctx.fillRect(X0 - 2, y0 - 2, 3, h); }   // a soft fill and an outline: a dimmed row stays readable when selected
     T0.rects.push([X0 - 2, y0 - 2, W0 + 4, h, 'row', i]); return on;
   };
   const pips = (d, x, yy) => { for (let k = 0; k < 4; k++) { ctx.fillStyle = k <= d ? DIFF[d][2] : TK; ctx.fillRect(x + k * 5, yy + 1, 4, 5); } };
-  if (G.dash && dashBlocked(tab) && dashBlocked(tab) !== 'mod:feed' && T0.mode === 'list') drawDashBlock(dashBlocked(tab), px, y, pw, bottom);   // without a price feed the market pages still show, as last seen
+  if (G.dash && dashBlocked(tab) && dashBlocked(tab) !== 'mod:feed' && dashBlocked(tab) !== 'net' && T0.mode === 'list') drawDashBlock(dashBlocked(tab), px, y, pw, bottom);   // without a price feed the market pages still show, as last seen
   else if (isSalv() && T0.mode !== 'card' && (T0.mode === 'site' || ['sites', 'hold', 'market'].includes(tab))) drawSalvTab(tab, px, y, pw, bottom, row);
   else if (tab === 'home') drawHome(px, y, pw, bottom, row);
   else if (tab === 'news') drawNews(px, y, pw, bottom);
@@ -12564,7 +12581,7 @@ function drawTerm0() {
       if (C && C.left.length && dy <= bottom - 34) { const t0 = 'L3 CHARTS OF ' + LN(place(ch).nick) + ': ' + C.left.length + ' PLACE' + (C.left.length > 1 ? 'S' : '') + ' YOU DO NOT KNOW · ' + fmtCr(C.cost) + (C.ok ? '' : ' (AT A STATION)'); text(fitText(t0, pw), px, dy, { color: C.ok ? '#7affe0' : TF }); dy += 10; } }
     if (!G.tut && dy <= bottom - 24) { const pjm = pjMode(c) === 'plaje', tl = '◄► ' + 'TRIP: ' + (pjm ? 'PLAJE · YOU FLY: LESS PROPELLANT, EARLIER ARRIVAL' : 'AUTOPILOT · LAUNCH, JUMP, DOCK'), ts = '◄► ' + 'TRIP: ' + (pjm ? 'PLAJE, YOU FLY' : 'AUTOPILOT');
       text(fitText(tl.length * 6 <= pw - (c.trip == null ? 54 : 0) ? tl : ts, pw - (c.trip == null ? 54 : 0)), px, dy, { color: pjm ? '#7affe0' : TD }); if (c.trip == null && blink(1.5)) text('NEW', px + pw, dy, { color: '#ffd27a', align: 'right' }); T0.rects.push([px, dy - 2, pw, 10, 'mtrip', 0]); dy += 10; }
-    if (dy > bottom - 14) dy = bottom - 14;   // the burn and the tank always show, last line above the keys
+    if (dy > bottom - 11) dy = bottom - 11;   // the burn and the tank always show, last line above the keys
     const bl = '□ ' + 'BURN ' + LN(BURNS[c.burn != null ? c.burn : 1].n) + ' ' + BURNS[c.burn != null ? c.burn : 1].g.toFixed(1) + ' G';
     ctx.fillStyle = TK; ctx.fillRect(px, dy - 2, bl.length * 6 + 6, 10); text(bl, px + 3, dy, { color: TG }); T0.rects.push([px, dy - 2, bl.length * 6 + 6, 10, 'mburn', 0]);
     { const tk = 'TANK ' + c.fuel.toFixed(1) + '/' + fuelMax() + ' T · ' + 'MASS ' + (shipMass(c.ship) + cargoMass(c) + c.fuel).toFixed(1) + ' T', room = pw - bl.length * 6 - 14;
@@ -16464,7 +16481,7 @@ function newPoliceCareer() {
 }
 // one save per persona: switching stores the other one away
 function useCareer(persona) {
-  Save.d.careers = Save.d.careers || {}; if (G.term) { G.term.ps = null; G.term.md = null; G.term.mk = null; G.term.sheets = null; G.term.logBack = null; G.term.homeBack = null; G.term.rows = null; G.term.lastPg = null; }   // the futures, modules and chart forms belong to one career
+  Save.d.careers = Save.d.careers || {}; if (G.term) { G.term.ps = null; G.term.md = null; G.term.mk = null; G.term.wb = null; G.term.sheets = null; G.term.logBack = null; G.term.homeBack = null; G.term.rows = null; G.term.lastPg = null; }   // the futures, modules and chart forms belong to one career
   if (Save.d.car && Save.d.car.persona !== persona) { Save.d.careers[Save.d.car.persona] = Save.d.car; Save.d.car = null; }
   if (!Save.d.car && Save.d.careers[persona]) { Save.d.car = Save.d.careers[persona]; delete Save.d.careers[persona]; }
   return Save.d.car;
@@ -17704,7 +17721,7 @@ cv.addEventListener('pointerdown', (e) => {
     if (outsideNow() && y < H * 0.1 && x < W * 0.6) { Save.d.extCam = false; Save.save(); Audio.sfx('switch'); return; }   // the outside camera's own switch
     if (G.port && G.port.phase === 'dock' && G.port.dk && G.port.dt0 > 0.4) { G.port.dt0 = DK_DUR; return; }   // a tap anywhere else skips the docking
     if (G.port && G.port.phase === 'fly' && !G.dash && !G.pj && y < H * 0.1 && x < W * 0.6 && Input.last === 'touch') { flyCamToggle(); return; }   // and the one behind your ship, flying about
-    if (G.dash && G.port) { const [dx0, dy0, dw0, dh0] = dashRect(); if (x < dx0 - 6 || x > dx0 + dw0 + 6 || y < dy0 - 6 || y > dy0 + dh0 + 14) dashClose(); else if (Input.last === 'touch') TermDrag = { id: e.pointerId, x0: x, y0: y, y, acc: 0, moved: false }; else termTap(x, y); try { cv.setPointerCapture(e.pointerId); } catch (er) { /* fine */ } return; }
+    if (G.dash) { const [dx0, dy0, dw0, dh0] = dashRect(); if (x < dx0 - 6 || x > dx0 + dw0 + 6 || y < dy0 - 6 || y > dy0 + dh0 + 14) dashClose(); else if (Input.last === 'touch') TermDrag = { id: e.pointerId, x0: x, y0: y, y, acc: 0, moved: false }; else termTap(x, y); try { cv.setPointerCapture(e.pointerId); } catch (er) { /* fine */ } return; }
     if (G.areaMap && G.salv) { if (x > W - 74 && y > H - 22) { areaTap(x, y); return; } MapDrag = { id: e.pointerId, x0: x, y0: y, x, y, moved: false }; try { cv.setPointerCapture(e.pointerId); } catch (er) { /* fine */ } return; }   // drag turns the map, a tap picks a wreck
     { const rd = INST_BY.radio.last; if (rd && !G.look && x >= rd.x && x <= rd.x + rd.w && y >= rd.y && y <= rd.y + rd.h) { Radio.tune(1); return; } }   // tap the radio: next station
     if (G.look && G.panelRect) { const lx = x - G.panelRect[0], ly = y - G.panelRect[1]; for (const m of panelLayout()) if (lx >= m.x && lx <= m.x + m.w && ly >= m.y && ly <= m.y + m.h) { G.pSel = m.i; activateSys(m.i, true); return; } }
@@ -17752,7 +17769,7 @@ const release = (e) => {
   if (MapDrag && MapDrag.id === e.pointerId) { const D = MapDrag; MapDrag = null; if (e.type === 'pointerup' && !D.moved && G.areaMap && G.salv) areaTap(D.x0, D.y0); }
   if (TermDrag && TermDrag.id === e.pointerId) {
     const D = TermDrag; TermDrag = null;
-    if (e.type === 'pointerup') { if (D.log) { if (!D.moved) G.state = 'title'; } else if (D.man) manualTouch(D); else if (!D.moved && (G.state === 'term' || (G.dash && G.port))) termTap(D.x0, D.y0); }
+    if (e.type === 'pointerup') { if (D.log) { if (!D.moved) G.state = 'title'; } else if (D.man) manualTouch(D); else if (!D.moved && (G.state === 'term' || (G.dash && G.state === 'play'))) termTap(D.x0, D.y0); }
   }
   if (TouchS.stick && TouchS.stick.id === e.pointerId) TouchS.stick = null; if (TouchS.look && TouchS.look.id === e.pointerId) TouchS.look = null; if (TouchS.drive && TouchS.drive.id === e.pointerId) TouchS.drive = null; if (TouchS.slide && TouchS.slide.id === e.pointerId) TouchS.slide = null;
   delete TouchS.btn[e.pointerId];
@@ -18619,7 +18636,7 @@ function drawPlay() {
   if (outsideNow()) { drawOutside(); return; }
   if (outsideFly() && !G.panel) { drawFlyCam(); return; }
   if (G.lapK0) { [K, F, G.headP] = G.lapK0; G.lapK0 = null; }   // a frame that threw while reclined: put the view back first
-  const LAPS = G.port ? lapState() : null, kw = LAPS ? 1 + 0.14 * LAPS.w : 1, K0 = K, F0 = F, hp0 = G.headP; if (kw !== 1) { G.lapK0 = [K0, F0, hp0]; K = K0 / kw; F = F0 / kw; G.headP = (hp0 || 0) - 0.05 * LAPS.w; }   // the seat reclines: a wider view, the eyes a touch higher
+  const LAPS = G.port || G.dash || G.lap ? lapState() : null, kw = LAPS ? 1 + 0.14 * LAPS.w : 1, K0 = K, F0 = F, hp0 = G.headP; if (kw !== 1) { G.lapK0 = [K0, F0, hp0]; K = K0 / kw; F = F0 / kw; G.headP = (hp0 || 0) - 0.05 * LAPS.w; }   // the seat reclines: a wider view, the eyes a touch higher
   setCam(P.pos, headCam()); G.visCab = true;
   const sk = G.shake * 4 * ([0, 0.4, 1][Save.d.shakeLv == null ? 2 : Save.d.shakeLv] ?? 1), hb = P.alive ? 1.4 : 0; CXv = CX + (Math.random() - 0.5) * sk + clamp((P.gy || 0) * hb, -8, 8); CYv = CY0 + (Math.random() - 0.5) * sk - clamp((P.gz || 0) * hb, -8, 12);   // your head sinks under load
   const cab = !(G.ejected && G.dieT < 1.6), vis = !!visSeen() && cab, outside = () => { drawFlare(); drawFX(); if (G.port) drawPortFX(); drawVisionFX(); };
@@ -21232,7 +21249,9 @@ function webTip(c, g) {   // the captain hits a gang where it is weakest, on you
 }
 // THE WEB, the screen: the bosses in a ring (size is strength, the red arc is how much they suspect you), grudges and alliances as lines,
 // the captain in the corner, you in the middle with dotted lines to every plant still playing out. The cards along the bottom are your stories.
-const WB = () => { const T0 = G.term; return T0.wb || (T0.wb = { sel: 0, act: 0, pk: 0, mode: 'nodes', say: null }); };
+const WB = () => { const T0 = G.term, B = T0.wb || (T0.wb = { sel: 0, act: 0, pk: 0, mode: 'nodes', say: null }), c = car();
+  if (B.mode !== 'nodes' && c && c.persona === 'smuggler' && (() => { try { return !(webActs(webInit(c), B.sel) || [])[B.act | 0]; } catch (e) { return true; } })()) { B.mode = 'nodes'; B.act = 0; B.pk = 0; }   // an action that is no longer there (a mark expired, another career): back to the bosses
+  return B; };
 const WEB_FORGE = ['convoy', 'weak', 'deal', 'stash'], WEB_FORGE_T = { convoy: 'A CONVOY, AND WHERE IT RUNS', weak: 'A HOLD THAT IS THIN', deal: 'THEY SELL NAMES TO THE MILITIA', stash: 'A STASH, AND WHERE' };
 function webActs(c, n) {   // what you can do with this node
   const w = world(c); if (n === 9) { const A = (c.cons || []).map((k) => { const q = k.st[k.i]; return ['con:' + k.id, conT(c, k) + ' · ' + (q ? q.t : ''), q ? (q.k === 'wait' ? 'WAIT ' : 'IN ') + Math.max(0, q.due - c.date).toFixed(1) + ' D' : '']; });
@@ -21549,7 +21568,7 @@ function drawWeb(px, y, pw, bottom, full) {
     if (k === 'cmenu' && !B.kind) text('WHICH PLAY?', rx, ry, { color: Yc });
     if (kd) { text(kd.n + ' · ' + (B.pa == null ? kd.p1 : kd.p2) + '?', rx, ry, { color: Yc }); ry += 10; if (B.pa == null) { for (const l of wrapT(kd.i, Math.floor(rw / 6))) { text(l, rx, ry, { color: TF }); ry += 9; } ry += 2; } }
     else if (k !== 'cmenu') text(k === 'plant' ? 'WHICH STORY?' : k === 'forge' ? 'WHAT LIE?' : k === 'broker' ? 'MAKE PEACE WITH...' : 'WHICH GANG?', rx, ry, { color: Yc }); if (!kd) ry += 10;
-    const maxR = Math.max(4, Math.floor((bottom - 26 - ry) / 9)), st0 = clamp(B.pk - maxR + 1, 0, Math.max(0, P.length - maxR)); if (st0 > 0) text('▲', rx + rw, ry - 10, { color: TD, align: 'right' }); if (st0 + maxR < P.length) text('▼ ' + (P.length - st0 - maxR) + ' MORE', rx + rw, bottom - 26, { color: TD, align: 'right' });
+    const maxR = Math.max(2, Math.floor((bottom - 26 - ry) / 9)), st0 = clamp(B.pk - maxR + 1, 0, Math.max(0, P.length - maxR)); if (st0 > 0) text('▲', rx + rw, ry - 10, { color: TD, align: 'right' }); if (st0 + maxR < P.length) text('▼ ' + (P.length - st0 - maxR) + ' MORE', rx + rw, bottom - 26, { color: TD, align: 'right' });
     P.slice(st0, st0 + maxR).forEach((q, i0) => { const i = i0 + st0; bRow(rx, ry, rw, fitText(q.t, rw - (q.r ? q.r.length * 6 + 8 : 0)), i === B.pk, q.r); T1.rects.push([rx - 2, ry - 1, rw + 4, 9, 'webp', i]); ry += 9; }); }
   else { const maxA = Math.max(2, Math.floor((bottom - 16 - ry) / 9)), a0 = A.length > maxA ? clamp((B.act | 0) - maxA + 1, 0, A.length - maxA) : 0;   // a short screen: a window of the actions round the cursor
     if (a0 > 0) text('▲', rx + rw, ry - 10, { color: TD, align: 'right' }); A.forEach((q, i) => { if (i < a0 || i >= a0 + maxA) return; bRow(rx, ry, rw, fitText(q[1], rw - q[2].length * 6 - 8), B.mode === 'acts' && i === B.act, q[2]); T1.rects.push([rx - 2, ry - 1, rw + 4, 9, 'weba', i]); ry += 9; }); if (a0 + maxA < A.length) text('▼', rx + rw, ry, { color: TD, align: 'right' }); }
