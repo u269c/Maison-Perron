@@ -3993,7 +3993,7 @@ function drawTrade(c, px, yy, pw, bottom) {   // the market where you are standi
   text(black ? 'BLACK MARKET · ' + gangName(g) : 'LEGAL MARKET · ' + placeShort(c.loc), px, yy, { color: black ? GANG_COL[g] : '#7affe0' }); const bk = c.trBook; text((bk && bk.n ? 'TRADED NET ' + (bk.net >= 0 ? '+' : '') + fmtCr(bk.net) + ' · ' : '') + 'HOLD ' + goodsT(c) + '/' + cap + ' T', px + pw, yy, { color: goodsT(c) >= cap ? '#ffb040' : TD, align: 'right' }); yy += 10;
   const cx = [px + 3, px + 110, px + 170, px + 230, px + pw]; text('GOOD', cx[0], yy, { color: TD }); text('BUY', cx[1], yy, { color: TD, align: 'right' }); text('SELL', cx[2], yy, { color: TD, align: 'right' }); text('YOU HAVE', cx[3], yy, { color: TD, align: 'right' }); text('PAID AVG · IF SOLD', cx[4], yy, { color: TD, align: 'right' }); yy += 10;
   const fitN = Math.max(2, Math.floor((bottom - 2 - yy) / 9)), t0 = ECO.length > fitN ? clamp(B.sel - fitN + 2, 0, ECO.length - fitN) : 0;   // a short screen: a window of rows round the cursor
-  if (t0 > 0) text('▲', px + pw, yy - 10, { color: TD, align: 'right' });
+  if (t0 > 0) text('▲', px + 96, yy - 10, { color: TD });   // more above (clear of the column titles)
   ECO.forEach((k, i) => { if (i < t0 || i >= t0 + fitN) return; const m = trMkt(c, c.loc, k), on = B.sel === i, n = G0[k] | 0;
     if (on) { ctx.fillStyle = TK; ctx.fillRect(px - 2, yy - 1, pw + 4, 9); ctx.fillStyle = '#e0e05a'; ctx.fillRect(px - 2, yy - 1, 2, 9); }
     text(LN(ECO_N[k]) + (m.off ? ' · BUYER' : ''), cx[0], yy, { color: m.off ? '#ffd27a' : on ? '#e0e05a' : TG }); text(m.no ? '-' : String(m.buy), cx[1], yy, { color: m.no ? TF : TG, align: 'right' }); text(m.no ? '-' : String(m.sell), cx[2], yy, { color: m.no ? TF : TG, align: 'right' });
@@ -4001,6 +4001,7 @@ function drawTrade(c, px, yy, pw, bottom) {   // the market where you are standi
     if (on && B.ed) { const q = B.ed.q, tx = (q > 0 ? 'BUY ' : 'SELL ') + Math.abs(q) + ' T · ' + fmtCr(Math.abs(q) * (q > 0 ? m.buy : m.sell)); ctx.fillStyle = '#1a1604'; ctx.fillRect(cx[3] + 4, yy - 1, pw - (cx[3] - px) - 4, 9); ctx.strokeStyle = '#e0e05a'; ctx.strokeRect(cx[3] + 4.5, yy - 1.5, pw - (cx[3] - px) - 5, 10); text('◄ ' + tx + ' ►', cx[4], yy, { color: '#e0e05a', align: 'right' }); T1.rects.push([px - 2, yy - 1, pw + 4, 9, 'trow', i]); yy += 9; return; }
     if (n) { const pr = m.no ? null : m.sell - (c.gcost[k] || 0); text((c.gcost[k] || 0) + (pr == null ? ' · NOT HERE' : ' · ' + (pr >= 0 ? '+' : '') + pr + '/T'), cx[4], yy, { color: pr == null ? TF : pr >= 0 ? '#5aff8a' : '#ff6a6a', align: 'right' }); }
     T1.rects.push([px - 2, yy - 1, pw + 4, 9, 'trow', i]); yy += 9; });
+  if (t0 + fitN < ECO.length) text('▼', px + 96, yy - 9, { color: TD });   // more below
   yy += 2; const offT = c.trOffer && c.trOffer.loc === c.loc && c.date <= c.trOffer.until ? c.trOffer.who + ' WANTS YOUR ' + ECO_N[c.trOffer.k] + ' AT ' + c.trOffer.p + '/T, ONLY WHILE YOU ARE DOCKED.' : null;
   if (B.say) { text(fitText(B.say.t, pw), px, yy, { color: B.say.col }); yy += 9; } else if (offT) { text(fitText(offT, pw), px, yy, { color: '#ffd27a' }); yy += 9; }
   if (yy <= bottom - 14) text(kbHint(B.ed ? '◄ ► HOW MUCH (◄ SELLS)  ✕ TRADE  ○ CANCEL' : '▲ ▼ GOOD  ✕ BUY OR SELL  □ SELL ALL'), px, bottom - 14, { color: TD });   // a screen too short for the hint: the rows win
@@ -4322,7 +4323,7 @@ function drawMkBoard(px, y, pw, bottom) {
     const d7 = a.length >= 8 ? (a[a.length - 1] - a[a.length - 8]) : 0; if (bw >= 14) text(String(Math.round(v * 100)), xx + bw / 2, base - h - 11, { color: v >= 1.25 ? '#ff8a6a' : v <= 0.85 ? '#7affe0' : TG, align: 'center' });
     if (bw >= 6) text(d7 >= 0 ? '▲' : '▼', xx + bw / 2, base + 3, { color: d7 >= 0 ? '#ff8a6a' : '#7affe0', align: 'center' }); if (bw >= 14 || (!q.gen && bw >= 5)) text(bw >= 14 ? placeShort(q.id).slice(0, Math.max(1, Math.floor((bw + 4) / 6))) : placeShort(q.id).slice(0, 1), xx + bw / 2, base + 11, { color: q.id === c.loc ? '#e0e05a' : TD, align: 'center' }); else if (q.id === c.loc) { ctx.fillStyle = '#e0e05a'; ctx.fillRect(xx, base + 12, bw, 2); }
     T1.rects.push([xx - 2, base - ch, bw + 4, ch + 18, 'mkb', i]); });
-  text(['TICK: 7-DAY AVERAGE · HATCHED: PUBLIC FEED (OLD) · COLOUR: WHO HOLDS IT', 'TICK: 7-DAY AVG · HATCHED: OLD · COLOUR: WHO HOLDS IT', 'TICK: 7-DAY AVG · HATCHED: OLD'].find((t0) => txtW(t0) <= pw && base + 32 <= bottom - 14) || '', px, base + 23, { color: TF });
+  text(['TICK: 7-DAY AVERAGE · HATCHED: PUBLIC FEED (OLD) · COLOUR: WHO HOLDS IT', 'TICK: 7-DAY AVG · HATCHED: OLD · COLOUR: WHO HOLDS IT', 'TICK: 7-DAY AVG · HATCHED: OLD'].find((t0) => txtW(t0) <= pw && base + 32 <= bottom - 14 && (cw >= 296 || bottom - base > 70)) || '', px, base + 23, { color: TF });
   const rx = px + cw + 42, rw = px + pw - rx; let ry = y - 2; text('BEST RUNS FROM ' + placeShort(c.loc), rx, ry, { color: '#e0e05a' }); ry += 10;
   const cT = Math.min(124, rw - 58), cD = Math.min(146, rw - 30); text('BUY', rx, ry, { color: TD }); text(cT >= 124 ? 'SELL AT' : 'TO', rx + 44, ry, { color: TD }); text('/T', rx + cT, ry, { color: TD, align: 'right' }); text('D', rx + cD, ry, { color: TD, align: 'right' }); text('AGE', rx + rw, ry, { color: TD, align: 'right' }); ry += 9;
   const R = mkRuns(c).slice(0, clamp(Math.floor((bottom - 16 - 30 - ry) / 9), 2, 8)); B.run = clamp(B.run, 0, Math.max(0, R.length - 1));
@@ -4514,8 +4515,9 @@ const pirateBounty = (i) => i < 8 ? Math.round([6000, 5200, 4600, 4000, 3500, 31
 // pirates roam: who is seen in which sector changes every few stardays
 const piratesAt = (id) => PIRATES.map((_, i) => i).filter((i) => seenAt(i) === id);
 function localPirate(id) { const hg = heldBy(id); if (hg >= 0 && Math.random() < 0.7) return hg; const here = piratesAt(id).filter((i) => i >= 8 || Math.random() < 0.25); return here.length ? here[(Math.random() * here.length) | 0] : 8 + ((Math.random() * (PIRATES.length - 8)) | 0); }
-const VERSION = '0.99.121';
+const VERSION = '0.99.122';
 const CHANGELOG = [
+  ['0.99.122', 'FIXES FROM A REVIEW. THE MISSION CLOCK RUNS AGAIN (0.99.120 STOPPED IT, AND THE VISION FILTERS). TAPS WHILE THE LAPTOP COMES IN PUT IT IN FRONT OF YOU INSTEAD OF HITTING THE HIDDEN SCREEN. TURNING IT BACK HALF WAY RUNS FROM THE SAME POINT. DOCKING CLEARS IT. THE CHIN\'S TEXT IS READABLE ON THE SILVER AND PEACH ONES. THE SHIP\'S TERMINAL KEEPS ITS PAGES INSIDE ITS SCREEN, AND ITS NETWORK RANGE FOLLOWS THE K-NET LINE. NO PARKED LAPTOP AFTER EJECTING. MAIL AND STORY LETTERS FIT A SMALL SCREEN; THE MARKET ROWS SHOW ▲ ▼ WHEN THERE ARE MORE. MORE TIMERS COUNT REAL SECONDS'],
   ['0.99.121', 'THE SHIP\'S LAPTOP. YOUR SHIP\'S TERMINAL IS A LAPTOP ON AN ARM BY YOUR SEAT. OPEN IT (○ NEAR A PORT) AND THE SEAT RECLINES A TOUCH, THE LAPTOP SWINGS IN CLOSED FROM THE RIGHT, THE LID TILTS OPEN AND THE SCREEN COMES ON, THE TOP OF ITS KEYBOARD UNDER THE VIEW; CLOSING RUNS IT BACK, FASTER. A PRESS SKIPS IT; OPTIONS > LAPTOP ANIMATION TURNS IT OFF. IT LOOKS ITS GRADE: JUNK IS CRACKED BEIGE PLASTIC WITH KEYS MISSING AND TAPE ON A CORNER, THEN GREY, CHARCOAL, BLUE GRAPHITE, BRUSHED SILVER, AND THE TOO-PRETTY ONE IN PEACH METAL. LOOK RIGHT IN FREE LOOK AND IT IS THERE, FOLDED ON ITS ARM. SHIP > MODULES SELLS IT AS THE LAPTOP (IT WAS THE TUBE)'],
   ['0.99.120', 'SMALL THINGS. THE PROLOGUE AND ACT CARDS HOLD A SOLID 5 SECONDS (THEY COUNTED SCREEN FRAMES, SO A 120 HZ SCREEN HALVED THEM; THE SELF-TEST AND OTHER TIMED SCREENS TOO). LOADING CARGO NO LONGER LOGS YOU OFF AND BACK ON. THE MAIL LABELS STAY ON THE LEFT WITH A LETTER OPEN. EVERY CHART (FUTURES, CHART, BOARD, SCAN, MACD) SITS ON NEAR-BLACK. HOW YOU WIN IS NOW CAREER GOALS. THE K-NET LINE WAITS FOR THE ARRIVAL FILM TO END AND NO LONGER CHATTERS AT THE EDGE OF RANGE. THE SHIP\'S TERMINAL WITHOUT A FEED: THE BANNER KEEPS ITS OWN LINE, THE MARKET ROWS SCROLL ON A SHORT SCREEN'],
   ['0.99.119', 'K-NET IN RANGE. COMING IN TO A STATION, A QUIET SYSTEM LINE TOP RIGHT SAYS THE NETWORK IS THERE: K-NET CONNECTION RANGE · HALTE-PERRON: ESTABLISHED, WITH ○ FOR YOUR SHIP\'S TERMINAL. FLYING OUT OF RANGE SAYS SO TOO'],
@@ -8266,7 +8268,7 @@ function drawComms(px, y, pw, bottom) {
     { const BL = wrapT(m.body, Math.floor(rw / 6)), fit = Math.max(1, Math.floor((bottom - 34 - ty) / 9) + 1); T0.rdY = clamp(T0.rdY | 0, 0, Math.max(0, BL.length - fit)); BL.slice(T0.rdY, T0.rdY + fit).forEach((ln) => { text(ln, rx, ty, { color: TG }); ty += 9; }); if (BL.length > fit) text((T0.rdY + fit < BL.length ? '▼ ' : '▲ ') + (T0.rdY + 1) + '-' + Math.min(BL.length, T0.rdY + fit) + '/' + BL.length, rx + rw, bottom - 20, { color: TD, align: 'right' }); }
     const sp = m.spam; if (sp) { const lk = sp.done ? 'LINK FOLLOWED' : '> ' + SPAM_LINK[sp.k] + (sp.k === 'trophy' ? ' · ' + fmtCr(sp.cost) + ' · PICK UP AT ' + placeShort(sp.p) : ''), ly = Math.min(ty + 4, bottom - 24);
       ctx.fillStyle = sp.done ? TK : '#5ae0ff'; ctx.fillRect(rx, ly + 8, Math.min(rw, lk.length * 6), 1); text(fitText(lk, rw), rx, ly, { color: sp.done ? TF : '#5ae0ff' }); T0.rects.push([rx, ly - 2, rw, 11, 'mlink', 0]); }
-    const arc = (m.arch ? '□ TO INBOX' : '□ ARCHIVE') + (m.imp ? ' · R3 UNFLAG' : ' · R3 !') + ' · ◄► L2 R2 NEXT'; text(sp && !sp.done ? '✕ CLICK THE LINK · ○ BACK · ' + arc : '○ BACK · ' + arc, rx, bottom - 9, { color: TF }); return; }
+    const arc = (m.arch ? '□ TO INBOX' : '□ ARCHIVE') + (m.imp ? ' · R3 UNFLAG' : ' · R3 !') + ' · ◄► L2 R2 NEXT'; { const f1 = (sp && !sp.done ? '✕ CLICK THE LINK · ' : '') + '○ BACK · ' + arc, f2 = (sp && !sp.done ? '✕ LINK · ' : '') + '○ BACK · □ · R3 · L2 R2'; text(txtW(f1) <= rw ? f1 : txtW(f2) <= rw ? f2 : fitText(f2, rw), rx, bottom - 9, { color: TF }); } return; }
   const list = mailIn(c, lab); T0.sel = clamp(T0.sel, 0, Math.max(0, list.length - 1));
   if (!list.length) { text(lab === 'SPAM' ? 'NO SPAM. FOR NOW.' : lab === 'ARCHIVE' ? 'NOTHING ARCHIVED. □ TAKES A MAIL OUT OF THE INBOX.' : lab === 'IMPORTANT' ? 'NOTHING FLAGGED. R3 ON A MAIL FLAGS IT !' : 'NOTHING HERE YET.', rx, y, { color: TD }); return; }
   const per = Math.max(1, Math.floor((bottom - y - 12) / 11)), st0 = win(T0.sel, per, list.length);
@@ -8284,7 +8286,7 @@ function drawStoryMsg(px, y, pw, bottom) {
     const m = S.inbox[T0.msgI]; if (!m) { T0.mode = 'list'; return; } m.read = true; const [cn, col] = castOf(c, m.from);
     ctx.save(); ctx.imageSmoothingEnabled = false; ctx.fillStyle = '#00000060'; ctx.fillRect(px, y, 52, 52); ctx.drawImage(artSprite(castArt(c, m.from), false), px + 2, y + 2, 48, 48); ctx.restore(); ctx.strokeStyle = col; ctx.strokeRect(px + 0.5, y + 0.5, 51, 51);
     text(fitText((m.imp ? '! ' : '') + LN(cn), pw - 60), px + 58, y + 2, { color: col }); if (m.imp) text('!', px + 58, y + 2, { color: '#ff6a5a' }); text('SD ' + m.d.toFixed(1), px + 58, y + 12, { color: TF }); text(fitText(LN(def.title), pw - 60), px + 58, y + 22, { color: TD });
-    let ty = y + 58; { const BL = wrapT(letterBody(c, m.from, LN(m.t)), Math.floor(pw / 6)), nOpt = m.choice ? ((sBeat(c, S) || {}).opts || []).length : 0, fit = Math.max(1, Math.floor((bottom - 14 - nOpt * 10 - (nOpt ? 6 : 0) - ty) / 9) + (nOpt ? 0 : 1)); T0.rdY = m.choice ? 0 : clamp(T0.rdY | 0, 0, Math.max(0, BL.length - fit));
+    let ty = y + 58; { const BL = wrapT(letterBody(c, m.from, LN(m.t)), Math.floor(pw / 6)), nOpt = m.choice ? ((sBeat(c, S) || {}).opts || []).length : 0, fit = Math.max(1, Math.floor((bottom - 22 - nOpt * 10 - (nOpt ? 6 : 0) - ty) / 9) + (nOpt ? 0 : 1)); T0.rdY = m.choice ? 0 : clamp(T0.rdY | 0, 0, Math.max(0, BL.length - fit));
       BL.slice(T0.rdY, T0.rdY + fit).forEach((ln) => { text(ln, px, ty, { color: TG }); ty += 9; }); if (BL.length > fit && !m.choice) text((T0.rdY + fit < BL.length ? '▼ ' : '▲ ') + (T0.rdY + 1) + '-' + Math.min(BL.length, T0.rdY + fit) + '/' + BL.length, px + pw, y + 46, { color: TD, align: 'right' }); }
     const B = sBeat(c, S);
     if (m.choice && B && B.k === 'choice' && B.id === m.choice) { ty += 4; T0.optN = B.opts.length; T0.opt = clamp(T0.opt || 0, 0, B.opts.length - 1);
@@ -9326,7 +9328,7 @@ function portBump(Q, lp, rel, dt) {
   }
 }
 function portDockStart(Q) {
-  const c = car(); Q.phase = 'dock'; Q.dt0 = 0; Q.auto = false; G.dash = false; Audio.sfx('dock'); rumble(0.5, 0.8, 300); dkStart(Q);
+  const c = car(); Q.phase = 'dock'; Q.dt0 = 0; Q.auto = false; G.dash = false; G.lap = null; Audio.sfx('dock'); rumble(0.5, 0.8, 300); dkStart(Q);
   const b = Q.D.bays[Q.bay], clean = !Q.usedAuto && Q.bumps === 0 && Q.gatesOK >= PORT_GATES.length - 2;
   if (clean) { const tip = 20 + 5 * Q.gatesOK; earn(c, tip); c.cleanDocks = (c.cleanDocks || 0) + 1; Q.tip = tip; atc(Q, 'nice'); } else atc(Q, 'welcome');
   c.portBay = { id: Q.id, bay: b.i }; curioDock(Q);
@@ -9335,11 +9337,11 @@ function portDocked() {
   const Q = G.port, c = car(); if (!Q) return;
   c.hull = Math.round(P.hull); c.missiles = P.missiles; c.docks = (c.docks || 0) + 1;
   logLine('DOCKED AT ' + placeShort(Q.id) + ', BAY ' + Q.D.bays[Q.bay].n + (Q.tip ? ' · NICE FLYING +' + fmtCr(Q.tip) : ''));
-  const tab = Q.tab; G.port = null; G.dash = false; SUN = norm([0.75, 0.3, 0.45]); Save.save();
+  const tab = Q.tab; G.port = null; G.dash = false; G.lap = null; SUN = norm([0.75, 0.3, 0.45]); Save.save();
   toTerm(tab);
 }
 const ZERO3 = [0, 0, 0], portFV = () => (G.port && G.port.match ? G.port.S.vel : ZERO3);
-function portLeave() { G.port = null; G.dash = false; SUN = norm([0.75, 0.3, 0.45]); }
+function portLeave() { G.port = null; G.dash = false; G.lap = null; SUN = norm([0.75, 0.3, 0.45]); }
 
 // ── flying for you: the docking computer, the launch, the docking itself, holding still while you read the terminal ──
 function portPre(I, dt) {
@@ -10111,9 +10113,9 @@ const PORT_ATC = {
 // ── the dash terminal: Kepler-Net on a screen in your dashboard, while you fly. Time keeps running and the ship
 //    holds still beside the port. Close to a port you have the network; the shipyard and the market need you docked. ──
 const DASH_RANGE = 15000, DOCK_TABS = ['yard', 'market', 'mods'], NET_TABS = ['contracts', 'jobs', 'sites', 'bounties', 'wanted', 'shop', 'crew'];
-function dashOpen() { const Q = G.port; if (!Q) return; achBump('dash'); G.dash = true; lapStart('open'); if (car()) dashPostStart(car()); Q.keep = null; Q.auto = false; TABS = tabsFor(); Object.assign(G.term, { mode: 'list', sel: 0, bar: null, drop: null, recap: false, logBack: null, homeBack: null }); G.term.tab = clamp(G.term.tab | 0, 0, TABS.length - 1); refreshBoard(); Audio.sfx('switch'); almUnlock('x:lightlag'); }
+function dashOpen() { const Q = G.port; if (!Q) return; Q.knMsg = null; achBump('dash'); G.dash = true; lapStart('open'); if (car()) dashPostStart(car()); Q.keep = null; Q.auto = false; TABS = tabsFor(); Object.assign(G.term, { mode: 'list', sel: 0, bar: null, drop: null, recap: false, logBack: null, homeBack: null }); G.term.tab = clamp(G.term.tab | 0, 0, TABS.length - 1); refreshBoard(); Audio.sfx('switch'); almUnlock('x:lightlag'); }
 function dashClose() { G.dash = false; lapStart('close'); G.term.logBack = null; G.term.homeBack = null; if (G.port) G.port.keep = null; Audio.sfx('switch'); P.speed = dot(P.vel, P.B.f); }
-const dashInRange = () => !G.port || G.port.dist == null || G.port.dist < DASH_RANGE;
+const dashInRange = () => !G.port || G.port.dist == null || (G.port.knIn != null ? G.port.knIn : G.port.dist < DASH_RANGE);   // the same band as the K-NET line
 function dashBlocked(tab) { if (!G.dash) return null; if (DOCK_TABS.includes(tab) || DOCK_TABS.includes(TABS[G.term.tab])) return 'dock'; const need = dashModNeed(car()); if (need) return 'mod:' + need; if (NET_TABS.includes(tab) && !dashInRange()) return 'net'; return null; }
 const DASH_DOCK_MSG = () => 'DOCKING REQUIRED';
 function dashRect() { return [30, 12, W - 60, H - 46]; }   // the laptop's screen: its chin and the top of the keyboard sit below
@@ -10123,8 +10125,8 @@ function drawDashFrame() {   // the laptop's chin under the screen: the status l
   const lag = Q && Q.dist != null ? Q.dist / 299792458 : 0, inR = dashInRange();
   const info = 'SHIP\'S TERMINAL · KN-OS ' + KN_FW[(car() && car().kn) | 0] + ' · ' + (inR ? 'NETWORK OK · LIGHT DELAY ' + (lag * 1e6).toFixed(lag < 1e-5 ? 1 : 0) + ' MICROSECONDS' : 'OUT OF RANGE');
   const dim = LK.metal ? '#3a3e48' : '#5a9a8a';
-  text(fitText(info, w0 - 120), x0, y0 + h0 + 3, { color: inR ? (LK.metal && !LK.peach ? '#4a5a5a' : LK.peach ? '#6a4a3a' : dim) : '#ff6a6a' });
-  text('○ CLOSE', x0 + w0, y0 + h0 + 3, { color: LK.metal ? '#3a3e48' : '#8a94b8', align: 'right' });
+  text(fitText(info, w0 - 120), x0, y0 + h0 + 3, { color: inR ? (LK.peach ? '#c89a80' : LK.metal ? '#8a96a4' : dim) : '#ff6a6a' });
+  text('○ CLOSE', x0 + w0, y0 + h0 + 3, { color: LK.peach ? '#e0b8a0' : '#8a94b8', align: 'right' });
   if (Input.last === 'touch') G.term.rects.push([x0 + w0 - 60, y0 + h0, 60, 12, 'dashclose']);
   drawLaptopOver();
 }
@@ -10141,7 +10143,7 @@ const LAP_LOOK = {
 const lapLook = () => LAP_LOOK[clamp((car() && car().tube) || 1, 1, 6)] || LAP_LOOK[3];
 const LAP_OPEN = 1.3, LAP_SHUT = 0.6;
 const lapEase = (x) => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x), lapSeg = (t, a, b) => lapEase((t - a) / (b - a));
-function lapStart(k) { G.lap = Save.d.noLapAnim ? null : { k, t: 0 }; }
+function lapStart(k) { const A = G.lap; if (Save.d.noLapAnim) { G.lap = null; return; } if (A && A.k !== k) { const p = clamp(A.t / (A.k === 'open' ? LAP_OPEN : LAP_SHUT), 0, 1); G.lap = { k, t: (1 - p) * (k === 'open' ? LAP_OPEN : LAP_SHUT) }; return; } G.lap = { k, t: 0 }; }   // turned back half way: from the same point, not from the start
 function lapTick(dt) { const A = G.lap; if (!A) return; A.t += dt; if (A.t >= (A.k === 'open' ? LAP_OPEN : LAP_SHUT)) G.lap = null; }
 function lapState() {   // how far along: w the reclined view, s the swing in, lid the lid open (all 0..1)
   const A = G.lap; if (!A) return G.dash ? { w: 1, s: 1, lid: 1 } : null; const t = A.t;
@@ -10210,7 +10212,7 @@ function drawLaptop(L) {   // over the cockpit; the terminal itself is drawn int
   ctx.restore();
 }
 function drawLaptopParked() {   // looking right in free look: the laptop folded on its arm by the seat, where it swings in from
-  const hy = G.headY || 0; if (hy < 0.3 || G.dash || G.lap || G.panel) return; const LK = lapLook(), sc = W / 550;
+  const hy = G.headY || 0; if (hy < 0.3 || G.dash || G.lap || G.panel || G.ejected) return; const LK = lapLook(), sc = W / 550;
   const cx = W * 1.3 - hy * W * 0.42, cy = H * 0.84 + (G.headP || 0) * H * 0.55, w = 130 * sc, d = 26 * sc, sk = 30 * sc; if (cx - w > W + 20) return;
   ctx.save(); ctx.globalCompositeOperation = 'source-over';
   lapArm(cx + w * 0.3, cy + d + 8 * sc, cx + w * 0.8 + 20, H + 40);   // the arm going down to its pivot by the seat
@@ -10243,9 +10245,9 @@ function dashInput(E) {   // the terminal's own keys, plus ○ to close it from 
   const T0 = G.term; if (T0.recap) T0.recap = false;
   if (G.lap && G.lap.k === 'open') { if (E.confirm || E.back || E.c1 || E.erase || E.up || E.down || E.left || E.right) G.lap = null; return; }   // the laptop still coming in: a press puts it straight in front of you
   if (T0.post) { T0.post.t += G.fdt || 1 / 60; if (E.confirm || E.back || E.c1 || E.erase || E.up || E.down || E.left || E.right || T0.post.t > T0.post.lines.length * 0.12 + 0.7) T0.post = null; return; }   // the self-test: any button skips
-  if (sheetTick(1 / 60, E)) return;
+  if (sheetTick(G.fdt || 1 / 60, E)) return;
   if (E.back && T0.mode === 'list' && T0.bar == null && !T0.drop) { dashClose(); return; }
-  termInput(E); updTerm(1 / 60);
+  termInput(E); updTerm(G.fdt || 1 / 60);
 }
 
 // ══════════════════════════════════════════════════════════════════
@@ -11716,7 +11718,7 @@ function termInput(E) {
   if (T0.recap) { if (E.confirm || E.back) { T0.recap = false; Audio.sfx('click'); } return; }
   if (E.erase && !['auction', 'haggle', 'result'].includes(T0.mode) && !(TABS[T0.tab] === 'shop' && T0.mode === 'card' && shopCardIsMsl())) { termLog(); return; }
   if (E.up || E.down || E.left || E.right || E.l1 || E.r1 || E.l2 || E.r2) { T0.scrT = false; T0.chartArm = null; T0.yardArm = null; }
-  if (T0.msgT > 0) T0.msgT -= 1 / 60;
+  if (T0.msgT > 0) T0.msgT -= G.fdt || 1 / 60;
   if (T0.mode === 'auction') { const A = T0.auction; if (E.confirm && A && cst(car(), 'auction') > 0 && A.t < A.dur - 0.2) { A.t = A.dur - 0.05; Audio.sfx('click'); } return; }   // ✕ skips to the result, once you have won an auction
   if (T0.mode === 'haggle') { hagInput(E); return; }
   if (T0.mode === 'result') {
@@ -11836,7 +11838,7 @@ function termInput(E) {
   if (tab === 'map' && (E.nleft || E.nright) && !G.tut) { c.trip = pjMode(c) === 'plaje' ? 'auto' : 'plaje'; Audio.sfx('switch'); Save.save(); if (c.trip === 'plaje') almUnlock('x:plaje'); return; }   // ◄ ► : autopilot or PlaJE
   if (tab === 'map') {   // □ : a tap cycles eco, standard, fast; held (0.8 s) it waits at the dock for the better window
     if (E.c1) T0.sqHold = 0.001;
-    if (T0.sqHold > 0) { if (Input.prev.c1 && !E.c1 || E.c1 && Input.prev.c1) { T0.sqHold += 1 / 60; if (T0.sqHold >= 0.8) { T0.sqHold = -1; mapWait(c, false); } }
+    if (T0.sqHold > 0) { if (Input.prev.c1 && !E.c1 || E.c1 && Input.prev.c1) { T0.sqHold += G.fdt || 1 / 60; if (T0.sqHold >= 0.8) { T0.sqHold = -1; mapWait(c, false); } }
       else { if (T0.sqHold < 0.8) { c.burn = ((c.burn != null ? c.burn : 1) + 1) % BURNS.length; Audio.sfx('switch'); Save.save(); } T0.sqHold = 0; } }
     else if (T0.sqHold < 0 && !Input.prev.c1) T0.sqHold = 0;
     if (E.c1) return; }
@@ -11901,6 +11903,7 @@ function termAct(tab, i) {
   else if (tab === 'quit') { Save.save(); toTitle(); }
 }
 function termTap(x, y) {
+  if (G.dash && G.lap) { if (G.lap.k === 'open') G.lap = null; G.term.rects = []; return; }   // the laptop still coming in: a tap puts it in front of you, and nothing behind the lid takes it
   { const T0 = G.term; if (T0.post) { T0.post = null; return; } if (T0.boot) { termBootStep(0, { confirm: true }); return; } if (sheetUp()) { sheetTick(0, { confirm: true }); return; } }
   if (G.promo) { promoInput({ confirm: true }); return; }
   if (G.scard) { storyCardInput({ confirm: true }); return; }
@@ -12342,8 +12345,8 @@ function scrollMark(s0, per, n, x, y, bottom) {
   if (n <= per) return; const h = bottom - y; ctx.fillStyle = TF; ctx.fillRect(x, y, 1, h); ctx.fillStyle = TG;
   ctx.fillRect(x - 1, y + Math.round(h * s0 / n), 3, Math.max(4, Math.round(h * per / n)));
 }
-function drawTerm() { const h0 = HL_ON; HL_ON = !Save.d.noHl; TFONT = cs() >= 2 ? termFont() : null; try { drawTerm0(); if (G.dash) { if (dashBlocked(baseTab(TABS[G.term.tab])) === 'mod:feed' && !G.term.post) { const [x0, y0, w0, h0] = dashRect(), t0 = ['AS LAST SEEN · NO PRICE FEED · READ ONLY · SHIP > MODULES', 'AS LAST SEEN · READ ONLY · FEED: SHIP > MODULES', 'LAST SEEN · READ ONLY'].find((q) => q.length * 6 + 12 <= w0 - 40) || 'READ ONLY', bw = t0.length * 6 + 12, bx = x0 + w0 - bw - 14, by = y0 + h0 - 33; ctx.fillStyle = 'rgba(40,28,6,0.92)'; ctx.fillRect(bx, by, bw, 11); ctx.strokeStyle = '#c89a40'; ctx.strokeRect(bx + 0.5, by + 0.5, bw - 1, 10); text(fitText(t0, bw - 8), bx + bw / 2, by + 2, { color: '#ffd27a', align: 'center' }); }
-    if (G.term.post) dashPostDraw(); else { const [x0, y0, w0, h0] = dashRect(); sheetDraw(x0 + 6, y0 + 6, w0 - 12, h0 - 14); } dashGlassDraw(); } if (!G.dash) { const B = G.term.boot; if (B && bootSeg(B).k !== 'reveal') termBootDraw(B); else { termFxDraw(); heatDraw(); sheetDraw(...stGlassRect()); if (B) termRevealDraw(B); } termGlassDraw(); } } finally { HL_ON = h0; TFONT = null; } }
+function drawTerm() { const h0 = HL_ON; HL_ON = !Save.d.noHl; TFONT = cs() >= 2 ? termFont() : null; let clipT = false; try { if (G.dash) { const [ca, cb, cc, cd] = dashRect(); ctx.save(); clipT = true; ctx.beginPath(); ctx.rect(ca, cb, cc, cd); ctx.clip(); } drawTerm0(); if (clipT) { ctx.restore(); clipT = false; } if (G.dash) { if (dashBlocked(baseTab(TABS[G.term.tab])) === 'mod:feed' && !G.term.post) { const [x0, y0, w0, h0] = dashRect(), t0 = ['AS LAST SEEN · NO PRICE FEED · READ ONLY · SHIP > MODULES', 'AS LAST SEEN · READ ONLY · FEED: SHIP > MODULES', 'LAST SEEN · READ ONLY'].find((q) => q.length * 6 + 12 <= w0 - 40) || 'READ ONLY', bw = t0.length * 6 + 12, bx = x0 + w0 - bw - 14, by = y0 + h0 - 33; ctx.fillStyle = 'rgba(40,28,6,0.92)'; ctx.fillRect(bx, by, bw, 11); ctx.strokeStyle = '#c89a40'; ctx.strokeRect(bx + 0.5, by + 0.5, bw - 1, 10); text(fitText(t0, bw - 8), bx + bw / 2, by + 2, { color: '#ffd27a', align: 'center' }); }
+    if (G.term.post) dashPostDraw(); else { const [x0, y0, w0, h0] = dashRect(); sheetDraw(x0 + 6, y0 + 6, w0 - 12, h0 - 14); } dashGlassDraw(); } if (!G.dash) { const B = G.term.boot; if (B && bootSeg(B).k !== 'reveal') termBootDraw(B); else { termFxDraw(); heatDraw(); sheetDraw(...stGlassRect()); if (B) termRevealDraw(B); } termGlassDraw(); } } finally { if (clipT) ctx.restore(); HL_ON = h0; TFONT = null; } }
 function drawTerm0() {
   TABS = tabsFor();
   TK = isSalv() ? '#2a1806' : isPolice() ? '#06122a' : '#062a12';
@@ -18611,7 +18614,8 @@ function drawPlay() {
   if (G.cut && G.scene) { drawCut(); return; }
   if (outsideNow()) { drawOutside(); return; }
   if (outsideFly() && !G.panel) { drawFlyCam(); return; }
-  const LAPS = G.port ? lapState() : null, kw = LAPS ? 1 + 0.14 * LAPS.w : 1, K0 = K, F0 = F, hp0 = G.headP; if (kw !== 1) { K = K0 / kw; F = F0 / kw; G.headP = (hp0 || 0) - 0.05 * LAPS.w; }   // the seat reclines: a wider view, the eyes a touch higher
+  if (G.lapK0) { [K, F, G.headP] = G.lapK0; G.lapK0 = null; }   // a frame that threw while reclined: put the view back first
+  const LAPS = G.port ? lapState() : null, kw = LAPS ? 1 + 0.14 * LAPS.w : 1, K0 = K, F0 = F, hp0 = G.headP; if (kw !== 1) { G.lapK0 = [K0, F0, hp0]; K = K0 / kw; F = F0 / kw; G.headP = (hp0 || 0) - 0.05 * LAPS.w; }   // the seat reclines: a wider view, the eyes a touch higher
   setCam(P.pos, headCam()); G.visCab = true;
   const sk = G.shake * 4 * ([0, 0.4, 1][Save.d.shakeLv == null ? 2 : Save.d.shakeLv] ?? 1), hb = P.alive ? 1.4 : 0; CXv = CX + (Math.random() - 0.5) * sk + clamp((P.gy || 0) * hb, -8, 8); CYv = CY0 + (Math.random() - 0.5) * sk - clamp((P.gz || 0) * hb, -8, 12);   // your head sinks under load
   const cab = !(G.ejected && G.dieT < 1.6), vis = !!visSeen() && cab, outside = () => { drawFlare(); drawFX(); if (G.port) drawPortFX(); drawVisionFX(); };
@@ -18619,7 +18623,7 @@ function drawPlay() {
   drawCanopyFX(); drawInteriorLights(); drawInstruments(); drawCockpitTrinkets(); if (G.port || G.mode === 'career') drawLaptopParked(); drawHUD();
   if (G.salv) { drawSalvFX(); drawSalvHUD(); } if (G.paco) drawPacoHUD(); if (G.port) { drawPortHUD(); knetDraw(); drawPjHUD(); } else if (G.pjE) drawPjEsc(); if (G.scene) { sceneDraw(); drawEndCard(); } drawToastTR(); drawAir(); if (G.areaMap && G.salv) drawAreaMap(); drawPjFlash(); drawHitPulses(); if (!vis) drawVisionFX(); drawGfx();
   if (G.poster) drawPoster();
-  if (kw !== 1) { K = K0; F = F0; G.headP = hp0; }
+  if (kw !== 1) { K = K0; F = F0; G.headP = hp0; G.lapK0 = null; }
   if (LAPS && (G.dash || G.lap)) { drawLaptop(LAPS); if (G.dash && !G.lap) { drawTerm(); drawDashFrame(); } }
   if (G.port && G.port.cineIn > 0) { ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = clamp(G.port.cineIn / 0.5, 0, 1); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; }
   drawSceneFade(); drawOverlays(); drawTouch(); drawPauseBtn();
@@ -19933,9 +19937,9 @@ const DRAW = {
   stall: () => drawStall(), term: () => { drawTerm(); if (G.term.boot) return; const h0 = HL_ON; HL_ON = !Save.d.noHl; try { drawPromo(); drawStoryCard(); drawWorldHead(); drawMechNote(); drawSummons(); } finally { HL_ON = h0; } }, jump: () => drawJump(), play: () => drawPlay(), dead: () => drawDeath(), manual: () => drawManual(), over: () => drawOver(),
   pause: () => { drawPlay(); drawPauseOverlay(); }, board: () => { if (G.boardFrom === 'term') DRAW.term(); else drawTitle(true); drawPauseOverlay(); }, photo: () => drawPhoto(),
 };
-function frameInner(now) {
+function frameInner(now) {   // G.fdt: the frame's real seconds, so timed overlays last as long at any refresh rate
   { const want = G.state === 'board' ? !!G.ssTerm : G.state === 'term' && !G.dash && !!termFont(); if (want !== !!G.ssTerm) { G.ssTerm = want; resize(); } }   // the options board over a terminal keeps its definition   // a terminal with a real typeface draws at double definition, like the GRAPHICS setting
-  const dt = Math.min(0.05, Math.max(0, (now - last) / 1000)); last = now; G.t += dt; G.fdt = dt;   // timed overlays count real seconds, whatever the screen's refresh rate applyVisionCSS(); if (G.state === 'term') G.metT = 0; else if (G.state === 'play' || G.state === 'jump') G.metT = (G.metT || 0) + dt;   // the mission clock runs from undock to dock
+  const dt = Math.min(0.05, Math.max(0, (now - last) / 1000)); last = now; G.t += dt; G.fdt = dt; applyVisionCSS(); if (G.state === 'term') G.metT = 0; else if (G.state === 'play' || G.state === 'jump') G.metT = (G.metT || 0) + dt;   // the mission clock runs from undock to dock
   const I = readInput();
   telTick(dt, I, now);
   (STEP[G.state] || STEP.title)(dt, I, I.e); mouseTick();
