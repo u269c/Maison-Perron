@@ -4079,7 +4079,7 @@ function markerTick(c) {   // at each dock: interest, the collector's next step,
 }
 function markerClear(c, M, why) { c.markers = (c.markers || []).filter((q) => q !== M); if (c.mark && M.stage >= 3) delete c.mark[M.g]; mailAdd(c, 'GANGS', fixerOf(world(c), M.g), 'YOUR MARKER · ' + why, 'WE ARE SQUARE. FOR NOW.'); Save.save(); }
 function markerPay(c, g, amt) { const M = markerOf(c, g); if (!M) return { err: 'YOU OWE THEM NOTHING.' }; const v = Math.min(amt, M.owe, Math.max(0, c.credits)); if (v <= 0) return { err: 'NOT A CREDIT TO GIVE.' };
-  c.credits -= v; M.owe -= v; if (M.owe <= 0) { const gfi = c.date - (M.b0 != null ? M.b0 : M.d0) <= 7 && M.stage === 0; markerClear(c, M, 'PAID IN FULL'); if (gfi) { c.gfi = c.gfi || {}; c.gfi[g] = (c.gfi[g] | 0) + 1; worldStand(c, g, 5); return { say: 'PAID IN FULL, INSIDE A WEEK. ' + fixerOf(world(c), g) + ' REMEMBERS: GOOD FOR IT ' + c.gfi[g] + '. NEXT FORWARD AT ' + Math.round(futRate(c, true, g) * 100) + '%.' }; } return { say: 'PAID IN FULL. ' + gangName(g) + ' LETS IT GO.' }; } if (v >= M.owe * 0.5) { M.d0 = +c.date.toFixed(1); M.stage = 0; if (c.mark) delete c.mark[g]; } Save.save(); return { say: 'PAID ' + fmtCr(v) + '. YOU STILL OWE ' + fmtCr(M.owe) + '.' }; }
+  c.credits -= v; M.owe -= v; if (M.owe <= 0) { const age = c.date - (M.b0 != null ? M.b0 : M.d0), gfi = !M.loan && age >= 1 && age <= 7 && M.stage === 0; markerClear(c, M, 'PAID IN FULL'); if (gfi) { c.gfi = c.gfi || {}; c.gfi[g] = (c.gfi[g] | 0) + 1; worldStand(c, g, 5); return { say: 'PAID IN FULL, INSIDE A WEEK. ' + fixerOf(world(c), g) + ' REMEMBERS: GOOD FOR IT ' + c.gfi[g] + '. NEXT FORWARD AT ' + Math.round(futRate(c, true, g) * 100) + '%.' }; } return { say: 'PAID IN FULL. ' + gangName(g) + ' LETS IT GO.' }; } if (v >= M.owe * 0.5) { M.d0 = +c.date.toFixed(1); M.stage = 0; if (c.mark) delete c.mark[g]; } Save.save(); return { say: 'PAID ' + fmtCr(v) + '. YOU STILL OWE ' + fmtCr(M.owe) + '.' }; }
 function markerSell(c, g, h) {   // a rival buys your marker: you owe them instead, at their rate, and the two gangs like each other a little less
   const M = markerOf(c, g), w = world(c), R0 = wRel(w); if (!M) return { err: 'NOTHING TO SELL.' }; if (c.wst[h] < 20) return { err: gangName(h) + ' DOES NOT TRUST YOU ENOUGH (STANDING 20+).' };
   if (markerOf(c, h)) return { err: 'YOU ALREADY OWE ' + gangName(h) + '.' }; c.markers = c.markers.filter((q) => q !== M); if (c.mark) delete c.mark[g]; worldStand(c, g, -10); R0[g][h] = R0[h][g] = clamp(R0[g][h] - 15, -100, 100);
@@ -4087,7 +4087,7 @@ function markerSell(c, g, h) {   // a rival buys your marker: you owe them inste
 }
 function gfiBurn(c, g) { if (c.gfi && c.gfi[g]) c.gfi[g] = 0; c.gfiBan = c.gfiBan || {}; c.gfiBan[g] = +(c.date + 20).toFixed(1); }   // hunted or seized: the record is gone, and the fixer wants 20% for a while
 function markerBorrow(c, g) { const w = world(c), amt = Math.round(webCost(c, 2000) * (1 + 0.5 * Math.min(2, gfiOf(c, g)))); if (c.wst[g] < 20) return { err: fixerOf(w, g) + ' DOES NOT LEND TO STRANGERS (STANDING 20+).' }; if (markerOf(c, g)) return { err: 'PAY WHAT YOU OWE FIRST.' };
-  earn(c, amt); markerAdd(c, g, Math.round(amt * 1.1), 'A LOAN OF ' + fmtCr(amt)); return { say: fixerOf(w, g) + ' COUNTS OUT ' + fmtCr(amt) + '. YOU OWE ' + fmtCr(Math.round(amt * 1.1)) + ', PLUS THE DAYS.' }; }
+  earn(c, amt); markerAdd(c, g, Math.round(amt * 1.1), 'A LOAN OF ' + fmtCr(amt)); { const M0 = markerOf(c, g); if (M0) M0.loan = true; } return { say: fixerOf(w, g) + ' COUNTS OUT ' + fmtCr(amt) + '. YOU OWE ' + fmtCr(Math.round(amt * 1.1)) + ', PLUS THE DAYS.' }; }
 function markerSeize(c) {   // lost your ship while they were hunting you: they take what is left
   const M = (c.markers || []).find((q) => q.stage >= 3); if (!M) return false; const lost = c.ship;
   if (lost !== 'harfang') { c.owned = (c.owned || []).filter((q) => q !== lost); if (c.fleet) delete c.fleet[lost]; if (!c.owned.includes('harfang')) c.owned.push('harfang'); c.ship = 'harfang'; }
@@ -4119,7 +4119,7 @@ function prOpen(c, f) {
   const Q = prQuote(c, f); if (f.k === 'arms' && !trBlack(c, f.p) && f.venue !== 'fix') return { err: 'THE EXCHANGE DOES NOT DEAL IN ARMS ON LEGAL GROUND.' };
   if (f.n > Q.cap) return { err: 'TOO BIG FOR YOU: ' + Q.cap + ' T AT MOST.' }; if (f.venue === 'fix' && Q.g < 0) return { err: 'NO FIXER WILL BACK YOU (STANDING 10+ WITH A GANG).' };
   if ((c.proms || []).length >= 4) return { err: 'FOUR POSITIONS OPEN: THAT IS THE LIMIT.' }; if (c.credits < Q.margin + Q.fee) return { err: 'NOT ENOUGH CREDITS FOR THE INITIAL MARGIN: ' + fmtCr(Q.margin + Q.fee) };
-  c.credits -= Q.margin + Q.fee; const pr = { id: c.rid = (c.rid || 1) + 1, t: f.t, p: f.p, k: f.k, n: f.n, done: 0, L: Q.L, d0: +c.date.toFixed(1), due: +(c.date + f.days).toFixed(1), venue: f.venue, g: Q.g, margin: Q.margin, fee: Q.fee };
+  c.credits -= Q.margin + Q.fee; const pr = { id: c.rid = (c.rid || 1) + 1, t: f.t, p: f.p, k: f.k, n: f.n, done: 0, L: Q.L, d0: +c.date.toFixed(1), due: +(c.date + f.days).toFixed(1), venue: f.venue, g: Q.g, margin: Q.margin, m0: Q.margin, fee: Q.fee };
   c.proms = (c.proms || []).concat([pr]); mkEvent(c, 'prom', f.p, f.k, futVerb(f.t) + ' ' + f.n + ' T AT ' + Q.L); achBump('promises', 1, c); Save.save();
   return { say: (f.venue === 'fix' ? 'FORWARD SIGNED: ' : 'FUTURES SIGNED: ') + futVerb(f.t) + ' ' + f.n + ' T ' + ECO_N[f.k] + ' AT ' + placeShort(f.p) + ', ' + Q.L + '/T, EXPIRY DAY ' + Math.floor(pr.due) + '. INITIAL MARGIN ' + fmtCr(Q.margin) + ' POSTED.' };
 }
@@ -4127,25 +4127,26 @@ const prMark = (c, pr) => { const S = mkSeries(c, pr.p, pr.k); return TR_BASE[pr
 const futLive = (c, pr) => TR_BASE[pr.k] * ecoAt(c, pr.p, pr.k) * (pr.k === 'arms' && trBlack(c, pr.p) ? 1.25 : 1);   // the counterparty's own mark: today's real price there
 const prPnl = (c, pr, M) => Math.round((pr.t === 'sell' ? pr.L - M : M - pr.L) * (pr.n - pr.done));
 const futWho = (c, pr) => pr.venue === 'fix' && pr.g >= 0 ? fixerOf(world(c), pr.g) : 'KEPLER EXCHANGE';
-const futCallPx = (pr) => Math.round(pr.L + (pr.t === 'sell' ? 1 : -1) * pr.margin * FUT_CALL[pr.venue === 'fix' ? 'fix' : 'exch'] / Math.max(1, pr.n - pr.done));   // the price at which the call comes
+const futShare = (pr) => FUT_CALL[pr.venue === 'fix' ? 'fix' : 'exch'], futM0 = (pr) => pr.m0 || pr.margin;
+const futCallPx = (pr) => Math.round(pr.L + (pr.t === 'sell' ? 1 : -1) * (pr.margin - futM0(pr) * (1 - futShare(pr))) / Math.max(1, pr.n - pr.done));   // the price at which the call comes: your equity down to (1 - share) of the initial margin
 function prDock(c) {   // at the contract's place: physical delivery from your hold (short) or into it (long)
   if (!Array.isArray(c.proms) || G.tut) return; const G0 = goodsOf(c);
   for (const pr of c.proms) { if (pr.p !== c.loc || pr.done >= pr.n) continue; const left = pr.n - pr.done;
-    if (pr.t === 'sell') { const m = Math.min(left, G0[pr.k] | 0); if (m > 0) { G0[pr.k] -= m; const prof = (pr.L - (c.gcost[pr.k] || 0)) * m; if (!G0[pr.k]) delete c.gcost[pr.k]; earn(c, pr.L * m); pr.done += m; mkEvent(c, 'prom', pr.p, pr.k, 'DELIVERED ' + m + ' T AT ' + pr.L); logLine('FUTURES: DELIVERED ' + m + ' T ' + ECO_N[pr.k] + ' AT THE CONTRACT PRICE ' + pr.L + '/T (' + (prof >= 0 ? '+' : '') + fmtCr(Math.round(prof)) + ').'); if (pr.done >= pr.n) pr.call = null; } }
+    if (pr.t === 'sell') { const m = Math.min(left, G0[pr.k] | 0); if (m > 0) { G0[pr.k] -= m; const prof = (pr.L - (c.gcost[pr.k] || 0)) * m; if (!G0[pr.k]) { delete c.gcost[pr.k]; delete G0[pr.k]; } earn(c, pr.L * m); pr.done += m; mkEvent(c, 'prom', pr.p, pr.k, 'DELIVERED ' + m + ' T AT ' + pr.L); logLine('FUTURES: DELIVERED ' + m + ' T ' + ECO_N[pr.k] + ' AT THE CONTRACT PRICE ' + pr.L + '/T (' + (prof >= 0 ? '+' : '') + fmtCr(Math.round(prof)) + ').'); if (pr.done >= pr.n) pr.call = null; } }
     else { const room = goodsCap(c) - goodsT(c), m = Math.min(left, room, Math.floor(c.credits / pr.L)); if (m > 0) { c.credits -= pr.L * m; const had = G0[pr.k] | 0; c.gcost[pr.k] = Math.round(((c.gcost[pr.k] || 0) * had + pr.L * m) / (had + m)); G0[pr.k] = had + m; pr.done += m; mkEvent(c, 'prom', pr.p, pr.k, 'TOOK ' + m + ' T AT ' + pr.L); logLine('FUTURES: TOOK DELIVERY OF ' + m + ' T ' + ECO_N[pr.k] + ' AT ' + pr.L + '/T.'); if (pr.done >= pr.n) pr.call = null; } } }
   futCheck(c); prSettle(c);
 }
 function futCheck(c) {   // the counterparty marks you to market at its live price: a call when the loss eats your margin; close-out when a call runs out
   if (!Array.isArray(c.proms) || G.tut) return;
-  for (const pr of c.proms.slice()) { if (pr.done >= pr.n || c.date >= pr.due) continue; const M = futLive(c, pr), loss = -prPnl(c, pr, M), lim = pr.margin * FUT_CALL[pr.venue === 'fix' ? 'fix' : 'exch'];
-    if (pr.call) { if (c.date >= pr.call.due) futSettleOne(c, pr, M, 'closed'); else if (loss < lim * 0.5) { pr.call = null; mailAdd(c, 'JOBS', futWho(c, pr), 'MARGIN CALL LIFTED · ' + ECO_N[pr.k], 'THE PRICE CAME BACK. YOUR MARGIN COVERS YOU AGAIN.'); } continue; }
-    if (loss > lim) { pr.call = { need: Math.round(loss), due: +(c.date + (pr.venue === 'fix' ? 1.5 : 1)).toFixed(1), at: Math.round(M) };
-      mailAdd(c, 'JOBS', futWho(c, pr), 'MARGIN CALL · ' + futVerb(pr.t) + ' ' + ECO_N[pr.k] + ' AT ' + placeShort(pr.p), (pr.venue === 'fix' ? 'I MARKED YOU AT ' : 'MARKED TO MARKET AT ') + Math.round(M) + '/T AGAINST YOUR ' + pr.L + '. YOU ARE DOWN ' + fmtCr(Math.round(loss)) + ' ON A MARGIN OF ' + fmtCr(pr.margin) + '. TOP UP ' + fmtCr(pr.call.need) + ' BY DAY ' + pr.call.due.toFixed(1) + (pr.venue === 'fix' ? ', OR I CLOSE YOU OUT AT MARKET.' : ', OR THE EXCHANGE CLOSES YOUR POSITION AT THE NEXT SETTLEMENT.') + ' SECTOR > FUTURES.');
+  for (const pr of c.proms.slice()) { if (pr.done >= pr.n || c.date >= pr.due) continue; const M = futLive(c, pr), loss = -prPnl(c, pr, M), m0 = futM0(pr), sh = futShare(pr), eq = pr.margin - loss;   // equity: your margin less the loss, marked at their price
+    if (pr.call) { if (c.date >= pr.call.due) futSettleOne(c, pr, M, 'closed'); else if (eq >= m0 * (1 - sh * 0.5)) { pr.call = null; mailAdd(c, 'JOBS', futWho(c, pr), 'MARGIN CALL LIFTED · ' + ECO_N[pr.k], 'THE PRICE CAME BACK. YOUR MARGIN COVERS YOU AGAIN.'); } else { pr.call.need = Math.max(1, Math.round(m0 - eq)); pr.call.at = Math.round(M); } continue; }
+    if (eq < m0 * (1 - sh)) { pr.call = { need: Math.max(1, Math.round(m0 - eq)), due: +(c.date + (pr.venue === 'fix' ? 1.5 : 1)).toFixed(1), at: Math.round(M) };
+      mailAdd(c, 'JOBS', futWho(c, pr), 'MARGIN CALL · ' + futVerb(pr.t) + ' ' + ECO_N[pr.k] + ' AT ' + placeShort(pr.p), (pr.venue === 'fix' ? 'I MARKED YOU AT ' : 'MARKED TO MARKET AT ') + Math.round(M) + '/T AGAINST YOUR ' + pr.L + '. YOU ARE DOWN ' + fmtCr(Math.round(loss)) + ' ON A MARGIN OF ' + fmtCr(pr.margin) + '. TOP UP ' + fmtCr(pr.call.need) + ' (BACK TO YOUR INITIAL MARGIN)' + ' BY DAY ' + pr.call.due.toFixed(1) + (pr.venue === 'fix' ? ', OR I CLOSE YOU OUT AT MARKET.' : ', OR THE EXCHANGE CLOSES YOUR POSITION AT THE NEXT SETTLEMENT.') + ' SECTOR > FUTURES.');
       logLine('MARGIN CALL: TOP UP ' + fmtCr(pr.call.need) + ' BY DAY ' + pr.call.due.toFixed(1) + ' (' + futVerb(pr.t) + ' ' + ECO_N[pr.k] + ').'); Audio.sfx('alarm'); } }
 }
 function futSettleOne(c, pr, M, how) {   // settle one position at price M: at expiry, closed out by a call, or closed by you
   const raw = prPnl(c, pr, M), pnl = raw > 0 ? Math.round(raw * 0.9) : raw, back = pr.margin + pnl; let unc = 0;
-  if (back >= 0) earn(c, back); else { const owe = -back, pay = Math.min(Math.max(0, c.credits), owe); c.credits -= pay; if (owe > pay) { unc = owe - pay; prOwe(c, pr, unc); } }
+  if (back >= 0) { if (pnl > 0) { c.credits += pr.margin; earn(c, pnl); } else c.credits += back; } else { const owe = -back, pay = Math.min(Math.max(0, c.credits), owe); c.credits -= pay; if (owe > pay) { unc = owe - pay; prOwe(c, pr, unc); } }
   if (pr.venue !== 'fix') c.xcr = unc > 0 || how === 'closed' ? 0 : Math.min(5, xcrOf(c) + 1);   // the Exchange's credit file: clean settlements build it, a close-out or a loss you could not cover wipes it
   c.prBook = c.prBook || { n: 0, net: 0 }; c.prBook.n++; c.prBook.net += pnl - pr.fee; mkEvent(c, 'prom', pr.p, pr.k, (how === 'closed' ? 'CLOSED OUT ' : 'SETTLED ') + (pnl >= 0 ? '+' : '') + pnl);
   const left = pr.n - pr.done, head = how === 'closed' ? 'SETTLEMENT · CLOSED OUT' : how === 'mine' ? 'SETTLEMENT · YOU CLOSED IT' : 'SETTLEMENT';
@@ -4174,7 +4175,7 @@ function futRefi(c) { const g = futRefiGang(c); if (g < 0) return { err: 'NOBODY
 const PS = () => { const T0 = G.term; return T0.ps || (T0.ps = { row: 0, t: 'sell', p: null, k: 'tech', n: 10, days: 10, venue: 'exch', say: null, view: null, pos: 0, arm: null }); };
 function drawFutChart(c, p, k, gx, y0, gw, h, o) {   // a tall chart for a contract: the last weeks, the contract lines, the outcome bands ahead, MACD under it
   const S = mkSeries(c, p, k), a = S.a, I = mkInd(a), base = TR_BASE[k], blk = k === 'arms' && trBlack(c, p) ? 1.25 : 1, gap = S.today - S.kd, ahead = (o.days || 0), end = a.length, from = Math.max(0, end - 40), span = end - 1 - from + gap + ahead;
-  const cx0 = gx + 26, cw = gw - 30, chH = Math.round((h - 11) * 0.7), mH = Math.max(26, h - 11 - chH), lines = o.lines || [];
+  const cx0 = gx + 26, cw = gw - 30, showM = h >= 84, chH = showM ? Math.round((h - 11) * 0.7) : Math.max(24, h - 12), mH = showM ? h - 11 - chH : 0, lines = o.lines || [];
   const vals = a.slice(from).concat(lines.map((L) => L.v / base / blk)); if (o.band) vals.push(o.band.hi / base / blk, o.band.lo / base / blk);
   const lo = Math.min(...vals) * 0.98, hi = Math.max(...vals) * 1.02, X = (i) => cx0 + (i - from) / Math.max(1, span) * cw, Y = (v) => y0 + chH - (v - lo) / Math.max(1e-6, hi - lo) * chH, YP = (px0) => Y(px0 / base / blk);
   ctx.strokeStyle = TK; ctx.strokeRect(gx + 0.5, y0 - 2.5, gw - 1, chH + 5);
@@ -4190,7 +4191,7 @@ function drawFutChart(c, p, k, gx, y0, gw, h, o) {   // a tall chart for a contr
   ctx.restore();
   let lastY = -99; for (const L of lines.slice().sort((p0, q0) => YP(p0.v) - YP(q0.v))) { let yy = Math.max(y0 + 1, Math.round(YP(L.v)) - 9); if (yy < lastY + 9) yy = lastY + 9; lastY = yy; const t0 = L.t; ctx.fillStyle = TB; ctx.fillRect(cx0 + cw - 4 - t0.length * 6, yy - 1, t0.length * 6 + 4, 9); text(t0, cx0 + cw - 2, yy, { color: L.col, align: 'right' }); }
   text(gap ? gap + ' D UNSEEN' : 'TODAY', Math.min(cx0 + cw - 2, xT), y0 + chH + 2, { color: '#c89a40', align: gap ? 'right' : 'center' });
-  mkMacdStrip(I, from, end, X, cx0, cw, y0 + chH + 11, mH, base * blk, span, gx, gw - 1, end - 1);
+  if (showM) mkMacdStrip(I, from, end, X, cx0, cw, y0 + chH + 11, mH, base * blk, span, gx, gw - 1, end - 1);
   return { I, a, L: end - 1 };
 }
 function futColRows(rx, yy, rw, rows, bot) { for (const r of rows) { if (bot && yy > bot - 9) break; if (r === null) { yy += 4; continue; } if (r.h) { text(r.h, rx, yy, { color: r.col || '#e0e05a' }); yy += 10; continue; } if (r.big) { text(r.big, rx, yy, { color: r.col || TG, size: 2 }); yy += 17; continue; } if (r.w) { for (const l of wrapT(r.w, Math.floor(rw / 6))) { if (bot && yy > bot - 9) break; text(l, rx, yy, { color: r.col || TD }); yy += 9; } continue; } text(r[0], rx, yy, { color: TD }); text(fitText(String(r[1]), Math.max(12, rw - r[0].length * 6 - 6)), rx + rw, yy, { color: r[2] || TG, align: 'right' }); yy += 9; } return yy; }
@@ -4204,8 +4205,8 @@ function drawDeals(px, y, pw, bottom) {
   if (F.view === 'pos') {
     const refi = futRefiGang(c), nrow = P.length + (refi >= 0 ? 1 : 0); F.pos = clamp(F.pos | 0, 0, Math.max(0, nrow - 1));
     for (let i = 0; i < P.length; i++) { const pr = P[i], M = prMark(c, pr), pl = prPnl(c, pr, M), on = F.pos === i, dl = Math.max(0, pr.due - c.date);
-      bRow(px, y, pw, '', on); text(futSide(pr), px + 2, y, { color: pr.t === 'sell' ? '#ff9a6a' : '#7affe0' }); text(fitText(ECO_N[pr.k] + ' · ' + placeShort(pr.p), 96), px + 50, y, { color: TG }); text(pr.done + '/' + pr.n + ' T AT ' + pr.L, px + 150, y, { color: TG });
-      const bx = px + 236, bw0 = Math.max(30, pw - 236 - 150); ctx.fillStyle = TK; ctx.fillRect(bx, y + 2, bw0, 4); ctx.fillStyle = dl < 2 ? '#ff6a6a' : '#ffd27a'; ctx.fillRect(bx, y + 2, Math.round(bw0 * clamp(1 - dl / Math.max(0.1, pr.due - pr.d0), 0, 1)), 4); text(dl.toFixed(1) + ' D', bx + bw0 + 30, y, { color: TD, align: 'right' });
+      const nmW = Math.max(96, Math.round(pw * 0.26)), x2 = px + 54 + nmW; bRow(px, y, pw, '', on); text(futSide(pr), px + 2, y, { color: pr.t === 'sell' ? '#ff9a6a' : '#7affe0' }); text(fitText(ECO_N[pr.k] + ' · ' + placeShort(pr.p), nmW), px + 52, y, { color: TG }); text(pr.done + '/' + pr.n + ' T AT ' + pr.L, x2, y, { color: TG });
+      const bx = x2 + 92, bw0 = Math.max(24, px + pw - bx - 150); ctx.fillStyle = TK; ctx.fillRect(bx, y + 2, bw0, 4); ctx.fillStyle = dl < 2 ? '#ff6a6a' : '#ffd27a'; ctx.fillRect(bx, y + 2, Math.round(bw0 * clamp(1 - dl / Math.max(0.1, pr.due - pr.d0), 0, 1)), 4); text(dl.toFixed(1) + ' D', bx + bw0 + 30, y, { color: TD, align: 'right' });
       text(pr.call ? 'MARGIN CALL' : (pl >= 0 ? '+' : '') + fmtCr(pl), px + pw - 2, y, { color: pr.call ? '#ff6a6a' : pl >= 0 ? '#5aff8a' : '#ff6a6a', align: 'right' }); T1.rects.push([px - 2, y - 1, pw + 4, 9, 'fpos', i]); y += 9; }
     if (refi >= 0) { const on = F.pos === P.length; bRow(px, y, pw, fitText('REFINANCE: ' + fixerOf(world(c), refi) + ' BUYS YOUR DEBT OF ' + fmtCr(Math.round(c.debt)) + ' (+5%, GANG RATES)', pw - 6), on, null, '#ffb040'); T1.rects.push([px - 2, y - 1, pw + 4, 9, 'fpos', P.length]); y += 9; }
     if (!P.length) { text('NO OPEN POSITIONS. R3 FOR A NEW CONTRACT.', px, y, { color: TF }); y += 9; }
@@ -4213,10 +4214,10 @@ function drawDeals(px, y, pw, bottom) {
     if (pr) { const M = prMark(c, pr), pl = prPnl(c, pr, M), fix = pr.venue === 'fix', cp = futCallPx(pr);
       const lines = [{ v: pr.L, t: 'CONTRACT ' + pr.L, col: '#ffd27a' }, { v: cp, t: 'CALL AT ' + cp, col: '#ff6a6a', dash: [2, 3] }]; if (pr.call) lines.push({ v: pr.call.at, t: (fix ? 'HIS' : 'EXCHANGE') + ' MARK ' + pr.call.at, col: '#ff6a6a', dash: [] });
       const R = drawFutChart(c, pr.p, pr.k, gx, y, gw, bottom - 16 - y, { lines, days: Math.max(0, Math.ceil(pr.due - c.date)) }), MS = mkMacdState(R.I, R.L, R.a), good = (MS.up === (pr.t !== 'sell'));
-      const rows = pr.call ? [{ h: 'MARGIN CALL', col: '#ff6a6a' }, ['TOP UP', fmtCr(pr.call.need), '#ff6a6a'], ['BY DAY', pr.call.due.toFixed(1), '#ff6a6a'], ['YOU HAVE', fmtCr(Math.max(0, c.credits)), c.credits >= pr.call.need ? '#5aff8a' : '#ff6a6a'], ['THEIR MARK', pr.call.at, '#ff6a6a'], ['YOUR FEED', Math.round(M), TD], null]
-        : [{ big: (pl >= 0 ? '+' : '') + fmtCr(pl), col: pl >= 0 ? '#5aff8a' : '#ff6a6a' }, ['MTM', 'AT ' + Math.round(M) + ' (FEED)', TD]];
+      const rows = pr.call ? [{ h: 'MARGIN CALL', col: '#ff6a6a' }, ['TOP UP', fmtCr(pr.call.need), '#ff6a6a'], ['BY DAY', pr.call.due.toFixed(1), '#ff6a6a'], ['HAVE', fmtCr(Math.max(0, c.credits)), c.credits >= pr.call.need ? '#5aff8a' : '#ff6a6a'], ['THEIR MARK', pr.call.at, '#ff6a6a'], ['YOUR FEED', Math.round(M), TD], null]
+        : [{ big: (pl >= 0 ? '+' : '') + fmtCr(pl), col: pl >= 0 ? '#5aff8a' : '#ff6a6a' }, ['MTM AT', String(Math.round(M)), TD]];
       futColRows(rx, y, rw, rows.concat([['CONTRACT', pr.L + '/T'], ['SIZE', (pr.n - pr.done) + ' OF ' + pr.n + ' T'], ['EXPIRY', 'DAY ' + Math.floor(pr.due)], [rw < 132 ? 'MARGIN' : 'INIT MARGIN', fmtCr(pr.margin)], ['CALL AT', cp, '#ff6a6a'], { w: (fix ? 'FORWARD · ' + fixerOf(world(c), pr.g) : 'FUTURES · THE EXCHANGE'), col: TG }, null, { h: 'MACD 7 28 9' }, [rw < 132 ? 'CROSS' : 'LAST CROSS', MS.lc, MS.up == null ? TD : MS.up ? '#5aff8a' : '#ff6a6a'], { w: MS.up == null ? MS.vd : MS.vd + (good ? ' GOOD FOR A ' : ' AGAINST A ') + futVerb(pr.t) + '.', col: TG }]), bottom - 18);
-      if (F.say) { let yy = bottom - 16 - 9 * Math.min(3, wrapT(F.say.t, Math.floor(rw / 6)).length) - 2; ctx.fillStyle = TB; ctx.fillRect(rx, yy - 1, rw, bottom - 16 - yy); for (const l of wrapT(F.say.t, Math.floor(rw / 6)).slice(0, 3)) { text(l, rx, yy, { color: F.say.col }); yy += 9; } }
+      if (F.say) { let yy = bottom - 16 - 9 * Math.min(4, wrapT(F.say.t, Math.floor(rw / 6)).length) - 2; ctx.fillStyle = TB; ctx.fillRect(rx, yy - 1, rw, bottom - 16 - yy); for (const l of wrapT(F.say.t, Math.floor(rw / 6)).slice(0, 4)) { text(l, rx, yy, { color: F.say.col }); yy += 9; } }
     } else if (F.pos === P.length && refi >= 0) { futColRows(px, y, pw, [{ w: 'A FIXER WHO KNOWS YOU ARE GOOD FOR IT WILL PAY THE EXCHANGE AND HOLD YOUR MARKER INSTEAD: NO MORE TOWING COMPANY, BUT GANG INTEREST AND A COLLECTOR. ✕ TWICE TO AGREE.', col: TG }]); if (F.say) text(F.say.t, px, bottom - 26, { color: F.say.col }); }
     const pr0 = P[F.pos]; text(F.arm ? (F.arm === 'close' ? '□ AGAIN TO CLOSE AT MARKET  ○ NO' : '✕ AGAIN TO AGREE  ○ NO') : pr0 ? (pr0.call ? '✕ TOP UP  □ CLOSE IT NOW  ▲ ▼ POSITION  R3 NEW CONTRACT' : '□ CLOSE IT NOW  ▲ ▼ POSITION  ✕ CHART IT  R3 NEW CONTRACT') : '▲ ▼ ROW  ✕ ' + (F.pos === P.length ? 'REFINANCE' : 'OPEN') + '  R3 NEW CONTRACT', px, bottom - 14, { color: F.arm ? '#ffb040' : TD });
     return;
@@ -4231,19 +4232,21 @@ function drawDeals(px, y, pw, bottom) {
   yy += 4; const sayT = F.say ? F.say.t : 'PHYSICAL DELIVERY AT ' + placeShort(F.p) + ' BEFORE EXPIRY, OR CASH SETTLEMENT ON THE DAY.';
   for (const l of wrapT(sayT, Math.floor(rw / 6))) { if (yy > bottom - 27) break; text(l, rx, yy, { color: F.say ? F.say.col : TF }); yy += 9; }
   let gy = y + chartH + 4; const cw2 = Math.floor((gw - 4) / 2);
-  rows.forEach((r, i) => { const on = F.row === i, xx = gx + (i % 2) * (cw2 + 4), yy2 = gy + Math.floor(i / 2) * 10; let v = r[1]; if ((r[0].padEnd(6) + '◄ ' + v + ' ►').length * 6 > cw2 - 4) v = v.replace(/ \(MAX \d+\)/, '').replace(' · BLACK', ''); bRow(xx, yy2, cw2, fitText(r[0].padEnd(6) + '◄ ' + v + ' ►', cw2 - 4), on); T1.rects.push([xx - 2, yy2 - 1, cw2 + 4, 9, 'prow', i]); });
+  rows.forEach((r, i) => { const on = F.row === i, xx = gx + (i % 2) * (cw2 + 4), yy2 = gy + Math.floor(i / 2) * 10; const lb = r[0].padEnd(Math.max(6, r[0].length + 1)); let v = r[1]; if ((lb + '◄ ' + v + ' ►').length * 6 > cw2 - 4) v = v.replace(/ \(MAX \d+\)/, '').replace(' · BLACK', ''); bRow(xx, yy2, cw2, fitText(lb + '◄ ' + v + ' ►', cw2 - 4), on); T1.rects.push([xx - 2, yy2 - 1, cw2 + 4, 9, 'prow', i]); });
   gy += Math.ceil(rows.length / 2) * 10; bRow(gx, gy, gw - 2, (fix ? 'SIGN THE FORWARD' : 'SIGN THE FUTURES') + ' · ' + (side ? '▼ SHORT ' : '▲ LONG ') + F.n + ' T AT ' + Q.L, F.row === rows.length, null, '#5aff8a'); T1.rects.push([gx - 2, gy - 1, gw + 2, 9, 'prow', rows.length]);
   text('▲ ▼ ROW  ◄ ► CHANGE  ✕ SIGN  □ CHART IT  R3 POSITIONS'.length * 6 <= pw ? '▲ ▼ ROW  ◄ ► CHANGE  ✕ SIGN  □ CHART IT  R3 POSITIONS' : '▲▼ ROW ◄► CHANGE ✕ SIGN □ CHART R3 POSITIONS', px, bottom - 14, { color: TD });
 }
 function dealsInput(E) {
   const c = car(), F = PS(); if (!c || G.tut) return false; const P = c.proms || [];
   if (E.r3) { F.view = F.view === 'pos' ? 'new' : 'pos'; F.say = null; F.arm = null; Audio.sfx('click'); return true; }
+  if (F.arm && G.t - (F.armT || 0) > 3) F.arm = null;   // an armed close or refinance waits 3 s for its second press
   if (F.view === 'pos') { const refi = futRefiGang(c), nrow = P.length + (refi >= 0 ? 1 : 0); const pr = P[F.pos];
     if (F.arm && E.back) { F.arm = null; Audio.sfx('click'); return true; }
     if (E.up || E.down) { if (nrow) { F.pos = (F.pos + nrow + (E.down ? 1 : -1)) % nrow; F.say = null; F.arm = null; Audio.sfx('move'); } return true; }
-    if (E.c1 && pr) { if (F.arm !== 'close') { F.arm = 'close'; Audio.sfx('alarm'); return true; } const R = futCloseNow(c, pr); F.arm = null; F.say = { t: R.say, col: '#ffd27a' }; Audio.sfx('made'); return true; }
+    if (E.c1 && pr) { if (F.arm !== 'close') { F.arm = 'close'; F.armT = G.t; Audio.sfx('alarm'); return true; } const R = futCloseNow(c, pr); F.arm = null; F.say = { t: R.say, col: '#ffd27a' }; Audio.sfx('made'); return true; }
+    if (E.confirm && F.arm === 'close') F.arm = null;
     if (E.confirm) { if (pr) { if (pr.call) { const R = futTopUp(c, pr); F.say = R.err ? { t: R.err, col: '#ff6a6a' } : { t: R.say, col: '#5aff8a' }; Audio.sfx(R.err ? 'empty' : 'made'); } else { const B = MKS(); B.p = pr.p; B.k = pr.k; goPage(TABS.indexOf('chart')); Audio.sfx('click'); } return true; }
-      if (F.pos === P.length && refi >= 0) { if (F.arm !== 'refi') { F.arm = 'refi'; Audio.sfx('alarm'); return true; } const R = futRefi(c); F.arm = null; F.say = R.err ? { t: R.err, col: '#ff6a6a' } : { t: R.say, col: '#ffd27a' }; Audio.sfx(R.err ? 'empty' : 'made'); return true; }
+      if (F.pos === P.length && refi >= 0) { if (F.arm !== 'refi') { F.arm = 'refi'; F.armT = G.t; Audio.sfx('alarm'); return true; } const R = futRefi(c); F.arm = null; F.say = R.err ? { t: R.err, col: '#ff6a6a' } : { t: R.say, col: '#ffd27a' }; Audio.sfx(R.err ? 'empty' : 'made'); return true; }
       F.view = 'new'; Audio.sfx('click'); return true; }
     return false; }
   const nrow = prVenues(c).length < 2 ? 5 : 6, ids = PLACES.filter((q) => isOpen(q.id)).map((q) => q.id);
@@ -4306,6 +4309,7 @@ function mkMacdStrip(I, from, end, X, cx0, cw, my, mH, base, span, gx, gw, cur) 
   text('MACD', gx + 3, my, { color: TD }); text('0', cx0 - 3, Math.round(MY(0)) - 3, { color: TF, align: 'right' });
   const L = cur != null ? cur : end - 1, f = (v) => (v >= 0 ? '+' : '') + (v * base).toFixed(1);
   if (mH < 30) { const t0 = 'MACD ' + f(I.macd[L]) + ' SIG ' + f(I.sig[L]); ctx.fillStyle = TB; ctx.fillRect(cx0 + cw - 4 - t0.length * 6, my - 1, t0.length * 6 + 4, 9); text(t0, cx0 + cw - 2, my, { color: '#ffffff', align: 'right' }); return CR; }
+  { const lw0 = Math.max(('MACD ' + f(I.macd[L])).length, ('SIGNAL ' + f(I.sig[L])).length, ('GAP ' + f(I.hist[L])).length) * 6 + 4; ctx.fillStyle = 'rgba(0,0,0,0.75)'; ctx.fillRect(cx0 + cw - lw0, my - 1, lw0, 27); }
   text('GAP ' + f(I.hist[L]), cx0 + cw - 2, my + 18, { color: I.hist[L] >= 0 ? '#5aff8a' : '#ff6a6a', align: 'right' });
   text('SIGNAL ' + f(I.sig[L]), cx0 + cw - 2, my + 9, { color: '#ffb040', align: 'right' });
   text('MACD ' + f(I.macd[L]), cx0 + cw - 2, my, { color: '#ffffff', align: 'right' });
@@ -4468,8 +4472,9 @@ const pirateBounty = (i) => i < 8 ? Math.round([6000, 5200, 4600, 4000, 3500, 31
 // pirates roam: who is seen in which sector changes every few stardays
 const piratesAt = (id) => PIRATES.map((_, i) => i).filter((i) => seenAt(i) === id);
 function localPirate(id) { const hg = heldBy(id); if (hg >= 0 && Math.random() < 0.7) return hg; const here = piratesAt(id).filter((i) => i >= 8 || Math.random() < 0.25); return here.length ? here[(Math.random() * here.length) | 0] : 8 + ((Math.random() * (PIRATES.length - 8)) | 0); }
-const VERSION = '0.99.110';
+const VERSION = '0.99.111';
 const CHANGELOG = [
+  ['0.99.111', 'FIXES FROM AN INDEPENDENT REVIEW. THE SHIP\'S TERMINAL: A PAGE YOU HAVE NO MODULE FOR NO LONGER TAKES INPUT (YOU COULD TRADE OR SIGN BEHIND THE NOTICE). MARGIN CALLS: THE CALL NOW COMES WHEN YOUR EQUITY (MARGIN LESS THE LOSS) FALLS BELOW A SHARE OF YOUR INITIAL MARGIN, A TOP-UP BRINGS IT BACK TO THE INITIAL MARGIN AND CLEARS THE CALL FOR GOOD, AND THE AMOUNT DUE FOLLOWS THE PRICE. A MARGIN CALL IS NOW THE PINNED DO NEXT ON HOME, AND ✕ THERE OPENS THAT POSITION. AN ARMED CLOSE OR REFINANCE WAITS 3 SECONDS, AND THE FUTURES AND MODULES FORMS FORGET OLD MESSAGES WHEN YOU DOCK OR CHANGE CAREER. YOUR MARGIN COMING BACK IS NO LONGER COUNTED AS EARNINGS. GOOD FOR IT COUNTS ONLY A FORWARD\'S MARKER, AT LEAST A DAY OLD (NOT A LOAN REPAID ON THE SPOT). THE HEAT WATCH NO LONGER SWITCHES OFF WITH TERMINAL MOODS', 'THE LOGON: A TAP SKIPS IT EVEN WITH A PROMOTION OR A STORY CARD WAITING; A BUTTON DURING THE TOP-TO-BOTTOM REDRAW ENDS IT INSTEAD OF REACHING THE PAGE; CLICKS NO LONGER GO THROUGH A STORY CARD. AN OVER-THE-AIR UPDATE IS INSTALLED THE MOMENT YOU START IT. HOME SAYS WHEN UPDATES WAIT HERE. A PICK SAYS STORY ONLY WHEN THE STORY WANTS A JOB', 'LOOKS: THE MACD VALUES SIT ON A DARK PLATE; A SHORT FUTURES CHART DROPS ITS MACD STRIP RATHER THAN SPILL; RESULT MESSAGES GET A FOURTH LINE; POSITION NAMES USE THE WIDTH THERE IS; THE STRANGER\'S LABEL HAS A BACKING; THE HEAT WATCH SITS ABOVE THE HINTS ON SMALL SCREENS; ON SHORT SCREENS MODULES GIVES ITS TEXT THE WHOLE WIDTH; THE SELF-TEST\'S DOTS LINE UP; MODULES NO LONGER OFFERS A TUBE THAT IS NOT SOLD'],
   ['0.99.110', 'FIXES FROM A FULL PASS OVER THE LAST FIVE VERSIONS. THE LOGON NOW COMES BEFORE A STORY CARD WAITING AT THE DOCK, NOT UNDER IT. A TAP OR A CLICK SKIPS THE LOGON AND THE SHIP\'S SELF-TEST, ANSWERS THE ID CHECK, CLOSES THE ARREST SHEET AND THE RATING, AND THUMPS THE CASE. FUTURES AND MODULES TAKE CLICKS: THE TWO VIEWS, A POSITION, A MODULE, AND A TAP ON A CONTRACT FIELD CHANGES IT. ON SMALL SCREENS (426 WIDE): THE CHART AND MACD FIT ABOVE THE HINTS, THE HINTS DROP THEIR LEAST USEFUL KEYS RATHER THAN BEING CUT, THE FUTURES COLUMN STOPS BEFORE THE HINTS, THE NEW CONTRACT\'S FIELDS FIT THEIR BOXES, AND THE ARREST SHEET\'S HINT IS NO LONGER CUT'],
   ['0.99.109', 'PICKS ON HOME: UNDER THE PINNED DO NEXT, THREE JOBS OFF THE BOARD, NEXT · THEN · OR, EACH WITH THE RULE THAT PICKED IT (STORY, LOADS HERE, BEST PAY FOR THE TRIP, EASIEST). THE ONE UNDER THE CURSOR OPENS IN PLACE: ROUTE, TRIP, DEADLINE, TONS, LEGALITY, THE FAIR BID AND HOW OFTEN IT WINS. ✕ OPENS ITS CONTRACT AT THE FAIR BID. THE WHOLE BOARD IS STILL ONE PAGE AWAY, AND THE SECTION SAYS HOW MANY ARE ON IT. SMUGGLERS AND THE POLICE', 'THE HEADER NAMES THE TERMINAL YOU ARE AT: DOCKED: HALTE-PERRON STATION · PUBLIC TERMINAL 4'],
   ['0.99.108', 'THE SHIP\'S TERMINAL. THE DASH TERMINAL IS NOW YOUR SHIP\'S OWN, PRIVATE ONE, AND IT COMES WITH A JUNK TUBE AND NOTHING ELSE: MAP, MAIL, YOUR MISSION, YOUR FILE. MODULES ADD THE REST, IN FLIGHT: PRICE FEED (THE MARKETS, THE BOARD, THE CHART, THE SCAN, THE NEWS), BROKER LINK (FUTURES FROM ORBIT), CONTRACT RELAY (THE JOB BOARD AND BIDDING, THE SAME ODDS AS IN PERSON), SECURE LINK (THE WEB, FOR SMUGGLERS), PRECINCT UPLINK (THE CASE BOARD, FOR THE POLICE) AND A PRINTER. A PAGE YOU HAVE NO MODULE FOR SAYS WHICH ONE AND WHERE IT IS SOLD', 'PORTSIDE > MODULES, AT ANY STATION THAT SELLS THEM: BUY A MODULE, OR A BETTER TUBE (A STATION SELLS THE TUBES IT RUNS ITSELF; ◄ ► PICKS ONE). FIRMWARE: A MODULE CARRIES THE GENERATION OF THE PORT THAT SOLD IT, BY THE PORT\'S AGE (GEN I: FURNACE, CINDER, RUST, FERRAILLE-7, MINES AND SLUMS; GEN II: ORCHARD, TIDE, MIST; GEN III: GLACIER, HALTE-PERRON; GEN IV: AMBER, THE CAPITAL, THE SHIPYARDS). DOCKED SOMEWHERE NEWER, ✕ INSTALLS THE UPDATE OVER THE AIR: FREE, BUT YOU START IT. TWO VERSIONS BEHIND THE NEWEST YOU KNOW, A MODULE SAYS OLD FIRMWARE. EACH VERSION CHANGES ALMOST NOTHING, AND THE RELEASE NOTES SAY WHAT', 'THE SYSTEM LOG, ON THE SAME PAGE: EVERY MODULE, TUBE AND UPDATE, WITH THE DAY AND THE PLACE. AND EACH TIME THE SHIP\'S TERMINAL POWERS ON IT RUNS A SELF-TEST THAT LISTS THEM (PAPER LOW, OLD FIRMWARE), SO THE BOOT GROWS AS THE SHIP DOES. ANY BUTTON SKIPS IT'],
@@ -11606,6 +11611,7 @@ function termInput(E) {
   if (webFullOn()) { playBenchInput(E); return; }   // the PLAY BENCH
   if (mkFullOn()) { const I = G.termI; if (!MKS().draw && I && Math.abs(I.pitch || 0) > 0.3 && !E.nup && !E.ndown) E.up = E.down = false; if (!MKS().draw && I && Math.abs(I.lookX || 0) > 0.3 && !E.nleft && !E.nright) E.left = E.right = false; if (mkInput(E, 'chart')) return; if (E.l1 || E.r1 || E.l2 || E.r2) return; }   // full screen: the chart keeps every button
   syncPage(); const tab = baseTab(TABS[T0.tab]);
+  if (G.dash && dashBlocked(tab) && T0.mode === 'list' && !(E.l1 || E.r1 || E.l2 || E.r2 || E.back || E.erase || E.pause || E.manual)) return;   // a page you cannot use from here takes no input but the way out
   if (TABS[T0.tab] === 'cases' && huntFullOn() && (E.l1 || E.r1 || E.l2 || E.r2)) return;   // a full-screen view keeps the shoulders
   if (TABS[T0.tab] === 'comms' && (T0.mode === 'msg' || T0.mode === 'mail') && (E.l2 || E.r2)) { commsInput(E); return; }   // an open letter: L2 R2 = the next letter
   if (T0.mode === 'detail' && (E.l2 || E.r2) && !G.tut) { const c0 = car(), n = c0.boardVis || c0.board.length; if (n > 1) { T0.sel = ((T0.sel | 0) + n + (E.r2 ? 1 : -1)) % n; const k1 = c0.board[T0.sel]; T0.pct = isPolice() ? 90 : bidFair(k1); Audio.sfx('move'); } return; }   // an open contract: L2 R2 compare the next one
@@ -11716,8 +11722,10 @@ function termAct(tab, i) {
   else if (tab === 'quit') { Save.save(); toTitle(); }
 }
 function termTap(x, y) {
+  { const T0 = G.term; if (T0.post) { T0.post = null; return; } if (T0.boot) { termBootStep(0, { confirm: true }); return; } }
   if (G.promo) { promoInput({ confirm: true }); return; }
-  { const T0 = G.term; if (T0.post) { T0.post = null; return; } if (T0.boot && bootSeg(T0.boot).k !== 'reveal') { termBootStep(0, { confirm: true }); return; } if (T0.arrest) { T0.arrest = null; Audio.sfx('click'); return; }
+  if (G.scard) { storyCardInput({ confirm: true }); return; }
+  { const T0 = G.term; if (T0.arrest) { T0.arrest = null; Audio.sfx('click'); return; }
     if (T0.idchk) { const hit = (T0.idchk.rects || []).find((q) => x >= q[0] && x <= q[0] + q[2] && y >= q[1] && y <= q[1] + q[3]); if (hit) { if (T0.idchk.sel === hit[4] || Input.last === 'touch') { T0.idchk.sel = hit[4]; heatTick(0, { confirm: true }); if (hit[4] === 2 && T0.idchk && T0.idchk.arm && Input.last === 'touch') heatTick(0, { confirm: true }); } else { T0.idchk.sel = hit[4]; T0.idchk.arm = false; Audio.sfx('move'); } } return; }
     const X = T0.tfx; if (X && !X.wait) { if (X.k === 'rate') { T0.tfx = null; Audio.sfx('click'); return; } if (['vhold', 'mag', 'bug'].includes(X.k)) { const [sx, sy, sw, sh] = stGlassRect(); if (y >= sy + sh - 34 && x >= sx + sw / 2) { termBootStep(0, { c1: true }); return; } } } }
   if (worldHeadInput({ confirm: true })) return;
@@ -11825,7 +11833,7 @@ const ST_GREET = ['GOOD MORNING, PILOT! TODAY IS A WONDERFUL DAY TO COMPLY.', 'W
 const ST_STRANGER = ['MAN, YOU SHOULD REALLY USE A PRIVATE TERMINAL FOR THIS KIND OF BUSINESS... I DON\'T WANT TO SEE THIS.', 'ARE YOU... ARE YOU DONE? SOME OF US HAVE REAL JOBS.', 'I DIDN\'T SEE ANYTHING. I\'M NOT EVEN HERE.', 'IS THAT A GANG LEDGER? ON A PUBLIC TERMINAL? BOLD.'];
 const ST_PREV = ['GORDO', 'SYLVIE M.', 'JEAN-GUY', 'MME TREMBLAY', 'X-GUEST-04', 'LITTLE PIERRE'];
 function termBootStart(c) {   // logging on at a public terminal: built as a timeline of short steps
-  G.term.boot = null; G.term.tfx = null; G.term.watch = 0; G.term.tell = null; G.term.idchk = null; if (!c || G.tut || G.dash || G.tour) return; c.fwSeen = Math.max(c.fwSeen | 0, stGen(c.loc)); const [tier, tname] = stHw(c.loc), ev = stNextEvent(c, tier); G.term.tsess = 0; G.term.thw = [tier, tname];
+  G.term.boot = null; G.term.tfx = null; G.term.thw = null; G.term.watch = 0; G.term.tell = null; G.term.idchk = null; if (G.term.ps) Object.assign(G.term.ps, { say: null, arm: null, view: null }); if (G.term.md) Object.assign(G.term.md, { say: null, anim: null }); if (!c || G.tut || G.dash || G.tour) return; c.fwSeen = Math.max(c.fwSeen | 0, stGen(c.loc)); const [tier, tname] = stHw(c.loc), ev = stNextEvent(c, tier); G.term.tsess = 0; G.term.thw = [tier, tname];
   if (Save.d.noLogin) { if (ev && !['prevuser', 'azerty', 'glitch', 'coin', 'greeting', 'update'].includes(ev)) G.term.tfx = { k: ev, t: 0 }; return; }
   const nm = (pilotName() || 'PILOT').toUpperCase(), pw = pilotPw(), slow = careerRank(c) < 2, seg = [];
   seg.push({ k: 'wake', d: 0.4 }); if (ev === 'glitch') seg.push({ k: 'babel', d: 2.0 }, { k: 'ugh', d: 1.1 }, { k: 'off', d: 0.45 }, { k: 'wake', d: 0.35 }); if (ev === 'prevuser') seg.push({ k: 'prev', d: 1.6 });
@@ -11838,14 +11846,15 @@ function termBootStart(c) {   // logging on at a public terminal: built as a tim
 const bootSeg = (B) => B.seg.find((s0) => B.t >= s0.t0 && B.t < s0.t0 + s0.d) || B.seg[B.seg.length - 1];
 function termBootStep(dt, E) {   // true when the boot (or a fault) eats this frame's input
   const T0 = G.term, c = car(), B = T0.boot;
-  if (c && !G.dash && !G.tut && G.state === 'term') { c.date = +(c.date + dt / 86400).toFixed(6); T0.tsess = (T0.tsess || 0) + dt; }   // at a public terminal the clock runs in real time
+  if (c && !G.dash && !G.tut && G.state === 'term') { T0.dAcc = (T0.dAcc || 0) + dt / 86400; if (T0.dAcc >= 1e-4) { c.date += T0.dAcc; T0.dAcc = 0; } T0.tsess = (T0.tsess || 0) + dt; }   // at a public terminal the clock runs in real time
   if (!B && heatTick(dt, E)) return true;
   if (B) { const pre = bootSeg(B);
+    if (pre.k === 'reveal' && (E.confirm || E.back || E.c1 || E.erase || E.pause)) { T0.boot = null; if (T0.tfx) T0.tfx.wait = false; return true; }
     if (pre.k !== 'reveal' && (E.confirm || E.back || E.c1 || E.erase || E.pause)) { const r = B.seg.find((s0) => s0.k === 'reveal'); B.t = r.t0 + 0.75; if (B.ev === 'coin' && !B.paid) { B.paid = true; c.credits = Math.max(0, c.credits - 1); } Audio.sfx('click'); return true; }
     B.t += dt; const now = bootSeg(B);
     if (now !== pre) { if (now.k === 'verify' || now.k === 'update') Audio.sfx('locking'); if (now.k === 'passed') Audio.sfx('made'); if (now.k === 'off') Audio.sfx('static'); if (now.k === 'coin' && !B.paid) { B.paid = true; c.credits = Math.max(0, c.credits - 1); Audio.sfx('get'); } if (now.k === 'ugh') Audio.sfx('alarm'); }
     if (B.t >= B.dur) { T0.boot = null; if (T0.tfx) T0.tfx.wait = false; }
-    return pre.k !== 'reveal'; }
+    return true; }
   const X = T0.tfx; if (!X || X.wait) return false; X.t += dt;
   const sticky = ['vhold', 'mag', 'bug'].includes(X.k);
   if (sticky && E.c1) { if (X.k === 'mag') { X.k = 'degauss'; X.t = 0; Audio.sfx('static'); } else { X.k = X.k === 'bug' ? 'shoo' : 'thumped'; X.t = 0; Audio.sfx('stamp'); G.shake = 0.15; } return true; }
@@ -11920,7 +11929,7 @@ function termFxDraw() {   // the faults and moods that stay after the logon
   if (X.k === 'bug' || X.k === 'shoo') { const p = X.k === 'shoo' ? 1 : t / 30, bx = sx + 20 + (sw - 40) * ((p * 1.7) % 1), by = sy + 30 + (sh - 60) * (0.5 + 0.4 * Math.sin(p * 9)), fly = X.k === 'shoo' ? t * 300 : 0;
     const lx = Math.round(bx + fly), ly2 = Math.round(by - fly); ctx.fillStyle = '#c8a060'; if ((t * 12 | 0) % 2) { ctx.fillRect(lx - 5, ly2 - 2, 2, 1); ctx.fillRect(lx + 3, ly2, 2, 1); ctx.fillRect(lx - 5, ly2 + 2, 2, 1); ctx.fillRect(lx + 3, ly2 + 3, 2, 1); } else { ctx.fillRect(lx - 5, ly2, 2, 1); ctx.fillRect(lx + 3, ly2 - 2, 2, 1); ctx.fillRect(lx - 5, ly2 + 3, 2, 1); ctx.fillRect(lx + 3, ly2 + 2, 2, 1); } ctx.fillStyle = '#2a1a08'; ctx.fillRect(lx - 3, ly2 - 3, 6, 7); ctx.fillStyle = '#7a5a2a'; ctx.fillRect(lx - 2, ly2 - 2, 4, 5); ctx.fillStyle = '#c8a060'; ctx.fillRect(lx - 1, ly2 - 4, 2, 1);
     if (X.k === 'bug') thump('THUMP THE GLASS: A BUG'); }
-  if (X.k === 'stranger') { const t0 = ST_STRANGER[(car().tsN | 0) % ST_STRANGER.length], L0 = wrapT(t0, 34), bw = 34 * 6 + 12, bh = L0.length * 9 + 10, bx = sx + 12, by = sy + sh - bh - 34; ctx.fillStyle = '#f0f0e0'; ctx.fillRect(bx, by, bw, bh); ctx.fillRect(bx + 14, by + bh, 6, 4); ctx.fillRect(bx + 10, by + bh + 4, 4, 3); L0.forEach((l, i) => text(l, bx + 6, by + 5 + i * 9, { color: '#202020', nohl: true })); text('A STRANGER, BEHIND YOU', bx, by - 10, { color: '#c0c0b0', nohl: true }); }
+  if (X.k === 'stranger') { const t0 = ST_STRANGER[(car().tsN | 0) % ST_STRANGER.length], L0 = wrapT(t0, 34), bw = 34 * 6 + 12, bh = L0.length * 9 + 10, bx = sx + 12, by = sy + sh - bh - 34; ctx.fillStyle = '#f0f0e0'; ctx.fillRect(bx, by, bw, bh); ctx.fillRect(bx + 14, by + bh, 6, 4); ctx.fillRect(bx + 10, by + bh + 4, 4, 3); L0.forEach((l, i) => text(l, bx + 6, by + 5 + i * 9, { color: '#202020', nohl: true })); ctx.fillStyle = 'rgba(0,0,0,0.85)'; ctx.fillRect(bx - 2, by - 12, 23 * 6 + 4, 10); text('A STRANGER, BEHIND YOU', bx, by - 10, { color: '#c0c0b0', nohl: true }); }
   if (X.k === 'rate') { const bw = 240, bh = 50, bx = sx + (sw - bw) / 2, by = sy + (sh - bh) / 2; ctx.fillStyle = 'rgba(250,250,255,0.96)'; ctx.fillRect(bx, by, bw, bh); text('HOW WAS YOUR SESSION TODAY?', bx + bw / 2, by + 8, { color: '#303050', align: 'center', nohl: true }); text('★ ★ ★ ★ ★', bx + bw / 2, by + 22, { color: '#ffb000', align: 'center', nohl: true }); text('ANY BUTTON: MAYBE LATER', bx + bw / 2, by + 36, { color: '#8080a0', align: 'center', nohl: true }); }
 }
 function termGlassDraw() {   // the station's tube over everything on the glass: scanlines, a vignette, noise, by how good the hardware is
@@ -11934,7 +11943,7 @@ function termGlassDraw() {   // the station's tube over everything on the glass:
 //    watch hardest; a junk kiosk in a rough port has none), minutes at the glass times your heat: first the tells, then an ID check. ──
 const ST_CAMS = [0, 0, 1, 2, 3, 6, 6];
 const heatCams = () => ST_CAMS[(G.term.thw || [3])[0]] | 0;
-const heatOn = (c) => !!(c && c.persona === 'smuggler' && !G.dash && !G.tut && !G.tour && (c.heat || 0) >= 25 && heatCams() > 0 && !Save.d.noMoods);
+const heatOn = (c) => !!(c && c.persona === 'smuggler' && !G.dash && !G.tut && !G.tour && (c.heat || 0) >= 25 && heatCams() > 0);
 const HEAT_TELLS = [[35, 'FOOTSTEPS BEHIND YOU. THEY STOP.'], [60, 'A FACE IN THE GLASS, OVER YOUR SHOULDER.'], [82, 'A STRANGER: "LONG SESSION, FRIEND? CAMERAS LIKE THOSE."']];
 function heatTick(dt, E) {   // true when the ID check or the arrest sheet eats the input
   const T0 = G.term, c = car(); if (!c) return false;
@@ -11968,14 +11977,14 @@ function heatArrest(c, K, bribed) {   // held a day, a fine, contraband gone, an
 }
 function heatDraw() {   // the session timer and the watch on the glass, the tells, the ID check, the arrest sheet
   const T0 = G.term, c = car(); if (!c) return; const [sx, sy, sw, sh] = stGlassRect();
-  if (heatOn(c) && !T0.boot && (T0.watch || 0) > 1) { const m = Math.floor((T0.tsess || 0) / 60), s0 = Math.floor((T0.tsess || 0) % 60), t0 = 'SESSION ' + m + ':' + String(s0).padStart(2, '0') + ' · CAMERAS ' + heatCams() + ' · WATCH ', bw = t0.length * 6 + 34, bx = sx + sw - bw - 6, by = sy + sh - 25;
+  if (heatOn(c) && !T0.boot && (T0.watch || 0) > 1) { const m = Math.floor((T0.tsess || 0) / 60), s0 = Math.floor((T0.tsess || 0) % 60), t0 = 'SESSION ' + m + ':' + String(s0).padStart(2, '0') + ' · CAMERAS ' + heatCams() + ' · WATCH ', bw = t0.length * 6 + 34, bx = sx + sw - bw - 6, by = sy + sh - (W < 500 ? 37 : 25);
     ctx.fillStyle = 'rgba(0,0,0,0.85)'; ctx.fillRect(bx, by - 2, bw, 11); text(t0, bx + 3, by, { color: T0.watch > 60 ? '#ff6a6a' : '#ffb040', nohl: true }); for (let i = 0; i < 5; i++) { ctx.fillStyle = T0.watch >= (i + 1) * 20 ? (T0.watch > 60 ? '#ff4a4a' : '#ffb040') : '#3a2a1a'; ctx.fillRect(bx + 3 + t0.length * 6 + i * 6, by, 4, 7); } }
   if (T0.tell && G.t - T0.tell.at < 5) { const L0 = wrapT(T0.tell.t, 40), bw = 40 * 6 + 10, bh = L0.length * 9 + 8, bx = sx + 10, by = sy + sh - bh - 40; ctx.fillStyle = 'rgba(20,4,4,0.9)'; ctx.fillRect(bx, by, bw, bh); ctx.strokeStyle = '#ff6a6a'; ctx.strokeRect(bx + 0.5, by + 0.5, bw - 1, bh - 1); L0.forEach((l, i) => text(l, bx + 5, by + 4 + i * 9, { color: '#ffb0a0', nohl: true }));
     if (T0.tell.lv === 60) { ctx.globalAlpha = 0.12; ctx.fillStyle = '#c0c0c0'; const fx = sx + sw - 70, fy = sy + 40; ctx.fillRect(fx, fy, 22, 26); ctx.fillRect(fx - 8, fy + 26, 38, 30); ctx.globalAlpha = 1; } }
   if (T0.idchk) { const K = T0.idchk, bw = Math.min(sw - 20, 360), bh = 126, bx = sx + (sw - bw) / 2, by = sy + (sh - bh) / 2; ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(sx, sy, sw, sh); ctx.fillStyle = '#140606'; ctx.fillRect(bx, by, bw, bh); ctx.fillStyle = '#ff6a6a'; ctx.fillRect(bx, by, bw, 11);
     text('STATION SECURITY · ID CHECK', bx + 4, by + 2, { color: '#140606', nohl: true }); text('HE WAITS 0:' + String(Math.max(0, Math.ceil(10 - K.t))).padStart(2, '0'), bx + bw - 4, by + 2, { color: '#140606', align: 'right', nohl: true });
     text(K.who + ', STATION SECURITY:', bx + 6, by + 16, { color: '#ffb0a0', nohl: true }); for (const [j, l] of wrapT('"PILOT\'S CARD, PLEASE. ' + Math.max(1, Math.floor((T0.tsess || 0) / 60)) + ' MINUTES ON A PUBLIC TERMINAL IS A LONG READ."', Math.floor((bw - 12) / 6)).entries()) text(l, bx + 6, by + 26 + j * 9, { color: '#ffffff', nohl: true });
-    const ch = [['LOG OFF AND WALK', 'SAFE · HE KEEPS YOUR FACE · HEAT +2'], ['BLUFF', 'ABOUT 5 IN 10 · FAIL: ARREST'], ['BRIBE · ' + fmtCr(K.bribe), K.arm ? '✕ AGAIN TO PAY · ANY OTHER BUTTON CANCELS' : 'ABOUT 8 IN 10 · HEAT +6 · FAIL: ARREST']];
+    const ch = [['LOG OFF AND WALK', 'SAFE · HE KEEPS YOUR FACE · HEAT +2'], ['BLUFF', 'ABOUT 5 IN 10 · FAIL: ARREST'], ['BRIBE · ' + fmtCr(K.bribe), K.arm ? '✕ AGAIN TO PAY · ▲ ▼ TO CHANGE YOUR MIND' : 'ABOUT 8 IN 10 · HEAT +6 · FAIL: ARREST']];
     K.rects = []; ch.forEach((q, i) => { const yy = by + 50 + i * 18, on = K.sel === i; K.rects.push([bx + 4, yy - 2, bw - 8, 17, i]); if (on) { ctx.fillStyle = '#3a1010'; ctx.fillRect(bx + 4, yy - 2, bw - 8, 17); ctx.fillStyle = K.arm && i === 2 ? '#ffb040' : '#ff6a6a'; ctx.fillRect(bx + 4, yy - 2, 2, 17); } text((i + 1) + '  ' + q[0], bx + 10, yy, { color: on ? '#ffffff' : '#ffb0a0', nohl: true }); text(q[1], bx + 22, yy + 8, { color: K.arm && i === 2 ? '#ffb040' : '#c08070', nohl: true }); });
     text('▲ ▼ CHOOSE  ✕ DO IT  ○ LOG OFF AND WALK', bx + 6, by + bh - 9, { color: '#c08070', nohl: true }); }
   if (T0.arrest) { const A = T0.arrest, bw = Math.min(sw - 30, 380), bh = 160, bx = sx + (sw - bw) / 2, by = sy + (sh - bh) / 2 - 4; ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(sx, sy, sw, sh);
@@ -12032,33 +12041,33 @@ function drawMods(px, y, pw, bottom) {
   text('SHIP\'S TERMINAL · MODULES', px, y, { color: '#e0e05a' }); text(g < 0 ? 'NOTHING SOLD HERE' : 'SOLD HERE: GEN ' + ['I', 'II', 'III', 'IV'][g] + ' FIRMWARE', px + pw, y, { color: TD, align: 'right' }); y += 12;
   text('MODULE', px + 4, y, { color: TF }); text('FITTED', px + 150, y, { color: TF }); text('HERE', px + 210, y, { color: TF }); text('STATE', px + pw, y, { color: TF, align: 'right' }); y += 10;
   R.forEach((r, i) => { const on = D.sel === i; bRow(px, y, pw, '', on); T1.rects.push([px - 2, y - 1, pw + 4, 9, 'mrow', i]);
-    if (r.k === 'tube') { const t = c.tube || 1, here = stHw(c.loc)[0], nt = clamp(Math.min(D.tubeT || here, here), t + 1, 6); text('TUBE', px + 4, y, { color: on ? '#e0e05a' : TG }); text(ST_TIER[t], px + 150, y, { color: TG }); text(nt <= 6 && here >= nt ? (here > t + 1 ? '◄ ' + ST_TIER[nt] + ' ►' : ST_TIER[nt]) : '-', px + 210, y, { color: TD }); text(nt <= 6 && here >= nt ? fmtCr(TUBE_CR[nt]) : here >= t ? 'NOTHING BETTER HERE' : '', px + pw, y, { color: TD, align: 'right' }); }
+    if (r.k === 'tube') { const t = c.tube || 1, here = stHw(c.loc)[0], nt = clamp(Math.min(D.tubeT || here, here), t + 1, 6); text('TUBE', px + 4, y, { color: on ? '#e0e05a' : TG }); text(ST_TIER[t], px + 150, y, { color: TG }); text(nt <= 6 && here >= nt ? (here > t + 1 ? '◄ ' + ST_TIER[nt] + ' ►' : ST_TIER[nt]) : '-', px + 210, y, { color: TD }); text(nt <= 6 && here >= nt ? fmtCr(TUBE_CR[nt]) : 'NOTHING BETTER HERE', px + pw, y, { color: TD, align: 'right' }); }
     else if (r.k === 'kn') { const k = c.kn | 0, ota = g > k; text('KN-OS (COMES WITH IT)', px + 4, y, { color: on ? '#e0e05a' : TG }); text(KN_FW[k], px + 150, y, { color: fwBest(c) - k >= 2 ? '#ffb040' : TG }); text(g >= 0 ? KN_FW[g] : '-', px + 210, y, { color: TD }); text(ota ? 'UPDATE OVER THE AIR · FREE' : 'CURRENT', px + pw, y, { color: ota ? '#7affe0' : TD, align: 'right' }); }
     else { const m = r.m, o = modOf(c, m.id), sg = modSoldHere(c, m), old = modOld(c, m); text(m.n, px + 4, y, { color: on ? '#e0e05a' : TG }); text(o ? m.fw[o.g] : '-', px + 150, y, { color: old ? '#ffb040' : o ? TG : TF }); text(sg != null ? m.fw[sg] : '-', px + 210, y, { color: TD });
       text(o ? (sg != null && sg > o.g ? 'UPDATE OVER THE AIR · FREE' : old ? 'OLD FIRMWARE' : 'FITTED') : sg != null ? fmtCr(m.cr) : 'NOT SOLD HERE', px + pw, y, { color: o ? (sg != null && sg > o.g ? '#7affe0' : old ? '#ffb040' : '#5aff8a') : sg != null ? '#e0e05a' : TF, align: 'right' }); }
     y += 9; });
   y += 5; ctx.fillStyle = TK; ctx.fillRect(px, y, pw, 1); y += 5;
-  const r = R[D.sel], half = Math.floor(pw * 0.55); let yy = y;
+  const r = R[D.sel], noLog = bottom - y < 80, half = noLog ? pw : Math.floor(pw * 0.55); let yy = y;
   const W0 = (t0, col) => { for (const l of wrapT(t0, Math.floor((half - 6) / 6))) { if (yy > bottom - 24) return; text(l, px, yy, { color: col || TG }); yy += 9; } };
-  if (D.anim) { const f = clamp((G.t - D.anim.t0) / 2, 0, 1); text('INSTALLING ' + D.anim.n + ' · ' + Math.round(f * 100) + '%', px, yy, { color: '#7affe0' }); ctx.fillStyle = TK; ctx.fillRect(px, yy + 10, half - 10, 4); ctx.fillStyle = '#7affe0'; ctx.fillRect(px, yy + 10, Math.round((half - 10) * f), 4); yy += 18; text('THE MODULE IS OFFLINE UNTIL IT RESTARTS. EVERYTHING ELSE RUNS.', px, yy, { color: TD }); yy += 9; if (f >= 1) { const R0 = modOta(c, D.anim.id); D.say = R0.err ? { t: R0.err, col: '#ff6a6a' } : { t: R0.say, col: '#5aff8a' }; D.anim = null; Audio.sfx('made'); } }
+  if (D.anim) { const f = clamp((G.t - D.anim.t0) / 2, 0, 1); text('INSTALLING ' + D.anim.n + ' · ' + Math.round(f * 100) + '%', px, yy, { color: '#7affe0' }); ctx.fillStyle = TK; ctx.fillRect(px, yy + 10, half - 10, 4); ctx.fillStyle = '#7affe0'; ctx.fillRect(px, yy + 10, Math.round((half - 10) * f), 4); yy += 18; text('THE MODULE IS OFFLINE UNTIL IT RESTARTS. EVERYTHING ELSE RUNS.', px, yy, { color: TD }); yy += 9; if (f >= 1) { const R0 = D.anim.res || { say: 'DONE.' }; D.say = R0.err ? { t: R0.err, col: '#ff6a6a' } : { t: R0.say, col: '#5aff8a' }; D.anim = null; Audio.sfx('made'); } }
   else if (r.k === 'tube') { W0('THE TUBE IS THE GLASS YOU READ ON IN FLIGHT. JUNK FLICKERS AND SNOWS; A GOOD ONE IS CLEAN. A STATION SELLS THE TUBES IT RUNS ITSELF.', TD); W0('YOURS: ' + ST_TIER[c.tube || 1] + '. THIS STATION RUNS: ' + ST_TIER[stHw(c.loc)[0]] + '.'); }
   else if (r.k === 'kn') { const k = c.kn | 0; W0('KN-OS ' + KN_FW[k] + ': ' + KN_NOTES[k] + '.'); if (g > k) { W0('HERE: KN-OS ' + KN_FW[g] + '. RELEASE NOTES:', '#7affe0'); for (let v = k + 1; v <= g; v++) W0(KN_FW[v] + ' · ' + KN_NOTES[v] + '.', TD); } }
   else { const m = r.m, o = modOf(c, m.id), sg = modSoldHere(c, m); W0(m.does + '.'); if (o) W0('FITTED: ' + m.fw[o.g] + ' · ' + m.notes[o.g] + '.', TD); if (sg != null && (!o || sg > o.g)) { W0((o ? 'OVER THE AIR HERE: ' : 'SOLD HERE: ') + m.fw[sg] + ' · ' + m.notes[sg] + '.', o ? '#7affe0' : TG); } if (!o && sg != null && fwBest(c) > sg && m.fw[fwBest(c)]) W0('THIS WILL BE AN OLD ONE: ' + m.fw[fwBest(c)] + ' EXISTS. A FREE UPDATE LATER, WHERE IT IS SOLD.', '#ffb040'); if (sg == null && !o) W0('NOT SOLD HERE.', TF); }
   if (D.say) { yy += 3; W0(D.say.t, D.say.col); }
-  const lx = px + half + 8, lw = pw - half - 8; let ly = y; text('SYSTEM LOG', lx, ly, { color: '#e0e05a' }); ly += 10; const LG = (c.syslog || []).slice(-Math.max(1, Math.floor((bottom - 24 - ly) / 18))).reverse();
+  const lx = px + half + 8, lw = pw - half - 8; let ly = y; if (!noLog) { text('SYSTEM LOG', lx, ly, { color: '#e0e05a' }); ly += 10; const LG = (c.syslog || []).slice(-Math.max(1, Math.floor((bottom - 24 - ly) / 18))).reverse();
   if (!LG.length) { text('NOTHING YET: THE TERMINAL', lx, ly, { color: TF }); ly += 9; text('CAME WITH THE SHIP.', lx, ly, { color: TF }); }
-  for (const e of LG) { if (ly > bottom - 24) break; text(e.d.toFixed(1), lx, ly, { color: TD }); for (const l of wrapT(e.t, Math.floor((lw - 48) / 6)).slice(0, 2)) { text(l, lx + 48, ly, { color: e.t.startsWith('OTA') ? '#7affe0' : TG }); ly += 9; } }
-  const act = r.k === 'tube' ? 'BUY THE TUBE' : r.k === 'kn' ? (g > (c.kn | 0) ? 'INSTALL THE UPDATE' : '') : modOf(c, r.m.id) ? (modSoldHere(c, r.m) != null && modSoldHere(c, r.m) > modOf(c, r.m.id).g ? 'INSTALL THE UPDATE' : '') : modSoldHere(c, r.m) != null ? 'BUY' : '';
+  for (const e of LG) { if (ly > bottom - 24) break; text(e.d.toFixed(1), lx, ly, { color: TD }); for (const l of wrapT(e.t, Math.floor((lw - 48) / 6)).slice(0, 2)) { text(l, lx + 48, ly, { color: e.t.startsWith('OTA') ? '#7affe0' : TG }); ly += 9; } } }
+  const act = r.k === 'tube' ? ((c.tube || 1) < Math.min(6, stHw(c.loc)[0]) ? 'BUY THE TUBE' : '') : r.k === 'kn' ? (g > (c.kn | 0) ? 'INSTALL THE UPDATE' : '') : modOf(c, r.m.id) ? (modSoldHere(c, r.m) != null && modSoldHere(c, r.m) > modOf(c, r.m.id).g ? 'INSTALL THE UPDATE' : '') : modSoldHere(c, r.m) != null ? 'BUY' : '';
   text('▲ ▼ ROW' + (act ? '  ✕ ' + act : '') + '  L2 R2 PAGES', px, bottom - 14, { color: TD });
 }
 function modsInput(E) {
   const c = car(), D = MDS(), R = modRows(c); if (!c || G.tut || G.dash) return false;
-  if (D.anim) return E.up || E.down || E.confirm || E.left || E.right;
+  if (D.anim && G.t - D.anim.t0 > 2.5) D.anim = null; if (D.anim) return E.up || E.down || E.confirm || E.left || E.right;
   if (E.up || E.down) { D.sel = (D.sel + R.length + (E.down ? 1 : -1)) % R.length; D.say = null; Audio.sfx('move'); return true; }
   if ((E.left || E.right) && R[D.sel].k === 'tube') { const t = c.tube || 1, here = stHw(c.loc)[0]; if (here > t + 1) { D.tubeT = clamp((D.tubeT || here) + (E.right ? 1 : -1), t + 1, here); Audio.sfx('move'); } return true; }
   if (E.confirm) { const r = R[D.sel], g = stGen(c.loc); let res = null;
-    if (r.k === 'tube') res = tubeBuy(c, D.tubeT); else if (r.k === 'kn') { if (g > (c.kn | 0)) { D.anim = { id: 'kn', n: 'KN-OS ' + KN_FW[g], t0: G.t }; Audio.sfx('locking'); return true; } res = { err: 'NOTHING NEWER HERE.' }; }
-    else { const o = modOf(c, r.m.id), sg = modSoldHere(c, r.m); if (o && sg != null && sg > o.g) { D.anim = { id: r.m.id, n: r.m.n + ' ' + r.m.fw[sg], t0: G.t }; Audio.sfx('locking'); return true; } res = modBuy(c, r.m); }
+    if (r.k === 'tube') res = tubeBuy(c, D.tubeT); else if (r.k === 'kn') { if (g > (c.kn | 0)) { const R0 = modOta(c, 'kn'); D.anim = { id: 'kn', n: 'KN-OS ' + KN_FW[g], t0: G.t, res: R0 }; Audio.sfx('locking'); return true; } res = { err: 'NOTHING NEWER HERE.' }; }
+    else { const o = modOf(c, r.m.id), sg = modSoldHere(c, r.m); if (o && sg != null && sg > o.g) { const R0 = modOta(c, r.m.id); D.anim = { id: r.m.id, n: r.m.n + ' ' + r.m.fw[sg], t0: G.t, res: R0 }; Audio.sfx('locking'); return true; } res = modBuy(c, r.m); }
     D.say = res.err ? { t: res.err, col: '#ff6a6a' } : { t: res.say, col: '#5aff8a' }; Audio.sfx(res.err ? 'empty' : 'made'); return true; }
   return false;
 }
@@ -16182,7 +16191,7 @@ function newPoliceCareer() {
 }
 // one save per persona: switching stores the other one away
 function useCareer(persona) {
-  Save.d.careers = Save.d.careers || {};
+  Save.d.careers = Save.d.careers || {}; if (G.term) { G.term.ps = null; G.term.md = null; G.term.mk = null; }   // the futures, modules and chart forms belong to one career
   if (Save.d.car && Save.d.car.persona !== persona) { Save.d.careers[Save.d.car.persona] = Save.d.car; Save.d.car = null; }
   if (!Save.d.car && Save.d.careers[persona]) { Save.d.car = Save.d.careers[persona]; delete Save.d.careers[persona]; }
   return Save.d.car;
@@ -18448,7 +18457,7 @@ const instAt = (id) => { const it = INST_BY[id]; return it && it.last ? it.last 
 function termShot(persona, tab, setup) {
   G.promo = null;
   demoCareer(persona); G.state = 'term'; G.mode = 'career';
-  Object.assign(G.term, { boot: null, tfx: null, thw: null, post: null, watch: 0, idchk: null, arrest: null, tell: null, tab: TABS.indexOf(tab), sel: 0, mode: 'list', pct: 95, auction: null, msg: null, msgT: 0, rects: [], cat: 0, focus: 'grid', lost: null, rsel: 0, ysub: 0, bay: null, msub: 0, mopen: false, msort: 0, mfilt: 0 });
+  Object.assign(G.term, { boot: null, tfx: null, thw: null, post: null, ps: null, md: null, watch: 0, idchk: null, arrest: null, tell: null, tab: TABS.indexOf(tab), sel: 0, mode: 'list', pct: 95, auction: null, msg: null, msgT: 0, rects: [], cat: 0, focus: 'grid', lost: null, rsel: 0, ysub: 0, bay: null, msub: 0, mopen: false, msort: 0, mfilt: 0 });
   if (setup) setup(car());
   HI.sync = true; try { drawTerm(); } finally { HI.sync = false; }   // a manual picture is taken in one go: build every ship model it shows
   const px = 17, pw = W - 34, sy = 10, sh = H - 22;
@@ -21680,6 +21689,7 @@ function drawNews(px, y, pw, bottom) {
 // HOME: what needs you now, your ship, the network. Every line takes you where it is dealt with.
 function doNext(c) {   // one row that always says what to do next: the job on the go, else the story, else work
   if (!c || G.tut) return null; const board = isSalv() ? 'sites' : isPolice() ? 'jobs' : 'contracts';
+  { const pc = (c.proms || []).find((q) => q.call); if (pc) return { l: 'MARGIN CALL: TOP UP ' + fmtCr(pc.call.need) + ' BY DAY ' + pc.call.due.toFixed(1), v: 'FUTURES', to: 'deals', fut: pc.id }; }   // a margin call beats everything: it closes you out
   const m = c.active || (c.missions || [])[0]; if (m && m.steps && m.steps[m.step]) { let t = ''; try { t = stepLabel(m, m.steps[m.step], m.step); } catch (e) { t = missionTitle(m.k); } return { l: t, v: missionTitle(m.k), to: 'mission' }; }
   const S = c.story && !c.story.over ? c.story : null, B = S ? sBeat(c, S) : null, ob = S ? storyObjective(c) : '';
   if (B && B.k === 'choice') return { l: 'ANSWER: ' + ob, v: 'A CHOICE', to: 'comms', story: 1 };
@@ -21690,13 +21700,13 @@ function doNext(c) {   // one row that always says what to do next: the job on t
 function homePicks(c) {   // NEXT · THEN · OR: three jobs off the board, each with the rule that picked it (the whole board is still one page away)
   if (!c || G.tut || isSalv() || G.dash || !Array.isArray(c.board)) return []; const n = c.boardVis != null ? c.boardVis : c.board.length, B = c.board.slice(0, n).map((k, i) => ({ k, i })).filter((q) => q.k && q.k.budget > 0); if (!B.length) return [];
   const tt = (k) => { try { return k.from && k.to ? travelTime(k.from, k.to) : k.at ? travelTime(c.loc, k.at) : 1; } catch (e) { return 1; } }, used = new Set(), out = [], take = (q, rule) => { if (q && !used.has(q.i)) { used.add(q.i); out.push({ k: q.k, i: q.i, rule }); } };
-  const S = doNext(c), story = !!(S && S.story && S.v === 'STORY'), best = B.slice().sort((a, b) => b.k.budget / Math.max(0.5, tt(b.k)) - a.k.budget / Math.max(0.5, tt(a.k))), here = best.filter((q) => (q.k.from || q.k.at) === c.loc);
+  const S = doNext(c), bd0 = isPolice() ? 'jobs' : 'contracts', story = !!(S && S.story && S.v === 'STORY' && S.to === bd0), best = B.slice().sort((a, b) => b.k.budget / Math.max(0.5, tt(b.k)) - a.k.budget / Math.max(0.5, tt(a.k))), here = best.filter((q) => (q.k.from || q.k.at) === c.loc);
   take(story ? best[0] : here[0] || best[0], story ? 'STORY' : here[0] ? 'LOADS HERE' : 'BEST PAY'); take(best.find((q) => !used.has(q.i)), 'BEST PAY');
   take(B.filter((q) => !used.has(q.i)).sort((a, b) => (a.k.diff | 0) - (b.k.diff | 0) || tt(a.k) - tt(b.k))[0], 'EASIEST'); return out.map((q) => Object.assign(q, { tt: tt(q.k) }));
 }
 function homeRows(c) {
   const R = [], sec = (t) => R.push({ sec: t }), add = (l, v, to, col) => R.push({ l, v, to, col });
-  const dn = doNext(c); if (dn) R.push({ l: dn.l, v: dn.v, to: dn.to, col: '#ffd27a', pin: 1 });   // pinned: ✕ on arrival always does the same kind of thing
+  const dn = doNext(c); if (dn) R.push({ l: dn.l, v: dn.v, to: dn.to, col: dn.fut != null ? '#ff6a6a' : '#ffd27a', pin: 1, fut: dn.fut });   // pinned: ✕ on arrival always does the same kind of thing
   { const PK = homePicks(c), bd = isPolice() ? 'jobs' : 'contracts'; if (PK.length) { sec('PICKS · THEN THE BOARD (' + (c.boardVis != null ? c.boardVis : c.board.length) + ')'); PK.forEach((q, j) => R.push({ l: ['NEXT', 'THEN', 'OR'][j] + ' · ' + missionTitle(q.k), v: q.rule + ' · ' + fmtCr(q.k.budget), to: bd, pick: q.i, pk: q, col: j === 0 ? '#ffffff' : null })); } }
   sec('NEEDS ATTENTION');
   const green = careerRank(c) < 1 && !G.tut, jobs = [c.active].concat(c.missions || []).filter(Boolean);
@@ -21710,6 +21720,7 @@ function homeRows(c) {
     if (tr > 0 || pn) add('THE TAKE', fmtCr(tr) + '/DAY' + (pn ? ' · ' + pn + ' PLANT' + (pn > 1 ? 'S' : '') + ' PLAYING OUT' : ''), 'web', SEAL_COL.craft); else if (c.rum.length) add('THE WEB', c.rum.length + ' STOR' + (c.rum.length > 1 ? 'IES' : 'Y') + ' TO PLANT', 'web');
     for (const k of c.cons || []) { const q = k.st[k.i]; if (q) add(conT(c, k) + ' · ' + q.t, (q.k === 'wait' ? 'WAIT ' : 'IN ') + Math.max(0, q.due - c.date).toFixed(1) + ' D', 'web', q.k !== 'wait' && q.due - c.date < 1.5 ? '#ff6a6a' : '#ff78ff'); }
     for (const g of mk) add('MARKED · ' + gangName(+g), 'FOR ' + Math.ceil(c.mark[g] - c.date) + ' D', 'web', '#ff6a6a'); }
+  if (!G.dash && !G.tut) { const g = stGen(c.loc), n = modFor(c).filter((m) => { const o = modOf(c, m.id), sg = o ? modSoldHere(c, m) : null; return o && sg != null && sg > o.g; }).length + (g > (c.kn | 0) ? 1 : 0); if (n) add('SHIP\'S TERMINAL · UPDATES HERE', n + ' OVER THE AIR · FREE', 'mods', '#7affe0'); }
   for (const M of c.markers || []) add('MARKER · ' + gangName(M.g), fmtCr(M.owe) + ' · ' + MK_STG[M.stage], 'web', M.stage >= 2 ? '#ff6a6a' : '#ffb040');
   for (const pr of c.proms || []) { if (pr.call) add('MARGIN CALL · ' + futVerb(pr.t) + ' ' + ECO_N[pr.k], 'TOP UP ' + fmtCr(pr.call.need) + ' BY DAY ' + pr.call.due.toFixed(1), 'deals', '#ff6a6a'); else add(futSide(pr) + ' ' + (pr.n - pr.done) + ' T ' + ECO_N[pr.k] + ' · ' + placeShort(pr.p), (pr.p === c.loc && pr.t === 'sell' ? 'DELIVER HERE · ' : 'EXPIRY IN ') + Math.max(0, pr.due - c.date).toFixed(1) + ' D', 'deals', pr.due - c.date < 2 ? '#ff6a6a' : '#ffd27a'); }
   if (c.goods && goodsT(c)) add('HOLD · TRADE GOODS', ECO.filter((k) => c.goods[k]).map((k) => c.goods[k] + ' T ' + ECO_N[k]).join(' · '), 'markets', (c.goods.arms | 0) && !trBlack(c, c.loc) ? '#ffb040' : null);
@@ -21740,6 +21751,7 @@ function homeRows(c) {
 const homeLines = (c) => homeRows(c).filter((q) => !q.sec);
 function homeGo(i) { const q = homeLines(car())[i]; if (!q || !q.to) return; if (q.tour) { startTour(car(), q.tour === 'con' ? 'con' : null); return; } if (q.wins) { winsOpen(); return; } const ix = TABS.indexOf(q.to); if (ix >= 0) goPage(ix);
   if (q.pick != null && car().board[q.pick]) { G.term.sel = q.pick; termAct(q.to, q.pick); return; }
+  if (q.fut != null) { const F = PS(), P0 = car().proms || []; F.view = 'pos'; F.pos = Math.max(0, P0.findIndex((p0) => p0.id === q.fut)); F.say = null; F.arm = null; return; }
   if (q.debt) { const k = yardItems().findIndex((it) => /^PAY OFF THE DEBT/.test(it.label)); if (k >= 0) G.term.sel = k; }
   if (q.rf) { const B = BN(); B.mode = 'list'; B.sel = Math.max(0, benchRows(car()).findIndex((r) => r.a === 'rf')); }
   if (q.ach) { const a = ACH.find((x) => x.id === q.ach); if (a) { const T0 = G.term; T0.aset = ACH_SETS.indexOf(a.set); T0.afilt = 1; T0.sel = Math.max(0, achRows(car()).indexOf(a)); } } }
