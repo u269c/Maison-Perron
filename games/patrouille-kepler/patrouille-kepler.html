@@ -4519,8 +4519,9 @@ const pirateBounty = (i) => i < 8 ? Math.round([6000, 5200, 4600, 4000, 3500, 31
 // pirates roam: who is seen in which sector changes every few stardays
 const piratesAt = (id) => PIRATES.map((_, i) => i).filter((i) => seenAt(i) === id);
 function localPirate(id) { const hg = heldBy(id); if (hg >= 0 && Math.random() < 0.7) return hg; const here = piratesAt(id).filter((i) => i >= 8 || Math.random() < 0.25); return here.length ? here[(Math.random() * here.length) | 0] : 8 + ((Math.random() * (PIRATES.length - 8)) | 0); }
-const VERSION = '0.99.128';
+const VERSION = '0.99.129';
 const CHANGELOG = [
+  ['0.99.129', 'PACO-NET, SECOND PASS. TUNING CONTRACTS AND REPAIRS CAN NO LONGER BE REACHED MID-ROUTE THROUGH THE SHOULDER BUTTONS; THE PLAY BENCH (L3) PAYS HIS PRICE LIKE THE WEB RING DOES; A POP-UP IGNORES A PRESS ON THE FRAME IT APPEARS (NO MORE PAYING FOR ONE YOU NEVER SAW); A TEST RUN STOPS WHEN YOU PAUSE; SWITCHING "WORK IT OFF" IS A SETTING, NOT A PLAY, AND COSTS NOTHING. ON SMALL SCREENS THE WEB RING SHOWS NO NAMES AT ALL: THE SIDE PANEL NAMES THE ONE YOU PICKED.'],
   ['0.99.128', 'THE COCKPIT LAPTOP, SEALED. A PAGE YOU CAN ONLY LOOK AT FROM THE COCKPIT NOW TAKES NO ACTION KEY IN ANY VIEW (A DIRECTION AND ✕ PRESSED TOGETHER USED TO SLIP THROUGH: BUYING SHIPS, SWAPPING HULLS, CLOSING FUTURES OR RUNNING A STAKE-OUT MID-FIGHT), AND ITS FOOTER SAYS SO. TOURS START AT A TERMINAL, NOT FROM THE COCKPIT (ONE COULD END A FIGHT EARLY), AND THE MEDAL AND CAREER-GOAL CEREMONIES WAIT FOR A STATION.'],
   ['0.99.127', 'PACO-NET, FIXED UP. HIS POP-UPS CLEAR WHEN THE LAPTOP CLOSES, NEVER HIDE BEHIND THE LOGON (A HIDDEN "SESSION EXPIRED" COULD TAKE YOUR MONEY BEFORE), CLOSE ON A CLICK, AND LET THE MANUAL AND PAUSE THROUGH. HIS FAKE LOGIN TAKES WHAT YOU HAVE, NEVER MORE, AND SO DOES THE SALVAGER\'S 5%; THE SALE NOW SAYS HOW MUCH PACO TOOK. THE WEB IS LIVE DOWN HIS LINE WITHOUT A SECURE LINK (HE IS THE DARK LINE), AND HE HEARS ABOUT EACH PLAY THAT HAPPENS, ONCE, NOT EACH CLICK. SALVAGERS: TEST RUNS WORK ON HIS LINE; WAITING, REPAIRS AND CONTRACTS WAIT FOR A DOCK. BLOCKED PAGES SAY WHY IN HIS WORDS, THE HEADER SAYS EN ROUTE, AND ON SMALL SCREENS THE WEB\'S RING DROPS THE NAMES IT HAD NO ROOM FOR (L3 STILL SHOWS THEM).'],
   ['0.99.126', 'THE LAPTOP IN OPEN FLIGHT, TIGHTENED. WHEN A FIGHT ENDS WITH THE LAPTOP OPEN IT FOLDS AWAY AND THE TERMINAL TAKES OVER (IT USED TO LOCK YOU OUT WHILE TIME RAN ON), AND ○ NO LONGER OPENS IT OVER SECTOR CLEAR, THE WANTED POSTER OR THE AREA MAP. FROM THE COCKPIT THE MAP, THE MISSION AND THE SITES CAN BE READ BUT NOT ACTED ON: NO MORE JUMPING OUT OF A FIGHT WITH A FULL HULL. HANDS ON THE KEYS MEANS HANDS OFF EVERYTHING ELSE: HELD BUTTONS (DECOYS, THE PLAJE HOLD), THE STICK HOLD, AIM ASSIST AND THE AUTOPILOT ALL LET GO WHILE IT IS OPEN. YOU CANNOT DOCK AT LA BROCANTE WHILE TYPING, AND HIS STALL CLOSES THE LAPTOP. CACHED PAGES SCROLL AGAIN, SAY SEEN INSTEAD OF LIVE, AND THE CHIN TEXT FITS ON SMALL SCREENS.'],
@@ -10146,7 +10147,7 @@ function pacoAdTick() {   // his pop-ups: an ad now and then, sometimes a "sessi
   if (!T0.ad && G.t >= Q.adNext) { const login = Math.random() < 0.2, L = cop && Math.random() < 0.6 ? PACO_COP_ADS : PACO_ADS; T0.ad = { t0: G.t, login, t: login ? 'SESSION EXPIRED' : L[Math.floor(Math.random() * L.length)], x: Math.random(), y: Math.random() }; Q.adNext = G.t + (cop ? rnd(15, 30) : rnd(30, 60)); Audio.sfx('static'); }
 }
 function pacoAdInput(E) {   // true when the pop-up took the press
-  const T0 = G.term, A = T0.ad, c = car(); if (!A) return false; if (T0.post || T0.boot || G.lap) { T0.ad = null; return false; } if (!(E.confirm || E.back || E.c1 || E.erase || E.up || E.down || E.left || E.right || E.l1 || E.r1 || E.l2 || E.r2)) return false;
+  const T0 = G.term, A = T0.ad, c = car(); if (!A) return false; if (T0.post || T0.boot || G.lap) { T0.ad = null; return false; } if (G.t - A.t0 < 0.4) return false;   // a press on the frame it pops up was meant for the page if (!(E.confirm || E.back || E.c1 || E.erase || E.up || E.down || E.left || E.right || E.l1 || E.r1 || E.l2 || E.r2)) return false;
   if (A.login && E.confirm) { if (!modOf(c, 'secure')) { c.pacoSeen = (c.pacoSeen | 0) + 1; if (c.persona === 'smuggler') c.heat = Math.min(100, (c.heat || 0) + 3); else { A.cut = Math.min(40, Math.max(0, c.credits | 0)); c.credits -= A.cut; } termMsg('"MERCI!" · HE HAS YOUR PASSWORD NOW' + (c.persona === 'smuggler' ? '' : A.cut ? ' · ' + A.cut + ' CR GONE' : ' · AND NOTHING TO TAKE')); } else termMsg('THE SECURE LINK REFUSED HIS FORM'); Audio.sfx('empty'); }
   else Audio.sfx('click'); T0.ad = null; return true;
 }
@@ -13216,7 +13217,7 @@ function standTrim(c, T0, d) {
 function standGo(kind) { Stand.run = { kind, t: 0, dur: kind === 'eng' ? 6.6 : 2.6, shot: 0 }; Stand.hist = []; Stand.ev = []; Audio.sfx('click'); }
 function standTick(dt) {   // from the sound director, every frame
   const R = Stand.run; if (!R) return; const c = car();
-  if ((G.state !== 'term' && !(G.dash && pacoNet())) || !c || BN().mode !== 'stand' || (G.dash && G.lap)) { Stand.run = null; Hum.set(0, false, false); Audio.wch = null; return; }
+  if ((G.state !== 'term' && !(G.dash && pacoNet() && G.state === 'play')) || !c || BN().mode !== 'stand' || (G.dash && G.lap)) { Stand.run = null; Hum.set(0, false, false); Audio.wch = null; return; }
   R.t += dt; const ch = rigChar(BN().rig || null, 1); if (!(Audio._duckU > Audio.ctx.currentTime + 0.3)) Audio.duck(0.12, 0.8);   // the music steps back while it runs
   if (R.kind === 'eng') { const t = R.t, sp = t < 1 ? 0 : t < 3 ? (t - 1) / 2 * 160 : t < 4.2 ? 160 : t < 5.5 ? 110 : Math.max(0, 110 * (6.5 - t)), on = t < 6.5;
     Hum.start(); Hum.ch = ch.eng; Hum.set(sp, t >= 3 && t < 4.2, on); Hum.tick(dt, false, 0, 1); R.sp = sp; }
@@ -20767,6 +20768,7 @@ function termTrail(c) {   // a page with pages of its own shows them in the seco
   return null;
 }
 function benchSub(k) { const c = car(), B = BN(); if (k === 0) { if (B.mode !== 'list') { B.mode = 'list'; B.rig = null; Audio.sfx('move'); } return; }
+  if (G.dash && pacoNet()) { termMsg('DOWN HIS LINE: TUNING AND TEST RUNS ONLY. THE REST WAITS FOR A DOCK.'); Audio.sfx('empty'); return; }   // contracts and repairs mean days: not mid-route
   if (k === 2) { if (!place(c.loc).station) { termMsg('THE WORKSHOP ONLY WORKS AT STATIONS.'); Audio.sfx('empty'); return; } tjReports(c); tjGen(c); B.mode = 'tjobs'; B.rig = null; B.sel2 = 0; Audio.sfx('move'); return; } const i = benchRows(c).findIndex((r) => r.a === 'jobs'); if (i >= 0) benchOpen(i); }
 // NEWS: the station's own news first, then the rest of the system. What the pilot has heard, newest first.
 // ── THE WIRE: local news and spam, grown from a small grammar. {KEY} expands from WG; a few keys are filled from the game.
@@ -21337,7 +21339,7 @@ function webAct() {   // ✕ on an action, or on a pick
   if (k === 'cmenu') { if (B.mode !== 'pick') { if ((c.cons || []).length >= conMax(c)) { B.say = { t: 'ONE PLAY AT A TIME' + (conMax(c) > 1 ? ' (TWO AT YOUR RANK)' : '') + '.', col: '#ff6a6a' }; Audio.sfx('empty'); return; } B.kind = null; B.pa = null; B.mode = 'pick'; B.pk = 0; B.say = null; Audio.sfx('click'); return; }
     if (B.kind == null) { const P0 = webPicks(c, B.sel, 'cmenu')[B.pk]; if (!P0) return; B.kind = P0.v; B.pa = null; B.pk = 0; if (!webPicks(c, B.sel, 'cmenu').length) { B.kind = null; B.say = { t: 'NOBODY TO PLAY THAT ON RIGHT NOW.', col: '#ff6a6a' }; Audio.sfx('empty'); return; } Audio.sfx('click'); return; }
     k = 'cstart:' + B.kind; }
-  const say = (R) => { if (!R.err && R.yes !== false) pacoPrice(c, 'web', 0, B.sel < 8 ? B.sel : -1); B.say = R.err ? { t: R.err, col: '#ff6a6a' } : { t: R.say || (R.r ? 'NEW STORY: ' + rumText(c, R.r) + ' (' + fmtCr(R.cost) + ')' : 'DONE.'), col: R.yes === false ? '#ffb040' : '#5aff8a' }; Audio.sfx(R.err ? 'empty' : R.yes === false ? 'click' : 'made'); };
+  const say = (R) => { if (!R.err && R.yes !== false && k !== 'mwork') pacoPrice(c, 'web', 0, B.sel < 8 ? B.sel : -1); B.say = R.err ? { t: R.err, col: '#ff6a6a' } : { t: R.say || (R.r ? 'NEW STORY: ' + rumText(c, R.r) + ' (' + fmtCr(R.cost) + ')' : 'DONE.'), col: R.yes === false ? '#ffb040' : '#5aff8a' }; Audio.sfx(R.err ? 'empty' : R.yes === false ? 'click' : 'made'); };
   if (B.mode === 'pick' && k.startsWith('cstart:')) { const P = webPicks(c, B.sel, k)[B.pk]; if (!P) return; const kd = k.slice(7);
     if (B.pa == null && CON_K[kd].p2) { B.pa = P.v; B.pk = 0; if (!webPicks(c, B.sel, k).length) { B.pa = null; B.mode = 'acts'; return say({ err: 'NOBODY FITS THE OTHER HALF OF THAT PLAY.' }); } Audio.sfx('click'); return; }
     const a1 = CON_K[kd].p2 ? B.pa : P.v, b1 = CON_K[kd].p2 ? P.v : null; B.pa = null; B.mode = 'acts'; const R = conStart(c, kd, a1, b1); if (R.k) B.act = c.cons.indexOf(R.k); return say(R); }
@@ -21553,13 +21555,13 @@ function playBenchInput(E) {
   if ((B.pg === 0 || B.pg === 2) && (E.l1 || E.r1) && cons.length > 1) { B.play = (B.play + cons.length + (E.r1 ? 1 : -1)) % cons.length; B.arm = null; B.say = null; Audio.sfx('move'); return true; }
   if (B.pg === 0) { const k = cons[clamp(B.play | 0, 0, Math.max(0, cons.length - 1))]; if (!k) return false; const L = benchLevers(c, k);
     if (E.left || E.right) { B.lev = (B.lev + L.length + (E.right ? 1 : -1)) % L.length; B.arm = null; Audio.sfx('move'); return true; }
-    if (E.confirm) { msg(benchLever(c, k, L[clamp(B.lev, 0, L.length - 1)][0])); return true; } return false; }
+    if (E.confirm) { const R = benchLever(c, k, L[clamp(B.lev, 0, L.length - 1)][0]); if (R && !R.err) pacoPrice(c, 'web', 0, k.a != null && k.a < 8 ? k.a : -1); msg(R); return true; } return false; }
   if (B.pg === 1) { const ks = benchKinds(c);
     if (E.left || E.right) { B.kind = (B.kind + ks.length + (E.right ? 1 : -1)) % ks.length; B.row = 0; B.say = null; Audio.sfx('move'); return true; }
     if (E.up || E.down) { const n = (B.cache && B.cache.rows.length) || 1; B.row = (B.row + n + (E.down ? 1 : -1)) % n; Audio.sfx('move'); return true; }
     if (E.c1) { B.sort = ((B.sort | 0) + 1) % 3; B.row = 0; Audio.sfx('click'); return true; }
     if (E.confirm) { const R = (B.cache && B.cache.rows || []).slice().sort((a, b) => [b.ev - a.ev, b.od - a.od, a.fall - b.fall || b.ev - a.ev][B.sort | 0])[B.row]; if (!R) return true;
-      const r = conStart(c, ks[B.kind], R.a.v, R.b ? R.b.v : undefined); msg(r.err ? r : { say: r.say }); if (!r.err) { B.pg = 0; B.play = (c.cons || []).length - 1; B.cache = null; } return true; }
+      const r = conStart(c, ks[B.kind], R.a.v, R.b ? R.b.v : undefined); msg(r.err ? r : { say: r.say }); if (!r.err) { pacoPrice(c, 'web', 0, R.a.v != null && R.a.v < 8 ? R.a.v : -1); B.pg = 0; B.play = (c.cons || []).length - 1; B.cache = null; } return true; }
     return false; }
   return false;
 }
@@ -21601,8 +21603,8 @@ function drawWeb(px, y, pw, bottom, full) {
     if (c.expo[g] > 0) { ctx.strokeStyle = Rc; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y2, rad + 3, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * c.expo[g] / 100); ctx.stroke(); }
     if (on) { ctx.strokeStyle = blink(2) ? Yc : TG; ctx.lineWidth = 1; ctx.strokeRect(x - rad - 5, y2 - rad - 5, rad * 2 + 10, rad * 2 + 10); }
     const st = c.wst[g] | 0, sT = (st > 0 ? '+' : '') + st, lab = fitText(gangName(g).split(' ').slice(-1)[0], 54), sc = st >= 10 ? Gc : st <= -25 ? Rc : TD, lc = on ? Yc : GANG_COL[g];   // pushed outward from the ring
-    if (sm && !on) {}   // a small screen has no room for eight names round the ring: the colour says who, the side panel says the rest, L3 shows them all
-    else if (g === 0 || g === 4) { const wl = (lab.length + 1 + sT.length) * 6, lx = x - wl / 2, ly = g === 0 ? y2 - rad - 13 : y2 + rad + 6; text(lab, lx, ly, { color: lc }); text(sT, lx + (lab.length + 1) * 6, ly, { color: sc }); }
+    if (sm) {}   // a small screen has no room for eight names round the ring: the colour says who, the side panel says the rest, L3 shows them all
+    else if (!sm && (g === 0 || g === 4)) { const wl = (lab.length + 1 + sT.length) * 6, lx = x - wl / 2, ly = g === 0 ? y2 - rad - 13 : y2 + rad + 6; text(lab, lx, ly, { color: lc }); text(sT, lx + (lab.length + 1) * 6, ly, { color: sc }); }
     else { const R1 = g < 4, lx = R1 ? x + rad + 6 : x - rad - 6, al = R1 ? 'left' : 'right'; text(lab, lx, y2 - 8, { color: lc, align: al }); text(sT, lx, y2 + 1, { color: sc, align: al }); }
     T1.rects.push([x - 22, y2 - rad - 14, 44, rad * 2 + 28, 'webn', g]); }
   { const x = px + gw - 8, y2 = yy + 4, on = B.sel === 8; ctx.fillStyle = '#7ab0ff'; ctx.fillRect(x - 4, y2, 8, 8); if (on) { ctx.strokeStyle = blink(2) ? Yc : TG; ctx.strokeRect(x - 7, y2 - 3, 14, 14); } if (!sm || on) text('MILITIA', x - 8, y2 + 1, { color: on ? Yc : '#7ab0ff', align: 'right' }); T1.rects.push([x - 60, y2 - 3, 68, 14, 'webn', 8]); }
