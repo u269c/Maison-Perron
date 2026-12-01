@@ -3192,7 +3192,7 @@ function salvBackDays(c) {   // the trip home from a wreck site: by how much you
 function advanceTime(c, d, why) {
   if (!c || !(d > 0) || G.tut) return 0; const d0 = c.date; c.date = +(c.date + d).toFixed(1); const dd = +(c.date - d0).toFixed(1); if (!(dd > 0)) return 0;
   if (c.persona === 'smuggler' && why !== 'trip') c.heat = Math.max(0, (c.heat || 0) - dd * 1.2);   // the police slowly forget you, whatever you're doing
-  if (c.persona === 'police') { const room = Math.max(0, ...allMissions(c).map((m) => !m.k || m.k.story || m.k.deadline == null ? dd : m.k.deadline + 2 - (c.date - dd))); if (room > 0) c.duty = +((c.duty || 0) + Math.min(dd, room)).toFixed(1); }   // salary runs on assignment days only
+  if (c.persona === 'police') { const room = Math.max(0, ...allMissions(c).map((m) => !m.k || m.k.story || m.k.deadline == null ? (m.t0 != null ? m.t0 + 8 : c.date) - (c.date - dd) : m.k.deadline + 2 - (c.date - dd))); if (room > 0) c.duty = +((c.duty || 0) + Math.min(dd, room)).toFixed(1); }   // salary runs on assignment days only
   c.tlog = Array.isArray(c.tlog) ? c.tlog : []; c.tlog.unshift({ d: +d0.toFixed(1), dd, why, at: c.loc }); if (c.tlog.length > 80) c.tlog.length = 80;
   return dd;
 }
@@ -3937,13 +3937,13 @@ function ecoOf(w) {
 const MK_HI = Math.log(2.5), MK_KH = Math.log(1.7), MK_LO = Math.log(0.5), MK_KL = Math.log(0.65);
 const mkSoft = (L) => L > MK_KH ? MK_KH + (MK_HI - MK_KH) * Math.tanh((L - MK_KH) / (MK_HI - MK_KH)) : L < MK_KL ? MK_KL - (MK_KL - MK_LO) * Math.tanh((MK_KL - L) / (MK_KL - MK_LO)) : L;   // demand destruction: past 170 buyers walk away, so the price bends instead of hitting a wall (and the same at the bottom)
 const mkRaw = (S, p, k, e) => { const P0 = (S.P[p] || {})[k]; return Array.isArray(P0) && P0[3] != null ? P0[3] + Math.log(e[k]) - mkSoft(P0[3]) : Math.log(e[k]); };   // the price the pressures ask for, before buyers walk away
-const MK = { kLoc: 0.08, J: 0.55, phiX: 0.985, sX: 0.003, phiB: 0.94, sB: 0.006, phiG: 0.95, sG: 0.005, phiE: 0.9, phiC: 0.93, vol0: 0.009, perm: 0.35, A: 0.013, rest: 0.3 };
+const MK = { phiS: 0.99, kLoc: 0.08, J: 0.55, phiX: 0.985, sX: 0.003, phiB: 0.94, sB: 0.006, phiG: 0.95, sG: 0.005, phiE: 0.9, phiC: 0.93, vol0: 0.009, perm: 0.35, A: 0.013, rest: 0.3 };
 const MK_OUT = { capital: 1, hub: 1, transit: 1, yard: 0.8, resort: 0.8, mining: 0.7, colony: 0.5, prison: 0.3, fun: 0.6 };   // how much a place lives on imports
 const MK_CYC = { boom: [0.02, 0.08, 0.02, 0.06, 0.06, 0.15], steady: [0, 0, 0, 0, 0, 0], slump: [0.03, -0.1, -0.04, -0.07, -0.09, -0.2] };   // food tech arms fuel parts lux, in log
 const MK_DEPTH = { food: 0.8, tech: 1.1, arms: 1.3, fuel: 0.8, parts: 1, lux: 1.3 };   // thin markets move more
 function mkS(w) {   // the market's own state, kept in the world
   const S = w.mk && typeof w.mk === 'object' ? w.mk : (w.mk = {}), z = () => ({ food: 0, tech: 0, arms: 0, fuel: 0, parts: 0, lux: 0 });
-  for (const k of ['B', 'G', 'E', 'V', 'P', 'Q']) if (!S[k] || typeof S[k] !== 'object' || Array.isArray(S[k])) S[k] = {};
+  for (const k of ['B', 'G', 'E', 'V', 'P', 'Q', 'own', 'oh']) if (!S[k] || typeof S[k] !== 'object' || Array.isArray(S[k])) S[k] = {};
   if (!S.X || typeof S.X !== 'object') S.X = z(); if (!S.cyc || typeof S.cyc !== 'object' || !MK_CYC[S.cyc.st]) S.cyc = { st: 'steady', C: z(), d: w.day | 0 };
   if (!Array.isArray(S.q)) S.q = []; if (!S.war || typeof S.war !== 'object') S.war = {}; S._z = z; return S;
 }
@@ -3980,6 +3980,7 @@ function ecoDay(w) {
   for (const id of Object.keys(S.Q)) for (const k of ECO) { const f = S.Q[id][k] || 0; if (Math.abs(f) >= 3 && E0[id]) { const sp = MK.perm * mkImp(id, k, f) * 0.25; for (const [q, wt] of mkPartners(w, id)) S.q.push({ d: day + 1, p: q, k, u: +(sp * wt).toFixed(4) }); } }
   for (const id of Object.keys(S.Q)) { let any = 0; for (const k of ECO) { const f = (S.Q[id][k] || 0) * MK.rest; S.Q[id][k] = Math.abs(f) < 0.3 ? 0 : +f.toFixed(2); if (S.Q[id][k]) any = 1; } if (!any) delete S.Q[id]; }   // the docks restock overnight
   let echoed = 0;
+  for (const id of Object.keys(S.own)) { let any = 0; for (const k in S.own[id]) { const v = S.own[id][k] * (1 - MK.kLoc); if (Math.abs(v) < 0.002) delete S.own[id][k]; else { S.own[id][k] = +v.toFixed(4); any = 1; } } if (!any) delete S.own[id]; }
   for (const p of all) { const e = E0[p.id], P0 = S.P[p.id] || (S.P[p.id] = {}), vol = S.V[p.id] != null ? S.V[p.id] : MK.vol0; let big = 0;
     ECO.forEach((k, gi) => {
       const lt = Math.log(ecoTarget(w, p.id, gi)), le = (S.E[p.id] || {})[k] || 0, lf = mkLogF(w, S, p.id, k), was = Array.isArray(P0[k]) ? P0[k] : [lt, le, lf];
@@ -4009,7 +4010,8 @@ const mkDepth = (id, k) => { const x = genP(id); return (x ? XDEPTH[x.gen.t] || 
 const mkImp = (id, k, q) => (q >= 0 ? 1 : -1) * MK.A * mkDepth(id, k) * Math.sqrt(Math.abs(q));
 function ecoFlow(c, id, k, dn) {   // one ton bought (+1) or sold (-1): the permanent part stays in the price, the rest rides on today's flow and resettles overnight
   const w = world(c); if (!w || G.tut) return; const e = ecoOf(w)[id]; if (!e || !(e[k] > 0)) return; const S = mkS(w), Qp = S.Q[id] || (S.Q[id] = {}), q0 = Qp[k] || 0, q1 = q0 + dn;
-  e[k] = +clamp(e[k] * Math.exp(MK.perm * (mkImp(id, k, q1) - mkImp(id, k, q0))), 0.5, 2.5).toFixed(4); Qp[k] = +q1.toFixed(2);
+  const e0 = e[k]; e[k] = +clamp(e[k] * Math.exp(MK.perm * (mkImp(id, k, q1) - mkImp(id, k, q0))), 0.5, 2.5).toFixed(4); Qp[k] = +q1.toFixed(2);
+  { const o = S.own[id] || (S.own[id] = {}); o[k] = +((o[k] || 0) + Math.log(e[k] / e0)).toFixed(4); }   // what you did to the price yourself: the exchange keeps it out of its settlement books
 }
 const ecoTmp = (w, id, k) => { const S = w && w.mk, f = S && S.Q && S.Q[id] ? S.Q[id][k] || 0 : 0; return f ? Math.exp((1 - MK.perm) * mkImp(id, k, f)) : 1; };
 // FORWARDS: the exchange prices what the settlement index should be at expiry, from what is public: today's spot, the fundamentals
@@ -4019,8 +4021,11 @@ function fwdLv(c, p, k, D) {
   const H = Math.max(0, D - 3), ends = (w.mods || []).filter((q) => q.p === p && q.mul && w.day >= q.from && w.day < q.to && q.to <= w.day + H && (q.g === k || q.g === 'all' || (q.g === 'allx' && k !== 'arms'))).reduce((t, q) => t + Math.log(q.mul), 0);   // a strike that ends before expiry is priced as ending
   const lt = Math.log(ecoTarget(w, p, gi)) - ends, le = ((S.E[p] || {})[k] || 0) + (S.q || []).filter((q) => q.p === p && q.k === k && q.e).reduce((t, q) => t + q.e, 0) / Math.max(1, mkWsum(w, p)), g = (w.hold[p] || [-1])[0], T = MK_CYC[S.cyc.st][gi];
   const lfNow = mkLogF(w, S, p, k), lfH = S.X[k] * mkOutOf(p) * Math.pow(MK.phiX, H) + T + (S.cyc.C[k] - T) * Math.pow(MK.phiC, H) + mkVec(S, S.B, mkBloc(p))[k] * Math.pow(MK.phiB, H) + (g >= 0 ? mkVec(S, S.G, 'g' + g)[k] * Math.pow(MK.phiG, H) : 0);
-  const D3 = mkDeep(w, S, p, k), deepH = D3[0] * Math.pow(0.97, H) + D3[1] * Math.pow(0.995, H) + D3[2] * Math.pow(0.98, H), d0 = mkRaw(S, p, k, e) - (lt + ends + ((S.E[p] || {})[k] || 0) + lfNow);   // shortages are expected to ease, politics to stay, the war premium to fade slowly
-  return clamp(Math.exp(mkSoft(lt + le * Math.pow(MK.phiE, H) + lfH + deepH + d0 * Math.pow(1 - MK.kLoc, H)) + mkCarry(c, k) * D), 0.5, 2.5);   // plus the cost of carry: storage against the convenience of having it now
+  const D3 = mkDeep(w, S, p, k), deepH = D3[0] * Math.pow(MK.phiS, H) + D3[1] * Math.pow(0.995, H) + D3[2] * Math.pow(0.98, H);   // shortages ease as the warehouses refill, politics stays, the war premium fades slowly
+  const r = 1 - MK.kLoc, P0 = (S.P[p] || {})[k], ltC = lt + ends, leC = (S.E[p] || {})[k] || 0, qE = le - leC;   // the local deviation: against what the price was last built from, less the part of today's news it has yet to take in
+  let d0 = Array.isArray(P0) ? mkRaw(S, p, k, e) - (P0[0] + P0[1] + P0[2]) - (1 - MK.J) * ((ltC - P0[0]) + (leC - P0[1])) : mkRaw(S, p, k, e) - (ltC + leC + lfNow); d0 -= (1 - MK.J) * qE;
+  const endLag = (w.mods || []).filter((q) => q.p === p && q.mul && w.day >= q.from && w.day < q.to && q.to <= w.day + H && (q.g === k || q.g === 'all' || (q.g === 'allx' && k !== 'arms'))).reduce((t, q) => t + (1 - MK.J) * Math.log(q.mul) * Math.pow(r, Math.max(0, w.day + H - q.to + 1)), 0);   // when a strike ends, the price lags the fall too
+  return clamp(Math.exp(mkSoft(lt + le * Math.pow(MK.phiE, H) + lfH + deepH + d0 * Math.pow(r, H) + endLag) + clamp(mkCarry(c, k) * D, -0.03, 0.03)), 0.5, 2.5);   // plus the cost of carry: storage against the convenience of having it now
 }
 const mkCycName = (c) => { const w = world(c); return w ? mkS(w).cyc.st.toUpperCase() : 'STEADY'; };
 // ── THE DEEP MARKET (0.99.133): a supply chain, the political climate, tension and its war premium, and the warehouses ──
@@ -4075,7 +4080,7 @@ function mkSupply(w, S) {   // the system balance for each good: supply against 
     if (ratio > 1) { rel = Math.min(SU.inv[k] / 20, 1) * Math.min(ratio - 1, 0.5) * 0.8; SU.inv[k] = Math.max(0, SU.inv[k] - 20 * rel * 0.25); }   // the warehouses cover the first weeks of a shortage
     else { rel = -Math.min(1 - ratio, 0.3) * 0.9 * Math.max(0, (60 - SU.inv[k]) / 60); SU.inv[k] = Math.min(60, SU.inv[k] - 20 * rel * 0.25); }   // and fill up in a glut
     const eff = ratio / (1 + rel), sig = 0.45 * Math.log(eff) - 0.2 * Math.log((SU.inv[k] + 5) / 25);
-    SU.adj[k] = +clamp(SU.adj[k] * Math.exp(0.012 * Math.log(Math.max(0.2, eff))), 0.5, 2).toFixed(4); SU.inv[k] = +SU.inv[k].toFixed(2); SU.sig[k] = +(0.75 * (SU.sig[k] || 0) + 0.25 * sig).toFixed(4);   // producers catch up over a couple of months; the market reads the balance over a few days
+    SU.adj[k] = +clamp(SU.adj[k] * Math.exp(0.012 * Math.log(Math.max(0.2, eff)) + 0.006 * clamp((20 - SU.inv[k]) / 20, -1, 1)), 0.4, 2.5).toFixed(4); SU.inv[k] = +SU.inv[k].toFixed(2); SU.sig[k] = +(0.75 * (SU.sig[k] || 0) + 0.25 * sig).toFixed(4);   // producers catch up over a couple of months; the market reads the balance over a few days
     const f0 = SU.flag[k] || 0, f1 = sig > 0.18 ? 1 : sig < -0.14 ? -1 : f0 === 1 && sig > 0.08 ? 1 : f0 === -1 && sig < -0.06 ? -1 : 0;
     if (f1 !== f0 && f1) { const n = worldNews(w, f1 > 0 ? 'scarce' : 'glut', -1, -1, ''); n.g = k; } SU.flag[k] = f1; }
 }
@@ -4094,7 +4099,7 @@ function mkDrivers(c, p, k) {   // the price, taken apart: what is pushing it wh
   return L.map(([n, v]) => [n, Math.round((Math.exp(v) - 1) * 100)]).filter((q) => q[1]).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]));
 }
 const mkStock = (c, k) => { const w = world(c), SU = w && w.mk && w.mk.sup; return SU && SU.inv && SU.inv[k] != null ? SU.inv[k] : 20; };   // days of cover in the system's warehouses
-const mkCarry = (c, k) => 0.0015 - 0.012 * Math.max(0, (20 - mkStock(c, k)) / 20);   // a day's storage, less the convenience of having it now
+const mkCarry = (c, k) => 0.0015 - 0.004 * Math.max(0, (20 - mkStock(c, k)) / 20);   // a day's storage, less the convenience of having it now (capped at 3% over the life of a contract)
 const ecoAt = (c, id, k) => { const w = world(c); if (!w) return 1; const e = ecoOf(w)[id]; return e && e[k] > 0 ? clamp(e[k] * ecoTmp(w, id, k), 0.4, 3) : 1; };   // the true level, for whoever is standing there
 const ecoHere = (k) => { const c = car(); return c && !G.tut ? ecoAt(c, c.loc, k) : 1; };
 function ecoMove(c, id, k, d) { const w = world(c); if (!w || G.tut) return; const e = ecoOf(w)[id]; if (e && e[k] > 0) e[k] = +clamp(e[k] + d, 0.5, 2.5).toFixed(3); }   // your own trade moves the market
@@ -4213,7 +4218,8 @@ function ecoHist(w) {   // the books, backfilled once so a new world already has
   const H = w.ecoH, mk = all.length + ':' + ECO.length; if (H.miss !== mk) { const n = Math.max(1, w.day - H.d0 + 1); for (const p of all) { const r = H.v[p.id]; if (!r || ECO.some((k) => !Array.isArray(r[k]) || r[k].length !== n)) { const b = ecoBack(w, p, E0, n); if (!r || !r.food) H.v[p.id] = b; else for (const k of ECO) if (!Array.isArray(r[k]) || !r[k].length) r[k] = b[k]; else { while (r[k].length < n) r[k].unshift(r[k][0]); if (r[k].length > n) r[k].splice(0, r[k].length - n); } } } H.miss = mk; }   // a good added later (luxury) gets a made-up past too
   return H;
 }
-function ecoRecord(w) { const H = ecoHist(w), E0 = ecoOf(w), n = w.day - H.d0 + 1, all = genOf(w).all; for (const p of all) for (const k of ECO) { const a = H.v[p.id][k]; while (a.length < n) a.push(Math.round(E0[p.id][k] * 100)); a[n - 1] = Math.round(E0[p.id][k] * 100); }
+function ecoRecord(w) { { const S = mkS(w), d = w.day | 0; for (const id in S.own) for (const k in S.own[id]) { const kk = id + '|' + k, o = S.oh[kk] || (S.oh[kk] = {}); o[d] = S.own[id][k]; } for (const kk of Object.keys(S.oh)) { for (const dd of Object.keys(S.oh[kk])) if (+dd < d - 40) delete S.oh[kk][dd]; if (!Object.keys(S.oh[kk]).length) delete S.oh[kk]; } }
+  const H = ecoHist(w), E0 = ecoOf(w), n = w.day - H.d0 + 1, all = genOf(w).all; for (const p of all) for (const k of ECO) { const a = H.v[p.id][k]; while (a.length < n) a.push(Math.round(E0[p.id][k] * 100)); a[n - 1] = Math.round(E0[p.id][k] * 100); }
   const cut = Math.max(0, n - MK_DAYS); if (cut > 0) { for (const p of all) for (const k of ECO) H.v[p.id][k].splice(0, cut); H.d0 += cut; } }
 function ecoManip(w) {   // now and then someone else plays a market: the police can make a case of it
   if (wR(w) > 0.03) return; const kinds = ['strike', 'recall', 'harvest', 'supplycut', 'counterfeit'], kd = kinds[(wR(w) * kinds.length) | 0], M = MPLAY[kd], q = PLACES[(wR(w) * PLACES.length) | 0], g0 = M.goods ? M.goods[(wR(w) * M.goods.length) | 0] : null, pi = 8 + ((wR(w) * 90) | 0);
@@ -4234,12 +4240,20 @@ function wEvent(w, kind, p, g, t) { if (!w || !p) return; w.evs = (w.evs || []).
 const pirGang = (pi) => pi < 8 ? pi : pi % 8;   // the eight bosses, and everyone else runs with one of them
 function mkPolice(c, pi, how) {   // the law moves markets too: a case on a gang's man makes their docks nervous; an arrest loosens their grip
   const w = world(c); if (!w) return; const g = pirGang(pi), big = pi < 8 ? 2 : 1, held = PLACES.filter((q) => w.hold[q.id][0] === g); if (!held.length) return;
+  mkInsider(c, held.map((q) => q.id), ['food', 'fuel', 'arms'], 10);   // a cop who trades the ground he is working is an insider
+  if (how === 'case' || how === 'bounty') { const S = mkS(w); S.polD = S.polD || {}; if (S.polD[g] === (w.day | 0)) return; S.polD[g] = w.day | 0; }   // the docks get nervous once a day, not once per file
   for (const q of held) { const e = ecoOf(w)[q.id];
     if (how === 'case' || how === 'bounty') { e.food = +clamp(e.food + 0.04 * big, 0.5, 2.5).toFixed(3); e.fuel = +clamp(e.fuel + 0.04 * big, 0.5, 2.5).toFixed(3); e.arms = +clamp(e.arms + 0.06 * big, 0.5, 2.5).toFixed(3); }
     else { e.food = +clamp(e.food - 0.07 * big, 0.5, 2.5).toFixed(3); e.fuel = +clamp(e.fuel - 0.05 * big, 0.5, 2.5).toFixed(3); e.arms = +clamp(e.arms + 0.12 * big, 0.5, 2.5).toFixed(3); if (how === 'arrest' && w.hold[q.id][1] > 1) w.hold[q.id][1] -= 1; } }
   for (const q of held) mkEvent(c, how === 'bounty' ? 'bounty' : how, q.id, null, (how === 'case' ? 'CASE OPENED: ' : how === 'bounty' ? 'BOUNTY UP: ' : how === 'arrest' ? 'ARRESTED: ' : 'KILLED: ') + LN(PIRATES[pi].n));
   const n = worldNews(w, how === 'case' || how === 'bounty' ? 'hunted' : 'arrest', g, -1, held[0].id); n.you = 1;
 }
+function mkInsider(c, ps, ks, days, tag) {   // you are about to move these markets yourself: positions there are flagged, new ones capped, and gains on flagged ones forfeit
+  if (!c || G.tut || !ps || !ps.length) return 0; c.ins = (c.ins || []).filter((q) => q.until > c.date); c.ins.push({ ps: ps.slice(), ks: ks ? ks.slice() : null, until: +(c.date + days).toFixed(1), tag: tag || null });
+  let n = 0; for (const pr of c.proms || []) if (ps.includes(pr.p) && (!ks || ks.includes(pr.k)) && pr.done < pr.n) { pr.ins = 1; n++; } return n; }
+const insOn = (c, p, k) => (c.ins || []).some((q) => q.until > c.date && q.ps.includes(p) && (!q.ks || q.ks.includes(k)));
+const insEnd = (c, tag, days) => { for (const q of c.ins || []) if (q.tag === tag) q.until = +(c.date + days).toFixed(1); };
+const gangGround = (w, gs) => Object.keys(w.hold).filter((id) => gs.includes(w.hold[id][0]));
 const mkFeedOn = (c) => !!(c.feed && c.feed.until > c.date);
 function mkKnownDay(c, id) {   // the newest day you have prices for at that place
   const w = world(c); if (id === c.loc) return w.day; const kv = c.know && c.know[id] && c.know[id].d >= 0 ? c.know[id].d : -1e9;
@@ -4300,8 +4314,8 @@ function markerPay(c, g, amt) { const M = markerOf(c, g); if (!M) return { err: 
   c.credits -= v; M.owe -= v; if (M.owe <= 0) { const age = c.date - (M.b0 != null ? M.b0 : M.d0), gfi = !M.loan && age >= 1 && age <= 7 && M.stage === 0; markerClear(c, M, 'PAID IN FULL'); if (gfi) { c.gfi = c.gfi || {}; c.gfi[g] = (c.gfi[g] | 0) + 1; worldStand(c, g, 5); return { say: 'PAID IN FULL, INSIDE A WEEK. ' + fixerOf(world(c), g) + ' REMEMBERS: GOOD FOR IT ' + c.gfi[g] + '. NEXT FORWARD AT ' + Math.round(futRate(c, true, g) * 100) + '%.' }; } return { say: 'PAID IN FULL. ' + gangName(g) + ' LETS IT GO.' }; } if (v >= M.owe * 0.5) { M.d0 = +c.date.toFixed(1); M.stage = 0; if (c.mark) delete c.mark[g]; } Save.save(); return { say: 'PAID ' + fmtCr(v) + '. YOU STILL OWE ' + fmtCr(M.owe) + '.' }; }
 function markerSell(c, g, h) {   // a rival buys your marker: you owe them instead, at their rate, and the two gangs like each other a little less
   const M = markerOf(c, g), w = world(c), R0 = wRel(w); if (!M) return { err: 'NOTHING TO SELL.' }; if (c.wst[h] < 20) return { err: gangName(h) + ' DOES NOT TRUST YOU ENOUGH (STANDING 20+).' };
-  if (markerOf(c, h)) return { err: 'YOU ALREADY OWE ' + gangName(h) + '.' }; c.markers = c.markers.filter((q) => q !== M); if (c.mark) delete c.mark[g]; worldStand(c, g, -10); R0[g][h] = R0[h][g] = clamp(R0[g][h] - 15, -100, 100);
-  markerAdd(c, h, Math.round(M.owe * 1.05), gangName(h) + ' BOUGHT YOUR MARKER FROM ' + gangName(g)); return { say: gangName(h) + ' PAID OFF ' + gangName(g) + '. NOW YOU OWE THEM.' };
+  if (markerOf(c, h)) return { err: 'YOU ALREADY OWE ' + gangName(h) + '.' }; c.markers = c.markers.filter((q) => q !== M); if (c.mark) delete c.mark[g]; worldStand(c, g, -10); R0[g][h] = R0[h][g] = clamp(R0[g][h] - 15, -100, 100); mkInsider(c, gangGround(w, [g, h]), ['arms', 'fuel', 'parts', 'food'], 15);
+  markerAdd(c, h, Math.round(M.owe * 1.05), gangName(h) + ' BOUGHT YOUR MARKER FROM ' + gangName(g)); if (M.loan) { const M1 = markerOf(c, h); if (M1) M1.loan = true; } return { say: gangName(h) + ' PAID OFF ' + gangName(g) + '. NOW YOU OWE THEM.' };
 }
 function gfiBurn(c, g) { if (c.gfi && c.gfi[g]) c.gfi[g] = 0; c.gfiBan = c.gfiBan || {}; c.gfiBan[g] = +(c.date + 20).toFixed(1); }   // hunted or seized: the record is gone, and the fixer wants 20% for a while
 function markerBorrow(c, g) { const w = world(c), amt = Math.round(webCost(c, 2000) * (1 + 0.5 * Math.min(2, gfiOf(c, g)))); if (c.wst[g] < 20) return { err: fixerOf(w, g) + ' DOES NOT LEND TO STRANGERS (STANDING 20+).' }; if (markerOf(c, g)) return { err: 'PAY WHAT YOU OWE FIRST.' };
@@ -4328,18 +4342,20 @@ const xcrOf = (c) => clamp(c.xcr | 0, 0, 5);   // the Exchange's credit file on 
 const futRate = (c, fix, g) => fix ? (gfiBanned(c, g) ? 0.2 : 0.1 - 0.01 * Math.min(2, gfiOf(c, g))) : 0.25 - 0.01 * xcrOf(c);
 const FUT_CALL = { fix: 0.75, exch: 0.5 };   // a loss past this share of your margin brings a call (the Exchange calls at its maintenance margin)
 function prFixer(c, p) { const w = world(c), g = heldBy(p, c); if (g >= 0 && c.wst[g] >= 10) return g; let best = -1; for (let q = 0; q < 8; q++) if (gangAlive(w, q) && c.wst[q] >= 10 && (best < 0 || c.wst[q] > c.wst[best])) best = q; return best; }
-function bookLv(c, p, k) {   // the exchange's books: the middle of three days, two days back. One day's squeeze does not move it
-  const a = ecoHist(world(c)).v[p][k], at = (i) => a[clamp(a.length - 1 - MK_EXC - i, 0, a.length - 1)], v = [at(0), at(1), at(2)].sort((x, y) => x - y); return v[1] / 100; }
+function bookLv(c, p, k, day) {   // the exchange's books: the middle of three days, two days back, without your own trades in them. One day's squeeze does not move it
+  const w = world(c), H = ecoHist(w), a = H.v[p] && H.v[p][k]; if (!a) return ecoAt(c, p, k); const S = mkS(w), oh = S.oh[p + '|' + k] || {}, d1 = day != null ? day : H.d0 + a.length - 1;
+  const at = (i) => { const d = d1 - MK_EXC - i, j = clamp(d - H.d0, 0, a.length - 1); return a[j] / Math.exp(oh[H.d0 + j] || 0); }, v = [at(0), at(1), at(2)].sort((x, y) => x - y); return v[1] / 100; }
 function prQuote(c, f) {   // the counterparty's price: the forward for that expiry (what the settlement index should be then), with its edge
   const w = world(c), lv = fwdLv(c, f.p, f.k, f.days || 10), mid = TR_BASE[f.k] * lv * (f.k === 'arms' && trBlack(c, f.p) ? 1.25 : 1);
   const L = Math.round(mid * (f.t === 'sell' ? 0.98 : 1.02)), fix = f.venue === 'fix', g = fix ? prFixer(c, f.p) : -1, notional = L * f.n, cap = Math.max(4, Math.round(salvStats(c.ship).cargo * (fix ? 3 * (1 + 0.25 * Math.min(2, gfiOf(c, g))) : 1.5))), rate = futRate(c, fix, g);
   return { L, notional, rate, margin: Math.round(notional * rate), fee: Math.round(notional * (fix ? 0.02 : 0.01)), cap, g, call: Math.round(notional * rate * FUT_CALL[fix ? 'fix' : 'exch']) };
 }
 function prOpen(c, f) {
+  { const w0 = world(c); if (!w0 || !ecoOf(w0)[f.p] || !ECO.includes(f.k) || !(f.n >= 1)) return { err: 'NO SUCH MARKET.' }; }
   const Q = prQuote(c, f); if (f.k === 'arms' && !trBlack(c, f.p) && f.venue !== 'fix') return { err: 'THE EXCHANGE DOES NOT DEAL IN ARMS ON LEGAL GROUND.' };
-  { const ins = (c.cons || []).some((k) => MPLAY[k.kind] && k.p === f.p && (!k.good || k.good === f.k)); const cp = ins ? Math.max(1, Math.floor(Q.cap / 4)) : Q.cap; if (f.n > cp) return { err: ins ? 'YOU HAVE A PLAY RUNNING ON THAT MARKET. THE EXCHANGE CAPS YOU AT ' + cp + ' T UNTIL IT IS OVER.' : 'TOO BIG FOR YOU: ' + Q.cap + ' T AT MOST.' }; }  /* insiders get a short leash */ if (f.venue === 'fix' && Q.g < 0) return { err: 'NO FIXER WILL BACK YOU (STANDING 10+ WITH A GANG).' };
+  const ins = insOn(c, f.p, f.k) || (c.cons || []).some((k) => MPLAY[k.kind] && k.p === f.p && (!k.good || k.good === f.k)); { const cp = ins ? Math.max(1, Math.floor(Q.cap / 4)) : Q.cap; if (f.n > cp) return { err: ins ? 'YOU ARE MOVING THAT MARKET YOURSELF. THE EXCHANGE CAPS YOU AT ' + cp + ' T UNTIL IT IS OVER.' : 'TOO BIG FOR YOU: ' + Q.cap + ' T AT MOST.' }; }  /* insiders get a short leash */ if (f.venue === 'fix' && Q.g < 0) return { err: 'NO FIXER WILL BACK YOU (STANDING 10+ WITH A GANG).' };
   if ((c.proms || []).length >= 4) return { err: 'FOUR POSITIONS OPEN: THAT IS THE LIMIT.' }; if (c.credits < Q.margin + Q.fee) return { err: 'NOT ENOUGH CREDITS FOR THE INITIAL MARGIN: ' + fmtCr(Q.margin + Q.fee) };
-  c.credits -= Q.margin + Q.fee; const pr = { id: c.rid = (c.rid || 1) + 1, t: f.t, p: f.p, k: f.k, n: f.n, done: 0, L: Q.L, d0: +c.date.toFixed(1), due: +(c.date + f.days).toFixed(1), venue: f.venue, g: Q.g, margin: Q.margin, m0: Q.margin, fee: Q.fee, blk: f.k === 'arms' && trBlack(c, f.p) ? 1.25 : 1 };
+  c.credits -= Q.margin + Q.fee; const pr = { id: c.rid = (c.rid || 1) + 1, t: f.t, p: f.p, k: f.k, n: f.n, done: 0, L: Q.L, d0: +c.date.toFixed(1), due: +(c.date + f.days).toFixed(1), venue: f.venue, g: Q.g, margin: Q.margin, m0: Q.margin, fee: Q.fee, blk: f.k === 'arms' && trBlack(c, f.p) ? 1.25 : 1 }; if (ins) pr.ins = 1;
   c.proms = (c.proms || []).concat([pr]); mkEvent(c, 'prom', f.p, f.k, futVerb(f.t) + ' ' + f.n + ' T AT ' + Q.L); achBump('promises', 1, c); Save.save();
   pacoPrice(c, 'futures', Q.margin, f.venue === 'fix' ? Q.g : heldBy(f.p, c));
   return { say: (f.venue === 'fix' ? 'FORWARD SIGNED: ' : 'FUTURES SIGNED: ') + futVerb(f.t) + ' ' + f.n + ' T ' + ECO_N[f.k] + ' AT ' + placeShort(f.p) + ', ' + Q.L + '/T, EXPIRY DAY ' + Math.floor(pr.due) + '. INITIAL MARGIN ' + fmtCr(Q.margin) + ' POSTED.' };
@@ -4348,7 +4364,7 @@ const prMark = (c, pr) => { const S = mkSeries(c, pr.p, pr.k); return TR_BASE[pr
 const futLive = (c, pr) => TR_BASE[pr.k] * ecoAt(c, pr.p, pr.k) * (pr.k === 'arms' && trBlack(c, pr.p) ? 1.25 : 1);   // the counterparty's own mark: today's real price there
 const futArm = (c, pr) => (pr.blk != null ? pr.blk : pr.k === 'arms' && trBlack(c, pr.p) ? 1.25 : 1);   // fixed when it was signed
 const futFwd = (c, pr) => TR_BASE[pr.k] * fwdLv(c, pr.p, pr.k, Math.max(0, pr.due - c.date)) * futArm(c, pr);   // the forward for the days left: what the position is worth today
-const futBook = (c, pr, edge) => edge ? futFwd(c, pr) * (pr.t === 'sell' ? 1.02 : 0.98) : TR_BASE[pr.k] * bookLv(c, pr.p, pr.k) * futArm(c, pr);   // leaving early: the forward, less the counterparty's edge. At expiry: the settlement index   // what the counterparty settles at: its own books, two days old (the price you opened on), and its edge when you leave early
+const futBook = (c, pr, edge) => edge ? futFwd(c, pr) * (pr.t === 'sell' ? 1.02 : 0.98) : TR_BASE[pr.k] * bookLv(c, pr.p, pr.k, c.date >= pr.due ? Math.floor(pr.due) : null) * futArm(c, pr);   // leaving early: the forward, less the counterparty's edge. At expiry: the settlement index   // what the counterparty settles at: its own books, two days old (the price you opened on), and its edge when you leave early
 const prPnl = (c, pr, M) => Math.round((pr.t === 'sell' ? pr.L - M : M - pr.L) * (pr.n - pr.done));
 const futWho = (c, pr) => pr.venue === 'fix' && pr.g >= 0 ? fixerOf(world(c), pr.g) : 'KEPLER EXCHANGE';
 const futShare = (pr) => FUT_CALL[pr.venue === 'fix' ? 'fix' : 'exch'], futM0 = (pr) => pr.m0 || pr.margin;
@@ -4370,13 +4386,14 @@ function futCheck(c) {   // the counterparty marks you to market at its live pri
       printSheet(c, { head: futWho(c, pr), no: 'NO. ' + String(pr.id).padStart(5, '0'), title: 'MARGIN CALL', stamp: 'TOP UP BY DAY ' + pr.call.due.toFixed(1), tcol: '#a02010', paper: '#f4e4d8', rows: [['POSITION', futVerb(pr.t) + ' ' + (pr.n - pr.done) + ' T ' + ECO_N[pr.k] + ' · ' + placeShort(pr.p)], ['CONTRACT PRICE', pr.L + ' CR/T'], [pr.venue === 'fix' ? 'HIS MARK' : 'EXCHANGE MARK', Math.round(M) + ' CR/T', '#a02010'], ['YOU ARE DOWN', fmtCr(Math.round(loss)), '#a02010'], ['YOUR MARGIN', fmtCr(pr.margin)], ['TOP UP', fmtCr(pr.call.need), '#a02010']], note: (pr.venue === 'fix' ? 'PAY BY THE DAY OR I CLOSE YOU OUT AT MARKET.' : 'PAY BY THE DAY OR THE EXCHANGE CLOSES YOUR POSITION AT THE NEXT SETTLEMENT.') + ' CRAFT > FUTURES: ✕ TOPS UP, □ CLOSES IT YOURSELF.' }); } }
 }
 function futSettleOne(c, pr, M, how) {   // settle one position at price M: at expiry, closed out by a call, or closed by you
-  const raw = prPnl(c, pr, M), pnl = raw > 0 ? Math.round(raw * 0.9) : raw, back = pr.margin + pnl; let unc = 0;
+  const raw = prPnl(c, pr, M); let pnl = raw > 0 ? Math.round(raw * 0.9) : raw, forf = 0; if (pr.ins && pnl > 0 && !G.tut) { forf = pnl; pnl = 0; c.heat = Math.min(100, (c.heat || 0) + 5); logLine('MARKET ABUSE: YOU MOVED THAT MARKET YOURSELF. THE GAIN OF ' + fmtCr(forf) + ' IS FORFEIT.'); }   // disgorgement: no profit on news you made
+  const back = pr.margin + pnl; let unc = 0;
   if (back >= 0) { if (pnl > 0) { c.credits += pr.margin; earn(c, pnl); } else c.credits += back; } else { const owe = -back, pay = Math.min(Math.max(0, c.credits), owe); c.credits -= pay; if (owe > pay) { unc = owe - pay; prOwe(c, pr, unc); } }
-  if (pr.venue !== 'fix') c.xcr = unc > 0 || how === 'closed' ? 0 : Math.min(5, xcrOf(c) + 1);   // the Exchange's credit file: clean settlements build it, a close-out or a loss you could not cover wipes it
+  if (pr.venue !== 'fix') c.xcr = unc > 0 || how === 'closed' ? 0 : pr.n >= 5 && c.date - pr.d0 >= 2 ? Math.min(5, xcrOf(c) + 1) : xcrOf(c);   // the Exchange's credit file: clean settlements build it, a close-out or a loss you could not cover wipes it
   c.prBook = c.prBook || { n: 0, net: 0 }; c.prBook.n++; c.prBook.net += pnl - pr.fee; mkEvent(c, 'prom', pr.p, pr.k, (how === 'closed' ? 'CLOSED OUT ' : 'SETTLED ') + (pnl >= 0 ? '+' : '') + pnl);
   const left = pr.n - pr.done, head = how === 'closed' ? 'SETTLEMENT · CLOSED OUT' : how === 'mine' ? 'SETTLEMENT · YOU CLOSED IT' : 'SETTLEMENT';
   mailAdd(c, 'JOBS', futWho(c, pr), head + ' · ' + ECO_N[pr.k] + ' AT ' + placeShort(pr.p),
-    (pr.done ? pr.done + ' T DELIVERED IN PERSON. ' : '') + (left ? left + ' T ' + (how === 'expiry' ? 'CASH-SETTLED' : 'CLOSED') + ' AT ' + Math.round(M) + '/T AGAINST ' + pr.L + '/T: ' + (pnl >= 0 ? '+' : '') + fmtCr(pnl) + (raw > 0 ? ' (AFTER A 10% COMMISSION)' : '') + '. ' : '') + 'YOUR INITIAL MARGIN OF ' + fmtCr(pr.margin) + ' IS ' + (back >= pr.margin ? 'BACK.' : back > 0 ? 'PARTLY BACK.' : 'GONE.') + (unc ? ' ' + fmtCr(unc) + ' YOU COULD NOT COVER: ' + (pr.venue === 'fix' && pr.g >= 0 ? 'A MARKER WITH ' + gangName(pr.g) + '.' : 'ON YOUR DEBT.') : ''));
+    (pr.done ? pr.done + ' T DELIVERED IN PERSON. ' : '') + (forf ? 'MARKET ABUSE DESK: YOU TRADED ON A MOVE YOU MADE YOURSELF. THE GAIN OF ' + fmtCr(forf) + ' IS FORFEIT. ' : '') + (left ? left + ' T ' + (how === 'expiry' ? 'CASH-SETTLED' : 'CLOSED') + ' AT ' + Math.round(M) + '/T AGAINST ' + pr.L + '/T: ' + (pnl >= 0 ? '+' : '') + fmtCr(pnl) + (raw > 0 ? ' (AFTER A 10% COMMISSION)' : '') + '. ' : '') + 'YOUR INITIAL MARGIN OF ' + fmtCr(pr.margin) + ' IS ' + (back >= pr.margin ? 'BACK.' : back > 0 ? 'PARTLY BACK.' : 'GONE.') + (unc ? ' ' + fmtCr(unc) + ' YOU COULD NOT COVER: ' + (pr.venue === 'fix' && pr.g >= 0 ? 'A MARKER WITH ' + gangName(pr.g) + '.' : 'ON YOUR DEBT.') : ''));
   printSheet(c, { head: futWho(c, pr), no: 'NO. ' + String(pr.id).padStart(5, '0'), title: 'SETTLEMENT', stamp: how === 'closed' ? 'CLOSED OUT' : how === 'mine' ? 'CLOSED BY YOU' : 'AT EXPIRY', scol: pnl >= 0 ? '#106a40' : '#a02010', rows: [['POSITION', futVerb(pr.t) + ' ' + pr.n + ' T ' + ECO_N[pr.k] + ' · ' + placeShort(pr.p)], ['CONTRACT PRICE', pr.L + ' CR/T']].concat(pr.done ? [['DELIVERED IN PERSON', pr.done + ' T']] : []).concat(left ? [[how === 'expiry' ? 'CASH-SETTLED AT' : 'CLOSED AT', Math.round(M) + ' CR/T · ' + left + ' T']] : []).concat([['RESULT', (pnl >= 0 ? '+' : '') + fmtCr(pnl) + (raw > 0 ? ' (AFTER 10%)' : ''), pnl >= 0 ? '#106a40' : '#a02010'], ['INITIAL MARGIN', back >= pr.margin ? 'BACK' : back > 0 ? 'PARTLY BACK' : 'GONE', back >= pr.margin ? '#106a40' : '#a02010']]).concat(unc ? [['UNCOVERED', fmtCr(unc) + (pr.venue === 'fix' && pr.g >= 0 ? ' · A MARKER' : ' · ON YOUR DEBT'), '#a02010']] : []) });
   if (how !== 'expiry') logLine((how === 'closed' ? 'CLOSED OUT: ' : 'YOU CLOSED: ') + futVerb(pr.t) + ' ' + ECO_N[pr.k] + ' AT ' + Math.round(M) + ' (' + (pnl >= 0 ? '+' : '') + fmtCr(pnl) + ').');
   if (pnl > 0) achBump('promWon', pnl, c); c.proms = (c.proms || []).filter((q) => q !== pr); Save.save(); return { pnl, unc };
@@ -4710,8 +4727,9 @@ const pirateBounty = (i) => i < 8 ? Math.round([6000, 5200, 4600, 4000, 3500, 31
 // pirates roam: who is seen in which sector changes every few stardays
 const piratesAt = (id) => PIRATES.map((_, i) => i).filter((i) => seenAt(i) === id);
 function localPirate(id) { const hg = heldBy(id); if (hg >= 0 && Math.random() < 0.7) return hg; const here = piratesAt(id).filter((i) => i >= 8 || Math.random() < 0.25); return here.length ? here[(Math.random() * here.length) | 0] : 8 + ((Math.random() * (PIRATES.length - 8)) | 0); }
-const VERSION = '0.99.134';
+const VERSION = '0.99.135';
 const CHANGELOG = [
+  ['0.99.135', 'CHEATERS, ROUND FIVE. MARKETS: THE FORWARD NO LONGER UNDERPRICES A SHORTAGE (WAREHOUSES NOW REFILL AFTER ONE, PRODUCERS CHASE THEIR STOCKS, AND THE COST OF CARRY IS CAPPED AT 3%), AND IS NO LONGER WRONG ON THE DAY NEWS BREAKS. ANY PLAY THAT MOVES A MARKET (MARKET PLAYS, A SHORTAGE, A FRAME, A DOUBLE SALE, A TAKEOVER, BROKERING A PEACE, SELLING A MARKER, A COP OPENING CASES) MARKS YOU AS AN INSIDER THERE: POSITIONS ARE CAPPED, AND THE MARKET-ABUSE DESK TAKES BACK ANY GAIN ON THEM. THE SETTLEMENT INDEX LEAVES OUT YOUR OWN TRADES, AND IS FIXED ON THE EXPIRY DAY, NOT THE DAY YOU DOCK. RATING NEEDS 5 T HELD 2 DAYS. A SOLD LOAN STAYS A LOAN. POLICE: A CASE MOVES ITS GANG\'S DOCKS ONCE A DAY. LEAVING A FIGHT WHOSE BOSS ALREADY GOT AWAY OR DIED SETTLES IT AS SUCH, AND LEAVING UNDER THE GUNS AT A SCRAP OF HULL COUNTS AS GOING DOWN. NO PAY FOR A DEAD OR BRIBED CREWMATE; A KILLED ALIAS PAYS 40%. A JOB WITH NO DEADLINE PAYS SALARY FOR EIGHT DAYS. DOCK RECORDS ONCE A DAY PER DOCK. A MAN ACQUITTED ONCE PAYS A QUARTER. A ROAD FIGHT ROLLED FOR A JUMP STAYS ROLLED. ARREST EMPS GO BACK IF YOU ABANDON. SALVAGE: A STORY PIECE COMES ABOARD ONCE. BOT DAMAGE STAYS WITH THE BOT. A SMALL SHIP SWAPS TO BOTS THAT FIT. TUNING XP ONLY FOR NEW SETTINGS; A BOT TEACHES SIX PROGRAMS. THE MANUAL NOW TURNS UP ON QUIET SITES TOO, AND A STOP AWAY FROM A STATION NO LONGER WIPES ITS TUNING OFFERS. AND TWO OLD BUGS: THE FRAME\'S STANDING BONUS WAS NEVER PAID, AND PORTS DID NOT SET THEIR OWN SKY.'],
   ['0.99.134', 'CHEATERS, ROUND FOUR. MARKETS: A WAR NO LONGER ECHOES BACK AND FORTH BETWEEN PARTNERS (THE NEIGHBOURS\' PULL IS SHARED OUT, NOT ADDED UP). FORWARDS PRICE A STRIKE AS ENDING WHEN IT ENDS BEFORE EXPIRY, AND SEE THE ECHO THAT IS ALREADY ON ITS WAY. PHYSICAL DELIVERY ONLY IN THE LAST THREE DAYS. A FORWARD IN ARMS KEEPS THE BLACK-MARKET PREMIUM IT WAS SIGNED WITH. A CLOSE-OUT PAYS THE SAME EDGE AS CLOSING YOURSELF. WITH A PLAY RUNNING ON A MARKET, THE EXCHANGE CAPS YOUR POSITION THERE AT A QUARTER, AND WHEN THE PLAY LANDS, WHOEVER WAS POSITIONED DRAWS HEAT. PRICES NO LONGER STICK TO THE 250 CEILING: PAST 170 BUYERS WALK AWAY AND THE PRICE BENDS (DEMAND LOSS, ON THE CHART). CAREERS: RELOADING DURING A DEATH, OR MID-JUMP INTO AN AMBUSH, NO LONGER DODGES IT. FAKE SALVAGE PRICED PAST THE SPREAD IS TURNED AWAY. SELLING A SALVAGE HOLD MOVES THE PARTS PRICE LIKE ANY SALE. BOT TUNING ONLY TEACHES ON NEW SETTINGS.'],
   ['0.99.133', 'THE DEEP MARKET. A SUPPLY CHAIN: MINES MAKE FUEL AND PARTS, FARM WORLDS FOOD, HUBS AND THE CAPITAL TECH, RESORTS AND A FEW WORLDS LUXURY, YARDS ARMS; PARTS FEED TECH, PARTS AND TECH FEED ARMS, AND FUEL IS EVERYONE\'S FREIGHT. EACH GOOD HAS A SYSTEM BALANCE AND WAREHOUSE STOCKS THAT COVER THE FIRST WEEKS OF A SHORTAGE; PRODUCERS CATCH UP OVER MONTHS. EACH WORLD HAS A STABILITY AND A PROSPERITY: GANG RULE AND WAR CUT OUTPUT AND MAKE PEOPLE HOARD, AND MONTHS OF GANG RULE MAKE A WORLD POOR (LESS LUXURY AND TECH, DEARER BREAD). GANGS THAT HATE EACH OTHER CARRY TENSION: A WAR PREMIUM ON FUEL, GUNS AND PARTS IN THEIR GROUND AND WHEREVER THEIR MINES SELL, AND A PEACE DIVIDEND WHEN THEY CALM DOWN. THE FARM WORLDS HAVE SEASONS, DROUGHTS AND BUMPER YEARS. FUTURES CARRY THE COST OF CARRY (STORAGE AGAINST THE CONVENIENCE OF HAVING IT NOW): CONTANGO IN A GLUT, BACKWARDATION IN A SHORTAGE. THE CHART SHOWS THE PRICE\'S DRIVERS; THE FUTURES FORM SHOWS THE STOCKS. ALSO: A LOAD AFTER A DEATH AT A WRECK SITE LOSES THAT TRIP\'S PARTS AGAIN (A COMMENT HAD SWALLOWED IT), AND NEIGHBOURS ECHO ONLY REAL NEWS.'],
   ['0.99.132', 'A NEW MARKET. EVERY PRICE IS NOW FUNDAMENTALS (THE PLACE, ITS GANG, ITS WARS, ITS STRIKES) TIMES WHAT EVERYONE SHARES: IMPORT PRICES FROM THE NEAR STARS (FELT MOST AT THE HUBS), THE BUSINESS CYCLE (BOOM, STEADY, SLUMP: THE EXCHANGE ANNOUNCES IT), THE PRECINCT\'S TRADE BLOC, AND THE GANG\'S OWN GROUND, PLUS A LOCAL PART THAT COMES IN QUIET SPELLS AND NERVOUS ONES. NEWS IS PRICED IN PART AT ONCE AND DRIFTS IN THE REST OF THE WAY; A BIG MOVE REACHES A PLACE\'S TRADING PARTNERS THE NEXT DAY. YOUR TRADES MOVE PRICES BY THE SQUARE ROOT OF THEIR SIZE: PART OF IT STAYS, THE REST RESETTLES OVERNIGHT, AND BIG ORDERS SPILL OVER TO THE PARTNERS. FUTURES ARE PRICED AS FORWARDS: EACH EXPIRY HAS ITS OWN PRICE, FROM THE SPOT AND WHAT IS PUBLIC, WITH THE SPOT INDEX, THE BASIS (CONTANGO OR BACKWARDATION) AND THE CYCLE ON THE FORM; WHAT IS NOT PUBLIC YET IS YOUR EDGE. ALSO, FROM THE THIRD ROUND OF CHEATERS: NO PAUSING OR CLOSING THE GAME OUT OF A DEATH (THE RESCUE RUNS WHEN YOU COME BACK); PERMADEATH STAYS ON FOR A CAREER ONCE SWITCHED ON, AND A RESTART KEEPS ITS DEBT; A FIGHT\'S DEBT PAYMENTS WAIT FOR ITS END LIKE ITS MONEY; BUYERS AND BAR RUMOURS ROLL ONCE PER ARRIVAL, AND A LIVE OFFER IS KEPT; CLOSING THE GAME MID-JUMP GIVES THE FUEL BACK; AT A WRECK SITE CLOSING THE GAME KEEPS THE DAMAGE AND HURTS THE BOTS LEFT OUT, AND AN EMPTY TANK STILL MEANS A TOW; FAILED TUNES TEACH LITTLE AND REFLASHING THE SAME BOT SETTINGS TEACHES NOTHING. POLICE: AN ENVELOPE ENDS THE HUNT; DUTY STOPS AT THE DEADLINE ON JUMPS TOO; A KILLED MAN OF THE TEN STILL CLOSES HIS FILE (THE WIN STAYS REACHABLE); ONLY TRUE LINKS ON THE WALL COUNT AS EVIDENCE; THE DESK NO LONGER OFFERS DEAD MEN.'],
@@ -5730,8 +5748,9 @@ function careerTravel(to, fight, opts = {}) {
   if (c.fuel < f - 1e-6) { termMsg(('NOT ENOUGH FUEL (' + fmtT(f) + '): REFUEL AT SHIP > HANGAR, OR WAIT FOR A WINDOW.')); Audio.sfx('empty'); return false; }
   worldToll(c, to);
   if (c.ambush != null && !local && !fight && !G.tut && !opts.visit && !opts.salvage) { fight = { diff: 2, cap: false, pirate: c.ambush, ambush: true }; logLine(gangName(c.ambush) + ' HEARD WHO TALKED. THEY ARE WAITING ON THE ROAD.'); c.ambush = null; }
+  if (c.roadPend && !local && !fight && !G.tut && !opts.visit && !opts.salvage) { fight = c.roadPend; logLine('THEY ARE STILL OUT THERE ON THE ROAD.'); } delete c.roadPend;
   if (pjEligible(c, to, opts)) return pjDepart(to, fight, opts);   // you fly it: the propellant burns when the drive fires
-  c.fuel = +Math.max(0, c.fuel - f).toFixed(1); if (!local && !G.tut) c.transit = { f: +f.toFixed(1), from: c.loc, amb: fight && fight.ambush ? fight.pirate : null }; if (!local && !G.tut) { c.jumps = (c.jumps || 0) + 1; almUnlock('x:brachi'); almUnlock('x:rocket'); if (c.jumps >= 10) almUnlock('x:relativity'); } Save.save();
+  c.fuel = +Math.max(0, c.fuel - f).toFixed(1); if (!local && !G.tut) c.transit = { f: +f.toFixed(1), from: c.loc, amb: fight && fight.ambush ? fight.pirate : null, road: fight && !fight.ambush && !opts.salvage ? JSON.parse(JSON.stringify(fight)) : null }; if (!local && !G.tut) { c.jumps = (c.jumps || 0) + 1; almUnlock('x:brachi'); almUnlock('x:rocket'); if (c.jumps >= 10) almUnlock('x:relativity'); } Save.save();
   const hop = !local && !!clusterHost(c.loc) && clusterHost(c.loc) === clusterHost(to);   // round the same planet: a few hours' ride, not a jump
   if (hop && !G.tut) achBump('hops', 1, c);
   G.jump = { from: c.loc, to, t: 0, dur: local ? 2 : hop ? 5 : fight && !G.tut ? 1.9 : 2.6, dt: local ? 0.3 : tr.t, trip: tr, fight, opts, d0: c.date, local, hop, interdict: !!fight && !G.tut && !local && !hop };
@@ -5745,7 +5764,7 @@ function careerTravel(to, fight, opts = {}) {
 const MAX_MISSIONS = 3;
 const allMissions = (c) => (c.active ? [c.active] : []).concat(c.missions || []);
 const missionCount = (c) => allMissions(c).length;
-function addMission(c, m) { { const k0 = m && m.k; if (k0 && !G.tut) { const un = [k0.from, k0.to, k0.at].filter((id) => id && genP(id) && !xKnown(c, id)); if (un.length) xReveal(c, un, 'THE CLIENT SENT COORDINATES'); } } if (c.persona === 'police' && m.k && m.k.kind === 'arrest' && !m.k.tut && !m.empGiven) { m.empGiven = true; const e0 = c.empAmmo | 0, e1 = Math.max(e0, Math.min(8, e0 + 4)); c.empAmmo = e1; if (e1 > e0) logLine('QUARTERMASTER: ' + (e1 - e0) + ' EMP MISSILE' + (e1 - e0 > 1 ? 'S' : '') + ' FOR THIS ARREST'); }   // tops you up to 8, never past it
+function addMission(c, m) { { const k0 = m && m.k; if (k0 && !G.tut) { const un = [k0.from, k0.to, k0.at].filter((id) => id && genP(id) && !xKnown(c, id)); if (un.length) xReveal(c, un, 'THE CLIENT SENT COORDINATES'); } } if (c.persona === 'police' && m.k && m.k.kind === 'arrest' && !m.k.tut && !m.empGiven) { m.empGiven = true; const e0 = c.empAmmo | 0, e1 = Math.max(e0, Math.min(8, e0 + 4)); c.empAmmo = e1; m.empN = e1 - e0; if (e1 > e0) logLine('QUARTERMASTER: ' + (e1 - e0) + ' EMP MISSILE' + (e1 - e0 > 1 ? 'S' : '') + ' FOR THIS ARREST'); }   // tops you up to 8, never past it
   m.t0 = m.t0 != null ? m.t0 : c.date; c.missions = c.missions || []; if (!c.active) c.active = m; else c.missions.push(m); if (!G.tut) achMax('missMax', missionCount(c), c); return m; }
 // once a job is under way (first leg flown or cargo loaded) you finish it before touching another
 const missionStarted = (m) => !!m && (m.step > 0 || !!m.cargo);
@@ -5788,7 +5807,8 @@ function missionETA(c, m) {   // fly the remaining legs from here, a little extr
 }
 // ── the mission logbook: every job that ends, however it ends ──
 function mlogAdd(c, m, res, pay, tier) {
-  if (!m || !m.k || m.k.tut) return; const k = m.k; if (pay > 0 && (res === 'ok' || res === 'late') && c.persona !== 'salvager') G.payday = 'PAID ' + fmtCr(pay) + ' · ' + payNext(c, 1);
+  if (!m || !m.k || m.k.tut) return; const k = m.k; if (res === 'aband' && m.empN && c.persona === 'police') { c.empAmmo = Math.max(0, (c.empAmmo | 0) - m.empN); m.empN = 0; }   // the quartermaster wants his missiles back
+  if (pay > 0 && (res === 'ok' || res === 'late') && c.persona !== 'salvager') G.payday = 'PAID ' + fmtCr(pay) + ' · ' + payNext(c, 1);
   if (c.workOff && c.persona !== 'salvager' && (res === 'ok' || res === 'late')) { const w0 = c.workOwe != null ? c.workOwe : c.debt; c.debt = Math.max(0, Math.round((c.debt || 0) - w0)); delete c.workOff; delete c.workOwe; G.payday = 'SQUARE WITH KEPLER TOWING'; logLine('THE JOB PAID KEPLER TOWING.' + (c.debt > 0 ? ' THE REST OF YOUR DEBT STANDS: ' + fmtCr(c.debt) + '.' : ' YOU ARE SQUARE.')); }   // the towing bill, not whatever else you ran up since
   worldDeed(c, m, res); ecoDeed(c, m, res); caseDeed(c, m, res, pay); achJob(c, m, k, res);
   c.mlog = c.mlog || []; c.mlog.unshift({ d: +c.date.toFixed(1), t0: +(m.t0 != null ? m.t0 : c.date).toFixed(1), ti: missionTitle(k), k: k.kind || 'haul',
@@ -5969,7 +5989,7 @@ function strandedTow(c) {   // out of fuel and out of money: a tug hauls you to 
   logLine('TOWED TO ' + q.st.name + ': ' + fmtCr(q.fee) + (c.loss ? '. STILL IN DEBT: THE TOWING COMPANY WANTS A WORD.' : c.debt ? '. YOU ARE IN DEBT: NEXT TIME, THEY COLLECT.' : '. LA HONTE.')); if (c.loss) lossOpen(c);
 }
 function careerRescue() {
-  G.encCr0 = null; if (car()) { delete car().transit; delete car().deathPend; delete car().ambPend; } restoreC2(); salvKeysOff(); G.scene = null; airReset();
+  G.encCr0 = null; if (car()) { delete car().transit; delete car().deathPend; delete car().ambPend; delete car().fightPend; } restoreC2(); salvKeysOff(); G.scene = null; airReset();
   if (G.tut) { const c0 = car(), again = () => toast('NO HARM DONE, LET\'S TRY AGAIN.'); c0.hull = Math.round(shipStats(c0.ship).hull * 0.7);
     if (G.salv && G.tut.site) { const st0 = G.tut.site; G.salv = null; startSalvage(st0); again(); return; } if (c0.active) { runStep(); again(); return; } }
   const c = car(), green = careerRank(c) < 1, again = (c.debt || 0) > 0; let bust = null; if (again && permaOn(c)) { careerDeath(); return; }   // PERMADEATH: destroyed again with the debt unpaid, nobody comes. Otherwise the towing company collects
@@ -5998,7 +6018,7 @@ function careerRescue() {
 }
 function restoreC2() { if (Save.d.c2 === 'emp' && 'c2prev' in Save.d) { Save.d.c2 = Save.d.c2prev; delete Save.d.c2prev; } }
 function encounterCleared() {
-  flCommit(); restoreC2(); G.scene = null; G.encCr0 = null; if (car()) delete car().ambPend;
+  flCommit(); restoreC2(); G.scene = null; G.encCr0 = null; if (car()) { delete car().ambPend; delete car().fightPend; delete car().roadPend; }
   const c = car(); wearFight(c); c.hull = Math.round(P.hull); c.missiles = P.missiles; if (isPolice()) c.empAmmo = P.emp; advanceTime(c, 0.2, 'fight');
   if (isPolice() && G.encStats && G.encStats.caught) for (const w of G.encStats.caught) albumAdd(c, { k: 'arrest', b: w.b, n: w.n, pi: w.pi, seed: w.seed });
   Save.save();
@@ -9175,7 +9195,7 @@ const callsign = (R = Math.random) => LN(pick(CALLSIGNS, R)) + '-' + (1 + ((R() 
 // ── setting the scene ──
 function portScene(id, mode, o = {}) {   // mode: 'arrive' (in from a jump), 'launch' (out to a jump), 'undock' (out, to fly around)
   const D = portDef(id), c = car(); if (!D) return false;
-  gReset(); if (G.sys && G.sys.emcon === 1) { G.sys.emcon = 0; G.sys.arm = true; }   // ports are flown warm skyShuffle(9000 + hashStr(id));
+  gReset(); if (G.sys && G.sys.emcon === 1) { G.sys.emcon = 0; G.sys.arm = true; } skyShuffle(9000 + hashStr(id));   // ports are flown warm
   G.enemies = []; G.bolts = []; G.msls = []; G.parts = []; G.shards = []; G.flares = []; G.chain = []; G.mines = []; G.hmines = []; G.arena = null; G.held = null; G.wings = []; G.wells = []; G.rails = []; G.rocks = []; G.msg = null; G.toast = null; G.paco = null; G.salv = null; G.auto = null; G.areaMap = false;
   applyShipStats(); P.hull = Math.min(c.hull, P.hullMax); P.shield = P.shieldMax; P.missiles = c.missiles; sysReset();
   Object.assign(P, { av: [0, 0, 0], alive: true, shieldT: 0, fireT: 0, target: null });
@@ -13363,7 +13383,7 @@ function twApply(c, id, T0, v) {   // do the work
     tw[T0.k] = { v, q: +(R.q[0] + Math.random() * (R.q[1] - R.q[0])).toFixed(3), s: +(bad ? sg * (2.5 + Math.random() * 2.5) : (Math.random() - 0.5) * 1.6).toFixed(2), tr: 0,
       ld: +((Math.random() < MECH_BAD[lv] * 1.5 ? 1.4 + Math.random() * 1.8 : Math.random() * 0.7) * (Math.random() < 0.5 ? -1 : 1)).toFixed(2) };   // and how far the spot moves when the frame flexes under G
     const wk = T0.k === 'cell' || T0.k === 'weapon' ? 'gun' : T0.k; if (R.wear) dm[wk] = +Math.min(0.6, (dm[wk] || 0) + R.wear).toFixed(3); }
-  const dd = mechDays(c, v ? 1.2 : 0.5); workOrder(id, 'tune:' + T0.k + ':' + v, 0); if (v) mechXp(c, 6); if (id === c.ship) { Ships.cache = {}; sysApplyDmg(); }
+  const dd = mechDays(c, v ? 1.2 : 0.5); workOrder(id, 'tune:' + T0.k + ':' + v, 0); if (v) { c.twSeen = c.twSeen && typeof c.twSeen === 'object' ? c.twSeen : {}; const sk = id + ':' + T0.k + ':' + v; if (!c.twSeen[sk]) { c.twSeen[sk] = 1; mechXp(c, 6); } } if (id === c.ship) { Ships.cache = {}; sysApplyDmg(); }
   logLine((v ? 'TUNED: ' : 'BACK TO FACTORY: ') + LN(T0.n) + ' · ' + dd + ' D' + (v && lv >= 4 && tw[T0.k].q > 1.005 ? ' · A GAIN' : '')); Save.save(); return dd;
 }
 // ── THE TEST STAND: every tune has a sweet spot on a fine TRIM screw (−5 to +5). Near the middle on a good job; far off on a rough one,
@@ -13415,7 +13435,7 @@ function standTrim(c, T0, d) {
   const was = +t.tr || 0; t.tr = clamp(Math.round((was + d * trimStep(c, rig)) * 4) / 4, -5, 5); if (t.tr === was) { Audio.sfx('empty'); return; } Audio.sfx('switch');
   if (rig) { BN().dlvArm = false; Save.save(); return; }   // a client's ship: no stats of yours change
   Ships.cache = {}; sysApplyDmg();
-  if (twErrP(c.ship, T0.k) < 0.12 && !t.sw) { t.sw = 1; mechXp(c, 4); termMsg('SWEET SPOT: ' + LN(T0.n) + ' RUNS CLEAN. +4 MECHANIC XP'); }
+  if (twErrP(c.ship, T0.k) < 0.12 && !t.sw) { t.sw = 1; c.twSw = c.twSw && typeof c.twSw === 'object' ? c.twSw : {}; const sk = c.ship + ':' + T0.k + ':' + t.v; if (!c.twSw[sk]) { c.twSw[sk] = 1; mechXp(c, 4); } else { termMsg('SWEET SPOT: ' + LN(T0.n) + ' RUNS CLEAN.'); Save.save(); return; } termMsg('SWEET SPOT: ' + LN(T0.n) + ' RUNS CLEAN. +4 MECHANIC XP'); }
   Save.save();
 }
 function standGo(kind) { Stand.run = { kind, t: 0, dur: kind === 'eng' ? 6.6 : 2.6, shot: 0 }; Stand.hist = []; Stand.ev = []; Audio.sfx('click'); }
@@ -13472,7 +13492,7 @@ function tjMake(c, D) {
 }
 const TJ_REFRESH = 6;   // days before a station has new tuning offers
 function tjGen(c) {   // the offers where you are docked: each station refreshes every six days, shaped by the name you have
-  const lv = mechLv(c); if (G.tut || lv < 0 || !place(c.loc).station) { c.toffers = []; return; }
+  const lv = mechLv(c); if (G.tut || lv < 0 || !place(c.loc).station) { if (!G.tut && lv >= 0 && c.tjAt && Array.isArray(c.toffers) && c.toffers.length) { c.tjMem = c.tjMem && typeof c.tjMem === 'object' ? c.tjMem : {}; c.tjMem[c.tjAt] = { d: c.tjDate || 0, o: c.toffers }; c.tjAt = null; } c.toffers = []; return; }
   if (c.tjAt === c.loc && c.date - (c.tjDate || 0) < TJ_REFRESH && Array.isArray(c.toffers)) return;
   if (!c.tjMem || typeof c.tjMem !== 'object') c.tjMem = {}; if (c.tjAt && Array.isArray(c.toffers)) c.tjMem[c.tjAt] = { d: c.tjDate || 0, o: c.toffers };   // each station keeps its own offers: hopping does not shake new ones loose
   for (const k of Object.keys(c.tjMem)) if (c.date - c.tjMem[k].d >= TJ_REFRESH) delete c.tjMem[k];
@@ -13509,7 +13529,7 @@ function tjShake(c, rig) {   // their test pilot takes it up, pulls past the spe
   const d = tjShakeDays(c); advanceTime(c, d, 'bench'); const top = Math.min(9.6, Math.max(rig.spec.g, 4) + 1.2), p = {}, n = 90; let mx = 1;
   for (let i = 0; i < n; i++) { const g = 1 + Math.abs(Math.sin(i / 11)) * (top - 1) * (0.7 + Math.random() * 0.3), bi = clamp(Math.floor(g) - 1, 0, 8); mx = Math.max(mx, g);
     for (const k of rig.parts) { const t = rig.tw[k], q = p[k] || (p[k] = { tr: +t.tr || 0, v: t.v, b: Array.from({ length: 9 }, () => [0, 0]) }); q.b[bi][0] += rigE(rig, k, g) * (0.9 + Math.random() * 0.2); q.b[bi][1]++; } }
-  rig.tl = { n, mx: +mx.toFixed(1), p, slips: [] }; mechXp(c, 1); BN().view = 'flight'; termMsg('THE TEST PILOT IS BACK: MAX ' + rig.tl.mx + ' G · ' + d + ' D'); Audio.sfx('dock'); Save.save();
+  rig.tl = { n, mx: +mx.toFixed(1), p, slips: [] }; if (!rig.shX) { rig.shX = 1; mechXp(c, 1); } BN().view = 'flight'; termMsg('THE TEST PILOT IS BACK: MAX ' + rig.tl.mx + ' G · ' + d + ' D'); Audio.sfx('dock'); Save.save();
 }
 function tjDeliver(c, rig) {
   if (!(c.tshop || []).includes(rig)) { termMsg('THE CLIENT TOOK IT BACK.'); Audio.sfx('empty'); const B0 = BN(); B0.mode = 'tjobs'; B0.rig = null; return; }
@@ -13544,7 +13564,7 @@ function botFlash(c, v) {
   if (same) { termMsg('THE BOTS ALREADY RUN THESE SETTINGS.'); Audio.sfx('empty'); return; }
   const bk = c.bot + ':' + v.slice(0, 3).join(','), seen = c.botQ && c.botQ[bk] != null; c.botQ = c.botQ && typeof c.botQ === 'object' ? c.botQ : {};
   if (any) { if (!seen) c.botQ[bk] = +(Q[0] + Math.random() * (Q[1] - Q[0])).toFixed(3); c.botTw[c.bot] = { v: v.slice(0, 3), q: c.botQ[bk] }; } else delete c.botTw[c.bot];   // the same settings come out the same
-  const dd = mechDays(c, 0.5); if (any) { if (!seen) mechXp(c, 6); if (MECH_WEAR[lv]) c.botDmg = +Math.min(1, (c.botDmg || 0) + MECH_WEAR[lv]).toFixed(3); }
+  const dd = mechDays(c, 0.5); if (any) { if (!seen) { c.botXpN = c.botXpN && typeof c.botXpN === 'object' ? c.botXpN : {}; if ((c.botXpN[c.bot] | 0) < 6) { c.botXpN[c.bot] = (c.botXpN[c.bot] | 0) + 1; mechXp(c, 6); } } if (MECH_WEAR[lv]) c.botDmg = +Math.min(1, (c.botDmg || 0) + MECH_WEAR[lv]).toFixed(3); }
   logLine((any ? 'BOTS REPROGRAMMED: ' : 'BOTS: FACTORY SETTINGS · ') + dd + ' D'); Save.save();
 }
 // ── refurbishing: scrap goes in, a working part comes out — usually ──
@@ -13876,7 +13896,7 @@ function caseOpen(c, pi) {
   if ((c.dead || []).includes(pi) || (c.caught || []).includes(pi)) { termMsg((c.dead || []).includes(pi) ? 'HE IS DEAD. THE FILE IS CLOSED.' : 'ALREADY IN CUSTODY.'); Audio.sfx('empty'); return null; }
   if (tenOf(c)[pi] === 'S') { termMsg('YOU TOOK HIS ENVELOPE. THAT FILE STAYS SHUT.'); Audio.sfx('empty'); return null; }
   if (G.dash && (modOf(c, 'uplink') || { g: 9 }).g < 2) { termMsg('UPLINK 1.0 IS READ-ONLY: UPDATE IT, OR DO THIS AT A TERMINAL'); Audio.sfx('empty'); return null; }
-  { const dr = (c.caseDrop || {})[pi]; if (dr != null && c.date - dr < 10) { termMsg('YOU DROPPED THAT FILE. THE DESK REOPENS IT IN ' + Math.ceil(10 - (c.date - dr)) + ' D.'); Audio.sfx('empty'); return null; } } if (cs.length >= CASE_MAX) { termMsg('FOUR OPEN CASES: THAT IS THE LIMIT.'); Audio.sfx('empty'); return null; }
+  { const l0 = linkOf(pi, c), mp = l0 && l0.kind === 'same' ? linkMatePi(l0, pi) : -1, D0 = c.caseDrop || {}, dr = Math.max(D0[pi] != null ? D0[pi] : -1e9, mp >= 0 && D0[mp] != null ? D0[mp] : -1e9); if (dr > -1e8 && c.date - dr < 10) { termMsg('YOU DROPPED THAT FILE. THE DESK REOPENS IT IN ' + Math.ceil(10 - (c.date - dr)) + ' D.'); Audio.sfx('empty'); return null; } } if (cs.length >= CASE_MAX) { termMsg('FOUR OPEN CASES: THAT IS THE LIMIT.'); Audio.sfx('empty'); return null; }
   const pos = seenAt(pi), prev = csNb(pos, c)[(Math.random() * 2) | 0] || pos, A = c.date - rnd(0, 3), Ap = A - Math.max(0.8, travelTime(prev, pos) * 0.6) - rnd(3, 7);   // he got here a little while ago, and before that he sat at the next stop over for his usual few days
   const k = { id: c.nextId++, pi, opened: +c.date.toFixed(1), cold: +(c.date + rnd(26, 36)).toFixed(1), pos, next: pos, arr: +c.date.toFixed(1), leave: 0, hist: [[+A.toFixed(1), pos], [+Ap.toFixed(1), prev]], leads: [], asked: {}, spent: 0, warned: 0 };
   k.leave = +Math.max(c.date + 0.5, A + rnd(3, 7)).toFixed(1); k.next = tgtNext(c, k); k.arr = +(k.leave + Math.max(0.8, travelTime(k.pos, k.next) * 0.6)).toFixed(1);
@@ -13894,6 +13914,7 @@ function askState(c, a) { const g = heldBy(c.loc, c), rp = clamp(c.rep | 0, 0, 1
 const askLoud = (c) => heldBy(c.loc, c) >= 0 && (c.rep | 0) >= 6 ? 2 : 1;   // too well known on gang ground: every question is heard twice
 function caseAsk(c, k, a) {
   const st = askState(c, a); if (st.off) { termMsg(st.off); Audio.sfx('empty'); return null; } if (c.credits < st.cr) { termMsg('NOT ENOUGH CREDITS.'); Audio.sfx('empty'); return null; }
+  if (a.s === 'rec') { k.recAt = k.recAt || {}; if (k.recAt[c.loc] === Math.floor(c.date)) { termMsg('THE CLERK HAS NOTHING NEW TODAY.'); Audio.sfx('empty'); return null; } k.recAt[c.loc] = Math.floor(c.date); }
   c.credits -= st.cr; k.spent += st.cr; advanceTime(c, a.d, 'case'); caseTick(c); const l = leadMake(c, k, a.s); k.leads.unshift(l); if (!G.tut) achBump('clue', 1, c); k.leads.length = Math.min(k.leads.length, 7);
   const n = k.asked[c.loc] = (k.asked[c.loc] | 0) + (a.s === 'hand' ? 2 : a.s === 'rec' ? 0 : askLoud(c)); if (a.s === 'hand') c.rep = Math.max(0, c.rep - 1);
   let heard = (a.s === 'inf' && Math.random() < 1 / 6) || (n >= 3 && (k.pos === c.loc || csNb(c.loc, c).includes(k.pos))); if (!heard && a.s !== 'rec' && crookLeak(c, k)) heard = true; if (heard) { caseFlee(c, k); k.asked[c.loc] = 0; }
@@ -13904,7 +13925,7 @@ function caseStrike(c, k, surprise) {   // you have him in front of you: the hun
   const l1 = linkOf(k.pi, c), mate = l1 && l1.kind === 'same' ? linkMatePi(l1, k.pi) : -1;
   if (allMissions(c).some((m) => m.k && m.k.kind === 'hunt' && (m.k.case === k.id || m.k.pirate === k.pi || m.k.pirate === mate))) { termMsg('THE HUNT IS ALREADY ON: FLY IT.'); Audio.sfx('empty'); return false; }
   if (missionCount(c) >= MAX_MISSIONS) { termMsg('THREE ASSIGNMENTS ON THE GO: FINISH ONE FIRST.'); Audio.sfx('empty'); return false; }
-  const w = policeWanted()[k.pi], kh = { id: c.nextId++, kind: 'hunt', at: c.loc, diff: Math.min(3, Math.max(1, (w.pos <= 2 ? 3 : w.pos <= 5 ? 2 : 1) - (surprise ? 1 : 0)) + (crewOn(c, k) ? 1 : 0)), budget: caseBounty(k), pirate: k.pi, deadline: +(c.date + 12).toFixed(1), law: 0, case: k.id, clean: !!surprise, temper: temperOf(k.pi) }; jurAccept(c, kh); const m = policeMission(kh);
+  const w = policeWanted()[k.pi], kh = { id: c.nextId++, kind: 'hunt', at: c.loc, diff: Math.min(3, Math.max(1, (w.pos <= 2 ? 3 : w.pos <= 5 ? 2 : 1) - (surprise ? 1 : 0)) + (crewOn(c, k) ? 1 : 0)), budget: Math.round(caseBounty(k) * ((c.acq || []).includes(k.pi) ? 0.25 : 1)), pirate: k.pi, deadline: +(c.date + 12).toFixed(1), law: 0, case: k.id, clean: !!surprise, temper: temperOf(k.pi) }; jurAccept(c, kh); const m = policeMission(kh);
   if (c.active) { c.missions = c.missions || []; c.missions.push(c.active); c.active = null; } addMission(c, m); logLine('CONTACT: ' + LN(w.p.n) + (surprise ? ' · HE HAS NOT SEEN YOU' : '')); Audio.sfx('wave'); Save.save(); toTerm(tabIx('mission')); return true;
 }
 const POL_DAYS = { patrol: [7, 14], arrest: [4, 10], hunt: [3, 6] };   // 1.0 pass: a police story in ~500 days, not ~680
@@ -13945,7 +13966,7 @@ function hearDo(c, h, pickI) {   // pickI: one of the file's leads, or -1 for "n
   const ev = clamp(h.ev + dv, 0.02, 0.98), win = Math.random() < clamp(ev * 1.25 - 0.1, 0.05, 0.97), nm = LN(PIRATES[h.pi].n);
   c.hear = (c.hear || []).filter((x) => x !== h);
   if (win) { earn(c, h.bonus); c.rep = Math.min(10, (c.rep | 0) + (dv >= 0.3 ? 1 : 0)); achBump('convicted', 1, c); beat('CONVICTED: ' + nm + ' · +' + fmtCr(h.bonus)); }
-  else { c.freed = Array.isArray(c.freed) ? c.freed : []; c.freed.push({ pi: h.pi, at: +(c.date + rnd(15, 30)).toFixed(1) }); logLine('ACQUITTED: ' + nm + ' WALKS. HE WILL BE BACK.'); }
+  else { c.freed = Array.isArray(c.freed) ? c.freed : []; c.freed.push({ pi: h.pi, at: +(c.date + rnd(15, 30)).toFixed(1) }); c.acq = Array.isArray(c.acq) ? c.acq : []; if (!c.acq.includes(h.pi)) c.acq.push(h.pi);  /* the desk pays a quarter for the same man twice */ logLine('ACQUITTED: ' + nm + ' WALKS. HE WILL BE BACK.'); }
   Save.save(); return { say, win, ev };
 }
 function policeTick(c) {   // at each dock: hearings missed, the freed back on the list, a cold file warming, a tip from your informant, the leak
@@ -14093,8 +14114,8 @@ function linkOffer(c) {   // a desk with a file on someone tied to one of yours 
 function caseLinkPay(c, q, alive) {   // the case closes: what the link adds
   const l0 = linkOf(q.pi, c); if (!l0) return []; const mp = linkMatePi(l0, q.pi), caught = c.caught || (c.caught = []), mq = casesOf(c).find((x) => x.pi === mp), mn = LN(PIRATES[mp].n);
   if (l0.kind === 'meet') { if (mq) { caseFlee(c, mq); logLine(mn + ' HEARD ABOUT IT AND RAN.'); } return mq ? ['HIS CONTACT ' + mn + ' RAN'] : []; }
-  if (caught.includes(mp) || (l0.kind === 'crew' && !alive)) return [];
-  const b2 = mq ? caseBounty(mq) : pirateBounty(mp); earn(c, b2); { const drop = (m) => !(m && m.k && m.k.kind === 'hunt' && m.k.pirate === mp); if (c.active && !drop(c.active)) c.active = null; c.missions = (c.missions || []).filter(drop); }   // his other file's hunt closes with him
+  if (caught.includes(mp) || (l0.kind === 'crew' && !alive) || (c.dead || []).includes(mp) || tenOf(c)[mp] === 'S') return [];
+  const b2 = Math.round((mq ? caseBounty(mq) : pirateBounty(mp)) * (alive ? 1 : 0.4) * ((c.acq || []).includes(mp) ? 0.25 : 1)); earn(c, b2); { const drop = (m) => !(m && m.k && m.k.kind === 'hunt' && m.k.pirate === mp); if (c.active && !drop(c.active)) c.active = null; c.missions = (c.missions || []).filter(drop); }   // his other file's hunt closes with him
   if (!alive && l0.kind === 'same') { c.dead = Array.isArray(c.dead) ? c.dead : []; if (!c.dead.includes(mp)) c.dead.push(mp); }
   if (alive) { caught.push(mp); if (TEN.includes(mp) && caught === c.caught) { tenOf(c); logLine('THE CATCH: ' + LN(PIRATES[mp].n) + ', IN CUSTODY. ' + tenClosed(c) + ' OF 10.'); } } if (mq) c.cases = c.cases.filter((x) => x !== mq); achBump(l0.kind === 'same' ? 'linkSame' : 'linkCrew', 1, c);
   logLine(l0.kind === 'same' ? 'THE PRINTS MATCH: ALSO WANTED AS ' + mn + '. +' + fmtCr(b2) : 'HIS CREWMATE GIVES UP TOO: ' + mn + '. +' + fmtCr(b2));
@@ -14135,6 +14156,7 @@ function wallPairs(c) {
 }
 const bfT = (x) => (x >= 1 ? Math.round(x) + ':1' : '1:' + Math.round(1 / Math.max(1e-3, x)));
 function caseXchk(c, A, B) {   // the records desk lays two transponder logs side by side
+  if (G.dash && (modOf(c, 'uplink') || { g: 9 }).g < 2) { termMsg('UPLINK 1.0 IS READ-ONLY: UPDATE IT, OR DO THIS AT A TERMINAL'); Audio.sfx('empty'); return; }
   const g = heldBy(c.loc, c); if (!place(c.loc).station) { termMsg('CROSS-CHECKS ARE DONE AT A STATION\'S RECORDS DESK.'); Audio.sfx('empty'); return; }
   if (g >= 0) { termMsg('RECORDS CLOSED UNDER A BLACK FLAG.'); Audio.sfx('empty'); return; }
   const cost = 250; if (c.credits < cost) { termMsg('YOU NEED 250 CR.'); Audio.sfx('empty'); return; }
@@ -16626,7 +16648,9 @@ function orderItem(it) {
   Audio.sfx('made'); Save.save();
 }
 function flyShip(c, id) { c.ship = id; c.hull = Math.min(c.hull, shipStats(id).hull); c.fuel = Math.min(c.fuel, fuelMax()); c.pitUndo = null;
-  if (WCLASS[weapon(shipRec(id).weapon).cls] > WCLASS[SHIPS[id].cls]) shipRec(id).weapon = 'pico0'; Ships.cache = {}; }
+  if (WCLASS[weapon(shipRec(id).weapon).cls] > WCLASS[SHIPS[id].cls]) shipRec(id).weapon = 'pico0';
+  if (c.persona === 'salvager' && c.bot) { const CL = { S: 1, M: 2, L: 3 }, sc = CL[SHIPS[id].cls] || 1; if ((CL[botById0(c.bot).cls] || 1) > sc) { const ok = (c.bots || []).map(botById0).filter((b) => (CL[b.cls] || 1) <= sc).sort((a, b) => b.price - a.price)[0]; botSwap(c, ok ? ok.id : BOTS[0].id, !ok && !(c.bots || []).includes(BOTS[0].id)); if (!(c.bots || []).includes(c.bot)) (c.bots = c.bots || []).push(c.bot); logLine('YOUR BOTS DO NOT FIT ITS BAYS: ' + botName(botById0(c.bot)) + ' INSTEAD.'); } }
+  Ships.cache = {}; }
 const shipFlyable = (c, id) => c.owned.includes(id) && id !== c.ship && !!place(c.loc).station && (c.persona !== 'salvager' || cargoUsed(c) <= salvStats(id).cargo);
 function orderCell(it) {   // bought and fitted on the spot at a station; owned cells move between your ships for free
   const c = car(); c.cells = c.cells || [];
@@ -17578,7 +17602,7 @@ function pauseMenuItems() {
   setMenu([{ key: 'resume', label: () => T('resume'), act: () => { G.state = 'play'; } }, { key: 'manual', label: () => 'MANUAL', act: () => openManual(1) },
     ...(G.tut ? [{ key: 'skip', label: () => 'SKIP THE TUTORIAL', act: () => { endTutorial(false); G.state = 'play'; } }] : []),
     ...(G.tour ? [{ key: 'skipt', label: () => 'SKIP THE TOUR', act: () => { endTour(false); G.state = 'play'; } }] : []),
-    ...optionItems(), { key: 'photo', label: () => 'PHOTO', act: photoOpen }, { key: 'quit', label: () => T('quit'), act: () => { if (G.mode === 'career') { fightSave(true); if (G.salv && car()) { car().hull = Math.min(car().hull, Math.max(1, Math.round(P.hull))); if ((G.salv.squads || []).some((q) => q.st !== 'dock')) car().botDmg = Math.min(1.2, (car().botDmg || 0) + 0.8); salvAbandon(car(), 'YOU QUIT AT THE SITE'); G.salv = null; } Save.save(); } toTitle(); } }]);
+    ...optionItems(), { key: 'photo', label: () => 'PHOTO', act: photoOpen }, { key: 'quit', label: () => T('quit'), act: () => { if (G.mode === 'career') { fightSave(true); { const c1 = car(); fightPendApply(c1); if (c1 && c1.deathPend) { loadFix(c1); G.salv = null; } } if (G.salv && car()) { car().hull = Math.min(car().hull, Math.max(1, Math.round(P.hull))); if ((G.salv.squads || []).some((q) => q.st !== 'dock')) car().botDmg = Math.min(1.2, (car().botDmg || 0) + 0.8); salvAbandon(car(), 'YOU QUIT AT THE SITE'); G.salv = null; } Save.save(); } toTitle(); } }]);
 }
 function pauseGame() { if (G.mode === 'career' && G.state === 'play' && !P.alive) return; G.state = 'pause'; pauseMenuItems(); Hum.set(0, false, false); }
 // ── the OPTIONS board everywhere: Start at a dock, OPTIONS at the title. The same board as the pause panel, with its own keys ──
@@ -18068,13 +18092,25 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && G.s
 window.addEventListener('pagehide', () => { fightSave(); deathSave(); siteKeep(); });
 function siteKeep() {   // closing the game at a wreck site: the damage and the bots still out are written down
   const c = G.mode === 'career' ? car() : null; if (!c || !G.salv || G.tut || !P.alive || !c.salvAt) return; c.hull = Math.min(c.hull, Math.max(1, Math.round(P.hull))); c.salvAt.bots = (G.salv.squads || []).some((q) => q.st !== 'dock') ? 1 : 0; Save.save(); }
+function fightPendApply(c0) {   // a fight left with its outcome already settled: settle it the honest way
+  const fp = c0 && c0.fightPend; if (!fp) return; delete c0.fightPend; if (c0.deathPend) return;
+  if (fp.dp) { c0.deathPend = fp.dp; return; }
+  if (fp.hunt) { const m = c0.active && c0.active.k && c0.active.k.id === fp.hunt.id ? c0.active : null; if (!m) return; const k = m.k, dead = fp.hunt.boss === 'dead';
+    if (dead) { c0.dead = Array.isArray(c0.dead) ? c0.dead : []; if (!c0.dead.includes(k.pirate)) c0.dead.push(k.pirate); }
+    mlogAdd(c0, m, dead ? 'dead' : 'esc', 0, 0); c0.done = (c0.done | 0) + 1; c0.active = null; bumpRep(c0, clientOf(k), -1);
+    c0.log = Array.isArray(c0.log) ? c0.log : []; c0.log.unshift('[' + (+c0.date).toFixed(1) + '] ' + LN(PIRATES[k.pirate].n) + (dead ? ' DIED, AND YOU LEFT BEFORE THE REPORT. NO BOUNTY.' : ' GOT AWAY. NO BOUNTY.')); c0.log.length = Math.min(c0.log.length, 8); }
+}
 function deathSave() {   // closing the game while the wreck falls: the death is written down, and the rescue runs when you come back
   const c = G.mode === 'career' ? car() : null; if (!c || P.alive || G.tut || !(G.state === 'play' || G.state === 'pause') || c.deadAt != null) return; c.deathPend = { salv: G.salv && G.salv.site ? G.salv.site.id : null, bots: G.salv && (G.salv.squads || []).some((q) => q.st !== 'dock') ? 1 : 0, ej: G.ejected ? 1 : 0 }; Save.save(); }
 function fightKeep() {   // leaving mid-fight (quit, reload, closing the tab) keeps the damage: the save does not get to be a free repair
   const c = G.mode === 'career' ? car() : null; if (!c || !P.alive || G.port || G.tut || !(G.state === 'play' || G.state === 'pause') || !((G.enemies || []).length || G.encCr0 != null) || !(P.hull > 0)) return false;
   c.hull = Math.min(c.hull, Math.max(1, Math.round(P.hull))); c.missiles = Math.min(c.missiles | 0, P.missiles | 0); if (isPolice()) c.empAmmo = Math.min(c.empAmmo | 0, P.emp | 0); return true; }
 function fightSave(quit) {   // the save written while a fight is still open holds no money from it (Save.save holds it back): that is paid when the fight is over
-  if (!fightKeep()) return; const c = car(); if (quit && G.encCr0 != null) { c.credits = Math.min(c.credits, G.encCr0); if (G.encDebt0 != null) c.debt = Math.max(c.debt || 0, G.encDebt0); } Save.save(); }
+  if (!fightKeep()) return; const c = car();
+  { const near = (G.enemies || []).some((e) => !e.dead && !e.hidden && !e.kin && !e.tutDummy && e.pos && len(sub(e.pos, P.pos)) < 1500), st = G.encStats || {}, fp = {};   // leaving under the guns at a scrap of hull counts as going down; a boss already gone or dead stays gone or dead
+    if (P.hull < (P.hullMax || 100) * 0.2 && near) fp.dp = { salv: G.salv && G.salv.site ? G.salv.site.id : null, bots: G.salv && (G.salv.squads || []).some((q) => q.st !== 'dock') ? 1 : 0, ej: 0 };
+    if (isPolice() && c.active && c.active.k && c.active.k.kind === 'hunt' && (st.boss === 'gone' || st.boss === 'dead')) fp.hunt = { id: c.active.k.id, boss: st.boss };
+    if (fp.dp || fp.hunt) c.fightPend = fp; else delete c.fightPend; } if (quit && G.encCr0 != null) { c.credits = Math.min(c.credits, G.encCr0); if (G.encDebt0 != null) c.debt = Math.max(c.debt || 0, G.encDebt0); } Save.save(); }
 
 // ── DRAW: 3D world ──────────────────────────────────────────────────
 const O_FOG = { fog: true }, O_FLASH = { flash: true }, O_BIG = { amb: 0.34 }, O_COCK = { near: CNEAR, amb: 0.42, dim: 0.66 };   // a dimmer, matte interior
@@ -20481,8 +20517,9 @@ function salvTick(dt) {
     else if (q.st === 'back') { const to = sub(P.pos, q.pos), d = len(to); q.pos = add(q.pos, mul(to, Math.min(1, (bot.speed + Math.abs(P.speed)) * dt / Math.max(1, d)))); if (d < 8) dockSquad(q); }
   }
   // pirates turn up on dangerous sites
+  if (S.site.book && !S.book) { if (!S.bookSet) { S.bookSet = true; const ws = S.wrecks.filter((x) => !x.rock && x.items && x.items.length); if (ws.length) ws[(Math.random() * ws.length) | 0].book = true; } const bw = S.wrecks.find((x) => x.book); if (bw && Math.random() < dt * 1.5 && len(sub(bw.pos, P.pos)) < 900) part(add(bw.pos, mul(randDir(), (bw.r || 10) * (bw.scale || 1) * 0.6)), [0, 0, 0], 0.5, 2.2, '#ffe46a'); }   // something catches the light in one of them
   if (S.pirLeft > 0) {
-    S.pirT -= dt; if (S.site.book && !S.book) { if (!S.bookSet) { S.bookSet = true; const ws = S.wrecks.filter((x) => !x.rock && x.items && x.items.length); if (ws.length) ws[(Math.random() * ws.length) | 0].book = true; } const bw = S.wrecks.find((x) => x.book); if (bw && Math.random() < dt * 1.5 && len(sub(bw.pos, P.pos)) < 900) part(add(bw.pos, mul(randDir(), (bw.r || 10) * (bw.scale || 1) * 0.6)), [0, 0, 0], 0.5, 2.2, '#ffe46a'); }   // something catches the light in one of them
+    S.pirT -= dt;
     if (S.pirT <= 0) {
       S.pirLeft--; S.pirT = rnd(40, 80); const pal = paletteFor(S.site.pirate), k = pickFighter(clamp(S.site.danger, 0, 3));
       for (let i = 0; i < 2 + Math.max(0, S.site.danger); i++) spawnFighter(k, pal); toast('PIRATES INBOUND!');
@@ -20499,6 +20536,7 @@ function dockSquad(q) {
   w.items.forEach((it, k) => {
     if (k === lost && !it.story) return; const size = it.story ? it.size : Math.max(1, Math.round(it.size * q.share)), value = Math.round(it.value * (it.story ? 1 : q.share));
     if (cargoUsed(c) + size > cap && !it.story) { full = true; return; }   // the thing the story is after always comes aboard
+    if (it.story) { if (it.taken) return; it.taken = 1; }   // the piece the story is after comes aboard once
     c.hold.push({ id: c.nextId++, model: w.model, part: it.part, size, rarity: it.rarity, value, ident: !!it.story, date: c.date, site: S.site.id }); added++; achItem(c, it); S.stats.items++; S.stats.got += value; if (it.story) S.stats.story = (S.stats.story || 0) + 1;
   });
   w.mine = true; if (added) mechFind(S, w); q.wreck = null; q.share = 0; Audio.sfx('get'); if (added && !G.tut) Save.save();
@@ -20663,8 +20701,8 @@ function drawSalvHUD() {
 function salvRadar(blip) { const S = G.salv; if (!S) return; for (const w of S.wrecks) if (!w.dead) blip(w.pos, w.rem <= 0 ? '#3a6a5a' : '#ffd27a', false); for (const q of S.squads) if (q.st !== 'dock') blip(q.pos, '#5affff', true); }
 // ── going home: the special button with house stickers on it ──
 function loadFix(c0) {   // a career coming back from disk: what was left half-done is settled the honest way (closed mid-jump: you never left, and the fuel is still in the tank)
-  if (!c0) return; if (c0.ambPend != null && !c0.deathPend) { c0.ambush = c0.ambPend; delete c0.ambPend; }
-  if (c0.transit && !c0.deathPend && c0.transit.from === c0.loc) { c0.fuel = +((c0.fuel || 0) + (c0.transit.f || 0)).toFixed(1); if (c0.transit.amb != null) c0.ambush = c0.transit.amb; delete c0.transit; } else if (c0.transit && !c0.deathPend) delete c0.transit;
+  if (!c0) return; fightPendApply(c0); if (c0.ambPend != null && !c0.deathPend) { c0.ambush = c0.ambPend; delete c0.ambPend; }
+  if (c0.transit && !c0.deathPend && c0.transit.from === c0.loc) { c0.fuel = +((c0.fuel || 0) + (c0.transit.f || 0)).toFixed(1); if (c0.transit.amb != null) c0.ambush = c0.transit.amb; else if (c0.transit.road) c0.roadPend = c0.transit.road; delete c0.transit; } else if (c0.transit && !c0.deathPend) delete c0.transit;
   if (c0.deathPend && c0.salvAt) { const sid = c0.deathPend.salv != null ? c0.deathPend.salv : c0.salvAt.id; c0.hold = (c0.hold || []).filter((it) => it.site !== sid); c0.sites = (c0.sites || []).filter((q) => q.id !== sid); if (c0.deathPend.bots) c0.botDmg = Math.min(1.2, (c0.botDmg || 0) + 0.8); delete c0.salvAt; }
   if (c0.salvAt) salvAbandon(c0, 'THE TRIP WAS CUT SHORT'); aucDrop(c0);
 }
@@ -21368,7 +21406,7 @@ function webBroker(c, a, b) {   // two bosses at each other's throats, and you i
   const w = webW(c), R0 = wRel(w); if (R0[a][b] > -10 && w.gang[a].war !== b) return { err: 'THEY HAVE NOTHING TO SETTLE.' }; if (c.wst[a] < 10 || c.wst[b] < 10) return { err: 'BOTH BOSSES MUST KNOW YOU (STANDING 10+).' };
   advanceTime(c, 0.5, 'web'); const p = clamp(0.35 + (c.wst[a] + c.wst[b]) / 400 - (w.gang[a].war === b ? 0.1 : 0), 0.1, 0.9);
   if (Math.random() > p) { worldStand(c, a, -5); worldStand(c, b, -5); Save.save(); return { say: 'THE MEETING WENT BADLY. NEITHER WILL SAY YOUR NAME KINDLY FOR A WHILE.' }; }
-  if (w.gang[a].war === b) { w.gang[a].war = -1; w.gang[b].war = -1; } R0[a][b] = R0[b][a] = clamp(R0[a][b] + 35, -100, 100); const n = worldNews(w, 'broker', a, b); n.you = 1;
+  if (w.gang[a].war === b) { w.gang[a].war = -1; w.gang[b].war = -1; } R0[a][b] = R0[b][a] = clamp(R0[a][b] + 35, -100, 100); const n = worldNews(w, 'broker', a, b); n.you = 1; mkInsider(c, gangGround(w, [a, b]), ['arms', 'fuel', 'parts', 'food'], 15);
   const cr = Math.round((20 + 5 * (w.gang[a].s + w.gang[b].s)) / 5) * 5; webInit(c).take.src.push({ k: 'broker', a, b, cr, until: +(c.date + 25 + Math.random() * 15).toFixed(1) }); worldStand(c, a, 6); worldStand(c, b, 6); achBump('brokered', 1, c); Save.save();
   return { say: 'THEY SHOOK HANDS. YOUR CUT: ' + fmtCr(cr) + ' A DAY, FOR AS LONG AS IT HOLDS.' };
 }
@@ -21439,7 +21477,7 @@ function mplayOdds(c, k) { const M = MPLAY[k.kind], w = world(c), g = w.hold[k.p
   return clamp(M.odds + 0.03 * rk + q - (g >= 0 && k.kind !== 'blockade' ? c.expo[g] / 200 : (c.heat || 0) / 400) - (k.kind === 'blockade' ? (k.a >= 0 ? c.expo[k.a] / 200 : 0) : 0), 0.15, 0.92); }
 function mplayResolve(c, k, win) {
   const M = MPLAY[k.kind], w = world(c), g = w.hold[k.p] ? w.hold[k.p][0] : -1;
-  if (win) { const pw = new Map(mkPartners(w, k.p)), ex = (c.proms || []).filter((pr) => (pr.p === k.p || pw.has(pr.p)) && pr.done < pr.n && (!k.good || pr.k === k.good)).reduce((t, pr) => t + pr.L * (pr.n - pr.done) * (pr.p === k.p ? 1 : 0.5), 0); if (ex > 0 && !G.tut) { const hh = Math.min(35, Math.round(ex / 400)); if (hh > 0) { c.heat = Math.min(100, (c.heat || 0) + hh); logLine('THE EXCHANGE LOOKS AT WHO WAS POSITIONED BEFORE THE NEWS. HEAT +' + hh + '.'); } }   // insider trading draws attention
+  if (win) {
     const nk = M.win(c, k, w); if (nk) { const n = worldNews(w, nk, k.kind === 'blockade' ? k.a : g, -1, k.p); n.g = k.good || null; n.you = 1; wEvent(w, 'shock', k.p, k.good || null, M.n); }
     mailAdd(c, 'GANGS', 'A FRIEND', M.n + ' WORKED', k.kind === 'customs' ? 'FOR SIX DAYS, ' + placeShort(k.p) + ' TAKES ARMS ON ITS LEGAL BOARD, AND NOBODY LOOKS IN YOUR HOLD THERE.' : 'IT IS IN THE NEWS. THE PRICE OF ' + (k.good ? ECO_N[k.good] : 'EVERYTHING') + ' AT ' + placeShort(k.p) + ' IS MOVING. YOU KNOW WHERE IT IS HEADED; NOBODY ELSE DOES. YET.');
     if (g < 0) c.heat = (c.heat || 0) + 8;   // the militia notices markets that move on their own
@@ -21475,10 +21513,17 @@ function conPick2(c, kind, a) {
   return [0, 1, 2, 3, 4, 5, 6, 7].filter((b) => b !== a && gangAlive(w, b) && (kind !== 'frame' || w.gang[a].war !== b)).map((b) => ({ v: b, t: gangName(b), r: (kind === 'frame' ? 'FEELING ' + R0[a][b] : 'STANDING ' + (c.wst[b] | 0)) + ' · ' + Math.round(conOdds(c, { kind, a, b, q: 0 }) * 100) + '%' }));
 }
 function conOdds(c, k) { return conParts(c, k).v; }   // the chance the last roll goes your way (the pieces: conParts, on the PLAY BENCH)
+function conMarkets(w, k) {   // which markets a play is going to move
+  const WAR = ['arms', 'fuel', 'parts', 'food'];
+  if (MPLAY[k.kind]) return [[k.p], k.good ? [k.good] : k.kind === 'quarantine' ? ['food'] : k.kind === 'customs' ? ['arms'] : null];
+  if (k.kind === 'shortage') return [[k.p], [k.good]];
+  if (k.kind === 'frame' || k.kind === 'double' || k.kind === 'takeover') return [[...new Set(gangGround(w, [k.a, k.b].filter((g) => g >= 0)).concat(k.p ? [k.p] : []))], WAR];
+  return null;
+}
 function conStart(c, kind, a, b) {   // lay out the steps, each with its window in days
   webInit(c); if (!Array.isArray(c.cons)) c.cons = []; if (c.cons.length >= conMax(c)) return { err: 'ONE PLAY AT A TIME' + (conMax(c) > 1 ? ' (TWO AT YOUR RANK)' : '') + '. FINISH THE ONE YOU HAVE.' };
   const R = conBuild(c, kind, a, b); if (R.err) return R; const k = R.k; k.id = c.rid++;
-  c.cons.push(k); mkEvent(c, 'play', k.p, k.good, 'START ' + conT(c, k)); advanceTime(c, 0.1, 'web'); Save.save(); return { say: conT(c, k) + ' IS ON. FIRST: ' + k.st[0].t + ', WITHIN ' + k.st[0].win + ' D.', k };
+  c.cons.push(k); { const w = world(c), mv = conMarkets(w, k); if (mv) mkInsider(c, mv[0], mv[1], 60, 'con' + k.id); } mkEvent(c, 'play', k.p, k.good, 'START ' + conT(c, k)); advanceTime(c, 0.1, 'web'); Save.save(); return { say: conT(c, k) + ' IS ON. FIRST: ' + k.st[0].t + ', WITHIN ' + k.st[0].win + ' D.', k };
 }
 function conBuild(c, kind, a, b) {   // the play laid out, without starting it (the PLAN page lays out every target this way)
   webInit(c); const w = world(c), cost = (x) => webCost(c, x), k = { id: c.rid, kind, a, b: typeof b === 'number' ? b : -1, p: typeof b === 'string' ? b : '', i: 0, t0: +c.date.toFixed(1), q: 0, st: [] };
@@ -21517,7 +21562,7 @@ function conFail0(c, k, why) {   // a window missed: the play falls apart, and l
   const back = conRepay(c, k); conLog(c, k, false, why); mailAdd(c, 'GANGS', 'A FRIEND', conT(c, k) + ' FELL APART', why + ' WHATEVER YOU PUT IN IS GONE. PEOPLE ARE ASKING QUESTIONS.' + back); logLine(conT(c, k) + ' FELL APART.');
 }
 function conLog(c, k, ok, t) { if (ok && k.gr) achBump('greasedWin', 1, c); mkEvent(c, 'play', k.p, k.good, conT(c, k) + (ok ? ' · WON' : ' · LOST')); c.conLog = [{ n: conT(c, k), ok: ok ? 1 : 0, t, d: +c.date.toFixed(1), net: (k.got | 0) - (k.spent | 0) }].concat(c.conLog || []).slice(0, 6); achBump(ok ? 'conWon' : 'conLost', 1, c); }
-function conResolve(c, k) { G.conCover = k.cover ? 0.5 : 0; try { conResolve0(c, k); } finally { G.conCover = 0; } }
+function conResolve(c, k) { G.conCover = k.cover ? 0.5 : 0; try { conResolve0(c, k); } finally { G.conCover = 0; insEnd(c, 'con' + k.id, 12); } }   // the effect runs on for a while after the last roll
 function conResolve0(c, k) {   // the last roll
   const w = world(c), R0 = wRel(w), win = Math.random() < conOdds(c, k), you = (n) => { if (n) n.you = 1; return n; }; c.cons = c.cons.filter((q) => q !== k);
   if (MPLAY[k.kind]) { mplayResolve(c, k, win); Save.save(); return; }
@@ -21525,7 +21570,7 @@ function conResolve0(c, k) {   // the last roll
   if (k.kind === 'frame') { const A = w.gang[k.a], Bg = w.gang[k.b];
     if (win) { R0[k.a][k.b] = R0[k.b][k.a] = clamp(R0[k.a][k.b] - 50, -100, 100); you(worldNews(w, 'frame', k.a, k.b, k.p));
       if (A.war < 0 && Bg.war < 0) { A.war = k.b; Bg.war = k.a; A.warEnd = Bg.warEnd = w.day + 12 + ((Math.random() * 10) | 0); you(worldNews(w, 'war', k.a, k.b)); }
-      const rt = Math.round((30 + 6 * A.s) / 5) * 5, wd = A.war === k.b ? Math.max(5, (A.warEnd || w.day) - w.day) : 5; c.take.src.push({ k: 'retainer', g: k.a, b: k.b, cr: rt, until: +(c.date + wd).toFixed(1) });   // paid while the war lasts worldStand(c, k.a, 6);
+      const rt = Math.round((30 + 6 * A.s) / 5) * 5, wd = A.war === k.b ? Math.max(5, (A.warEnd || w.day) - w.day) : 5; c.take.src.push({ k: 'retainer', g: k.a, b: k.b, cr: rt, until: +(c.date + wd).toFixed(1) }); worldStand(c, k.a, 6);   // paid while the war lasts
       pay(500 + 60 * A.s, gangName(k.a), 'YOU WERE RIGHT ABOUT THEM', 'WE FOUND IT ALL, JUST WHERE YOU SAID. FOR THE TIP, AND ' + fmtCr(rt) + ' A DAY WHILE WE MAKE THEM PAY:'); conLog(c, k, true, 'WAR: ' + gangName(k.a) + ' AGAINST ' + gangName(k.b)); }
     else { exposeAdd(c, k.a, 35, 'THAT PROOF WAS FAKE.'); exposeAdd(c, k.b, 20, 'SOMEONE TRIED TO PIN A ROBBERY ON US.'); worldStand(c, k.a, -10); conLog(c, k, false, gangName(k.a) + ' SAW THROUGH IT'); mailAdd(c, 'GANGS', fixerOf(w, k.a), 'NICE TRY', 'THE BOSS HAD THE PAPERS LOOKED AT. THEY WERE FAKE. THE BOSS WANTS TO KNOW WHO MADE THEM. SO DO WE.'); } }
   else if (k.kind === 'takeover') { const hd = w.hold[k.p], def = hd[0];
@@ -22433,13 +22478,15 @@ function drawSalvFile(px, y, pw, bottom) {
     text(placeShort(q.home || 'halte'), px + pw, y, { color: TF, align: 'right' }); y += 10; }
   if (!foes.length && y < bottom - 18 - fileBtnH(pw)) text('NOBODY HOLDS A GRUDGE. YET.', px, y, { color: TF });
 }
+function botSwap(c, id, fresh) {   // damage stays with the bot it was done to
+  c.botDmgOf = c.botDmgOf && typeof c.botDmgOf === 'object' ? c.botDmgOf : {}; if (c.bot) c.botDmgOf[c.bot] = +(c.botDmg || 0); c.bot = id; c.botDmg = fresh ? 0 : +(c.botDmgOf[id] || 0); }
 function orderBot(it) {
   const c = car(); c.bots = c.bots || [];
   if (!it.fits) { termMsg('TOO BIG FOR YOUR BAYS (CLASS ' + it.b.cls + ')'); Audio.sfx('empty'); return; }
   if (!place(c.loc).station) { termMsg('FITTED AT STATIONS ONLY.'); Audio.sfx('empty'); return; }
   if (it.on) { termMsg('ALREADY FITTED.'); return; }
   if (!it.owned) { if (c.credits < it.price) { termMsg('NOT ENOUGH CREDITS.'); Audio.sfx('empty'); return; } c.credits -= it.price; c.bots.push(it.id); }
-  c.bot = it.id; c.botDmg = 0; logLine('BOTS FITTED: ' + botName(it.b)); Audio.sfx('made'); Save.save();
+  botSwap(c, it.id, !it.owned); logLine('BOTS FITTED: ' + botName(it.b)); Audio.sfx('made'); Save.save();
 }
 function botIcon(b, x, y) {   // a little swarm: bigger and brighter as the grade goes up
   const n = 2 + b.tier, col = b.cls === 'L' ? '#ffd27a' : b.cls === 'M' ? '#9affff' : '#5ad8ff';
