@@ -3955,13 +3955,13 @@ function trBuy(c, k, n) {   // ton by ton: each one dearer than the last
   let got = 0, paid = 0; for (let i = 0; i < n; i++) { const m = trMkt(c, c.loc, k); if (m.no) return { err: 'NO ARMS ON A LEGAL MARKET. TRY A BLACK ONE.' }; if (m.noBuy) return { err: 'PRICE CAP: THE SHELVES ARE EMPTY.' }; if (c.credits < m.buy) break; c.credits -= m.buy; paid += m.buy; got++; ecoMove(c, c.loc, k, trPush(c.loc)); }
   if (!got) return { err: 'NOT ENOUGH CREDITS.' }; c.trLog = (c.trLog || []).concat([{ d: world(c).day, p: c.loc, k, b: 1, n: got }]).slice(-40); const had = G0[k] | 0; c.gcost[k] = Math.round(((c.gcost[k] || 0) * had + paid) / (had + got)); G0[k] = had + got; achBump('tradeBuy', got, c);
   if (k === 'arms' && c.persona === 'police') { c.heat = (c.heat || 0) + 4 * got; logLine('BUYING ARMS UNDER A BLACK FLAG. INTERNAL AFFAIRS WOULD BE INTERESTED.'); }
-  mkEvent(c, 'buy', c.loc, k, 'BOUGHT ' + got + ' T ' + ECO_N[k]); ecoSee(c); Save.save(); return { say: 'BOUGHT ' + got + ' T ' + ECO_N[k] + ' FOR ' + fmtCr(paid) + '.' };
+  mkEvent(c, 'buy', c.loc, k, 'BOUGHT ' + got + ' T ' + ECO_N[k]); ecoSee(c); pacoPrice(c, 'buy', paid, heldBy(c.loc, c)); Save.save(); return { say: 'BOUGHT ' + got + ' T ' + ECO_N[k] + ' FOR ' + fmtCr(paid) + '.' };
 }
 function trSell(c, k, n) {
   const G0 = goodsOf(c); n = Math.min(n, G0[k] | 0); if (n <= 0) return { err: 'NONE IN YOUR HOLD.' }; let gotCr = 0, sold = 0;
   for (let i = 0; i < n; i++) { const m = trMkt(c, c.loc, k); if (m.no) return { err: 'NOBODY HERE WILL TOUCH ARMS. NOT OPENLY.' }; gotCr += m.sell; sold++; ecoMove(c, c.loc, k, -trPush(c.loc)); }
   c.trLog = (c.trLog || []).concat([{ d: world(c).day, p: c.loc, k, b: 0, n: sold }]).slice(-40); G0[k] -= sold; const prof = gotCr - (c.gcost[k] || 0) * sold; if (!G0[k]) delete c.gcost[k]; earn(c, gotCr); achBump('tradeSell', sold, c); if (prof > 0) achBump('tradeProfit', Math.round(prof), c);
-  mkEvent(c, 'sell', c.loc, k, 'SOLD ' + sold + ' T ' + ECO_N[k]); if (k === 'lux' && !G.tut) achBump('luxSold', sold, c); c.trBook = c.trBook || { n: 0, net: 0 }; c.trBook.n += sold; c.trBook.net = Math.round(c.trBook.net + prof); ecoSee(c); Save.save();
+  pacoPrice(c, 'sell', gotCr, heldBy(c.loc, c)); mkEvent(c, 'sell', c.loc, k, 'SOLD ' + sold + ' T ' + ECO_N[k]); if (k === 'lux' && !G.tut) achBump('luxSold', sold, c); c.trBook = c.trBook || { n: 0, net: 0 }; c.trBook.n += sold; c.trBook.net = Math.round(c.trBook.net + prof); ecoSee(c); Save.save();
   return { say: 'SOLD ' + sold + ' T ' + ECO_N[k] + ' FOR ' + fmtCr(gotCr) + ' (' + (prof >= 0 ? '+' : '') + fmtCr(Math.round(prof)) + ').' };
 }
 function tradeDock(c) {   // a private buyer, sometimes; and on legal ground with arms aboard, the militia may look
@@ -4155,6 +4155,7 @@ function prOpen(c, f) {
   if ((c.proms || []).length >= 4) return { err: 'FOUR POSITIONS OPEN: THAT IS THE LIMIT.' }; if (c.credits < Q.margin + Q.fee) return { err: 'NOT ENOUGH CREDITS FOR THE INITIAL MARGIN: ' + fmtCr(Q.margin + Q.fee) };
   c.credits -= Q.margin + Q.fee; const pr = { id: c.rid = (c.rid || 1) + 1, t: f.t, p: f.p, k: f.k, n: f.n, done: 0, L: Q.L, d0: +c.date.toFixed(1), due: +(c.date + f.days).toFixed(1), venue: f.venue, g: Q.g, margin: Q.margin, m0: Q.margin, fee: Q.fee };
   c.proms = (c.proms || []).concat([pr]); mkEvent(c, 'prom', f.p, f.k, futVerb(f.t) + ' ' + f.n + ' T AT ' + Q.L); achBump('promises', 1, c); Save.save();
+  pacoPrice(c, 'futures', Q.margin, f.venue === 'fix' ? Q.g : heldBy(f.p, c));
   return { say: (f.venue === 'fix' ? 'FORWARD SIGNED: ' : 'FUTURES SIGNED: ') + futVerb(f.t) + ' ' + f.n + ' T ' + ECO_N[f.k] + ' AT ' + placeShort(f.p) + ', ' + Q.L + '/T, EXPIRY DAY ' + Math.floor(pr.due) + '. INITIAL MARGIN ' + fmtCr(Q.margin) + ' POSTED.' };
 }
 const prMark = (c, pr) => { const S = mkSeries(c, pr.p, pr.k); return TR_BASE[pr.k] * S.a[S.a.length - 1] * (pr.k === 'arms' && trBlack(c, pr.p) ? 1.25 : 1); };   // what it is worth, as far as you know
@@ -4518,8 +4519,9 @@ const pirateBounty = (i) => i < 8 ? Math.round([6000, 5200, 4600, 4000, 3500, 31
 // pirates roam: who is seen in which sector changes every few stardays
 const piratesAt = (id) => PIRATES.map((_, i) => i).filter((i) => seenAt(i) === id);
 function localPirate(id) { const hg = heldBy(id); if (hg >= 0 && Math.random() < 0.7) return hg; const here = piratesAt(id).filter((i) => i >= 8 || Math.random() < 0.25); return here.length ? here[(Math.random() * here.length) | 0] : 8 + ((Math.random() * (PIRATES.length - 8)) | 0); }
-const VERSION = '0.99.124';
+const VERSION = '0.99.125';
 const CHANGELOG = [
+  ['0.99.125', 'PACO-NET. NEAR LA BROCANTE YOUR LAPTOP LOGS ON TO MONSIEUR PACOTILLE\'S OWN RELAY: HIS LOGON, A GARISH FRAME, AND HIS POP-UPS NOW AND THEN (SOMETIMES A "SESSION EXPIRED" THAT IS REALLY HIM ASKING FOR YOUR PASSWORD). ON HIS LINE THE MARKETS, THE FUTURES AND THE WEB ARE LIVE, AND A SALVAGER CAN TUNE AND SELL (THE LINE CRACKLES); THE K-NET JOB BOARDS ARE NOT ON IT, AND HE STRIPS POLICE CREDENTIALS. THE PRICE: HE HEARS ABOUT IT. A SMUGGLER GAINS HEAT AND THE GANG CONCERNED GROWS WARY; A SALVAGER PAYS HIM 5%. A SECURE LINK MODULE KEEPS HIM OUT (THE ADS STILL COME). ELSEWHERE IN FLIGHT, TUNING STAYS A STATION JOB'],
   ['0.99.124', 'THE LAPTOP IN OPEN FLIGHT. ○ OPENS IT ANYWHERE YOU FLY FREE (NOT IN A JUMP). THE GAME GOES ON: YOUR HANDS ARE ON THE KEYS, SO THE SHIP DRIFTS, AND THE ALARMS STILL RING. OUT THERE IS NO K-NET: IT LOGS ON TO A LOCAL SESSION (NO CARRIER, CACHED CREDENTIALS), THE SCREEN TAKES AN AMBER CAST, AND EVERY NETWORK PAGE SHOWS FROM THE CACHE, READ ONLY, WITH THE STARDATE IT LAST SYNCED. YOUR SHIP AND OTHER SHIPS CANNOT BE CHANGED FROM IT; THE BIG OPERATIONS NEED THEIR MODULES. ALSO: FIXES FROM A REVIEW (THE TUTORIAL MAP, THE FUTURES CHART, MEDALS, THE SCAN\'S COLUMN TITLES, THE WEB)'],
   ['0.99.123', 'THE SHIP\'S LAPTOP ON A SMALL SCREEN. ITS SCREEN IS WIDER AND TALLER AT 852 X 480, AND THE CROWDED PAGES FIT: THE WEB\'S ACTIONS SCROLL, THE CHART\'S COLUMN STOPS ABOVE THE KEYS, THE NEW-CONTRACT FORM\'S CHART GIVES WAY, THE SYSTEM MAP KEEPS ITS BURN AND TANK LINE, CONTROL PUTS THE PLACES IN THREE COLUMNS, THE SCAN\'S CELLS NARROW SO SIGNALS KEEPS A COLUMN, AND A RANK\'S NAME USES THE SMALL TYPE WHEN THERE IS NO ROOM'],
   ['0.99.122', 'FIXES FROM A REVIEW. THE MISSION CLOCK RUNS AGAIN (0.99.120 STOPPED IT, AND THE VISION FILTERS). TAPS WHILE THE LAPTOP COMES IN PUT IT IN FRONT OF YOU INSTEAD OF HITTING THE HIDDEN SCREEN. TURNING IT BACK HALF WAY RUNS FROM THE SAME POINT. DOCKING CLEARS IT. THE CHIN\'S TEXT IS READABLE ON THE SILVER AND PEACH ONES. THE SHIP\'S TERMINAL KEEPS ITS PAGES INSIDE ITS SCREEN, AND ITS NETWORK RANGE FOLLOWS THE K-NET LINE. NO PARKED LAPTOP AFTER EJECTING. MAIL AND STORY LETTERS FIT A SMALL SCREEN; THE MARKET ROWS SHOW ▲ ▼ WHEN THERE ARE MORE. MORE TIMERS COUNT REAL SECONDS'],
@@ -10117,23 +10119,63 @@ const PORT_ATC = {
 
 // ── the dash terminal: Kepler-Net on a screen in your dashboard, while you fly. Time keeps running and the ship
 //    holds still beside the port. Close to a port you have the network; the shipyard and the market need you docked. ──
-const DASH_RANGE = 15000, DOCK_TABS = ['yard', 'market', 'mods'], NET_TABS = ['contracts', 'jobs', 'sites', 'bounties', 'wanted', 'shop', 'crew'];
+const DASH_RANGE = 15000, DOCK_TABS = ['yard', 'market', 'mods', 'ships'], NET_TABS = ['contracts', 'jobs', 'sites', 'bounties', 'wanted', 'shop', 'crew'];
 function dashOpen() { const Q = G.port; if (!Q && !dashFlyOk()) return; if (Q) { Q.knMsg = null; Q.keep = null; Q.auto = false; } achBump('dash'); G.dash = true; lapStart('open'); if (car()) { if (dashInRange()) kSync(car()); dashPostStart(car()); } TABS = tabsFor(); Object.assign(G.term, { mode: 'list', sel: 0, bar: null, drop: null, recap: false, logBack: null, homeBack: null }); G.term.tab = clamp(G.term.tab | 0, 0, TABS.length - 1); if (dashInRange()) refreshBoard(); Audio.sfx('switch'); if (Q) almUnlock('x:lightlag'); }
 function dashClose() { G.dash = false; lapStart('close'); G.term.logBack = null; G.term.homeBack = null; if (G.port) G.port.keep = null; Audio.sfx('switch'); P.speed = dot(P.vel, P.B.f); }
 const dashInRange = () => !!G.port && (G.port.dist == null || (G.port.knIn != null ? G.port.knIn : G.port.dist < DASH_RANGE));   // the same band as the K-NET line; out in the open there is no network
-const dashOffline = () => G.dash && !dashInRange();
+const pacoNet = () => !!(G.paco && G.paco.leave == null && !G.port && !G.tut);   // near la Brocante: Monsieur Pacotille's own relay
+const dashOffline = () => G.dash && !dashInRange() && !pacoNet();
+// PACO-NET: his relay, his rules. Live: the markets, the futures, the web, the salvager's bench and hold. Not on his line: the K-NET job boards. Police credentials: stripped.
+// The price: he hears about what you do on it (smuggler: heat, and the gang concerned grows wary; salvager: he skims 5%). A Secure Link module keeps him out; the ads still come.
+const PACO_POLICE = ['jobs', 'contracts', 'cases', 'precinct', 'bounties', 'wanted', 'mission'];
+function pacoPrice(c, kind, amt, g) {
+  if (!c || !G.dash || !pacoNet() || modOf(c, 'secure')) return; c.pacoSeen = (c.pacoSeen | 0) + 1;
+  if (c.persona === 'smuggler') { c.heat = Math.min(100, (c.heat || 0) + 2); if (g != null && g >= 0 && Array.isArray(c.expo)) c.expo[g] = Math.min(100, (c.expo[g] || 0) + 2); if (c.pacoSeen % 4 === 1) logLine('PACOTILLE HEARD ABOUT IT. SO WILL OTHERS.'); }
+  else if (c.persona === 'salvager' && amt > 0) { const cut = Math.max(1, Math.round(amt * 0.05)); c.credits -= cut; c.pacoCut = (c.pacoCut | 0) + cut; termMsg('PACO-NET FEE: ' + fmtCr(cut) + ' (5%)'); }
+}
+const PACO_ADS = ['SLIGHTLY USED MISSILES · 2 FOR 1 · ASK FOR GASTON', 'HULL PATCHES THAT MOSTLY HOLD · NOW IN BEIGE', 'MOUSTACHE WAX, IMPORTED · ALSO FOR HINGES', 'LOST YOUR SHIP? WE PROBABLY HAVE IT', 'GENUINE K-NET PASSWORDS · CHEAP · DO NOT ASK', 'HOT SINGLES IN YOUR SECTOR (THEY ARE REACTORS)', 'FREE CREDITS! CLICK ✕ TO CLAIM (OR NOT)', 'TODAY ONLY: A SOCK, SLIGHTLY WORN, THE OTHER ONE TOMORROW', 'PACOTILLE INSURANCE: WE INSURE NOTHING, BEAUTIFULLY'];
+const PACO_COP_ADS = ['COP-SCRAMBLER · 99 CR · WORKS ON YOU', 'OFFICER! YOUR BADGE IS SHOWING', 'PRECINCT PASSWORDS FOR SALE · NOT YOURS, BUT CLOSE', 'NOTHING TO SEE HERE, OFFICER · TRULY · LOOK AWAY'];
+function pacoAdTick() {   // his pop-ups: an ad now and then, sometimes a "session expired" that is really him asking for your password
+  const T0 = G.term, Q = G.paco, c = car(); if (!G.dash || !pacoNet() || G.lap || T0.post || !Q || !c) { if (!pacoNet()) T0.ad = null; return; }
+  const cop = c.persona === 'police'; if (Q.adNext == null) Q.adNext = G.t + rnd(6, 12);
+  if (typeof Stand !== 'undefined' && Stand.run && Math.random() < (G.fdt || 1 / 60) * 0.7) Audio.sfx('static');   // tuning down his line: it crackles
+  if (T0.ad && G.t - T0.ad.t0 > (T0.ad.login ? 9 : 5)) T0.ad = null;
+  if (!T0.ad && G.t >= Q.adNext) { const login = Math.random() < 0.2, L = cop && Math.random() < 0.6 ? PACO_COP_ADS : PACO_ADS; T0.ad = { t0: G.t, login, t: login ? 'SESSION EXPIRED' : L[Math.floor(Math.random() * L.length)], x: Math.random(), y: Math.random() }; Q.adNext = G.t + (cop ? rnd(15, 30) : rnd(30, 60)); Audio.sfx('static'); }
+}
+function pacoAdInput(E) {   // true when the pop-up took the press
+  const T0 = G.term, A = T0.ad, c = car(); if (!A) return false; if (!(E.confirm || E.back || E.c1 || E.erase || E.up || E.down || E.left || E.right || E.l1 || E.r1 || E.l2 || E.r2)) return true;
+  if (A.login && E.confirm) { if (!modOf(c, 'secure')) { c.pacoSeen = (c.pacoSeen | 0) + 1; if (c.persona === 'smuggler') c.heat = Math.min(100, (c.heat || 0) + 3); else { c.credits -= 40; } termMsg('"MERCI!" · HE HAS YOUR PASSWORD NOW' + (c.persona === 'smuggler' ? '' : ' · 40 CR GONE')); } else termMsg('THE SECURE LINK REFUSED HIS FORM'); Audio.sfx('empty'); }
+  else Audio.sfx('click'); T0.ad = null; return true;
+}
+function drawPacoAd() {
+  const A = G.term.ad; if (!A) return; const [x0, y0, w0, h0] = dashRect(), bw = Math.min(w0 - 40, A.login ? 220 : Math.max(180, txtW(A.t) + 24)), AL = A.login ? [] : wrapT(A.t, Math.floor((bw - 12) / 6)).slice(0, 3), bh = A.login ? 58 : 26 + AL.length * 9, bx = Math.round(x0 + 20 + A.x * (w0 - 40 - bw)), by = Math.round(y0 + 30 + A.y * (h0 - 80 - bh)), fl = Math.floor(G.t * 4) % 2;
+  ctx.save(); ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = '#000000a0'; ctx.fillRect(bx + 3, by + 3, bw, bh);
+  ctx.fillStyle = A.login ? '#d8d8e8' : fl ? '#ff3cc8' : '#ffe040'; ctx.fillRect(bx, by, bw, bh); ctx.fillStyle = A.login ? '#2040a0' : fl ? '#ffe040' : '#ff3cc8'; ctx.fillRect(bx, by, bw, 10);
+  text(A.login ? 'K-NET (REALLY) · SECURITY' : '★ PACO-NET ★ PUB', bx + 4, by + 2, { color: A.login ? '#ffffff' : '#200020' }); text('X', bx + bw - 8, by + 2, { color: A.login ? '#ffffff' : '#200020' });
+  if (A.login) { text('SESSION EXPIRED. RE-ENTER PASSWORD:', bx + 6, by + 15, { color: '#101030' }); ctx.fillStyle = '#ffffff'; ctx.fillRect(bx + 6, by + 26, bw - 12, 10); ctx.strokeStyle = '#2040a0'; ctx.strokeRect(bx + 6.5, by + 26.5, bw - 13, 9); text('*'.repeat(Math.min(12, Math.floor((G.t - A.t0) * 3) % 13)), bx + 9, by + 28, { color: '#101030' }); text(kbHint('✕ LOG IN · ○ CLOSE'), bx + bw / 2, by + bh - 11, { color: '#2040a0', align: 'center' }); }
+  else { for (const [i, l] of AL.entries()) text(l, bx + bw / 2, by + 14 + i * 9, { color: '#200020', align: 'center' }); text(kbHint('✕ / ○ CLOSE'), bx + bw / 2, by + bh - 9, { color: '#600050', align: 'center' }); }
+  ctx.restore();
+}
+function drawPacoWash() {   // his relay: a garish frame, so you always know whose line you are on
+  const [x0, y0, w0, h0] = dashRect(), sx = x0 + 6, sy = y0 + 6, sw = w0 - 12, sh = h0 - 14; ctx.save(); ctx.globalCompositeOperation = 'source-over';
+  ctx.fillStyle = 'rgba(255,60,200,0.05)'; ctx.fillRect(sx, sy, sw, sh); ctx.lineWidth = 2; ctx.setLineDash([6, 6]); ctx.lineDashOffset = -(G.t * 20) % 12;
+  ctx.strokeStyle = '#ff3cc8'; ctx.strokeRect(sx + 1, sy + 1, sw - 2, sh - 2); ctx.lineDashOffset = -(G.t * 20) % 12 + 6; ctx.strokeStyle = '#ffe040'; ctx.strokeRect(sx + 1, sy + 1, sw - 2, sh - 2); ctx.restore();
+}
 function kSync(c) { if (c) c.kSync = +c.date.toFixed(1); }   // the last time the laptop's cache saw the network
 const dashFlyOk = () => G.state === 'play' && G.mode === 'career' && !G.port && !G.tut && !G.tour && !G.pj && !G.cut && !G.faint && !G.ejected && P.alive && car() && !outsideNow();   // open flight: the laptop works, offline, and the ship drifts
-function dashBlocked(tab) { if (!G.dash) return null; if (DOCK_TABS.includes(tab) || DOCK_TABS.includes(TABS[G.term.tab])) return 'dock'; const need = dashModNeed(car()); if (need) return 'mod:' + need; if ((NET_TABS.includes(tab) || MOD_GATE[tab] || MOD_GATE[TABS[G.term.tab]]) && !dashInRange()) return 'net'; return null; }   // 'net': the page shows from the cache, read only
+function dashBlocked(tab) { if (!G.dash) return null; const pg = TABS[G.term.tab], c0 = car();
+  if (pacoNet()) { if (c0 && c0.persona === 'salvager' && (tab === 'bench' || tab === 'market')) return null; if (DOCK_TABS.includes(tab) || DOCK_TABS.includes(pg)) return 'dock'; const nd = dashModNeed(c0); if (nd) return 'mod:' + nd; if (c0 && c0.persona === 'police' && (PACO_POLICE.includes(tab) || PACO_POLICE.includes(pg))) return 'paco'; if (NET_TABS.includes(tab)) return 'paco'; return null; }   // on his line
+  if (tab === 'bench' || pg === 'bench') return 'dock';   // tuning: you have to hear it, at a station
+  if (DOCK_TABS.includes(tab) || DOCK_TABS.includes(pg)) return 'dock'; const need = dashModNeed(car()); if (need) return 'mod:' + need; if ((NET_TABS.includes(tab) || MOD_GATE[tab] || MOD_GATE[TABS[G.term.tab]]) && !dashInRange()) return 'net'; return null; }   // 'net': the page shows from the cache, read only
 const DASH_DOCK_MSG = () => 'DOCKING REQUIRED';
 function dashRect() { return H < 300 ? [18, 8, W - 36, H - 40] : [30, 12, W - 60, H - 46]; }   // the laptop's screen: its chin and the top of the keyboard sit below
 function drawDashFrame() {   // the laptop's chin under the screen: the status line and ○ CLOSE
   const [x0, y0, w0, h0] = dashRect(), Q = G.port, LK = lapLook();
   ctx.globalCompositeOperation = 'source-over';
   const lag = Q && Q.dist != null ? Q.dist / 299792458 : 0, inR = dashInRange();
-  const info = 'SHIP\'S TERMINAL · KN-OS ' + KN_FW[(car() && car().kn) | 0] + ' · ' + (inR ? 'NETWORK OK · LIGHT DELAY ' + (lag * 1e6).toFixed(lag < 1e-5 ? 1 : 0) + ' MICROSECONDS' : 'K-NET OFFLINE · LOCAL CACHE ' + (car() && car().kSync != null ? car().kSync.toFixed(1) : '----'));
+  const info = pacoNet() ? 'PACO-NET · CHEZ PACOTILLE · ' + (modOf(car(), 'secure') ? 'SECURE LINK: HE CANNOT SEE YOU' : 'HE IS WATCHING') : 'SHIP\'S TERMINAL · KN-OS ' + KN_FW[(car() && car().kn) | 0] + ' · ' + ( inR ? 'NETWORK OK · LIGHT DELAY ' + (lag * 1e6).toFixed(lag < 1e-5 ? 1 : 0) + ' MICROSECONDS' : 'K-NET OFFLINE · LOCAL CACHE ' + (car() && car().kSync != null ? car().kSync.toFixed(1) : '----'));
   const dim = LK.metal ? '#3a3e48' : '#5a9a8a';
-  text(fitText(info, w0 - 120), x0, y0 + h0 + 3, { color: inR ? (LK.peach ? '#c89a80' : LK.metal ? '#8a96a4' : dim) : '#ffb040' });
+  text(fitText(info, w0 - 120), x0, y0 + h0 + 3, { color: pacoNet() ? '#ff7ae0' : inR ? (LK.peach ? '#c89a80' : LK.metal ? '#8a96a4' : dim) : '#ffb040' });
   text('○ CLOSE', x0 + w0, y0 + h0 + 3, { color: LK.peach ? '#e0b8a0' : '#8a94b8', align: 'right' });
   if (Input.last === 'touch') G.term.rects.push([x0 + w0 - 60, y0 + h0, 60, 12, 'dashclose']);
   drawLaptopOver();
@@ -10247,7 +10289,7 @@ function drawOfflineWash() {   // offline: the whole screen takes an amber cast 
   ctx.strokeStyle = blink(1.2) ? '#c89a40' : '#7a5a20'; ctx.lineWidth = 1; ctx.strokeRect(sx + 0.5, sy + 0.5, sw - 1, sh - 1); ctx.restore();
 }
 function drawCacheBanner() {   // a cached page: when it was last seen, and that nothing on it can be done from here
-  const c = car(), [x0, y0, w0, h0] = dashRect(), at = c && c.kSync != null ? c.kSync.toFixed(1) : '----', t0 = ['K-NET OFFLINE · CACHED ' + at + ' · READ ONLY', 'OFFLINE · CACHED ' + at, 'CACHED ' + at].find((q) => q.length * 6 + 12 <= w0 - 40) || 'CACHED', bw = t0.length * 6 + 12, bx = x0 + w0 - bw - 14, by = y0 + h0 - 33;
+  const c = car(), [x0, y0, w0, h0] = dashRect(), at = c && c.kSync != null ? c.kSync.toFixed(1) : '----', cop = pacoNet() && c && c.persona === 'police', t0 = (pacoNet() ? [cop ? 'PACO-NET · BADGE STRIPPED · CACHED ' + at + ' · READ ONLY' : 'PACO-NET · NOT ON HIS LINE · CACHED ' + at, cop ? 'BADGE STRIPPED · CACHED ' + at : 'NOT ON HIS LINE · CACHED', 'CACHED ' + at] : ['K-NET OFFLINE · CACHED ' + at + ' · READ ONLY', 'OFFLINE · CACHED ' + at, 'CACHED ' + at]).find((q) => q.length * 6 + 12 <= w0 - 40) || 'CACHED', bw = t0.length * 6 + 12, bx = x0 + w0 - bw - 14, by = y0 + h0 - 33;
   ctx.fillStyle = 'rgba(40,20,6,0.94)'; ctx.fillRect(bx, by, bw, 11); ctx.strokeStyle = '#ff9a40'; ctx.strokeRect(bx + 0.5, by + 0.5, bw - 1, 10); text(fitText(t0, bw - 8), bx + bw / 2, by + 2, { color: '#ffb060', align: 'center' });
 }
 function drawDashBlock(why, px, y, pw, bottom) {   // a whole tab you can't use from here
@@ -10260,7 +10302,8 @@ function drawDashBlock(why, px, y, pw, bottom) {   // a whole tab you can't use 
 }
 function dashInput(E) {   // the terminal's own keys, plus ○ to close it from the top level
   const T0 = G.term; if (T0.recap) T0.recap = false;
-  if (G.lap && G.lap.k === 'open') { if (E.confirm || E.back || E.c1 || E.erase || E.up || E.down || E.left || E.right) G.lap = null; return; }   // the laptop still coming in: a press puts it straight in front of you
+  if (G.lap && G.lap.k === 'open') { if (E.confirm || E.back || E.c1 || E.erase || E.up || E.down || E.left || E.right) G.lap = null; return; }
+  pacoAdTick(); if (pacoAdInput(E)) return;   // his pop-ups sit on top of everything   // the laptop still coming in: a press puts it straight in front of you
   if (T0.post) { T0.post.t += G.fdt || 1 / 60; if (E.confirm || E.back || E.c1 || E.erase || E.up || E.down || E.left || E.right || T0.post.t > T0.post.lines.length * 0.12 + 0.7) T0.post = null; return; }   // the self-test: any button skips
   if (sheetTick(G.fdt || 1 / 60, E)) return;
   if (E.back && T0.mode === 'list' && T0.bar == null && !T0.drop) { dashClose(); return; }
@@ -11294,7 +11337,7 @@ function drawPacoHUD() {
     objT('RING ' + Math.round(Q.dist) + ' M', rp[0], rp[1] + r + 3, col); }
   const spd = Math.round(len(P.vel)), msg = Q.undocked && !Q.inRing ? ['BACK INTO THE RING TO SHOP AGAIN', '#a06a90'] : !Q.slow ? ['TOO FAST: ' + spd + ' / 25 M/S', '#ffa040'] : !Q.inRing ? ['ENTER THE RING, SLOWLY', '#ff9ae0']
     : !Q.aim ? ['NOSE TOWARD LA BROCANTE', '#ff9ae0'] : !Q.calm ? ['GENTLY...', '#ffa040'] : ['DOCKING... ' + Q.hold.toFixed(1) + ' / 3 S', '#ffffff'];
-  statusTR([[msg[0], msg[1], Q.hold / 3, '#ff9ae0'], Q.t > 4 && !Q.undocked ? [G.pjE ? 'OR △ PLAJE TO GO ON YOUR WAY' : 'OR FLY AWAY TO GO ON YOUR WAY', '#a06a90'] : null]);
+  statusTR([Q.t > 0.8 && Q.t < 6.5 && !G.tut ? ['PACO-NET · MONSIEUR PACOTILLE: CONNECTED (PROBABLY)', '#ff7ae0'] : null, [msg[0], msg[1], Q.hold / 3, '#ff9ae0'], Q.t > 4 && !Q.undocked ? [G.pjE ? 'OR △ PLAJE TO GO ON YOUR WAY' : 'OR FLY AWAY TO GO ON YOUR WAY', '#a06a90'] : null]);
 }
 
 // ── what he sells: four pieces a visit, never two of the same, never ships ──
@@ -12281,6 +12324,11 @@ function dashPostLines(c) {
   const L = [['KN-OS ' + KN_FW[c.kn | 0] + ' · SHIP\'S TERMINAL · SN ' + String(1000 + (pilotPw().charCodeAt(0) * 37) % 9000) + '-' + String.fromCharCode(65 + ((c.tsN | 0) % 6)), '#d8d8d8'], ['SELF-TEST', '#9a9a9a'], ['LAPTOP ............... ' + ST_TIER[c.tube || 1], '#d8d8d8'], ['MEMORY ............... 64K OK', '#d8d8d8']];
   const ms = modFor(c).filter((m) => modOf(c, m.id)); if (!ms.length) L.push(['MODULES .............. NONE · ' + modFor(c).length + ' SLOTS EMPTY', '#9a9a9a']);
   for (const m of ms) { const o = modOf(c, m.id), old = modOld(c, m), paper = m.id === 'printer' && ((c.tsN | 0) % 4 === 0); L.push([(m.n + ' ' + m.fw[o.g] + ' ').padEnd(22, '.') + ' ' + (old ? 'OLD FIRMWARE' : paper ? 'PAPER LOW' : 'OK'), old || paper ? '#ffb040' : '#d8d8d8']); }
+  if (pacoNet()) {   // his relay
+    const sec = !!modOf(c, 'secure'); L[0][0] = 'PACO-NET 0.9 · CHEZ PACOTILLE · NO QUESTIONS ASKED'; L[0][1] = '#ff7ae0';
+    L.push(['K-NET ................ NOT HERE, MON AMI', '#ffb040'], ['PACO-NET ............. CONNECTED (PROBABLY)', '#ffe040'], ['PASSWORD ............. ******** (CLOSE ENOUGH)', '#ff7ae0']);
+    if (c.persona === 'police') L.push(['BADGE ................ STRIPPED. HE DOES NOT LIKE BADGES', '#ff6a6a']);
+    L.push(sec ? ['SECURE LINK .......... HE CANNOT SEE YOU', '#7affe0'] : ['PRIVACY .............. HE SEES EVERYTHING', '#ff6a6a'], ['READY. BIENVENUE!', '#ffffff']); return L; }
   if (!dashInRange()) {   // no network out here: a local session on the cache
     L[0][0] = L[0][0].replace(" · SHIP'S TERMINAL", " · LOCAL SESSION"); L.push(['K-NET ................ NO CARRIER', '#ff6a6a'], ['CREDENTIALS .......... CACHED', '#ffb040'], ['LOCAL CACHE .......... ' + (c.kSync != null ? c.kSync.toFixed(1) : 'EMPTY'), '#ffb040'], ['READY (OFFLINE). WHAT YOU SEE IS WHAT YOU LAST SAW.', '#ffd27a']); return L; }
   L.push(['READY.', '#ffffff']); return L;
@@ -12365,7 +12413,7 @@ function scrollMark(s0, per, n, x, y, bottom) {
   if (n <= per) return; const h = bottom - y; ctx.fillStyle = TF; ctx.fillRect(x, y, 1, h); ctx.fillStyle = TG;
   ctx.fillRect(x - 1, y + Math.round(h * s0 / n), 3, Math.max(4, Math.round(h * per / n)));
 }
-function drawTerm() { const h0 = HL_ON; HL_ON = !Save.d.noHl; TFONT = cs() >= 2 ? termFont() : null; let clipT = false; try { if (G.dash) { const [ca, cb, cc, cd] = dashRect(); ctx.save(); clipT = true; ctx.beginPath(); ctx.rect(ca, cb, cc, cd); ctx.clip(); } drawTerm0(); if (clipT) { if (dashOffline() && !G.term.post) drawOfflineWash(); ctx.restore(); clipT = false; } if (G.dash) { if (dashBlocked(baseTab(TABS[G.term.tab])) === 'net' && !G.term.post) drawCacheBanner(); if (dashBlocked(baseTab(TABS[G.term.tab])) === 'mod:feed' && !G.term.post) { const [x0, y0, w0, h0] = dashRect(), t0 = ['AS LAST SEEN · NO PRICE FEED · READ ONLY · SHIP > MODULES', 'AS LAST SEEN · READ ONLY · FEED: SHIP > MODULES', 'LAST SEEN · READ ONLY'].find((q) => q.length * 6 + 12 <= w0 - 40) || 'READ ONLY', bw = t0.length * 6 + 12, bx = x0 + w0 - bw - 14, by = y0 + h0 - 33; ctx.fillStyle = 'rgba(40,28,6,0.92)'; ctx.fillRect(bx, by, bw, 11); ctx.strokeStyle = '#c89a40'; ctx.strokeRect(bx + 0.5, by + 0.5, bw - 1, 10); text(fitText(t0, bw - 8), bx + bw / 2, by + 2, { color: '#ffd27a', align: 'center' }); }
+function drawTerm() { const h0 = HL_ON; HL_ON = !Save.d.noHl; TFONT = cs() >= 2 ? termFont() : null; let clipT = false; try { if (G.dash) { const [ca, cb, cc, cd] = dashRect(); ctx.save(); clipT = true; ctx.beginPath(); ctx.rect(ca, cb, cc, cd); ctx.clip(); } drawTerm0(); if (clipT) { if (dashOffline() && !G.term.post) drawOfflineWash(); if (G.dash && pacoNet() && !G.term.post) drawPacoWash(); ctx.restore(); clipT = false; } if (G.dash) { if (['net', 'paco'].includes(dashBlocked(baseTab(TABS[G.term.tab]))) && !G.term.post) drawCacheBanner(); if (pacoNet() && !G.term.post) drawPacoAd(); if (dashBlocked(baseTab(TABS[G.term.tab])) === 'mod:feed' && !G.term.post) { const [x0, y0, w0, h0] = dashRect(), t0 = ['AS LAST SEEN · NO PRICE FEED · READ ONLY · SHIP > MODULES', 'AS LAST SEEN · READ ONLY · FEED: SHIP > MODULES', 'LAST SEEN · READ ONLY'].find((q) => q.length * 6 + 12 <= w0 - 40) || 'READ ONLY', bw = t0.length * 6 + 12, bx = x0 + w0 - bw - 14, by = y0 + h0 - 33; ctx.fillStyle = 'rgba(40,28,6,0.92)'; ctx.fillRect(bx, by, bw, 11); ctx.strokeStyle = '#c89a40'; ctx.strokeRect(bx + 0.5, by + 0.5, bw - 1, 10); text(fitText(t0, bw - 8), bx + bw / 2, by + 2, { color: '#ffd27a', align: 'center' }); }
     if (G.term.post) dashPostDraw(); else { const [x0, y0, w0, h0] = dashRect(); sheetDraw(x0 + 6, y0 + 6, w0 - 12, h0 - 14); } dashGlassDraw(); } if (!G.dash) { const B = G.term.boot; if (B && bootSeg(B).k !== 'reveal') termBootDraw(B); else { termFxDraw(); heatDraw(); sheetDraw(...stGlassRect()); if (B) termRevealDraw(B); } termGlassDraw(); } } finally { if (clipT) ctx.restore(); HL_ON = h0; TFONT = null; } }
 function drawTerm0() {
   TABS = tabsFor();
@@ -12399,7 +12447,7 @@ function drawTerm0() {
   const px = sx + 5, pw = sw - 10; let y = sy + 4;
   text(fitText((isSalv() ? 'SCRAP-NET // ' + LN(SALV_RANKS[salvRank(c)]) : isPolice() ? 'SPACE POLICE // ' + LN(RANKS[c.rank]) : 'KEPLER-NET // ' + rankLabel(careerRank(c), c)) + (pilotName() ? ' // ' + pilotName() : ''), pw - 150), px, y, { color: TG });
   text('STARDATE ' + c.date.toFixed(1), px + pw, y, { color: TG, align: 'right' }); y += 10;
-  text(fitText((G.dash && !G.port ? 'OPEN SPACE · NEAR ' : G.dash ? 'IN FLIGHT: ' : place(c.loc).station ? 'DOCKED: ' : genP(c.loc) ? 'LANDED: ' : 'IN ORBIT: ') + placeName(c.loc) + (!G.dash && G.term.thw ? ' · ' + G.term.thw[1] : ''), pw - 80), px, y, { color: G.dash ? '#7affe0' : TD });
+  text(fitText((G.dash && pacoNet() ? 'PACO-NET · LA BROCANTE · NEAR ' : G.dash && !G.port ? 'OPEN SPACE · NEAR ' : G.dash ? 'IN FLIGHT: ' : place(c.loc).station ? 'DOCKED: ' : genP(c.loc) ? 'LANDED: ' : 'IN ORBIT: ') + placeName(c.loc) + (!G.dash && G.term.thw ? ' · ' + G.term.thw[1] : ''), pw - 80), px, y, { color: G.dash ? '#7affe0' : TD });
   text(fmtCr(c.credits) + (c.debt > 0 ? '  DEBT ' + fmtCr(c.debt) : ''), px + pw, y, { color: c.debt > 0 ? '#ff6a6a' : '#e0e05a', align: 'right' }); y += 12;
   // the bar: the six sections on top, the pages of the open one in a black drawer under them, and the pages of the open page hanging from it
   syncPage(); { const gs = grpSet(), gi = grpOfPage(TABS[T0.tab]), gw = Math.floor((pw + 2) / gs.length), tint = isPolice() ? '#06122a' : isSalv() ? '#2a1806' : TK;
@@ -12438,14 +12486,14 @@ function drawTerm0() {
     y -= 1;
   }
   y += 13; ctx.fillStyle = TD; ctx.fillRect(px, y, pw, 1); y += 4;
-  const tab = baseTab(TABS[T0.tab]), bottom = sy + sh - 13 - (G.dash && (dashBlocked(tab) === 'mod:feed' || dashBlocked(tab) === 'net') ? 12 : 0);   // without a price feed the banner takes the bottom line
+  const tab = baseTab(TABS[T0.tab]), bottom = sy + sh - 13 - (G.dash && ['mod:feed', 'net', 'paco'].includes(dashBlocked(tab)) ? 12 : 0);   // without a price feed the banner takes the bottom line
   const row = (i, h, ry, rx, rw) => {
     const y0 = ry != null ? ry : y, on = i === T0.sel && T0.bar == null && !T0.drop, X0 = rx != null ? rx : px, W0 = rw != null ? rw : pw;
     if (on) { ctx.fillStyle = isPolice() ? '#142a45' : isSalv() ? '#3a2610' : '#10401f'; ctx.fillRect(X0 - 2, y0 - 2, W0 + 4, h); ctx.strokeStyle = TD; ctx.lineWidth = 1; ctx.strokeRect(X0 - 1.5, y0 - 1.5, W0 + 3, h - 1); ctx.fillStyle = TG; ctx.fillRect(X0 - 2, y0 - 2, 3, h); }   // a soft fill and an outline: a dimmed row stays readable when selected
     T0.rects.push([X0 - 2, y0 - 2, W0 + 4, h, 'row', i]); return on;
   };
   const pips = (d, x, yy) => { for (let k = 0; k < 4; k++) { ctx.fillStyle = k <= d ? DIFF[d][2] : TK; ctx.fillRect(x + k * 5, yy + 1, 4, 5); } };
-  if (G.dash && dashBlocked(tab) && dashBlocked(tab) !== 'mod:feed' && dashBlocked(tab) !== 'net' && T0.mode === 'list') drawDashBlock(dashBlocked(tab), px, y, pw, bottom);   // without a price feed the market pages still show, as last seen
+  if (G.dash && dashBlocked(tab) && !['mod:feed', 'net', 'paco'].includes(dashBlocked(tab)) && T0.mode === 'list') drawDashBlock(dashBlocked(tab), px, y, pw, bottom);   // without a price feed the market pages still show, as last seen
   else if (isSalv() && T0.mode !== 'card' && (T0.mode === 'site' || ['sites', 'hold', 'market'].includes(tab))) drawSalvTab(tab, px, y, pw, bottom, row);
   else if (tab === 'home') drawHome(px, y, pw, bottom, row);
   else if (tab === 'news') drawNews(px, y, pw, bottom);
@@ -20394,7 +20442,7 @@ function salvAct(tab, i) {
     const m = marketItems(c)[i]; if (!m) return;
     if (!place(c.loc).station) { if (m.k === 'item') return salvAct('hold', i - 2); termMsg('PARTS SELL AT STATIONS'); Audio.sfx('empty'); return; }   // in space the page is your hold: ✕ looks
     const ident = (it) => { const cost = identCost(c, it); if (c.credits < cost) return false; c.credits -= cost; it.ident = true; return true; };
-    const sell = (it) => { mkEvent(c, 'salv', c.loc, 'parts', 'SOLD ' + String(it.n || it.name || 'SALVAGE')); const p = sellPrice(c, it); ecoMove(c, c.loc, 'parts', -Math.min(0.04, it.value / 40000)); earn(c, p); achBump('sold', 1, c); achBump('saleCr', p, c); if (ecoAt(c, c.loc, 'parts') <= 0.5) achMax('crash', 1, c); albumAdd(c, { k: 'sale', b: p, n: it.model, p: it.part, r: it.rarity }); c.score = (c.score || 0) + it.value * RARITY[it.rarity][4] / 100; c.hold = c.hold.filter((x) => x !== it); setTimeout(() => rankUpCheck(c), 0); return p; };
+    const sell = (it) => { mkEvent(c, 'salv', c.loc, 'parts', 'SOLD ' + String(it.n || it.name || 'SALVAGE')); const p = sellPrice(c, it); ecoMove(c, c.loc, 'parts', -Math.min(0.04, it.value / 40000)); earn(c, p); pacoPrice(c, 'sell', p); achBump('sold', 1, c); achBump('saleCr', p, c); if (ecoAt(c, c.loc, 'parts') <= 0.5) achMax('crash', 1, c); albumAdd(c, { k: 'sale', b: p, n: it.model, p: it.part, r: it.rarity }); c.score = (c.score || 0) + it.value * RARITY[it.rarity][4] / 100; c.hold = c.hold.filter((x) => x !== it); setTimeout(() => rankUpCheck(c), 0); return p; };
     if (m.k === 'identall') {
       let n = 0; for (const it of c.hold) if (!it.ident && ident(it)) n++;
       termMsg(n ? n + ' PART(S) IDENTIFIED' : 'NOTHING TO IDENTIFY (OR NOT ENOUGH MONEY)');
@@ -21274,7 +21322,7 @@ function webPicks(c, n, k) {   // the second choice: which story, which lie, whi
   return [];
 }
 function webAct() {   // ✕ on an action, or on a pick
-  const c = car(), B = WB(), A = webActs(c, B.sel), a = A[B.act]; if (!a) return; let k = a[0];
+  const c = car(), B = WB(), A = webActs(c, B.sel), a = A[B.act]; if (!a) return; let k = a[0]; if (B.mode === 'pick') pacoPrice(c, 'web', 0, B.sel < 8 ? B.sel : -1);
   if (k === 'cmenu') { if (B.mode !== 'pick') { if ((c.cons || []).length >= conMax(c)) { B.say = { t: 'ONE PLAY AT A TIME' + (conMax(c) > 1 ? ' (TWO AT YOUR RANK)' : '') + '.', col: '#ff6a6a' }; Audio.sfx('empty'); return; } B.kind = null; B.pa = null; B.mode = 'pick'; B.pk = 0; B.say = null; Audio.sfx('click'); return; }
     if (B.kind == null) { const P0 = webPicks(c, B.sel, 'cmenu')[B.pk]; if (!P0) return; B.kind = P0.v; B.pa = null; B.pk = 0; if (!webPicks(c, B.sel, 'cmenu').length) { B.kind = null; B.say = { t: 'NOBODY TO PLAY THAT ON RIGHT NOW.', col: '#ff6a6a' }; Audio.sfx('empty'); return; } Audio.sfx('click'); return; }
     k = 'cstart:' + B.kind; }
