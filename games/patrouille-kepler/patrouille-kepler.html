@@ -4510,8 +4510,9 @@ const pirateBounty = (i) => i < 8 ? Math.round([6000, 5200, 4600, 4000, 3500, 31
 // pirates roam: who is seen in which sector changes every few stardays
 const piratesAt = (id) => PIRATES.map((_, i) => i).filter((i) => seenAt(i) === id);
 function localPirate(id) { const hg = heldBy(id); if (hg >= 0 && Math.random() < 0.7) return hg; const here = piratesAt(id).filter((i) => i >= 8 || Math.random() < 0.25); return here.length ? here[(Math.random() * here.length) | 0] : 8 + ((Math.random() * (PIRATES.length - 8)) | 0); }
-const VERSION = '0.99.118';
+const VERSION = '0.99.119';
 const CHANGELOG = [
+  ['0.99.119', 'K-NET IN RANGE. COMING IN TO A STATION, A QUIET SYSTEM LINE TOP RIGHT SAYS THE NETWORK IS THERE: K-NET CONNECTION RANGE · HALTE-PERRON: ESTABLISHED, WITH ○ FOR YOUR SHIP\'S TERMINAL. FLYING OUT OF RANGE SAYS SO TOO'],
   ['0.99.118', 'FIXES FROM TWO MORE REVIEWS. TYPEFACES: THE MANUAL\'S PICTURES AND THE TERMINAL BEHIND THE OPTIONS BOARD STAY CRISP; A COLOURED NAME KEEPS ITS SPACE BEFORE THE NEXT WORD; ARROWS AND BLOCKS NO LONGER TURN A WHOLE LINE BACK TO PIXELS. PRINTED SHEETS: WHAT YOUR SHIP\'S PRINTER PRINTS STAYS UNTIL YOU READ IT; WITHOUT A PRINTER, A SHEET WAITS FOR THE NEXT STATION TERMINAL. THE SHIP\'S TERMINAL ON A SMALL SCREEN: THE MARKETS, THE BOARD AND THE READ-ONLY BANNER NO LONGER COVER EACH OTHER. THE PIT CREW\'S UNDO LASTS THE DAY. ◄ ► JUMP ACROSS THE TWO-COLUMN FILTER LIST. FULL-SCREEN PAGES NO LONGER DRAW THE HANGAR BEHIND THEM'],
   ['0.99.117', 'EVERY TERMINAL HAS ITS TYPEFACE. THE DEFINITION COMES WITH THE HARDWARE: JUNK AND WORN TUBES DRAW THE PIXEL FONT, A STANDARD ONE A DEC TERMINAL FACE (VT323), A GOOD ONE A PHOSPHOR MONO (IBM PLEX MONO), A PREMIUM ONE A SWISS MONO (GEIST MONO), AND THE TOO-PRETTY ONES A MODERN APP FONT (INTER). A STATION TERMINAL WITH A TYPEFACE DRAWS AT DOUBLE DEFINITION. YOUR SHIP\'S TERMINAL FOLLOWS ITS TUBE (WITH THE GRAPHICS SETTING ON). OPTIONS > TERMINAL TYPEFACES TURNS IT OFF'],
   ['0.99.116', 'FIXES FROM THREE INDEPENDENT REVIEWS. A PRINTED SHEET NO LONGER HIDES AN ID CHECK OR TAKES ITS ✕ (THE WATCH PAUSES WHILE YOU READ), NOTHING REACHES THE PAGE UNDER THE PAPER, AND THE QUEUE IS CLEARED WHEN YOU SWITCH CAREERS, QUIT OR CLOSE THE SHIP\'S TERMINAL. WITHOUT A PRICE FEED, TAPS CANNOT TRADE EITHER, THE CHART STAYS A PAGE, AND THE BANNER MOVED CLEAR OF THE TITLE. THE BOARD, THE MARKETS AND THE FILTER LIST FIT A SMALL SCREEN. THE JOB PANE: NAMES BREAK OVER TWO LINES, TAKEN AND OVERDUE SHOW, LONG LABELS NO LONGER RUN INTO THEIR VALUES. △ AND ○ NEVER BRING BACK A JOB THAT IS GONE OR HIDDEN. THE PIT CREW\'S UNDO NOW HOLDS ONLY WHILE NOTHING HAS TOUCHED YOUR FUEL OR HULL; FUMES COUNT AGAIN; THE SALVAGER LANDS ON HOME AGAIN'],
@@ -9213,6 +9214,7 @@ function portTick(dt) {
   const Q = G.port; if (!Q) return; const D = Q.D, c = car();
   Q.t += dt; Q.S.pos = add(Q.S.pos, mul(Q.S.vel, dt)); portPartsTick(Q); trafTick(Q, dt);
   for (const k in Q.warn) if (Q.warn[k] > 0) Q.warn[k] -= dt;
+  knetTick(Q);
   for (const r of Q.radio) { r.age += dt; r.life -= dt; } Q.radio = Q.radio.filter((r) => r.life > 0);
   for (const f of Q.flashes) f.t += dt; Q.flashes = Q.flashes.filter((f) => f.t < 1.2);
   for (const s of Q.say) s[0] -= dt;
@@ -9880,6 +9882,18 @@ function statusTR(rows) { if ((G.scene && G.msg) || G.cut) return;   // a scene'
     if (r[2] != null) { const bw = 48, bx = xr - bw; ctx.fillStyle = '#10121a'; ctx.fillRect(bx, y - 1, bw, 2); ctx.fillStyle = quietCol(r[3] || r[1]); ctx.fillRect(bx, y - 1, Math.round(bw * clamp(r[2], 0, 1)), 2); y += 4; }
   }
   TR_NEXT = y;
+}
+// K-NET range: a quiet system line, top right, when the station's network comes in (the ship's terminal can reach it) and when it drops
+function knetTick(Q) {
+  if (G.mode !== 'career' || G.tut || Q.dist == null || Q.phase !== 'fly') return; const inR = Q.dist < DASH_RANGE;
+  if (Q.knIn == null) { Q.knIn = inR; if (inR && Q.mode === 'arrive') { Q.knMsg = { at: G.t, on: true }; Audio.sfx('gbeep', 0.4); } return; }   // flying out of a bay you were already connected: nothing to say
+  if (inR !== Q.knIn) { Q.knIn = inR; Q.knMsg = { at: G.t, on: inR }; if (inR) Audio.sfx('gbeep', 0.4); }
+}
+function knetDraw() {
+  const Q = G.port, M = Q && Q.knMsg; if (!M || G.dash || G.state !== 'play') return; const age = G.t - M.at, life = M.on ? 5 : 3.5; if (age > life) { Q.knMsg = null; return; }
+  const a = clamp(Math.min(age / 0.3, (life - age) / 0.8), 0, 1), nm = placeShort(Q.id); ctx.save(); ctx.globalAlpha = a * 0.85;
+  statusTR(M.on ? [['K-NET CONNECTION RANGE · ' + nm + ': ESTABLISHED', '#7ab8a0'], Input.last !== 'touch' ? ['○ SHIP\'S TERMINAL', '#4a7a6a'] : null] : [['K-NET · ' + nm + ': OUT OF RANGE', '#8a7a5a']]);   // the HUD's small font has no brackets
+  ctx.restore();
 }
 function drawToastTR() { if (G.toast) statusTR([[String(G.toast.t), '#ffd27a', null, null, Input.last === 'touch' ? 2 : 4]]); }   // notifications: in gold, under whatever the port or the PlaJE is saying
 const trAt = (i) => { const r = TR_ROWS[i]; return r ? [Math.round((r[0] + r[2]) / 2), Math.round(r[1] + 2)] : [W - 80, TR_Y + 2 + i * 8]; };   // where row i landed, for the manual's notes
@@ -18489,7 +18503,7 @@ function drawPlay() {
   const cab = !(G.ejected && G.dieT < 1.6), vis = !!visSeen() && cab, outside = () => { drawFlare(); drawFX(); if (G.port) drawPortFX(); drawVisionFX(); };
   drawSky(); drawPortBack(); render3D(null, cab, vis ? outside : null); if (!vis) { drawFlare(); drawFX(); if (G.port) drawPortFX(); }
   drawCanopyFX(); drawInteriorLights(); drawInstruments(); drawCockpitTrinkets(); drawHUD();
-  if (G.salv) { drawSalvFX(); drawSalvHUD(); } if (G.paco) drawPacoHUD(); if (G.port) { drawPortHUD(); drawPjHUD(); } else if (G.pjE) drawPjEsc(); if (G.scene) { sceneDraw(); drawEndCard(); } drawToastTR(); drawAir(); if (G.areaMap && G.salv) drawAreaMap(); drawPjFlash(); drawHitPulses(); if (!vis) drawVisionFX(); drawGfx();
+  if (G.salv) { drawSalvFX(); drawSalvHUD(); } if (G.paco) drawPacoHUD(); if (G.port) { drawPortHUD(); knetDraw(); drawPjHUD(); } else if (G.pjE) drawPjEsc(); if (G.scene) { sceneDraw(); drawEndCard(); } drawToastTR(); drawAir(); if (G.areaMap && G.salv) drawAreaMap(); drawPjFlash(); drawHitPulses(); if (!vis) drawVisionFX(); drawGfx();
   if (G.poster) drawPoster();
   if (G.dash && G.port) { drawTerm(); drawDashFrame(); }
   if (G.port && G.port.cineIn > 0) { ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = clamp(G.port.cineIn / 0.5, 0, 1); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; }
