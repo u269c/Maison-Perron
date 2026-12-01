@@ -3689,6 +3689,12 @@ const WNEWS = {
   outDn: 'FROM OUTSIDE: CHEAP {K} IS POURING IN THROUGH THE HUBS. IMPORT PRICES ARE FALLING.',
   blocUp: 'TRADE NEWS: {K} IS GETTING TIGHT ALL ROUND {P} AND ITS PRECINCT.',
   blocDn: 'TRADE NEWS: {K} IS SLIDING ALL ROUND {P} AND ITS PRECINCT.',
+  tension: 'BAD BLOOD BETWEEN {G} AND {B}. TRADERS ARE STOCKPILING FUEL AND GUNS: A WAR PREMIUM IS CREEPING INTO THE PRICES.',
+  calm: '{G} AND {B} ARE TALKING AGAIN. THE WAR PREMIUM IS COMING OUT OF THE PRICES.',
+  scarce: '{K} IS SCARCE ACROSS THE SYSTEM: THE WAREHOUSES ARE RUNNING DOWN AND THE IMPORTERS FEEL IT FIRST.',
+  glut: 'THE WAREHOUSES ARE FULL OF {K}. PRICES ARE SOFT EVERYWHERE; STORAGE IS WHAT COSTS NOW.',
+  drought: 'DROUGHT ON THE FARM WORLDS: THE HARVEST WILL BE THIN. THE FOOD STOCKS ARE ALL THAT STAND BETWEEN US AND DEAR BREAD.',
+  bumper: 'A BUMPER HARVEST ON THE FARM WORLDS. THE WAREHOUSES ARE FILLING; FOOD WILL BE CHEAP.',
 };
 const worldNewsT = (n) => (LN(WNEWS[n.k]) || '').replace('{K}', n.g ? ECO_N[n.g] : '').replace('{G}', n.a >= 0 && n.a < 8 ? gangName(n.a) : '').replace('{B}', n.b >= 0 && n.b < 8 ? gangName(n.b) : '').replace('{P}', n.p ? placeN(n.p) : '');
 function worldNews(w, k, a, b, p, big) { if (/take/.test(k) && a >= 0 && a < 8) { try { const c = car(); if (c && c.st && c.st.gjd && (c.st.gjd[a] || []).filter((d) => c.date - d <= 10).length >= 3) achMax('kingmaker', 1, c); } catch (e) { /* no career yet */ } }
@@ -3942,7 +3948,7 @@ const mkVec = (S, o, key) => o[key] || (o[key] = S._z());
 const mkOutOf = (id) => { const x = genP(id); if (x) return MK_OUT[x.gen.t] != null ? MK_OUT[x.gen.t] : 0.6; const p = PLACES.find((q) => q.id === id); return p && p.station ? 1 : 0.75; };
 const mkBloc = (id) => { try { const pc = precOf(sectOf(id)); return pc >= 0 ? 'p' + pc : 's' + sectOf(id); } catch (e) { return 's' + id; } };
 function mkLogF(w, S, id, k) {   // the shared part: outside, cycle, bloc, gang
-  const g = (w.hold[id] || [-1])[0]; return S.X[k] * mkOutOf(id) + S.cyc.C[k] + mkVec(S, S.B, mkBloc(id))[k] + (g >= 0 ? mkVec(S, S.G, 'g' + g)[k] : 0); }
+  const g = (w.hold[id] || [-1])[0], D3 = mkDeep(w, S, id, k); return S.X[k] * mkOutOf(id) + S.cyc.C[k] + mkVec(S, S.B, mkBloc(id))[k] + (g >= 0 ? mkVec(S, S.G, 'g' + g)[k] : 0) + D3[0] + D3[1] + D3[2]; }
 function mkPartners(w, id) {   // who trades with whom, and how much: same world, same precinct, same gang, next door
   const out = [], s0 = sectOf(id), b0 = mkBloc(id), g0 = (w.hold[id] || [-1])[0], i0 = (place(s0) || {}).i;
   for (const p of genOf(w).all) { if (p.id === id) continue; const s1 = sectOf(p.id); let wt = 0;
@@ -3959,11 +3965,12 @@ function ecoDay(w) {
   for (const b of Object.keys(S.B)) for (const k of ECO) S.B[b][k] = +(S.B[b][k] * MK.phiB + mkZ(w) * MK.sB).toFixed(4);
   for (const p of all) mkVec(S, S.B, mkBloc(p.id));
   for (let g = 0; g < 8; g++) { const v = mkVec(S, S.G, 'g' + g), war = w.gang[g] && w.gang[g].war >= 0; for (const k of ECO) v[k] = +(v[k] * MK.phiG + mkZ(w) * MK.sG).toFixed(4);
-    if (war && !S.war[g]) { v.arms += 0.12; v.fuel += 0.05; v.food += 0.04; v.parts += 0.06; } S.war[g] = war ? 1 : 0; }   // a war starts: guns, fuel and parts tighten across that gang's ground
+    if (war && !S.war[g]) { v.arms += 0.05; v.fuel += 0.02; v.parts += 0.03; } S.war[g] = war ? 1 : 0; }   // a war starts: guns, fuel and parts tighten across that gang's ground
   for (const id of Object.keys(S.E)) { const v = S.E[id]; let any = 0; for (const k of ECO) { v[k] = +(v[k] * MK.phiE).toFixed(4); if (Math.abs(v[k]) > 0.002) any = 1; else v[k] = 0; } if (!any) delete S.E[id]; }
+  mkTension(w, S); mkSec(w, S); mkSupply(w, S);   // the deep market: tension, each world's climate, the supply chain
   // what the neighbours heard yesterday
   const due = S.q.filter((q) => q.d <= day); S.q = S.q.filter((q) => q.d > day).slice(-120);
-  for (const q of due) { if (!E0[q.p]) continue; if (q.e) { const v = mkVec(S, S.E, q.p); v[q.k] = +(v[q.k] + q.e).toFixed(4); } if (q.u) E0[q.p][q.k] = +clamp(E0[q.p][q.k] * Math.exp(q.u), 0.5, 2.5).toFixed(3); }
+  for (const q of due) { if (!E0[q.p]) continue; if (q.e) { const v = mkVec(S, S.E, q.p); v[q.k] = +clamp(v[q.k] + q.e, -0.25, 0.25).toFixed(4); } if (q.u) E0[q.p][q.k] = +clamp(E0[q.p][q.k] * Math.exp(q.u), 0.5, 2.5).toFixed(3); }
   // your big orders spill over to the partners (the part of them that stayed)
   for (const id of Object.keys(S.Q)) for (const k of ECO) { const f = S.Q[id][k] || 0; if (Math.abs(f) >= 3 && E0[id]) { const sp = MK.perm * mkImp(id, k, f) * 0.25; for (const [q, wt] of mkPartners(w, id)) S.q.push({ d: day + 1, p: q, k, u: +(sp * wt).toFixed(4) }); } }
   for (const id of Object.keys(S.Q)) { let any = 0; for (const k of ECO) { const f = (S.Q[id][k] || 0) * MK.rest; S.Q[id][k] = Math.abs(f) < 0.3 ? 0 : +f.toFixed(2); if (S.Q[id][k]) any = 1; } if (!any) delete S.Q[id]; }   // the docks restock overnight
@@ -3973,7 +3980,7 @@ function ecoDay(w) {
       const lt = Math.log(ecoTarget(w, p.id, gi)), le = (S.E[p.id] || {})[k] || 0, lf = mkLogF(w, S, p.id, k), was = Array.isArray(P0[k]) ? P0[k] : [lt, le, lf];
       let u = Math.log(e[k]) - (was[0] + was[1] + was[2]); const dT = lt - was[0], dE = le - was[1];
       u -= (1 - MK.J) * (dT + dE);   // the news: priced in part at once, the rest drifts in
-      if (Math.abs(dT) > 0.03) { for (const [q, wt] of mkPartners(w, p.id)) S.q.push({ d: day + 1, p: q, k, e: +(wt * 0.45 * dT).toFixed(4) }); if (Math.abs(dT) > 0.3 && !echoed && !(day - (S.echoD | 0) < 8)) echoed = { p: p.id, k }; }
+      if (Math.abs(dT) > 0.08) { for (const [q, wt] of mkPartners(w, p.id)) S.q.push({ d: day + 1, p: q, k, e: +(wt * 0.25 * dT).toFixed(4) }); if (Math.abs(dT) > 0.3 && !echoed && !(day - (S.echoD | 0) < 15)) echoed = { p: p.id, k }; }
       const z = mkZ(w); if (Math.abs(z) > 3) big = Math.max(big, Math.abs(z));
       u = u * (1 - MK.kLoc) + z * vol;
       e[k] = +clamp(Math.exp(lt + le + lf + u), 0.5, 2.5).toFixed(3); P0[k] = [+lt.toFixed(4), +le.toFixed(4), +lf.toFixed(4)];
@@ -3989,6 +3996,7 @@ function ecoMacro(w) {   // the big picture: the cycle turns, the near stars mov
   else if (st === 'slump' && age > 20 && wR(w) < 0.025) turn('steady', 'recover');
   else if (st === 'boom' && age > 20 && wR(w) < 0.025) turn('steady', 'cool');
   if (wR(w) < 0.012) { const k = ECO[(wR(w) * ECO.length) | 0], up = wR(w) < 0.5, d = (up ? 1 : -1) * (0.1 + wR(w) * 0.15); S.X[k] = +(S.X[k] + d).toFixed(4); const n = worldNews(w, up ? 'outUp' : 'outDn', -1, -1, ''); n.g = k; }
+  { const SU = S.sup; if (SU && SU.harv && !((w.day | 0) < (SU.harv.to | 0) + 30) && wR(w) < 0.008) { const dry = wR(w) < 0.5; SU.harv = { m: dry ? 0.72 : 1.22, to: (w.day | 0) + 20 + ((wR(w) * 15) | 0) }; worldNews(w, dry ? 'drought' : 'bumper', -1, -1, ''); } }   // a drought or a bumper year on the farm worlds
   if (wR(w) < 0.01) { const all = genOf(w).all, p = all[(wR(w) * all.length) | 0], k = ECO[(wR(w) * ECO.length) | 0], up = wR(w) < 0.5, v = mkVec(S, S.B, mkBloc(p.id)); v[k] = +(v[k] + (up ? 1 : -1) * (0.08 + wR(w) * 0.1)).toFixed(4); const n = worldNews(w, up ? 'blocUp' : 'blocDn', -1, -1, p.id); n.g = k; }
 }
 // the square-root law: an order of q tons moves the price by A·√q, scaled by how thin the market is
@@ -4005,10 +4013,82 @@ function fwdLv(c, p, k, D) {
   const w = world(c), S = mkS(w), gi = ECO.indexOf(k), e = ecoOf(w)[p]; if (!e || gi < 0) return 1;
   const H = Math.max(0, D - 3), lt = Math.log(ecoTarget(w, p, gi)), le = (S.E[p] || {})[k] || 0, g = (w.hold[p] || [-1])[0], T = MK_CYC[S.cyc.st][gi];
   const lfNow = mkLogF(w, S, p, k), lfH = S.X[k] * mkOutOf(p) * Math.pow(MK.phiX, H) + T + (S.cyc.C[k] - T) * Math.pow(MK.phiC, H) + mkVec(S, S.B, mkBloc(p))[k] * Math.pow(MK.phiB, H) + (g >= 0 ? mkVec(S, S.G, 'g' + g)[k] * Math.pow(MK.phiG, H) : 0);
-  const d0 = Math.log(e[k]) - (lt + le + lfNow);
-  return clamp(Math.exp(lt + le * Math.pow(MK.phiE, H) + lfH + d0 * Math.pow(1 - MK.kLoc, H)), 0.5, 2.5);
+  const D3 = mkDeep(w, S, p, k), deepH = D3[0] * Math.pow(0.97, H) + D3[1] * Math.pow(0.995, H) + D3[2] * Math.pow(0.98, H), d0 = Math.log(e[k]) - (lt + le + lfNow);   // shortages are expected to ease, politics to stay, the war premium to fade slowly
+  return clamp(Math.exp(lt + le * Math.pow(MK.phiE, H) + lfH + deepH + d0 * Math.pow(1 - MK.kLoc, H) + mkCarry(c, k) * D), 0.5, 2.5);   // plus the cost of carry: storage against the convenience of having it now
 }
 const mkCycName = (c) => { const w = world(c); return w ? mkS(w).cyc.st.toUpperCase() : 'STEADY'; };
+// ── THE DEEP MARKET (0.99.133): a supply chain, the political climate, tension and its war premium, and the warehouses ──
+//    Producers: mines make fuel and parts, farm worlds food, hubs and the capital tech, resorts and a few worlds luxury, yards arms.
+//    Parts feed tech; parts and tech feed arms; fuel is everyone's freight. Each good has a system balance (supply against demand),
+//    buffered by warehouse stocks; producers expand slowly when it pays. Each world (a planet and its moons) has a stability and a
+//    prosperity: gang rule and war cut output and make people hoard; poverty takes the luxury and tech trade with it.
+//    Gangs that hate each other carry tension: a war premium on fuel, guns and parts, in their ground and wherever their mines sell.
+const MK_PROD = { mining: { fuel: 2, parts: 3 }, colony: { food: 3 }, hub: { tech: 2, lux: 0.5 }, capital: { tech: 2.5, lux: 1 }, resort: { lux: 2 }, yard: { arms: 2, parts: 0.5 } };
+const MK_PROD_CORE = { b: { fuel: 3 }, c: { parts: 3, fuel: 1 }, i: { parts: 3 }, d: { food: 2 }, e: { food: 3 }, f: { food: 2, lux: 1 }, g: { lux: 2 }, h: { fuel: 3 }, halte: { tech: 1.5 }, ferraille: { arms: 2, parts: 1 } };
+const MK_POP = { capital: 3, hub: 2, transit: 1, resort: 1, colony: 1, mining: 1, prison: 0.6, yard: 1, fun: 0.8, slum: 1.2 };
+const MK_NEED = { food: 1, fuel: 0.8, tech: 0.4, parts: 0.4, lux: 0.3, arms: 0.15 };   // what a unit of population uses in a day
+const MK_XNEED = { mining: { tech: 0.3, parts: 0.2 }, hub: { parts: 0.6 }, yard: { parts: 1.2, tech: 0.4 }, capital: { arms: 0.3 } };   // what the work itself eats
+const MK_ELAS = { food: 0.2, tech: 0.8, arms: 0.3, fuel: 0.5, parts: 0.6, lux: 1.5 };   // how much a good depends on how well off people are
+const MK_WARP = { arms: 0.12, fuel: 0.07, parts: 0.06 };   // the war premium at full tension
+const mkTypeOf = (id) => { const x = genP(id); return x ? x.gen.t : null; };
+function mkProd(id) { if (MK_PROD_CORE[id]) return MK_PROD_CORE[id]; const x = genP(id); if (!x) return {}; const t = x.gen.t, p = MK_PROD[t] || {}; return t === 'colony' && (x.gen.q | 0) > 1 ? { food: 1.5 } : p; }
+function mkCons(id) { const t = mkTypeOf(id), pop = t ? MK_POP[t] || 1 : (PLACES.find((q) => q.id === id) || {}).station ? 1.5 : 2, o = {}; for (const k of ECO) o[k] = MK_NEED[k] * pop; const x = t ? MK_XNEED[t] : null; if (x) for (const k in x) o[k] += x[k]; return o; }
+function mkSec(w, S) {   // each world's climate: stability (who runs it, war, tension) and prosperity (slow: months of gang rule make it poor)
+  const secs = {}; for (const p of genOf(w).all) { const s = sectOf(p.id); (secs[s] = secs[s] || []).push(p.id); } if (!S.sec || typeof S.sec !== 'object') S.sec = {};
+  for (const s in secs) { const ids = secs[s], n = ids.length; let held = 0, sq = 0, war = 0, ten = 0;
+    for (const id of ids) { const h = w.hold[id] || [-1, 3]; if (h[0] >= 0 && w.gang[h[0]]) { held++; if (h[1] <= 1) sq++; if (w.gang[h[0]].war >= 0) war = 1; ten = Math.max(ten, (S.T || {})[h[0]] || 0); } }
+    const P0 = S.sec[s] || (S.sec[s] = { st: held ? 0.5 : 0.85, pr: 1 }), tSt = 0.85 - 0.4 * held / n - 0.15 * sq / n - 0.35 * war - 0.1 * ten, tPr = 1.12 - 0.34 * held / n - 0.18 * war;
+    P0.st = +clamp(P0.st + (tSt - P0.st) * 0.08, 0.15, 1).toFixed(3); P0.pr = +clamp(P0.pr + (tPr - P0.pr) * 0.012, 0.5, 1.4).toFixed(3); }
+}
+function mkTension(w, S) {   // how close each gang is to a war: from how they feel about each other (a war on is 1; a grudge past -15 starts to worry the market, at -55 it expects a war)
+  const R0 = wRel(w); if (!S.T || typeof S.T !== 'object') S.T = {}; if (!S.tp || typeof S.tp !== 'object') S.tp = {}; let said = 0;
+  for (let a = 0; a < 8; a++) { let t = 0; const A = w.gang[a]; if (!A || A.fell) { S.T[a] = 0; continue; }
+    for (let b = 0; b < 8; b++) { const B = w.gang[b]; if (a === b || !B || B.fell) continue; const tt = A.war === b ? 1 : clamp((-R0[a][b] - 15) / 40, 0, 1); t = Math.max(t, tt);
+      if (a < b && !said) { const key = a + '-' + b, was = S.tp[key] || 0, atWar = A.war === b;
+        if (!atWar && tt >= 0.5 && was < 0.5) { worldNews(w, 'tension', a, b); said = 1; S.tp[key] = tt; }
+        else if (!atWar && tt < 0.2 && was >= 0.5) { worldNews(w, 'calm', a, b); said = 1; S.tp[key] = tt; }
+        else if (atWar || Math.abs(tt - was) > 0.05) S.tp[key] = atWar ? 1 : +tt.toFixed(2); } }
+    S.T[a] = +t.toFixed(3); }
+}
+function mkSupply(w, S) {   // the system balance for each good: supply against demand, the warehouses, producers catching up
+  const SU = S.sup && typeof S.sup === 'object' ? S.sup : (S.sup = {}), all = genOf(w).all, day = w.day | 0; for (const k of ['inv', 'adj', 'sig', 'flag']) if (!SU[k] || typeof SU[k] !== 'object') SU[k] = {}; if (!SU.harv || typeof SU.harv !== 'object') SU.harv = { m: 1, to: 0 };
+  const capOf = (id) => { const sec = S.sec[sectOf(id)] || { st: 0.85 }, h = w.hold[id] || [-1, 3]; let dis = 0; if (h[0] >= 0 && w.gang[h[0]] && w.gang[h[0]].war >= 0) dis += 0.35; if (h[0] >= 0 && h[1] <= 1) dis += 0.15; return (0.65 + 0.35 * sec.st) * (1 - Math.min(0.7, dis)); };
+  const Sp = {}, Dm = {}, Sb = {}, Db = {}, share = {}; for (const k of ECO) { Sp[k] = 0; Dm[k] = 0; Sb[k] = 0; Db[k] = 0; } let tMax = 0, nG = 0; for (let g = 0; g < 8; g++) if (w.gang[g] && !w.gang[g].fell) { tMax += (S.T || {})[g] || 0; nG++; } tMax = nG ? tMax / nG : 0;
+  const harv = (1 + 0.12 * Math.sin(day * Math.PI * 2 / 120)) * (day < SU.harv.to ? SU.harv.m : 1);   // the seasons, and a drought or a bumper year
+  for (const p of all) { const pr = mkProd(p.id), cn = mkCons(p.id), cap = capOf(p.id), sec = S.sec[sectOf(p.id)] || { pr: 1 }, h = w.hold[p.id] || [-1, 3], g = h[0];
+    for (const k in pr) { Sb[k] += pr[k]; Sp[k] += pr[k] * cap * (k === 'food' ? harv : 1); if (g >= 0) { share[g] = share[g] || {}; share[g][k] = (share[g][k] || 0) + pr[k]; } }
+    for (const k of ECO) { Db[k] += cn[k]; Dm[k] += cn[k] * Math.pow(sec.pr, MK_ELAS[k]); }
+    if (g >= 0 && w.gang[g] && w.gang[g].war >= 0) { Dm.arms += 0.25; Dm.fuel += 0.15; } }   // a war eats guns and fuel
+  Dm.food *= 1 + 0.12 * tMax; Dm.fuel *= 1 + 0.12 * tMax;   // tension across the system: people hoard
+  if (!SU.norm || typeof SU.norm !== 'object' || !SU.nv) { SU.norm = {}; SU.nv = 2; for (const k of ECO) SU.norm[k] = Sp[k] > 0 ? Dm[k] / Sp[k] : 1; SU.adj = {}; }   // calibrated on the system as it is the day the books open: a deficit is a change, not a starting state
+  for (let g = 0; g < 8; g++) if (share[g]) for (const k in share[g]) share[g][k] = +(share[g][k] / Math.max(1e-6, Sb[k])).toFixed(3); S.share = share;
+  const sh = (k) => Sp[k] > 0 ? Math.max(0, Math.log(Dm[k] / Sp[k] / (SU.norm[k] || 1))) : 0;
+  Sp.tech *= 1 - 0.5 * Math.min(1, sh('parts')); Sp.arms *= 1 - 0.3 * Math.min(1, sh('parts')) - 0.15 * Math.min(1, sh('tech'));   // parts feed tech; parts and tech feed arms
+  for (const k of ECO) { if (!(Sp[k] > 0)) { SU.sig[k] = 0; continue; } if (SU.inv[k] == null) SU.inv[k] = 20; if (!(SU.adj[k] > 0)) SU.adj[k] = 1;
+    const ratio = Dm[k] / Sp[k] / (SU.norm[k] || 1) / SU.adj[k]; let rel;
+    if (ratio > 1) { rel = Math.min(SU.inv[k] / 20, 1) * Math.min(ratio - 1, 0.5) * 0.8; SU.inv[k] = Math.max(0, SU.inv[k] - 20 * rel * 0.25); }   // the warehouses cover the first weeks of a shortage
+    else { rel = -Math.min(1 - ratio, 0.3) * 0.9 * Math.max(0, (60 - SU.inv[k]) / 60); SU.inv[k] = Math.min(60, SU.inv[k] - 20 * rel * 0.25); }   // and fill up in a glut
+    const eff = ratio / (1 + rel), sig = 0.45 * Math.log(eff) - 0.2 * Math.log((SU.inv[k] + 5) / 25);
+    SU.adj[k] = +clamp(SU.adj[k] * Math.exp(0.012 * Math.log(Math.max(0.2, eff))), 0.5, 2).toFixed(4); SU.inv[k] = +SU.inv[k].toFixed(2); SU.sig[k] = +(0.75 * (SU.sig[k] || 0) + 0.25 * sig).toFixed(4);   // producers catch up over a couple of months; the market reads the balance over a few days
+    const f0 = SU.flag[k] || 0, f1 = sig > 0.18 ? 1 : sig < -0.14 ? -1 : f0 === 1 && sig > 0.08 ? 1 : f0 === -1 && sig < -0.06 ? -1 : 0;
+    if (f1 !== f0 && f1) { const n = worldNews(w, f1 > 0 ? 'scarce' : 'glut', -1, -1, ''); n.g = k; } SU.flag[k] = f1; }
+}
+function mkDeep(w, S, id, k) {   // what the deep market adds at one place: [supply, politics, war premium], in log
+  const SU = S.sup; if (!SU || !SU.sig) return [0, 0, 0]; const prod = mkProd(id), sg = SU.sig[k] || 0, sf = SU.sig.fuel || 0;
+  const sup = sg * (prod[k] ? 0.6 : 1.15) + (!prod[k] && k !== 'fuel' ? 0.15 * sf : 0);   // producers feel a shortage less than importers; fuel is everyone's freight
+  const sec = (S.sec || {})[sectOf(id)] || { st: 0.85, pr: 1 }, pol = ({ arms: 0.25, food: 0.1, fuel: 0.1 }[k] || 0) * (1 - sec.st) + (k === 'lux' ? 0.4 : k === 'tech' ? 0.15 : 0) * Math.log(sec.pr);
+  const g = (w.hold[id] || [-1])[0], c0 = MK_WARP[k] || 0; let war = 0;
+  if (c0 && S.T) { if (g >= 0 && w.gang[g] && !(w.gang[g].war >= 0)) war += c0 * (S.T[g] || 0); for (let h = 0; h < 8; h++) if (h !== g && S.T[h] && S.share && S.share[h] && S.share[h][k]) war += c0 * 1.8 * S.T[h] * S.share[h][k]; }   // and wherever their mines sell
+  return [sup, pol, war];
+}
+function mkDrivers(c, p, k) {   // the price, taken apart: what is pushing it where, in %
+  const w = world(c), S = mkS(w), gi = ECO.indexOf(k), e = ecoOf(w)[p]; if (!e || gi < 0) return [];
+  const lt = Math.log(ecoTarget(w, p, gi)), base = Math.log(ecoBase(w, p, gi)), le = (S.E[p] || {})[k] || 0, D3 = mkDeep(w, S, p, k), g = (w.hold[p] || [-1])[0], lf = mkLogF(w, S, p, k), loc = Math.log(e[k]) - (lt + le + lf);
+  const L = [['FUNDAMENTALS', lt - base], ['NEIGHBOURS', le], ['SUPPLY', D3[0]], ['POLITICS', D3[1]], ['WAR RISK', D3[2]], ['CYCLE', S.cyc.C[k]], ['OUTSIDE', S.X[k] * mkOutOf(p)], ['BLOC', mkVec(S, S.B, mkBloc(p))[k] + (g >= 0 ? mkVec(S, S.G, 'g' + g)[k] : 0)], ['LOCAL', loc]];
+  return L.map(([n, v]) => [n, Math.round((Math.exp(v) - 1) * 100)]).filter((q) => q[1]).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]));
+}
+const mkStock = (c, k) => { const w = world(c), SU = w && w.mk && w.mk.sup; return SU && SU.inv && SU.inv[k] != null ? SU.inv[k] : 20; };   // days of cover in the system's warehouses
+const mkCarry = (c, k) => 0.0015 - 0.012 * Math.max(0, (20 - mkStock(c, k)) / 20);   // a day's storage, less the convenience of having it now
 const ecoAt = (c, id, k) => { const w = world(c); if (!w) return 1; const e = ecoOf(w)[id]; return e && e[k] > 0 ? clamp(e[k] * ecoTmp(w, id, k), 0.4, 3) : 1; };   // the true level, for whoever is standing there
 const ecoHere = (k) => { const c = car(); return c && !G.tut ? ecoAt(c, c.loc, k) : 1; };
 function ecoMove(c, id, k, d) { const w = world(c); if (!w || G.tut) return; const e = ecoOf(w)[id]; if (e && e[k] > 0) e[k] = +clamp(e[k] + d, 0.5, 2.5).toFixed(3); }   // your own trade moves the market
@@ -4376,7 +4456,7 @@ function drawDeals(px, y, pw, bottom) {
   const win = Math.round(Q.notional * 0.1 * 0.9), lose = Math.round(Q.notional * 0.1);
   const spot = Math.round(TR_BASE[F.k] * bookLv(c, F.p, F.k) * (F.k === 'arms' && trBlack(c, F.p) ? 1.25 : 1)), fmid = Math.round(TR_BASE[F.k] * fwdLv(c, F.p, F.k, F.days) * (F.k === 'arms' && trBlack(c, F.p) ? 1.25 : 1)), bas = spot ? Math.round((fmid / spot - 1) * 100) : 0;
   let yy = futColRows(rx, y, rw, [['CONTRACT', Q.L + '/T', '#ffd27a'], ['SPOT INDEX', String(spot)], ['BASIS', (bas > 0 ? '+' : '') + bas + '% ' + (bas > 1 ? (rw < 132 ? 'CONTG' : 'CONTANGO') : bas < -1 ? (rw < 132 ? 'BKWD' : 'BACKWARD') : 'FLAT'), bas > 1 ? '#5aff8a' : bas < -1 ? '#ff6a6a' : TG], ['NOTIONAL', fmtCr(Q.notional)], [rw < 132 ? 'MARGIN' : 'INIT MARGIN', fmtCr(Q.margin)], ['COMMISSION', fmtCr(Q.fee)], [side ? 'FALLS 10%' : 'RISES 10%', '+' + fmtCr(win), '#5aff8a'], [side ? 'RISES 10%' : 'FALLS 10%', '-' + fmtCr(lose), '#ff6a6a'], ['CALL AT', cp, '#ff6a6a'], null,
-    fix ? (Q.g >= 0 ? ['FIXER', fixerOf(world(c), Q.g)] : ['FIXER', 'NONE', '#ff6a6a']) : ['RATING', xcrOf(c) + '/5'], fix && Q.g >= 0 ? ['GOOD FOR IT', gfiOf(c, Q.g) + (gfiBanned(c, Q.g) ? ' · BURNT' : ''), gfiBanned(c, Q.g) ? '#ff6a6a' : TG] : ['MARGIN', Math.round(Q.rate * 100) + '%'], ['CYCLE', mkCycName(c), mkCycName(c) === 'SLUMP' ? '#ff6a6a' : mkCycName(c) === 'BOOM' ? '#5aff8a' : TG]], bottom - 18);
+    fix ? (Q.g >= 0 ? ['FIXER', fixerOf(world(c), Q.g)] : ['FIXER', 'NONE', '#ff6a6a']) : ['RATING', xcrOf(c) + '/5'], fix && Q.g >= 0 ? ['GOOD FOR IT', gfiOf(c, Q.g) + (gfiBanned(c, Q.g) ? ' · BURNT' : ''), gfiBanned(c, Q.g) ? '#ff6a6a' : TG] : ['MARGIN', Math.round(Q.rate * 100) + '%'], ['CYCLE', mkCycName(c), mkCycName(c) === 'SLUMP' ? '#ff6a6a' : mkCycName(c) === 'BOOM' ? '#5aff8a' : TG], ['STOCKS', Math.round(mkStock(c, F.k)) + ' D COVER', mkStock(c, F.k) < 8 ? '#ff6a6a' : mkStock(c, F.k) > 35 ? '#7affe0' : TG]], bottom - 18);
   yy += 4; const sayT = F.say ? F.say.t : 'PHYSICAL DELIVERY AT ' + placeShort(F.p) + ' BEFORE EXPIRY, OR CASH SETTLEMENT ON THE DAY.';
   for (const l of wrapT(sayT, Math.floor(rw / 6))) { if (yy > bottom - 27) break; text(l, rx, yy, { color: F.say ? F.say.col : TF }); yy += 9; }
   let gy = y + chartH + 4; const cw2 = Math.floor((gw - 4) / 2);
@@ -4521,6 +4601,7 @@ function drawMkChart(px, y, pw, bottom, full) {
   if (colOn) {   // the column: a narrow instrument rail on the left
     const rx = px, rw = colW; let yy = y0 - 2; const room = () => yy <= bottom - 24, R = (t0, t1, col) => { if (room()) { text(t0, rx, yy, { color: TD }); text(t1, rx + rw, yy, { color: col || TG, align: 'right' }); } yy += 9; };   // a short screen: the column stops above the key line
     R('FEED', tier[0] + (gap ? ' ' + gap + 'D' : ''), tier[1]); R('LAST', String(Math.round(a[L] * base)), '#ffffff'); if (vs != null) R('VS 21-DAY', (vs >= 0 ? '+' : '') + vs.toFixed(1) + '%', vs >= 0 ? '#ff8a6a' : '#7affe0');
+    if (live && !G.tut) { const dv = mkDrivers(c, p, k).slice(0, rw < 132 ? 3 : 4); if (dv.length) { yy += 3; if (room()) text('DRIVERS', rx, yy, { color: '#e0e05a' }); yy += 10; for (const [n0, v0] of dv) R(n0, (v0 > 0 ? '+' : '') + v0 + '%', v0 > 0 ? '#ff8a6a' : '#7affe0'); } }   // the price taken apart
     if (I.up[L] != null) R('BAND', Math.round(I.lo[L] * base) + '-' + Math.round(I.up[L] * base), '#7ab0ff'); if (F) R('IN 10 D', Math.round(F.at(gap + 10) * base) + '+/-' + Math.round(2 * F.sd(gap + 10) * base), '#e0e05a');
     yy += 4; if (room()) text('MACD 7 28 9', rx, yy, { color: '#e0e05a' }); yy += 10; R('STATE', MS.st.split(' · ')[0], I.macd[L] >= I.sig[L] ? '#5aff8a' : '#ff6a6a'); R('', MS.st.split(' · ')[1], TG); R(rw < 132 ? 'CROSS' : 'LAST CROSS', MS.lc, MS.up == null ? TD : MS.up ? '#5aff8a' : '#ff6a6a'); if (room()) text(fitText(MS.vd, rw), rx, yy, { color: TG }); yy += 9;
     if (full && B.ev !== false && (B._ev || []).length) { yy += 4; text('MARKS IN VIEW', rx, yy, { color: '#e0e05a' }); yy += 10; for (const e of (B._ev || []).slice(-6).reverse()) { if (yy > bottom - 60) break; const kk = MK_EVK[e.k] || ['?', TG]; text(kk[0], rx, yy, { color: kk[1] }); for (const l of wrapT((S.today - e.d) + 'D ' + e.t, Math.floor((rw - 9) / 6)).slice(0, 2)) { text(l, rx + 9, yy, { color: TG }); yy += 9; } } }
@@ -4623,8 +4704,9 @@ const pirateBounty = (i) => i < 8 ? Math.round([6000, 5200, 4600, 4000, 3500, 31
 // pirates roam: who is seen in which sector changes every few stardays
 const piratesAt = (id) => PIRATES.map((_, i) => i).filter((i) => seenAt(i) === id);
 function localPirate(id) { const hg = heldBy(id); if (hg >= 0 && Math.random() < 0.7) return hg; const here = piratesAt(id).filter((i) => i >= 8 || Math.random() < 0.25); return here.length ? here[(Math.random() * here.length) | 0] : 8 + ((Math.random() * (PIRATES.length - 8)) | 0); }
-const VERSION = '0.99.132';
+const VERSION = '0.99.133';
 const CHANGELOG = [
+  ['0.99.133', 'THE DEEP MARKET. A SUPPLY CHAIN: MINES MAKE FUEL AND PARTS, FARM WORLDS FOOD, HUBS AND THE CAPITAL TECH, RESORTS AND A FEW WORLDS LUXURY, YARDS ARMS; PARTS FEED TECH, PARTS AND TECH FEED ARMS, AND FUEL IS EVERYONE\'S FREIGHT. EACH GOOD HAS A SYSTEM BALANCE AND WAREHOUSE STOCKS THAT COVER THE FIRST WEEKS OF A SHORTAGE; PRODUCERS CATCH UP OVER MONTHS. EACH WORLD HAS A STABILITY AND A PROSPERITY: GANG RULE AND WAR CUT OUTPUT AND MAKE PEOPLE HOARD, AND MONTHS OF GANG RULE MAKE A WORLD POOR (LESS LUXURY AND TECH, DEARER BREAD). GANGS THAT HATE EACH OTHER CARRY TENSION: A WAR PREMIUM ON FUEL, GUNS AND PARTS IN THEIR GROUND AND WHEREVER THEIR MINES SELL, AND A PEACE DIVIDEND WHEN THEY CALM DOWN. THE FARM WORLDS HAVE SEASONS, DROUGHTS AND BUMPER YEARS. FUTURES CARRY THE COST OF CARRY (STORAGE AGAINST THE CONVENIENCE OF HAVING IT NOW): CONTANGO IN A GLUT, BACKWARDATION IN A SHORTAGE. THE CHART SHOWS THE PRICE\'S DRIVERS; THE FUTURES FORM SHOWS THE STOCKS. ALSO: A LOAD AFTER A DEATH AT A WRECK SITE LOSES THAT TRIP\'S PARTS AGAIN (A COMMENT HAD SWALLOWED IT), AND NEIGHBOURS ECHO ONLY REAL NEWS.'],
   ['0.99.132', 'A NEW MARKET. EVERY PRICE IS NOW FUNDAMENTALS (THE PLACE, ITS GANG, ITS WARS, ITS STRIKES) TIMES WHAT EVERYONE SHARES: IMPORT PRICES FROM THE NEAR STARS (FELT MOST AT THE HUBS), THE BUSINESS CYCLE (BOOM, STEADY, SLUMP: THE EXCHANGE ANNOUNCES IT), THE PRECINCT\'S TRADE BLOC, AND THE GANG\'S OWN GROUND, PLUS A LOCAL PART THAT COMES IN QUIET SPELLS AND NERVOUS ONES. NEWS IS PRICED IN PART AT ONCE AND DRIFTS IN THE REST OF THE WAY; A BIG MOVE REACHES A PLACE\'S TRADING PARTNERS THE NEXT DAY. YOUR TRADES MOVE PRICES BY THE SQUARE ROOT OF THEIR SIZE: PART OF IT STAYS, THE REST RESETTLES OVERNIGHT, AND BIG ORDERS SPILL OVER TO THE PARTNERS. FUTURES ARE PRICED AS FORWARDS: EACH EXPIRY HAS ITS OWN PRICE, FROM THE SPOT AND WHAT IS PUBLIC, WITH THE SPOT INDEX, THE BASIS (CONTANGO OR BACKWARDATION) AND THE CYCLE ON THE FORM; WHAT IS NOT PUBLIC YET IS YOUR EDGE. ALSO, FROM THE THIRD ROUND OF CHEATERS: NO PAUSING OR CLOSING THE GAME OUT OF A DEATH (THE RESCUE RUNS WHEN YOU COME BACK); PERMADEATH STAYS ON FOR A CAREER ONCE SWITCHED ON, AND A RESTART KEEPS ITS DEBT; A FIGHT\'S DEBT PAYMENTS WAIT FOR ITS END LIKE ITS MONEY; BUYERS AND BAR RUMOURS ROLL ONCE PER ARRIVAL, AND A LIVE OFFER IS KEPT; CLOSING THE GAME MID-JUMP GIVES THE FUEL BACK; AT A WRECK SITE CLOSING THE GAME KEEPS THE DAMAGE AND HURTS THE BOTS LEFT OUT, AND AN EMPTY TANK STILL MEANS A TOW; FAILED TUNES TEACH LITTLE AND REFLASHING THE SAME BOT SETTINGS TEACHES NOTHING. POLICE: AN ENVELOPE ENDS THE HUNT; DUTY STOPS AT THE DEADLINE ON JUMPS TOO; A KILLED MAN OF THE TEN STILL CLOSES HIS FILE (THE WIN STAYS REACHABLE); ONLY TRUE LINKS ON THE WALL COUNT AS EVIDENCE; THE DESK NO LONGER OFFERS DEAD MEN.'],
   ['0.99.131', 'CHEATERS, ROUND TWO. SAVE SLOTS: STARTING A PILOT IN ONE SLOT NO LONGER ERASES THE OTHER SLOTS\' SYSTEMS (GANGS, MARKETS, PRICE BOOKS). LEAVING A FIGHT EARLY KEEPS NEITHER ITS DAMAGE NOR ITS MONEY: WHAT A FIGHT PAYS REACHES THE SAVE WHEN IT IS OVER. LOGGING ON AGAIN DOES NOT CALL UP A NEW PRIVATE BUYER. WALK OUT ON AN AUCTION AND THE JOB IS GONE; WALK OUT ON A DUEL FOR A STOLEN CONTRACT AND IT IS STILL WAITING. PAWNING AND THE TOWING YARD PAY WHAT THEY ARE WORTH; THE REST STAYS A DEBT. FUTURES: THE BOOKS ARE THE MIDDLE OF THREE DAYS, SO ONE DAY\'S SQUEEZE MOVES NOTHING, AND MARGIN CALLS MARK ON THE SAME BOOKS. A ROUTE SOLD TWICE IS PAID BACK EVEN IF THE MEET JUST LAPSES. POLICE: A KILLED BOSS COMES OFF THE POSTERS; ONE HUNT PER PERSON, ALIASES INCLUDED; NO FILE ON A MAN YOU TOOK AN ENVELOPE FROM; COPIES OF THE SAME RECORD ARE ONE PIECE OF EVIDENCE; DUTY STOPS AT THE DEADLINE EVEN ACROSS A LONG WAIT; CASE HUNTS FOLLOW JURISDICTION; UPLINK 1.0 OPENS NO CASES FROM THE SHIP. SALVAGERS: AN UNTOUCHED TUNING JOB IS REALLY REFUSED NOW; ✕ AND □ TOGETHER NO LONGER REFURBISH A PART TWICE; REFURBISHING COSTS AT LEAST 5 CR; QUITTING AT A SITE TAKES YOU HOME (THE TRIP IS PAID) AND A STORY WRECK\'S PIECES ONLY COUNT WHEN BROUGHT HOME PROPERLY; THE VISIT IS SAVED THE MOMENT YOU ARRIVE AND EACH LOAD THE BOTS BRING BACK IS SAVED; BOTS LEFT OUT WHEN YOU QUIT GET HURT; PACO\'S 5% GOES ON YOUR TAB WHEN YOU ARE SHORT; RELAY SPARES NO LONGER PUSH CREDITS NEGATIVE.'],
   ['0.99.130', 'THREE CHEATERS TRIED EVERY CAREER; HERE IS WHAT THEY BROKE, NOW MENDED. SAVES: RELOADING NO LONGER WIPES YOUR JOB BOARD, YOUR CURRENT HAUL AND YOUR STORY LETTERS (A SAVE CHECK STILL EXPECTED THE OLD TWO-LANGUAGE TEXT). LEAVING MID-FIGHT (QUIT, RELOAD, CLOSING THE TAB) KEEPS THE DAMAGE, AND THE COCKPIT LAPTOP HAS NO QUIT IN FLIGHT. SMUGGLERS: FUTURES CLOSE AND SETTLE ON THE SAME TWO-DAY-OLD BOOKS THEY OPEN ON, SO NO MORE INSTANT PROFIT AND NO PUMPING YOUR OWN CLOSE; THE PAGE SAYS WHAT A CLOSE PAYS. A PRIVATE BUYER TAKES WHAT YOU HAD ABOARD, NOT A STANDING ORDER. WORKING IT OFF PAYS THE TOWING BILL, NOT EVERY DEBT. A ROUTE YOU SOLD AND WALKED AWAY FROM IS PAID BACK. THE LATE-DROP AMBUSH WAITS FOR YOU IF YOU QUIT ON IT. POLICE: ONE HUNT PER PIRATE; ONLY THE BOSS IN CUFFS PAYS A FULL BOUNTY (NOT AN ESCORT, NOT AN ENVELOPE); ARREST JOBS COUNT SUSPECTS AND NEVER PAY PAST 100%; DUTY STOPS AT THE DEADLINE; STAKE-OUTS NEED SUPPLIES AND THE RIGHT LANE; A DROPPED CASE STAYS DROPPED 10 DAYS; THE QUARTERMASTER TOPS EMP UP TO 8; UPLINK 1.0 IS READ-ONLY; NO REPLY OR SPAM LINK WITHOUT K-NET. SALVAGERS: QUITTING, RELOADING OR CRASHING AT A SITE STILL COSTS THE TRIP HOME AND THE SITE (A CRASH LOSES THAT TRIP\'S PARTS); THE PARTS MARKET KEEPS A SPREAD; THE WORKSHOP FORGETS WHAT WAS OPEN WHEN THE LAPTOP OPENS; A TUNING JOB NEEDS WORK BEFORE IT IS HANDED BACK, AND NOT AFTER THE CLIENT TOOK IT BACK. ALSO: HIS POP-UPS STAY UP AGAIN (A COMMENT HAD SWALLOWED A CHECK), AND THE CEREMONY MUSIC DIPS AS IT SHOULD.'],
@@ -20571,8 +20653,9 @@ function drawSalvHUD() {
 }
 function salvRadar(blip) { const S = G.salv; if (!S) return; for (const w of S.wrecks) if (!w.dead) blip(w.pos, w.rem <= 0 ? '#3a6a5a' : '#ffd27a', false); for (const q of S.squads) if (q.st !== 'dock') blip(q.pos, '#5affff', true); }
 // ── going home: the special button with house stickers on it ──
-function loadFix(c0) {   // a career coming back from disk: what was left half-done is settled the honest way
-  if (!c0) return; if (c0.transit && !c0.deathPend && c0.transit.from === c0.loc) { c0.fuel = +((c0.fuel || 0) + (c0.transit.f || 0)).toFixed(1); delete c0.transit; } else if (c0.transit && !c0.deathPend) delete c0.transit;   // closed mid-jump: you never left, and the fuel is still in the tank if (c0.deathPend && c0.salvAt) { const sid = c0.deathPend.salv != null ? c0.deathPend.salv : c0.salvAt.id; c0.hold = (c0.hold || []).filter((it) => it.site !== sid); c0.sites = (c0.sites || []).filter((q) => q.id !== sid); if (c0.deathPend.bots) c0.botDmg = Math.min(1.2, (c0.botDmg || 0) + 0.8); delete c0.salvAt; }
+function loadFix(c0) {   // a career coming back from disk: what was left half-done is settled the honest way (closed mid-jump: you never left, and the fuel is still in the tank)
+  if (!c0) return; if (c0.transit && !c0.deathPend && c0.transit.from === c0.loc) { c0.fuel = +((c0.fuel || 0) + (c0.transit.f || 0)).toFixed(1); delete c0.transit; } else if (c0.transit && !c0.deathPend) delete c0.transit;
+  if (c0.deathPend && c0.salvAt) { const sid = c0.deathPend.salv != null ? c0.deathPend.salv : c0.salvAt.id; c0.hold = (c0.hold || []).filter((it) => it.site !== sid); c0.sites = (c0.sites || []).filter((q) => q.id !== sid); if (c0.deathPend.bots) c0.botDmg = Math.min(1.2, (c0.botDmg || 0) + 0.8); delete c0.salvAt; }
   if (c0.salvAt) salvAbandon(c0, 'THE TRIP WAS CUT SHORT'); aucDrop(c0);
 }
 function aucDrop(c) { if (c && Array.isArray(c.board) && c.board.some((k) => k && k.inAuc)) c.board = c.board.filter((k) => !(k && k.inAuc)); }
