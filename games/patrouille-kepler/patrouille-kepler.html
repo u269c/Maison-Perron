@@ -4519,8 +4519,9 @@ const pirateBounty = (i) => i < 8 ? Math.round([6000, 5200, 4600, 4000, 3500, 31
 // pirates roam: who is seen in which sector changes every few stardays
 const piratesAt = (id) => PIRATES.map((_, i) => i).filter((i) => seenAt(i) === id);
 function localPirate(id) { const hg = heldBy(id); if (hg >= 0 && Math.random() < 0.7) return hg; const here = piratesAt(id).filter((i) => i >= 8 || Math.random() < 0.25); return here.length ? here[(Math.random() * here.length) | 0] : 8 + ((Math.random() * (PIRATES.length - 8)) | 0); }
-const VERSION = '0.99.127';
+const VERSION = '0.99.128';
 const CHANGELOG = [
+  ['0.99.128', 'THE COCKPIT LAPTOP, SEALED. A PAGE YOU CAN ONLY LOOK AT FROM THE COCKPIT NOW TAKES NO ACTION KEY IN ANY VIEW (A DIRECTION AND ✕ PRESSED TOGETHER USED TO SLIP THROUGH: BUYING SHIPS, SWAPPING HULLS, CLOSING FUTURES OR RUNNING A STAKE-OUT MID-FIGHT), AND ITS FOOTER SAYS SO. TOURS START AT A TERMINAL, NOT FROM THE COCKPIT (ONE COULD END A FIGHT EARLY), AND THE MEDAL AND CAREER-GOAL CEREMONIES WAIT FOR A STATION.'],
   ['0.99.127', 'PACO-NET, FIXED UP. HIS POP-UPS CLEAR WHEN THE LAPTOP CLOSES, NEVER HIDE BEHIND THE LOGON (A HIDDEN "SESSION EXPIRED" COULD TAKE YOUR MONEY BEFORE), CLOSE ON A CLICK, AND LET THE MANUAL AND PAUSE THROUGH. HIS FAKE LOGIN TAKES WHAT YOU HAVE, NEVER MORE, AND SO DOES THE SALVAGER\'S 5%; THE SALE NOW SAYS HOW MUCH PACO TOOK. THE WEB IS LIVE DOWN HIS LINE WITHOUT A SECURE LINK (HE IS THE DARK LINE), AND HE HEARS ABOUT EACH PLAY THAT HAPPENS, ONCE, NOT EACH CLICK. SALVAGERS: TEST RUNS WORK ON HIS LINE; WAITING, REPAIRS AND CONTRACTS WAIT FOR A DOCK. BLOCKED PAGES SAY WHY IN HIS WORDS, THE HEADER SAYS EN ROUTE, AND ON SMALL SCREENS THE WEB\'S RING DROPS THE NAMES IT HAD NO ROOM FOR (L3 STILL SHOWS THEM).'],
   ['0.99.126', 'THE LAPTOP IN OPEN FLIGHT, TIGHTENED. WHEN A FIGHT ENDS WITH THE LAPTOP OPEN IT FOLDS AWAY AND THE TERMINAL TAKES OVER (IT USED TO LOCK YOU OUT WHILE TIME RAN ON), AND ○ NO LONGER OPENS IT OVER SECTOR CLEAR, THE WANTED POSTER OR THE AREA MAP. FROM THE COCKPIT THE MAP, THE MISSION AND THE SITES CAN BE READ BUT NOT ACTED ON: NO MORE JUMPING OUT OF A FIGHT WITH A FULL HULL. HANDS ON THE KEYS MEANS HANDS OFF EVERYTHING ELSE: HELD BUTTONS (DECOYS, THE PLAJE HOLD), THE STICK HOLD, AIM ASSIST AND THE AUTOPILOT ALL LET GO WHILE IT IS OPEN. YOU CANNOT DOCK AT LA BROCANTE WHILE TYPING, AND HIS STALL CLOSES THE LAPTOP. CACHED PAGES SCROLL AGAIN, SAY SEEN INSTEAD OF LIVE, AND THE CHIN TEXT FITS ON SMALL SCREENS.'],
   ['0.99.125', 'PACO-NET. NEAR LA BROCANTE YOUR LAPTOP LOGS ON TO MONSIEUR PACOTILLE\'S OWN RELAY: HIS LOGON, A GARISH FRAME, AND HIS POP-UPS NOW AND THEN (SOMETIMES A "SESSION EXPIRED" THAT IS REALLY HIM ASKING FOR YOUR PASSWORD). ON HIS LINE THE MARKETS, THE FUTURES AND THE WEB ARE LIVE, AND A SALVAGER CAN TUNE AND SELL (THE LINE CRACKLES); THE K-NET JOB BOARDS ARE NOT ON IT, AND HE STRIPS POLICE CREDENTIALS. THE PRICE: HE HEARS ABOUT IT. A SMUGGLER GAINS HEAT AND THE GANG CONCERNED GROWS WARY; A SALVAGER PAYS HIM 5%. A SECURE LINK MODULE KEEPS HIM OUT (THE ADS STILL COME). ELSEWHERE IN FLIGHT, TUNING STAYS A STATION JOB'],
@@ -10323,7 +10324,7 @@ function promoLog(c, from, to, bonus) {   // called when a real promotion lands
   for (let r = from + 1; r <= to; r++) if (!c.promos.some((p) => p.r === r)) c.promos.push({ r, d: +(+c.date).toFixed(1), b: r === to ? Math.round(bonus || 0) : 0 });
 }
 function promoReplay(c, r) {   // the ceremony again, from the medals page: no bonus paid, nothing changes
-  if (!c || r < 1) return; const rec = (c.promos || []).find((p) => p.r === r);
+  if (!c || r < 1) return; if (G.dash && !G.port) { termMsg('THE CEREMONY WAITS FOR A STATION'); Audio.sfx('empty'); return; } const rec = (c.promos || []).find((p) => p.r === r);
   G.promo = { c, p: PROMO_TH[c.persona] ? c.persona : 'smuggler', from: r - 1, to: r, bonus: rec ? rec.b : 0, t: 0, parts: [], fx: {}, ships: [], wNew: 0, replay: rec ? rec.d : -1 };
   Audio.sfx('promo_' + G.promo.p);
 }
@@ -10385,6 +10386,7 @@ function medalsInput(E) {
   const T0 = G.term, c = car();
   if (E.c1) { T0.medW = !T0.medW; Audio.sfx('switch'); return; }   // □: ranks or wins (the shoulders move between pages here)
   if (T0.medW) { if (E.left || E.up) { T0.wsel = ((T0.wsel | 0) + 2) % 3; Audio.sfx('move'); } if (E.right || E.down) { T0.wsel = ((T0.wsel | 0) + 1) % 3; Audio.sfx('move'); }
+    if (E.confirm && G.dash && !G.port) { termMsg('THE CEREMONY WAITS FOR A STATION'); Audio.sfx('empty'); return; }
     if (E.confirm) { const k = ['story', 'money', 'craft'][T0.wsel | 0]; if (k !== 'story' && c.wins && c.wins[k]) { G.scard = { k: 'win', c, w: k, t: 0 }; } else if (k === 'story' && c.wins && c.wins.story && storyOf(c)) { G.scard = { k: 'end', c, road: c.wins.story.road, t: 0 }; } else { const go = k === 'story' ? 'comms' : k === 'money' ? 'file' : c.persona === 'smuggler' ? 'web' : c.persona === 'police' ? 'bounties' : 'bench'; T0.mode = 'list'; T0.medW = false; TABS = tabsFor(); const ix = TABS.indexOf(go); if (ix >= 0) goPage(ix); Audio.sfx('click'); } }
     if (E.back) { T0.mode = 'list'; T0.sel = FILE_BOOKS.indexOf('medals'); Audio.sfx('click'); } return; }
   if (E.left || E.up) { T0.sel = (T0.sel + 5) % 6; Audio.sfx('move'); } if (E.right || E.down) { T0.sel = (T0.sel + 1) % 6; Audio.sfx('move'); }
@@ -11776,6 +11778,7 @@ function termInput(E) {
   const mode0 = G.term.mode;
   if (E.confirm && G.term.grace != null && G.t - G.term.grace < 0.4) E.confirm = false;   // a card that just closed itself: a late ✕ was meant for it
   const T0 = G.term, c = car(); if (!c) return;
+  if (G.dash && dashBlocked(baseTab(TABS[T0.tab]))) { E.confirm = E.c1 = E.c2 = E.l3 = E.r3 = E.missile = false; if (T0.mode !== 'list' && !['net', 'paco', 'mod:feed'].includes(dashBlocked(baseTab(TABS[T0.tab])))) T0.mode = 'list'; }   // a page you can only look at: the arrows scroll, nothing else acts, in any view
   if (G.tut && E.erase) { if (G.tut.skipArm) endTutorial(false); else { G.tut.skipArm = true; Audio.sfx('alarm'); } return; }
   if (G.tour && E.erase) { if (G.tour.skipArm) endTour(false); else { G.tour.skipArm = true; Audio.sfx('alarm'); } return; }   // the tour of your craft: △ twice skips it
   if (G.tour && E.confirm) { const s0 = G.tour.steps[G.tour.i]; if (s0 && s0.noX) { Audio.sfx('empty'); return; } if (s0 && s0.next) { if (G.tour.st > 0.6) tutAdvance(G.tour); return; } }
@@ -12710,7 +12713,7 @@ function drawTerm0() {
   } else if (tab === 'quit') { row(0, 13); text('> SAVE AND QUIT', px + 2, y, { color: TG }); }
   if (T0.msgT > 0 && T0.msg) { ctx.fillStyle = '#3a2a08'; ctx.fillRect(px - 2, bottom - 14, pw + 4, 12); text(fitText(T0.msg, pw), px, bottom - 12, { color: '#ffd27a' }); }
   else if (G.toast && !G.scard && !G.promo) { ctx.fillStyle = '#2a2006'; ctx.fillRect(px - 2, bottom - 14, pw + 4, 12); ctx.fillStyle = '#ffd27a'; ctx.fillRect(px - 2, bottom - 14, 2, 12); text(fitText(String(G.toast.t), pw - 4), px + 3, bottom - 12, { color: '#ffd27a' }); G.toastBar = G.t; }   // a note shares the message bar: one place for news
-  if (T0.mode === 'list' && !G.tut && tab !== 'comms' && tab !== 'home') { const ow = pw - (Input.last === 'touch' ? 72 : 104), hint = Input.last === 'touch' ? null : tab === 'yard' && !T0.ysub ? ((it0) => it0 && it0.pit ? '✕ CHANGE WHAT THE PIT CREW MAY DO' : it0 && /^UNDO THE PIT CREW/.test(it0.label) ? '✕ UNDO IT: YOUR CREDITS BACK' : PAGE_HINT.yard)(yardItems()[T0.sel]) : PAGE_HINT[tab];   // a list page says what ✕ does; the others keep the story in sight
+  if (T0.mode === 'list' && !G.tut && tab !== 'comms' && tab !== 'home') { const ow = pw - (Input.last === 'touch' ? 72 : 104), hint = Input.last === 'touch' ? null : tab === 'yard' && !T0.ysub ? ((it0) => it0 && it0.pit ? '✕ CHANGE WHAT THE PIT CREW MAY DO' : it0 && /^UNDO THE PIT CREW/.test(it0.label) ? '✕ UNDO IT: YOUR CREDITS BACK' : PAGE_HINT.yard)(yardItems()[T0.sel]) : G.dash && dashBlocked(tab) ? '▲ ▼ LOOK · NOTHING TO DO FROM HERE' : PAGE_HINT[tab];   // a list page says what ✕ does; the others keep the story in sight
     if (hint) text(fitText(kbHint(hint), ow), px, sy + sh - 10, { color: TD });
     else { const ob = storyObjective(c); if (ob) { text(fitText('* ' + ob, ow), px, sy + sh - 10, { color: '#ffd27a' }); T0.rects.push([px - 2, sy + sh - 12, ow + 4, 11, 'obj']); } } }
   if (Input.last === 'touch') {   // fingers get real buttons: manual bottom right, back top right when there is somewhere to go back to
@@ -22123,7 +22126,7 @@ function homeRows(c) {
   return R;
 }
 const homeLines = (c) => homeRows(c).filter((q) => !q.sec);
-function homeGo(i) { const q = homeLines(car())[i]; if (!q || !q.to) return; if (q.tour) { startTour(car(), q.tour === 'con' ? 'con' : null); return; } if (q.wins) { winsOpen(); return; } if (q.pit) { pitAsk(car()); return; } const ix = TABS.indexOf(q.to); if (ix >= 0) goPage(ix);
+function homeGo(i) { const q = homeLines(car())[i]; if (!q || !q.to) return; if (q.tour && G.dash && !G.port) { termMsg('NOT FROM THE COCKPIT: TOURS START AT A TERMINAL'); Audio.sfx('empty'); return; } if (q.tour) { startTour(car(), q.tour === 'con' ? 'con' : null); return; } if (q.wins) { winsOpen(); return; } if (q.pit) { pitAsk(car()); return; } const ix = TABS.indexOf(q.to); if (ix >= 0) goPage(ix);
   if (q.pick != null && car().board[q.pick]) { G.term.sel = q.pick; termAct(q.to, q.pick); return; }
   if (q.fut != null) { const F = PS(), P0 = car().proms || []; F.view = 'pos'; F.pos = Math.max(0, P0.findIndex((p0) => p0.id === q.fut)); F.say = null; F.arm = null; return; }
   if (q.debt) { const k = yardItems().findIndex((it) => /^PAY OFF THE DEBT/.test(it.label)); if (k >= 0) G.term.sel = k; }
