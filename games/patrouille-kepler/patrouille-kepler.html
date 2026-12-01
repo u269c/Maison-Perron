@@ -341,8 +341,8 @@ function text(str, x, y, o = {}) {
   if (TFONT && !o.grad && !o.px && TF_OK[TFONT[0]]) {   // a terminal with a real typeface; arrows and blocks it may lack stay pixel glyphs between its runs
     if (!TF_ODD.test(str)) return vecText(str, x, y, o);
     const parts = str.split(TF_SPLIT).filter((p) => p !== '');
-    if (parts.length > 1) { const sc = FONT_SCALE[o.size || 1] || 1, ws = parts.map((p) => txtW(p, o.size || 1) - 2 + sc), tw = ws.reduce((a, b) => a + b, 0); let cx = o.align === 'center' ? x - tw / 2 : o.align === 'right' ? x - tw : x;
-      parts.forEach((p, i) => { text(p, Math.round(cx), y, Object.assign({}, o, { align: 'left', px: TF_ODD.test(p) })); cx += ws[i]; }); return tw; } }
+    if (parts.length > 1) { const sc = FONT_SCALE[o.size || 1] || 1, ws = parts.map((p) => txtW(p, o.size || 1) - 2 + sc), lw0 = txtW(str, o.size || 1); let cx = o.align === 'center' ? x - lw0 / 2 : o.align === 'right' ? x - lw0 : x;
+      parts.forEach((p, i) => { text(p, Math.round(cx), y, Object.assign({}, o, { align: 'left', px: TF_ODD.test(p) })); cx += ws[i]; }); return lw0; } }
   const size = o.size || 1, k = FONT_SCALE[size] || 1, lw = txtW(str, size), lh = 11 * k + 2;   // outline and shadow are one font pixel thick, whatever the size
   let dx = x; if (o.align === 'center') dx -= (lw / 2) | 0; else if (o.align === 'right') dx -= lw;
   dx = Math.round(dx); y = Math.round(y) - 2 * k;
@@ -369,7 +369,7 @@ function vecText(str, x, y, o) {   // the same box as the pixel font: 7 px caps 
   str = str.toUpperCase(); const F = TFONT, size = o.size || 1, k = FONT_SCALE[size] || 1, lw = txtW(str, size), core = str.trim(); if (!core) return lw;
   const lead = str.length - str.trimStart().length, off = lead ? txtW(str.slice(0, lead) + core, size) - txtW(core, size) : 0, cwid = Math.max(k, txtW(core, size) - 2), fs = 7 * k * F[2] / TF_OK[F[0]], font = F[1] + ' ' + fs.toFixed(2) + 'px ' + F[0];
   ctx.save(); ctx.font = font; ctx.textBaseline = 'alphabetic'; const key = font + '|' + core; let mw = TF_W.get(key); if (mw == null) { mw = ctx.measureText(core).width; if (TF_W.size > 6000) TF_W.clear(); TF_W.set(key, mw); }
-  const sx = clamp(cwid / mw, 0.5, 1.3), x0 = (o.align === 'center' ? x - lw / 2 : o.align === 'right' ? x - lw : x) + off;
+  const sx = /[A-Z0-9]/.test(core) ? clamp(cwid / mw, 0.5, 1.3) : Math.min(1, cwid / mw), x0 = (o.align === 'center' ? x - lw / 2 : o.align === 'right' ? x - lw : x) + off;
   ctx.translate(Math.round(x0), Math.round(y) + 7 * k); if (sx !== 1) ctx.scale(sx, 1);
   if (o.outline) { ctx.lineJoin = 'round'; ctx.lineWidth = 2 * k; ctx.strokeStyle = o.outline; ctx.strokeText(core, 0, 0); } else if (o.shadow) { ctx.fillStyle = o.shadow; ctx.fillText(core, k / sx, k); }
   ctx.fillStyle = o.color || '#ffffff'; ctx.fillText(core, 0, 0); ctx.restore(); return lw;
@@ -3991,7 +3991,9 @@ function drawTrade(c, px, yy, pw, bottom) {   // the market where you are standi
   const B = TS(), black = trBlack(c, c.loc), g = heldBy(c.loc, c), G0 = goodsOf(c), cap = goodsCap(c), T1 = G.term;
   text(black ? 'BLACK MARKET · ' + gangName(g) : 'LEGAL MARKET · ' + placeShort(c.loc), px, yy, { color: black ? GANG_COL[g] : '#7affe0' }); const bk = c.trBook; text((bk && bk.n ? 'TRADED NET ' + (bk.net >= 0 ? '+' : '') + fmtCr(bk.net) + ' · ' : '') + 'HOLD ' + goodsT(c) + '/' + cap + ' T', px + pw, yy, { color: goodsT(c) >= cap ? '#ffb040' : TD, align: 'right' }); yy += 10;
   const cx = [px + 3, px + 110, px + 170, px + 230, px + pw]; text('GOOD', cx[0], yy, { color: TD }); text('BUY', cx[1], yy, { color: TD, align: 'right' }); text('SELL', cx[2], yy, { color: TD, align: 'right' }); text('YOU HAVE', cx[3], yy, { color: TD, align: 'right' }); text('PAID AVG · IF SOLD', cx[4], yy, { color: TD, align: 'right' }); yy += 10;
-  ECO.forEach((k, i) => { const m = trMkt(c, c.loc, k), on = B.sel === i, n = G0[k] | 0;
+  const fitN = Math.max(2, Math.floor((bottom - 2 - yy) / 9)), t0 = ECO.length > fitN ? clamp(B.sel - fitN + 2, 0, ECO.length - fitN) : 0;   // a short screen: a window of rows round the cursor
+  if (t0 > 0) text('▲', px + pw, yy - 10, { color: TD, align: 'right' });
+  ECO.forEach((k, i) => { if (i < t0 || i >= t0 + fitN) return; const m = trMkt(c, c.loc, k), on = B.sel === i, n = G0[k] | 0;
     if (on) { ctx.fillStyle = TK; ctx.fillRect(px - 2, yy - 1, pw + 4, 9); ctx.fillStyle = '#e0e05a'; ctx.fillRect(px - 2, yy - 1, 2, 9); }
     text(LN(ECO_N[k]) + (m.off ? ' · BUYER' : ''), cx[0], yy, { color: m.off ? '#ffd27a' : on ? '#e0e05a' : TG }); text(m.no ? '-' : String(m.buy), cx[1], yy, { color: m.no ? TF : TG, align: 'right' }); text(m.no ? '-' : String(m.sell), cx[2], yy, { color: m.no ? TF : TG, align: 'right' });
     text(n ? n + ' T' : '-', cx[3], yy, { color: n ? '#e0e05a' : TF, align: 'right' });
@@ -4209,12 +4211,13 @@ function futRefiGang(c) {   // a fixer who knows you are good for it will buy yo
 function futRefi(c) { const g = futRefiGang(c); if (g < 0) return { err: 'NOBODY WILL BUY YOUR DEBT.' }; const d = Math.round(c.debt), owe = Math.round(d * 1.05); c.debt = 0; c.workOff = false; markerAdd(c, g, owe, 'YOUR EXCHANGE DEBT OF ' + fmtCr(d) + ', BOUGHT');
   return { say: fixerOf(world(c), g) + ' PAID THE EXCHANGE ' + fmtCr(d) + '. NOW YOU OWE ' + gangName(g) + ' ' + fmtCr(owe) + ', PLUS THE DAYS.' }; }
 const PS = () => { const T0 = G.term; return T0.ps || (T0.ps = { row: 0, t: 'sell', p: null, k: 'tech', n: 10, days: 10, venue: 'exch', say: null, view: null, pos: 0, arm: null }); };
+const CHART_BG = '#020403', chartBg = (x, y, w, h) => { ctx.fillStyle = CHART_BG; ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };   // charts sit on near-black in every career: the light lines need the contrast
 function drawFutChart(c, p, k, gx, y0, gw, h, o) {   // a tall chart for a contract: the last weeks, the contract lines, the outcome bands ahead, MACD under it
   const S = mkSeries(c, p, k), a = S.a, I = mkInd(a), base = TR_BASE[k], blk = k === 'arms' && trBlack(c, p) ? 1.25 : 1, gap = S.today - S.kd, ahead = (o.days || 0), end = a.length, from = Math.max(0, end - 40), span = end - 1 - from + gap + ahead;
   const cx0 = gx + 26, cw = gw - 30, showM = h >= 84, chH = showM ? Math.round((h - 11) * 0.7) : Math.max(24, h - 12), mH = showM ? h - 11 - chH : 0, lines = o.lines || [];
   const vals = a.slice(from).concat(lines.map((L) => L.v / base / blk)); if (o.band) vals.push(o.band.hi / base / blk, o.band.lo / base / blk);
   const lo = Math.min(...vals) * 0.98, hi = Math.max(...vals) * 1.02, X = (i) => cx0 + (i - from) / Math.max(1, span) * cw, Y = (v) => y0 + chH - (v - lo) / Math.max(1e-6, hi - lo) * chH, YP = (px0) => Y(px0 / base / blk);
-  ctx.strokeStyle = TK; ctx.strokeRect(gx + 0.5, y0 - 2.5, gw - 1, chH + 5);
+  chartBg(gx, y0 - 2, gw, chH + 5); ctx.strokeStyle = TK; ctx.strokeRect(gx + 0.5, y0 - 2.5, gw - 1, chH + 5);
   for (let i = 0; i <= 3; i++) { const v = lo + (hi - lo) * i / 3, yy = Math.round(Y(v)); ctx.fillStyle = TK; ctx.fillRect(cx0, yy, cw, 1); text(String(Math.round(v * base * blk)), cx0 - 3, yy - 3, { color: TF, align: 'right' }); }
   ctx.save(); ctx.beginPath(); ctx.rect(cx0, y0 - 2, cw + 2, chH + 4); ctx.clip();
   const xT = X(end - 1 + gap), xE = X(end - 1 + gap + ahead);
@@ -4307,8 +4310,8 @@ function mkRuns(c) {   // buy here (live), sell there (as far as you know), afte
 function drawMkBoard(px, y, pw, bottom) {
   const c = car(), w = world(c), B = MKS(), k = ECO[B.good], T1 = G.term; mkHead(c, px, y, pw, 'THE BOARD · ' + ECO_N[k]); y += 11;
   let x = px; ECO.forEach((g0, i) => { const on = i === B.good, t = ECO_N[g0], ww = t.length * 6 + 10; if (on) { ctx.fillStyle = '#e0e05a'; ctx.fillRect(x, y - 2, ww, 11); } text(t, x + 5, y, { color: on ? TB : TD }); T1.rects.push([x, y - 2, ww, 11, 'mkg', i]); x += ww + 2; }); y += 13;
-  const gx = x, cw = clamp(pw - 42 - 160, 150, 296), ch = clamp(bottom - y - 48, 40, 104), cx0 = px + 22, base = y + ch, max = 1.8;   // the bars give way so BEST RUNS keeps its 160 px, and the height, on a small screen
-  ctx.strokeStyle = TK; ctx.strokeRect(px + 0.5, y - 3.5, cw + 30, ch + 25);
+  const gx = x, cw = clamp(pw - 42 - 160, 150, 296), ch = clamp(bottom - y - 48, 24, 104), cx0 = px + 22, base = y + ch, max = 1.8;   // the bars give way so BEST RUNS keeps its 160 px, and the height, on a small screen
+  chartBg(px, y - 3, cw + 31, ch + 25); ctx.strokeStyle = TK; ctx.strokeRect(px + 0.5, y - 3.5, cw + 30, ch + 25);
   for (const v of [0.5, 1, 1.5]) { const yy = Math.round(base - ch * v / max); ctx.fillStyle = v === 1 ? TD : TK; ctx.fillRect(cx0 - 2, yy, cw, 1); text(String(Math.round(v * 100)), cx0 - 4, yy - 3, { color: TF, align: 'right' }); }
   const PL = mkPlaces(c), gp = PL.length > 14 ? 2 : 6, bw = Math.max(2, Math.floor(cw / PL.length) - gp); { const st = mkScopeTag(); if (gx + txtW(st) + 8 <= px + pw) text(st, px + pw, y - 13, { color: TF, align: 'right' }); }
   PL.forEach((q, i) => { const S = mkSeries(c, q.id, k), a = S.a, v = a[a.length - 1], tier = mkTier(c, q.id), h = Math.round(ch * Math.min(v, max) / max), xx = cx0 + 4 + i * (bw + gp), g = heldBy(q.id, c);
@@ -4328,13 +4331,13 @@ function drawMkBoard(px, y, pw, bottom) {
   if (!R.length) { text('NOTHING PAYS FROM HERE, AS FAR AS YOU KNOW.', rx, ry, { color: TF }); ry += 9; }
   if (R[0]) { ry += 3; const room = Math.max(0, goodsCap(c) - goodsT(c)); text(rw >= 190 ? 'A FULL HOLD (' + room + ' T) OF THE TOP RUN:' : 'FULL HOLD (' + room + ' T), TOP RUN:', rx, ry, { color: TD }); ry += 9; text(fitText('~ +' + fmtCr(Math.round(R[0].m * room * 0.75)) + (rw >= 170 ? ' IF NOTHING MOVES' : ''), rw), rx, ry, { color: '#5aff8a' }); ry += 9; }
   if (B.say) { ry += 3; for (const l of wrapT(B.say.t, Math.floor(rw / 6))) { text(l, rx, ry, { color: B.say.col }); ry += 9; } }
-  { const fv = mkFeedOn(c) ? 'EXTEND' : 'BUY', ks = ['◄ ► GOOD  ▲ ▼ RUN  ✕ CHART IT  □ ' + fv + ' THE EXCHANGE FEED (' + fmtCr(MK_FEED.cost) + ' / ' + MK_FEED.days + ' D)', '◄ ► GOOD  ▲ ▼ RUN  ✕ CHART  □ ' + fv + ' FEED ' + fmtCr(MK_FEED.cost), '◄ ► GOOD  ▲ ▼ RUN  ✕ CHART']; text(kbHint(ks.find((t0) => txtW(t0) <= pw) || ks[2]), px, bottom - 14, { color: TD }); }
+  { const fv = mkFeedOn(c) ? 'EXTEND' : 'BUY', ks = ['◄ ► GOOD  ▲ ▼ RUN  ✕ CHART IT  □ ' + fv + ' THE EXCHANGE FEED (' + fmtCr(MK_FEED.cost) + ' / ' + MK_FEED.days + ' D)', '◄ ► GOOD  ▲ ▼ RUN  ✕ CHART  □ ' + fv + ' FEED ' + fmtCr(MK_FEED.cost), '◄ ► GOOD  ▲ ▼ RUN  ✕ CHART']; if (base + 21 <= bottom - 14) text(kbHint(ks.find((t0) => txtW(t0) <= pw) || ks[2]), px, bottom - 14, { color: TD }); }
 }
 function mkCross(I, from, end) {   // where MACD crosses its signal: [index, +1 up / -1 down]
   const out = []; for (let i = Math.max(1, from); i < end; i++) { const s0 = Math.sign(I.macd[i - 1] - I.sig[i - 1]), s1 = Math.sign(I.macd[i] - I.sig[i]); if (s0 && s1 && s0 !== s1) out.push([i, s1]); } return out;
 }
 function mkMacdStrip(I, from, end, X, cx0, cw, my, mH, base, span, gx, gw, cur) {   // the MACD strip under a chart: the bars, the line (white), its signal (gold, dashed), a 0 line, ▲ ▼ at each cross
-  ctx.strokeStyle = TK; ctx.strokeRect(gx + 0.5, my - 1.5, gw, mH + 3);
+  chartBg(gx, my - 1, gw + 1, mH + 3); ctx.strokeStyle = TK; ctx.strokeRect(gx + 0.5, my - 1.5, gw, mH + 3);
   const hv = I.hist, mm = Math.max(1e-6, ...I.macd.slice(from, end).map(Math.abs), ...I.sig.slice(from, end).map(Math.abs), ...hv.slice(from, end).map(Math.abs)), MY = (v) => my + mH / 2 - v / mm * (mH / 2 - 3);
   ctx.save(); ctx.beginPath(); ctx.rect(cx0, my - 1, cw + 2, mH + 2); ctx.clip();
   ctx.fillStyle = TF; ctx.fillRect(cx0, Math.round(MY(0)), cw, 1);
@@ -4375,7 +4378,7 @@ function drawMkChart(px, y, pw, bottom, full) {
   const vals = a.slice(from, end).concat(I.up.slice(from, end).filter((v) => v != null), I.lo.slice(from, end).filter((v) => v != null)); if (F) vals.push(F.at(gap + 10) + 2 * F.sd(gap + 10), F.at(gap + 10) - 2 * F.sd(gap + 10), F.at(0));
   for (const pr of (c.proms || []).filter((q) => q.p === p && q.k === k)) vals.push(pr.L / base / (k === 'arms' && trBlack(c, p) ? 1.25 : 1));
   const lo = Math.min(...vals) * 0.97, hi = Math.max(...vals) * 1.03, X = (i) => cx0 + (i - from) / Math.max(1, span) * cw, Y = (v) => y0 + chH - (v - lo) / Math.max(1e-6, hi - lo) * chH;
-  ctx.strokeStyle = TK; ctx.lineWidth = 1; ctx.strokeRect(gx + 0.5, y0 - 2.5, gw - 1, chH + 5);
+  chartBg(gx, y0 - 2, gw, chH + 5); ctx.strokeStyle = TK; ctx.lineWidth = 1; ctx.strokeRect(gx + 0.5, y0 - 2.5, gw - 1, chH + 5);
   for (let i = 0; i <= 4; i++) { const v = lo + (hi - lo) * i / 4, yy = Math.round(Y(v)); ctx.fillStyle = TK; ctx.fillRect(cx0, yy, cw, 1); text(String(Math.round(v * base)), cx0 - 3, yy - 3, { color: TF, align: 'right' }); }
   const pl = (arr, col, dash) => { ctx.strokeStyle = col; ctx.setLineDash(dash || []); ctx.beginPath(); let on = false; for (let i = from; i < end; i++) { const v = arr[i]; if (v == null) { on = false; continue; } const xx = X(i), yy = Y(v); if (on) ctx.lineTo(xx, yy); else ctx.moveTo(xx, yy); on = true; } ctx.stroke(); ctx.setLineDash([]); };
   ctx.save(); ctx.beginPath(); ctx.rect(cx0, y0 - 2, cw + 4, chH + 4); ctx.clip();
@@ -4439,7 +4442,7 @@ function drawMkScan(px, y, pw, bottom) {
   const c = car(), B = MKS(), T1 = G.term; mkHead(c, px, y, pw, 'THE SCAN · CHEAP OR DEAR AGAINST ITS OWN 21 DAYS'); y += 12;
   const cx0 = px + 66, cwd = 38, rh = 11, sig = [], NG = ECO.length; ECO.forEach((k, i) => text(ECO_N[k], cx0 + i * cwd + cwd / 2, y, { color: TD, align: 'center' })); text('AGE', cx0 + NG * cwd + 26, y, { color: TD, align: 'right' }); text(mkScopeTag(), px, y, { color: TF }); y += 10;
   const PL = mkPlaces(c), vis = Math.max(4, Math.floor((bottom - y - 26) / rh)); B.sr = clamp(B.sr | 0, 0, PL.length - 1); const top = clamp(B.sr - vis + 2, 0, Math.max(0, PL.length - vis)), y00 = y;
-  if (top > 0) text('▲', px + 60, y - 10, { color: TD }); if (top + vis < PL.length) text('▼ ' + (PL.length - top - vis), px, y + vis * rh + 1, { color: TD });
+  chartBg(cx0, y - 1, NG * cwd, Math.min(vis, PL.length) * rh + 1); if (top > 0) text('▲', px + 60, y - 10, { color: TD }); if (top + vis < PL.length) text('▼ ' + (PL.length - top - vis), px, y + vis * rh + 1, { color: TD });
   PL.forEach((q, r) => { if (r < top || r >= top + vis) return; text(fitText((q.gen ? ' ' : '') + placeShort(q.id), 62), px, y + 2, { color: q.id === c.loc ? '#e0e05a' : q.gen ? XCOL[xKind(q)] : TG });
     ECO.forEach((k, i) => { const S = mkSeries(c, q.id, k), a = S.a, I = mkInd(a), L = a.length - 1, x = cx0 + i * cwd, on = B.sr === r && B.sc === i; if (I.mid[L] == null) return;
       const z = (a[L] - I.mid[L]) / Math.max(1e-6, (I.up[L] - I.mid[L]) / 2), t = clamp(z / 2.2, -1, 1); ctx.fillStyle = t >= 0 ? 'rgba(255,106,90,' + (0.15 + 0.6 * t) + ')' : 'rgba(90,255,200,' + (0.15 - 0.6 * t) + ')'; ctx.fillRect(x + 1, y, cwd - 2, rh - 1);
@@ -4510,8 +4513,9 @@ const pirateBounty = (i) => i < 8 ? Math.round([6000, 5200, 4600, 4000, 3500, 31
 // pirates roam: who is seen in which sector changes every few stardays
 const piratesAt = (id) => PIRATES.map((_, i) => i).filter((i) => seenAt(i) === id);
 function localPirate(id) { const hg = heldBy(id); if (hg >= 0 && Math.random() < 0.7) return hg; const here = piratesAt(id).filter((i) => i >= 8 || Math.random() < 0.25); return here.length ? here[(Math.random() * here.length) | 0] : 8 + ((Math.random() * (PIRATES.length - 8)) | 0); }
-const VERSION = '0.99.119';
+const VERSION = '0.99.120';
 const CHANGELOG = [
+  ['0.99.120', 'SMALL THINGS. THE PROLOGUE AND ACT CARDS HOLD A SOLID 5 SECONDS (THEY COUNTED SCREEN FRAMES, SO A 120 HZ SCREEN HALVED THEM; THE SELF-TEST AND OTHER TIMED SCREENS TOO). LOADING CARGO NO LONGER LOGS YOU OFF AND BACK ON. THE MAIL LABELS STAY ON THE LEFT WITH A LETTER OPEN. EVERY CHART (FUTURES, CHART, BOARD, SCAN, MACD) SITS ON NEAR-BLACK. HOW YOU WIN IS NOW CAREER GOALS. THE K-NET LINE WAITS FOR THE ARRIVAL FILM TO END AND NO LONGER CHATTERS AT THE EDGE OF RANGE. THE SHIP\'S TERMINAL WITHOUT A FEED: THE BANNER KEEPS ITS OWN LINE, THE MARKET ROWS SCROLL ON A SHORT SCREEN'],
   ['0.99.119', 'K-NET IN RANGE. COMING IN TO A STATION, A QUIET SYSTEM LINE TOP RIGHT SAYS THE NETWORK IS THERE: K-NET CONNECTION RANGE · HALTE-PERRON: ESTABLISHED, WITH ○ FOR YOUR SHIP\'S TERMINAL. FLYING OUT OF RANGE SAYS SO TOO'],
   ['0.99.118', 'FIXES FROM TWO MORE REVIEWS. TYPEFACES: THE MANUAL\'S PICTURES AND THE TERMINAL BEHIND THE OPTIONS BOARD STAY CRISP; A COLOURED NAME KEEPS ITS SPACE BEFORE THE NEXT WORD; ARROWS AND BLOCKS NO LONGER TURN A WHOLE LINE BACK TO PIXELS. PRINTED SHEETS: WHAT YOUR SHIP\'S PRINTER PRINTS STAYS UNTIL YOU READ IT; WITHOUT A PRINTER, A SHEET WAITS FOR THE NEXT STATION TERMINAL. THE SHIP\'S TERMINAL ON A SMALL SCREEN: THE MARKETS, THE BOARD AND THE READ-ONLY BANNER NO LONGER COVER EACH OTHER. THE PIT CREW\'S UNDO LASTS THE DAY. ◄ ► JUMP ACROSS THE TWO-COLUMN FILTER LIST. FULL-SCREEN PAGES NO LONGER DRAW THE HANGAR BEHIND THEM'],
   ['0.99.117', 'EVERY TERMINAL HAS ITS TYPEFACE. THE DEFINITION COMES WITH THE HARDWARE: JUNK AND WORN TUBES DRAW THE PIXEL FONT, A STANDARD ONE A DEC TERMINAL FACE (VT323), A GOOD ONE A PHOSPHOR MONO (IBM PLEX MONO), A PREMIUM ONE A SWISS MONO (GEIST MONO), AND THE TOO-PRETTY ONES A MODERN APP FONT (INTER). A STATION TERMINAL WITH A TYPEFACE DRAWS AT DOUBLE DEFINITION. YOUR SHIP\'S TERMINAL FOLLOWS ITS TUBE (WITH THE GRAPHICS SETTING ON). OPTIONS > TERMINAL TYPEFACES TURNS IT OFF'],
@@ -5149,7 +5153,7 @@ function winStrip(c, xr, y) {   // HOME's drawer: HOW YOU WIN, a glyph and a min
   if (!c || !CRAFT_OF[c.persona]) return; const S = storyOf(c), W0 = c.wins || {}, B = sBeat(c, S), act = S && S.over ? 6 : B ? B.act : 0, net = winNet(c), cp = craftProg(c);
   const items = [['story', W0.story ? 1 : act / 6, W0.story ? 'WON' : act ? 'ACT ' + ['0', 'I', 'II', 'III', 'IV', 'V', 'VI'][clamp(act, 0, 6)] : 'PROLOGUE', SEAL_COL.story], ['fortune', W0.money ? 1 : clamp(net / WIN_CR[c.persona], 0, 1), W0.money ? 'WON' : Math.round(clamp(net / WIN_CR[c.persona], 0, 1) * 100) + '%', SEAL_COL.fortune], [CRAFT_OF[c.persona].k, W0.craft ? 1 : cp[0] / cp[1], W0.craft ? 'WON' : cp[0] + '/' + cp[1], SEAL_COL.craft]];
   let x = xr; for (let i = items.length - 1; i >= 0; i--) { const [g, v, s, col] = items[i], w = txtW(s); x -= w; text(s, x, y, { color: v >= 1 ? col : '#c8c8d8' }); x -= 28; ctx.fillStyle = '#2a2a3a'; ctx.fillRect(x, y + 2, 24, 3); ctx.fillStyle = col; ctx.fillRect(x, y + 2, Math.round(24 * clamp(v, 0, 1)), 3); x -= 10; const bl = v >= 0.9 && v < 1 && !blink(1.4); if (!bl) sealGlyph(g, x, y, 1, col); x -= 10; }
-  text('HOW YOU WIN', x - 4, y, { color: TD, align: 'right' }); G.term.rects.push([x - 72, y - 2, xr - x + 74, 11, 'winsgo', 0]);
+  text('CAREER GOALS', x - 4, y, { color: TD, align: 'right' }); G.term.rects.push([x - 78, y - 2, xr - x + 80, 11, 'winsgo', 0]);
 }
 function drawWins(px, y, pw, bottom) {   // THE LOG > MEDALS > WINS: three plaques, and the numbers for nerds
   const T0 = G.term, c = car(); if (!c || !CRAFT_OF[c.persona]) return; T0.wsel = clamp(T0.wsel | 0, 0, 2); const W0 = c.wins || {}, S = storyOf(c), B = sBeat(c, S), act = S && S.over ? 6 : B ? B.act : 0, net = winNet(c), cp = craftProg(c), C = CRAFT_OF[c.persona], dk = W0.craft && W0.craft.dark;
@@ -8246,7 +8250,7 @@ const mailIn = (c, lab) => { const A = mailAll(c); if (lab === 'ARCHIVE') return
 const mailUnread = (c) => c ? mailIn(c, 'INBOX').filter((q) => !q.read).length : 0;
 function drawComms(px, y, pw, bottom) {
   const T0 = G.term, c = car(), S = storyOf(c), lab = MAIL_LABS[T0.mlab | 0] || 'INBOX', lw = MAIL_LW;
-  const reading = T0.mode === 'msg' || T0.mode === 'mail';   // a letter open: the full width is the letter's
+  const reading = false;   // the labels stay on the left, a letter open or not (Francis, 1 Dec)
   // labels
   let ly = y; if (!reading) MAIL_LABS.forEach((n, i) => { const on = i === (T0.mlab | 0), u = n === 'ARCHIVE' ? 0 : mailIn(c, n).filter((q) => !q.read && (!q.arch || n === 'IMPORTANT')).length;
     ctx.fillStyle = on ? (T0.mode === 'list' ? TG : TD) : TK; ctx.fillRect(px - 2, ly - 2, lw, 11); text((n === 'STORY' ? '* ' : n === 'IMPORTANT' ? '! ' : '') + n, px + 2, ly, { color: on ? TB : n === 'SPAM' ? '#c080ff' : n === 'STORY' ? '#ffd27a' : n === 'IMPORTANT' ? '#ff6a5a' : n === 'ARCHIVE' ? TD : TG });
@@ -9885,12 +9889,12 @@ function statusTR(rows) { if ((G.scene && G.msg) || G.cut) return;   // a scene'
 }
 // K-NET range: a quiet system line, top right, when the station's network comes in (the ship's terminal can reach it) and when it drops
 function knetTick(Q) {
-  if (G.mode !== 'career' || G.tut || Q.dist == null || Q.phase !== 'fly') return; const inR = Q.dist < DASH_RANGE;
-  if (Q.knIn == null) { Q.knIn = inR; if (inR && Q.mode === 'arrive') { Q.knMsg = { at: G.t, on: true }; Audio.sfx('gbeep', 0.4); } return; }   // flying out of a bay you were already connected: nothing to say
-  if (inR !== Q.knIn) { Q.knIn = inR; Q.knMsg = { at: G.t, on: inR }; if (inR) Audio.sfx('gbeep', 0.4); }
+  if (G.mode !== 'career' || G.tut || Q.dist == null || Q.phase !== 'fly' || Q.cine || Q.cineIn > 0) return; const inR = Q.knIn ? Q.dist < DASH_RANGE + 300 : Q.dist < DASH_RANGE - 300;   // after the arrival film; a 600 m band so the edge does not chatter
+  if (Q.knIn == null) { Q.knIn = inR; if (inR && Q.mode === 'arrive') Q.knMsg = { at: null, on: true }; return; }   // flying out of a bay you were already connected: nothing to say
+  if (inR !== Q.knIn) { Q.knIn = inR; Q.knMsg = { at: null, on: inR }; }
 }
-function knetDraw() {
-  const Q = G.port, M = Q && Q.knMsg; if (!M || G.dash || G.state !== 'play') return; const age = G.t - M.at, life = M.on ? 5 : 3.5; if (age > life) { Q.knMsg = null; return; }
+function knetDraw() {   // the clock starts when the line is first seen, not when the range was crossed
+  const Q = G.port, M = Q && Q.knMsg; if (!M || G.dash || G.state !== 'play' || Q.cine) return; if (M.at == null) { M.at = G.t; if (M.on) Audio.sfx('gbeep', 0.4); } const age = G.t - M.at, life = M.on ? 5 : 3.5; if (age > life) { Q.knMsg = null; return; }
   const a = clamp(Math.min(age / 0.3, (life - age) / 0.8), 0, 1), nm = placeShort(Q.id); ctx.save(); ctx.globalAlpha = a * 0.85;
   statusTR(M.on ? [['K-NET CONNECTION RANGE · ' + nm + ': ESTABLISHED', '#7ab8a0'], Input.last !== 'touch' ? ['○ SHIP\'S TERMINAL', '#4a7a6a'] : null] : [['K-NET · ' + nm + ': OUT OF RANGE', '#8a7a5a']]);   // the HUD's small font has no brackets
   ctx.restore();
@@ -10131,7 +10135,7 @@ function drawDashBlock(why, px, y, pw, bottom) {   // a whole tab you can't use 
 }
 function dashInput(E) {   // the terminal's own keys, plus ○ to close it from the top level
   const T0 = G.term; if (T0.recap) T0.recap = false;
-  if (T0.post) { T0.post.t += 1 / 60; if (E.confirm || E.back || E.c1 || E.erase || E.up || E.down || E.left || E.right || T0.post.t > T0.post.lines.length * 0.12 + 0.7) T0.post = null; return; }   // the self-test: any button skips
+  if (T0.post) { T0.post.t += G.fdt || 1 / 60; if (E.confirm || E.back || E.c1 || E.erase || E.up || E.down || E.left || E.right || T0.post.t > T0.post.lines.length * 0.12 + 0.7) T0.post = null; return; }   // the self-test: any button skips
   if (sheetTick(1 / 60, E)) return;
   if (E.back && T0.mode === 'list' && T0.bar == null && !T0.drop) { dashClose(); return; }
   termInput(E); updTerm(1 / 60);
@@ -11261,7 +11265,7 @@ function stallTap(x, y) {
     else if (r[4] === 'buy') stallInput({ confirm: true }); else if (r[4] === 'leave') stallInput({ back: true }); return; }
 }
 function drawStall() {
-  const S0 = G.stall, c = car(); if (!S0) return; S0.t += 1 / 60; S0.lineT += 1 / 60; S0.rects = [];
+  const S0 = G.stall, c = car(); if (!S0) return; S0.t += G.fdt || 1 / 60; S0.lineT += G.fdt || 1 / 60; S0.rects = [];
   if (S0.emptyT != null) { S0.emptyT -= 1 / 60; if (S0.emptyT <= 0) { S0.emptyT = null; pacoSay(PACO_LINES.empty); } }
   ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = '#140a14'; ctx.fillRect(0, 0, W, H);
   for (let x = 0; x < W; x += 10) { ctx.fillStyle = (x / 10) % 2 ? '#1e0e1e' : '#180a18'; ctx.fillRect(x, 0, 10, 100); }
@@ -11523,10 +11527,11 @@ function toTerm(tab) {
   if (G.dash && G.port) { TABS = tabsFor(); G.term.tab = clamp((tab != null ? tab : G.term.tab) | 0, 0, TABS.length - 1); G.term.sel = 0; G.term.mode = 'list'; return; }   // from the dash terminal: just change screens
   if (car() && car().deadAt != null) { careerDeath(); return; }   // a pilot who died and has not chosen yet
   if (car() && car().loss && !G.tut) { lossOpen(car()); return; }   // a bill or an officer waiting: choose first
+  const still = G.state === 'term' && !G.dash;   // already at this terminal (the cargo just loaded, a page sent you on): no second logon
   portLeave(); G.paco = null; G.stall = null; careerFixup(); TABS = tabsFor(); rankUpCheck(car()); G.winShown = 0; try { winCheck(car()); } catch (e) { /* a win can wait a dock */ } if (G.payday) { toast(G.payday); G.payday = null; } try { const md = mileCheck(car()); postCheck(car(), md); pjOffer(car()); } catch (e) { /* next dock */ } dockSnap(car()); gLayoff(car()); G.sortieLogged = false; G.closeLogged = false; G.fieldFix = false;
   { const c = car(); if (c && !G.tut) { almUnlock('star'); almUnlock('x:lagrange'); almUnlock('p:' + c.loc); for (const id of c.owned || []) almUnlock('s:' + id); c.visited = c.visited || []; if (!c.visited.includes(c.loc)) c.visited.push(c.loc); trinketCheck(); } }
   { const c = car(); if (c) mslStore(c); }   // EMP missiles come with arrest contracts now (4 each, they stack); everyone gets a missile store
-  G.state = 'term'; G.mode = 'career'; termBootStart(car()); G.term.tab = clamp((tab != null ? tab : G.term.tab) | 0, 0, TABS.length - 1); G.term.sel = 0; G.term.mode = 'list'; G.panel = false; G.term.tabSeen = null; G.pj = null; G.pjE = null;
+  G.state = 'term'; G.mode = 'career'; if (!still) termBootStart(car()); G.term.tab = clamp((tab != null ? tab : G.term.tab) | 0, 0, TABS.length - 1); G.term.sel = 0; G.term.mode = 'list'; G.panel = false; G.term.tabSeen = null; G.pj = null; G.pjE = null;
   Hum.set(0, false, false); Audio.playMusic('title', true); refreshBoard();
   { const c = car(); if (c && c.persona === 'salvager') tjReports(c); }   // the clients' verdicts, and ships left too long
   { const c = car(); if (c && c.persona === 'police') policeTick(c); }   // hearings, cold files, tips, the leak
@@ -12160,7 +12165,7 @@ function dashGlassDraw() { const c = car(); if (!c || Save.d.noMoods) return; co
 // ── PRINTED SHEETS: the moments that matter come out of the printer, on paper, one at a time (✕ or ○ takes each one). At a station
 //    there is always a printer; in flight, only with the PRINTER module. ──
 function printSheet(c, S) { if (!c || G.tut || G.tour) return; const at = G.state === 'term' && !G.dash ? 'st' : modOf(c, 'printer') ? 'dash' : 'st';   // in flight, the ship's printer if you have one; otherwise it waits for the next station terminal
-  const Q = (G.term.sheets || []).concat([Object.assign({ t0: null, at }, S)]); G.term.sheets = Q.length > 6 ? [Q[0]].concat(Q.slice(-5)) : Q; }
+  const Q = (G.term.sheets || []).concat([Object.assign({ t0: null, at }, S)]); const cur = sheetsHere()[0]; G.term.sheets = Q.length > 6 ? (cur ? [cur] : []).concat(Q.filter((q) => q !== cur).slice(cur ? -5 : -6)) : Q; }
 const sheetsHere = () => (G.term.sheets || []).filter((q) => !G.dash || q.at === 'dash');   // the ship's terminal shows what its own printer printed; a station shows everything
 const sheetUp = () => { const T0 = G.term, c = car(); return !!(sheetsHere().length && !T0.boot && !T0.idchk && !T0.arrest && !G.promo && !(G.scard && G.state === 'term') && !(G.state === 'term' && c && (c.mnote || c.summon || (!G.tut && worldHeadOf(c))))); };   // what is drawn over the paper takes the input first
 function sheetTick(dt, E) {   // true when a sheet takes the input
@@ -12230,7 +12235,7 @@ function scrollMark(s0, per, n, x, y, bottom) {
   if (n <= per) return; const h = bottom - y; ctx.fillStyle = TF; ctx.fillRect(x, y, 1, h); ctx.fillStyle = TG;
   ctx.fillRect(x - 1, y + Math.round(h * s0 / n), 3, Math.max(4, Math.round(h * per / n)));
 }
-function drawTerm() { const h0 = HL_ON; HL_ON = !Save.d.noHl; TFONT = cs() >= 2 ? termFont() : null; try { drawTerm0(); if (G.dash) { if (dashBlocked(baseTab(TABS[G.term.tab])) === 'mod:feed' && !G.term.post) { const [x0, y0, w0, h0] = dashRect(), t0 = ['AS LAST SEEN · NO PRICE FEED · READ ONLY · SHIP > MODULES', 'AS LAST SEEN · READ ONLY · FEED: SHIP > MODULES', 'LAST SEEN · READ ONLY'].find((q) => q.length * 6 + 12 <= w0 - 40) || 'READ ONLY', bw = t0.length * 6 + 12, bx = x0 + w0 - bw - 14, by = y0 + h0 - ((G.term.msgT > 0 && G.term.msg) || (G.toast && !G.scard && !G.promo) ? 46 : 33); ctx.fillStyle = 'rgba(40,28,6,0.92)'; ctx.fillRect(bx, by, bw, 11); ctx.strokeStyle = '#c89a40'; ctx.strokeRect(bx + 0.5, by + 0.5, bw - 1, 10); text(fitText(t0, bw - 8), bx + bw / 2, by + 2, { color: '#ffd27a', align: 'center' }); }
+function drawTerm() { const h0 = HL_ON; HL_ON = !Save.d.noHl; TFONT = cs() >= 2 ? termFont() : null; try { drawTerm0(); if (G.dash) { if (dashBlocked(baseTab(TABS[G.term.tab])) === 'mod:feed' && !G.term.post) { const [x0, y0, w0, h0] = dashRect(), t0 = ['AS LAST SEEN · NO PRICE FEED · READ ONLY · SHIP > MODULES', 'AS LAST SEEN · READ ONLY · FEED: SHIP > MODULES', 'LAST SEEN · READ ONLY'].find((q) => q.length * 6 + 12 <= w0 - 40) || 'READ ONLY', bw = t0.length * 6 + 12, bx = x0 + w0 - bw - 14, by = y0 + h0 - 33; ctx.fillStyle = 'rgba(40,28,6,0.92)'; ctx.fillRect(bx, by, bw, 11); ctx.strokeStyle = '#c89a40'; ctx.strokeRect(bx + 0.5, by + 0.5, bw - 1, 10); text(fitText(t0, bw - 8), bx + bw / 2, by + 2, { color: '#ffd27a', align: 'center' }); }
     if (G.term.post) dashPostDraw(); else { const [x0, y0, w0, h0] = dashRect(); sheetDraw(x0 + 6, y0 + 6, w0 - 12, h0 - 14); } dashGlassDraw(); } if (!G.dash) { const B = G.term.boot; if (B && bootSeg(B).k !== 'reveal') termBootDraw(B); else { termFxDraw(); heatDraw(); sheetDraw(...stGlassRect()); if (B) termRevealDraw(B); } termGlassDraw(); } } finally { HL_ON = h0; TFONT = null; } }
 function drawTerm0() {
   TABS = tabsFor();
@@ -15868,7 +15873,7 @@ function storyCardCheck() {   // what card is due: the act that just started, or
 }
 function storyCardInput(E) {
   const K = G.scard; if (!K || !(E.confirm || E.back || E.c1 || E.c2 || E.erase)) return;
-  const min = K.k === 'end' ? 1.2 : 0.6; if (K.t < min) return;
+  const min = K.k === 'end' ? 1.2 : K.k === 'act' ? 1.5 : 0.6; if (K.t < min) return;   // a press left over from the logon does not wipe the act card
   if (K.k === 'end' && K.t < 3) { K.t = 3; return; }
   if (K.k === 'win' && K.t < 3.3) { K.t = 3.6; K.fx = Object.assign(K.fx || {}, { thud: 1, stamp: 1 }); return; }   // the first press shows it all, the next one leaves   // the first press finishes the typing, the next one leaves
   storyCardClose(); Audio.sfx('click');
@@ -15876,7 +15881,7 @@ function storyCardInput(E) {
 function storyCardClose() { const K = G.scard; G.scard = null; G.term.grace = G.t; if (K && K.k === 'win') { winAfter(K.c, K.w); Save.save(); return; } if (K && K.k === 'end') { const T0 = G.term; TABS = tabsFor(); const ix = TABS.indexOf('comms'); if (ix >= 0) { goPage(ix); T0.mlab = MAIL_LABS.indexOf('STORY'); T0.sel = 0; } } }
 function drawStoryCard() {
   storyCardCheck(); const K = G.scard; if (!K) return; if (K.c !== car() || G.state !== 'term') { G.scard = null; return; }
-  const c = K.c, p = c.persona, th = PROMO_TH[p] || PROMO_TH.smuggler, t = (K.t += 1 / 60), dur = K.k === 'end' ? 9 : K.k === 'win' ? 1e9 : 3.4;   // a win card waits for you
+  const c = K.c, p = c.persona, th = PROMO_TH[p] || PROMO_TH.smuggler, t = (K.t += G.fdt || 1 / 60), dur = K.k === 'end' ? 9 : K.k === 'win' ? 1e9 : 5.5;   // a win card waits for you; an act card stays a solid 5 s (seconds, not frames: a 120 Hz screen used to halve it)
   if (t > dur) { storyCardClose(); return; }
   const fin = clamp((t - (dur - 0.5)) / 0.5, 0, 1), a = clamp(t / 0.4, 0, 1) * (1 - fin), cx = W / 2, title = LN(STORIES[p].title);
   ctx.save(); ctx.globalCompositeOperation = 'source-over'; resetT();
@@ -19047,7 +19052,7 @@ const MANUAL = [
       it[1] && N([it[1][0] + it[1][2] / 2, it[1][1] + 30], '✕ THEN ✕', 'THE FIRST: HE GIVES HIS PITCH. THE SECOND: SOLD. WEAPONS AND CELLS FITTED ON THE SPOT.'),
       N([44, 50], 'THE BOUSSOLLE', 'A PINK JOB AFTER 8 CONTRACTS. IT PUTS HIM ON THE MAP AND POINTS AT HIM FROM YOUR COCKPIT.'),
       N([A.W - 110, A.H - 40], 'AND THEN?', '○: YOU COME OUT AND FLY ABOUT HIS BAZAAR. HOLD △ TOWARD THE MARKER: PLAJE, THE TRIP GOES ON.')].filter(Boolean); } },
-    { shot: 'swins', t: 'HOW YOU WIN', i: 'THREE WAYS IN EVERY CAREER, ALWAYS OPEN. THE LOG > MEDALS, □ FOR WINS.', n: (A) => [
+    { shot: 'swins', t: 'CAREER GOALS', i: 'THREE WAYS IN EVERY CAREER, ALWAYS OPEN. THE LOG > MEDALS, □ FOR WINS.', n: (A) => [
       N([A.px + 60, A.listY + 30], 'STORY · FORTUNE · THE CRAFT', 'AN ENDING LANDS; ' + fmtCr(WIN_CR.smuggler) + ' / ' + fmtCr(WIN_CR.salvager) + ' / ' + fmtCr(WIN_CR.police) + ' (SMUGGLER, SALVAGER, POLICE; CASH PLUS HALF YOUR SHIPS\' PRICE); OR YOUR CRAFT: THE TAKE, THE CATCH, THE FIND.'),
       N([A.px + 300, A.listY + 30], 'THE CRAFT', 'SMUGGLER: TWO GANGS FALL BY YOUR HAND, NEITHER EVER MARKED YOU. POLICE: ALL TEN MOST WANTED. SALVAGER: FIVE MASTERWORKS AND A FIVE-STAR NAME.'),
       N([A.px + 60, A.listY + 92], 'WON', 'A CAREER IS WON AT ITS FIRST WIN; THE GAME, WHEN ALL THREE CAREERS ARE. ALL THREE IN ONE CAREER: A HAT TRICK. YOU KEEP FLYING. WINS ARE FOREVER.')] }] },
@@ -19820,7 +19825,7 @@ const DRAW = {
 };
 function frameInner(now) {
   { const want = G.state === 'board' ? !!G.ssTerm : G.state === 'term' && !G.dash && !!termFont(); if (want !== !!G.ssTerm) { G.ssTerm = want; resize(); } }   // the options board over a terminal keeps its definition   // a terminal with a real typeface draws at double definition, like the GRAPHICS setting
-  const dt = Math.min(0.05, Math.max(0, (now - last) / 1000)); last = now; G.t += dt; applyVisionCSS(); if (G.state === 'term') G.metT = 0; else if (G.state === 'play' || G.state === 'jump') G.metT = (G.metT || 0) + dt;   // the mission clock runs from undock to dock
+  const dt = Math.min(0.05, Math.max(0, (now - last) / 1000)); last = now; G.t += dt; G.fdt = dt;   // timed overlays count real seconds, whatever the screen's refresh rate applyVisionCSS(); if (G.state === 'term') G.metT = 0; else if (G.state === 'play' || G.state === 'jump') G.metT = (G.metT || 0) + dt;   // the mission clock runs from undock to dock
   const I = readInput();
   telTick(dt, I, now);
   (STEP[G.state] || STEP.title)(dt, I, I.e); mouseTick();
@@ -20450,7 +20455,7 @@ function deathInput(E) {
 function deathPick(i) { if (DeathUI && DeathUI.loss) { const o = DeathUI.loss.opts[i]; if (o) o[2](); return; } if (i === 0) careerRestart(); else { Save.d.car = null; Save.save(); DeathUI = null; toTitle(); } }
 function deathTap(x, y) { const D = DeathUI; if (!D || D.t < (D.loss ? 1 : 1.5)) return false; for (const r of D.rects) if (x >= r[0] && x <= r[0] + r[2] && y >= r[1] && y <= r[1] + r[3]) { if (!D.loss && r[4] === 1 && D.arm !== 1) { D.sel = 1; D.arm = 1; Audio.sfx('alarm'); return true; } deathPick(r[4]); return true; } return false; }
 function drawDeath() {
-  const D = DeathUI; if (!D) return; D.t += 1 / 60; D.rects = [];
+  const D = DeathUI; if (!D) return; D.t += G.fdt || 1 / 60; D.rects = [];
   ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = '#0a0000'; ctx.fillRect(0, 0, W, H);
   if (D.loss) { const Lo = D.loss, bust = Lo.title === 'ARRESTED';
     text(Lo.title, CX, 24, { size: 4, align: 'center', grad: bust ? ['#ffffff', '#9ac0ff', '#3060c0'] : ['#ffffff', '#ffd27a', '#c07a20'], outline: '#0a0a1a' });
@@ -21912,7 +21917,7 @@ function homeRows(c) {
   if ((c.orders || []).length) { const o = c.orders[0]; add('ORDERS', c.orders.length + ' WAITING AT ' + placeShort(o.at), 'yard'); }
   add(LN(SHIPS[c.ship].name), 'BLUEPRINT', 'ships');
   sec('NETWORK');
-  if (CRAFT_OF[c.persona] && !G.tut) { const W0 = c.wins || {}, n = ['story', 'money', 'craft'].filter((k) => W0[k]).length; R.push({ l: 'HOW YOU WIN', v: n + '/3 · STORY · FORTUNE · ' + CRAFT_OF[c.persona].n, to: 'medals', col: SEAL_COL.craft, wins: 1 }); }
+  if (CRAFT_OF[c.persona] && !G.tut) { const W0 = c.wins || {}, n = ['story', 'money', 'craft'].filter((k) => W0[k]).length; R.push({ l: 'CAREER GOALS', v: n + '/3 · STORY · FORTUNE · ' + CRAFT_OF[c.persona].n, to: 'medals', col: SEAL_COL.craft, wins: 1 }); }
   { const u = mailUnread(c); add('INBOX', u ? u + ' UNREAD' : 'NO NEW MAIL', 'comms', u ? '#ffd27a' : null); }
   { const n = worldHeard(c)[0]; if (n) add('NEWS · ' + worldNewsT(n), '', 'control'); }
   if (!isPolice() && !isSalv()) add('HEAT', (c.heat || 0) >= 40 ? 'HIGH · ' + Math.round(c.heat) : Math.round(c.heat || 0) + ' · COOLING', 'file', (c.heat || 0) >= 40 ? '#ff6a6a' : null);
@@ -21950,7 +21955,7 @@ function drawHome(px, y, pw, bottom, row) {
     yy += open ? 30 : 10; i++;
   }
   { const gn = (grpSet().find((g) => ['jobs', 'duty', 'salvage'].includes(g[0])) || ['jobs'])[0], full = kbHint('✕ GO THERE · L1 R1 SHIP ' + GRP_NAMES[gn] + ' CRAFT · △ THE LOG · L2 R2 PAGES'), mid = kbHint('✕ GO THERE · L1 R1 SCREENS · △ THE LOG · L2 R2 PAGES'), sh = kbHint('✕ GO THERE · △ THE LOG');
-    const room = pw - 64; text(Input.last === 'touch' ? 'TAP A ROW TO GO THERE · TAP THE TABS ABOVE' : [full, mid, sh].find((t0) => txtW(t0) <= room) || sh, px, bottom - 22, { color: TD }); }   // the longest that leaves ▼ MORE its room
+    const room = pw - 64; text(Input.last === 'touch' ? (['TAP A ROW TO GO THERE · TAP THE TABS ABOVE', 'TAP A ROW TO GO THERE'].find((t0) => txtW(t0) <= room) || 'TAP A ROW') : [full, mid, sh].find((t0) => txtW(t0) <= room) || sh, px, bottom - 22, { color: TD }); }   // the longest that leaves ▼ MORE its room
 }
 Object.assign(TAB_NAMES, { sites: 'WRECKS', hold: 'HOLD', market: 'HOLD AND SELL', home: 'HOME', ships: 'SHIPS', control: 'CONTROL', markets: 'MARKETS', deals: 'FUTURES', mods: 'MODULES', precinct: 'PRECINCT', board: 'BOARD', chart: 'CHART', scan: 'SCAN', album: 'ALBUM', almanac: 'ALMANAC', journal: 'JOURNAL', news: 'NEWS', ach: 'ACHIEVEMENTS', locker: 'LOCKER', medals: 'MEDALS', yard: 'HANGAR', crew: 'WINGS-4-HIRE', map: 'SYSTEM', file: 'RECORD', comms: 'INBOX' });
 function drawSalvFile(px, y, pw, bottom) {
@@ -22361,7 +22366,7 @@ const TUT = {
 //    the side money (trading) and how you win. Real pages, one small real action each, skippable (△), replayable from HOME.
 const tourRival = (c) => { const r = (c.rum || []).find((q) => q.tour) || (c.rum || [])[0]; if (!r) return -1; const R0 = wRel(world(c)); let b = -1, bv = 999; for (let g = 0; g < 8; g++) { if (g === r.g || !gangAlive(world(c), g)) continue; if (R0[g][r.g] < bv) { bv = R0[g][r.g]; b = g; } } return b; };
 const medalsW = () => G.state === 'term' && TABS[G.term.tab] === 'medals' && !!G.term.medW;
-const winsStep = (who) => ({ pg: 'medals', t: 'LAST STOP: HOW YOU WIN. THE LOG > MEDALS, THEN □ TO SWITCH TO WINS.', hl: () => TABS[G.term.tab] === 'medals' ? hlKind('medw') : hlTab('medals'), ok: medalsW });
+const winsStep = (who) => ({ pg: 'medals', t: 'LAST STOP: YOUR CAREER GOALS. THE LOG > MEDALS, THEN □ TO SWITCH TO WINS.', hl: () => TABS[G.term.tab] === 'medals' ? hlKind('medw') : hlTab('medals'), ok: medalsW });
 const tourEnd = (t) => ({ t, end: true, next: true });
 const TOUR = {
   smuggler: () => [
@@ -22425,7 +22430,7 @@ function drawTutAsk() {
   const p = PERSONAS.find((q) => q.id === G.tutAsk);
   text('FIRST TIME?', CX, 30, { size: 3, align: 'center', grad: ['#ffffff', '#ffd27a', '#ff8a3a'], outline: '#1a0a2a' });
   text(p ? LN(p.name) : '', CX, 62, { size: 2, align: 'center', color: '#c8f0ff' });
-  wrapText('PART 1: ONE DEAD EASY GUIDED JOB. PART 2: A TOUR OF YOUR CRAFT AND HOW YOU WIN. ABOUT 9 MINUTES. ONCE STARTED, △ TWICE SKIPS IT.', Math.floor(W * 0.8 / 6)).forEach((l, i) => text(l, CX, 86 + i * 11, { align: 'center', color: '#a8b0d0' }));
+  wrapText('PART 1: ONE DEAD EASY GUIDED JOB. PART 2: A TOUR OF YOUR CRAFT AND YOUR CAREER GOALS. ABOUT 9 MINUTES. ONCE STARTED, △ TWICE SKIPS IT.', Math.floor(W * 0.8 / 6)).forEach((l, i) => text(l, CX, 86 + i * 11, { align: 'center', color: '#a8b0d0' }));
   drawMenu(CX - 90, 130); text('▲ ▼ CHOOSE · ✕ OK · ◄ ► FLIP A SWITCH', CX, H - 12, { align: 'center', color: '#8088a8' });
 }
 function startTutorial(persona) {
