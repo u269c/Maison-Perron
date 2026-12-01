@@ -4142,7 +4142,8 @@ function futCheck(c) {   // the counterparty marks you to market at its live pri
     if (pr.call) { if (c.date >= pr.call.due) futSettleOne(c, pr, M, 'closed'); else if (eq >= m0 * (1 - sh * 0.5)) { pr.call = null; mailAdd(c, 'JOBS', futWho(c, pr), 'MARGIN CALL LIFTED · ' + ECO_N[pr.k], 'THE PRICE CAME BACK. YOUR MARGIN COVERS YOU AGAIN.'); } else { pr.call.need = Math.max(1, Math.round(m0 - eq)); pr.call.at = Math.round(M); } continue; }
     if (eq < m0 * (1 - sh)) { pr.call = { need: Math.max(1, Math.round(m0 - eq)), due: +(c.date + (pr.venue === 'fix' ? 1.5 : 1)).toFixed(1), at: Math.round(M) };
       mailAdd(c, 'JOBS', futWho(c, pr), 'MARGIN CALL · ' + futVerb(pr.t) + ' ' + ECO_N[pr.k] + ' AT ' + placeShort(pr.p), (pr.venue === 'fix' ? 'I MARKED YOU AT ' : 'MARKED TO MARKET AT ') + Math.round(M) + '/T AGAINST YOUR ' + pr.L + '. YOU ARE DOWN ' + fmtCr(Math.round(loss)) + ' ON A MARGIN OF ' + fmtCr(pr.margin) + '. TOP UP ' + fmtCr(pr.call.need) + ' (BACK TO YOUR INITIAL MARGIN)' + ' BY DAY ' + pr.call.due.toFixed(1) + (pr.venue === 'fix' ? ', OR I CLOSE YOU OUT AT MARKET.' : ', OR THE EXCHANGE CLOSES YOUR POSITION AT THE NEXT SETTLEMENT.') + ' CRAFT > FUTURES.');
-      logLine('MARGIN CALL: TOP UP ' + fmtCr(pr.call.need) + ' BY DAY ' + pr.call.due.toFixed(1) + ' (' + futVerb(pr.t) + ' ' + ECO_N[pr.k] + ').'); Audio.sfx('alarm'); } }
+      logLine('MARGIN CALL: TOP UP ' + fmtCr(pr.call.need) + ' BY DAY ' + pr.call.due.toFixed(1) + ' (' + futVerb(pr.t) + ' ' + ECO_N[pr.k] + ').'); Audio.sfx('alarm');
+      printSheet(c, { head: futWho(c, pr), no: 'NO. ' + String(pr.id).padStart(5, '0'), title: 'MARGIN CALL', stamp: 'TOP UP BY DAY ' + pr.call.due.toFixed(1), tcol: '#a02010', paper: '#f4e4d8', rows: [['POSITION', futVerb(pr.t) + ' ' + (pr.n - pr.done) + ' T ' + ECO_N[pr.k] + ' · ' + placeShort(pr.p)], ['CONTRACT PRICE', pr.L + ' CR/T'], [pr.venue === 'fix' ? 'HIS MARK' : 'EXCHANGE MARK', Math.round(M) + ' CR/T', '#a02010'], ['YOU ARE DOWN', fmtCr(Math.round(loss)), '#a02010'], ['YOUR MARGIN', fmtCr(pr.margin)], ['TOP UP', fmtCr(pr.call.need), '#a02010']], note: (pr.venue === 'fix' ? 'PAY BY THE DAY OR I CLOSE YOU OUT AT MARKET.' : 'PAY BY THE DAY OR THE EXCHANGE CLOSES YOUR POSITION AT THE NEXT SETTLEMENT.') + ' CRAFT > FUTURES: ✕ TOPS UP, □ CLOSES IT YOURSELF.' }); } }
 }
 function futSettleOne(c, pr, M, how) {   // settle one position at price M: at expiry, closed out by a call, or closed by you
   const raw = prPnl(c, pr, M), pnl = raw > 0 ? Math.round(raw * 0.9) : raw, back = pr.margin + pnl; let unc = 0;
@@ -4152,12 +4153,19 @@ function futSettleOne(c, pr, M, how) {   // settle one position at price M: at e
   const left = pr.n - pr.done, head = how === 'closed' ? 'SETTLEMENT · CLOSED OUT' : how === 'mine' ? 'SETTLEMENT · YOU CLOSED IT' : 'SETTLEMENT';
   mailAdd(c, 'JOBS', futWho(c, pr), head + ' · ' + ECO_N[pr.k] + ' AT ' + placeShort(pr.p),
     (pr.done ? pr.done + ' T DELIVERED IN PERSON. ' : '') + (left ? left + ' T ' + (how === 'expiry' ? 'CASH-SETTLED' : 'CLOSED') + ' AT ' + Math.round(M) + '/T AGAINST ' + pr.L + '/T: ' + (pnl >= 0 ? '+' : '') + fmtCr(pnl) + (raw > 0 ? ' (AFTER A 10% COMMISSION)' : '') + '. ' : '') + 'YOUR INITIAL MARGIN OF ' + fmtCr(pr.margin) + ' IS ' + (back >= pr.margin ? 'BACK.' : back > 0 ? 'PARTLY BACK.' : 'GONE.') + (unc ? ' ' + fmtCr(unc) + ' YOU COULD NOT COVER: ' + (pr.venue === 'fix' && pr.g >= 0 ? 'A MARKER WITH ' + gangName(pr.g) + '.' : 'ON YOUR DEBT.') : ''));
+  printSheet(c, { head: futWho(c, pr), no: 'NO. ' + String(pr.id).padStart(5, '0'), title: 'SETTLEMENT', stamp: how === 'closed' ? 'CLOSED OUT' : how === 'mine' ? 'CLOSED BY YOU' : 'AT EXPIRY', scol: pnl >= 0 ? '#106a40' : '#a02010', rows: [['POSITION', futVerb(pr.t) + ' ' + pr.n + ' T ' + ECO_N[pr.k] + ' · ' + placeShort(pr.p)], ['CONTRACT PRICE', pr.L + ' CR/T']].concat(pr.done ? [['DELIVERED IN PERSON', pr.done + ' T']] : []).concat(left ? [[how === 'expiry' ? 'CASH-SETTLED AT' : 'CLOSED AT', Math.round(M) + ' CR/T · ' + left + ' T']] : []).concat([['RESULT', (pnl >= 0 ? '+' : '') + fmtCr(pnl) + (raw > 0 ? ' (AFTER 10%)' : ''), pnl >= 0 ? '#106a40' : '#a02010'], ['INITIAL MARGIN', back >= pr.margin ? 'BACK' : back > 0 ? 'PARTLY BACK' : 'GONE', back >= pr.margin ? '#106a40' : '#a02010']]).concat(unc ? [['UNCOVERED', fmtCr(unc) + (pr.venue === 'fix' && pr.g >= 0 ? ' · A MARKER' : ' · ON YOUR DEBT'), '#a02010']] : []) });
   if (how !== 'expiry') logLine((how === 'closed' ? 'CLOSED OUT: ' : 'YOU CLOSED: ') + futVerb(pr.t) + ' ' + ECO_N[pr.k] + ' AT ' + Math.round(M) + ' (' + (pnl >= 0 ? '+' : '') + fmtCr(pnl) + ').');
   if (pnl > 0) achBump('promWon', pnl, c); c.proms = (c.proms || []).filter((q) => q !== pr); Save.save(); return { pnl, unc };
 }
 function prSettle(c) {   // expiry: what is left is cash-settled against today's real price at that place
   if (!Array.isArray(c.proms)) return;
   for (const pr of c.proms.slice()) { if (pr.done < pr.n && c.date < pr.due) continue; futSettleOne(c, pr, futLive(c, pr), 'expiry'); }
+}
+function futSheet(c, pr) {   // the printed contract
+  const fix = pr.venue === 'fix', short = pr.t === 'sell';
+  printSheet(c, { head: fix ? 'A FORWARD · ' + futWho(c, pr) : 'KEPLER EXCHANGE · FUTURES', no: 'NO. ' + String(pr.id).padStart(5, '0'), title: fix ? 'FORWARD CONTRACT' : 'FUTURES CONTRACT', stamp: short ? '▼ SHORT' : '▲ LONG', scol: short ? '#a04010' : '#106a40',
+    rows: [['GOOD', ECO_N[pr.k] + ' · ' + pr.n + ' T'], ['DELIVERY AT', placeName(pr.p)], ['CONTRACT PRICE', pr.L + ' CR/T'], ['EXPIRY', 'DAY ' + Math.floor(pr.due)], ['INITIAL MARGIN', fmtCr(pr.margin)], ['COMMISSION', fmtCr(pr.fee)], ['MARGIN CALL AT', futCallPx(pr) + ' CR/T', '#a02010']],
+    note: (short ? 'YOU WIN IF THE PRICE FALLS: BUY CHEAP, DELIVER AT ' + pr.L + '. ' : 'YOU WIN IF THE PRICE RISES: TAKE DELIVERY AT ' + pr.L + ', SELL DEAR. ') + 'DELIVER IN PERSON BEFORE EXPIRY, OR WHAT IS LEFT IS CASH-SETTLED ON THE DAY.' + (fix ? ' A LOSS YOU CANNOT COVER IS A MARKER WITH ' + gangName(pr.g) + '.' : '') });
 }
 function futTopUp(c, pr) { if (!pr.call) return { err: 'NO MARGIN CALL ON THIS ONE.' }; const n = pr.call.need; if (c.credits < n) return { err: 'NOT ENOUGH: THE CALL IS ' + fmtCr(n) + ', YOU HAVE ' + fmtCr(Math.max(0, c.credits)) + '. □ CLOSES IT NOW.' };
   c.credits -= n; pr.margin += n; pr.call = null; Save.save(); return { say: 'TOPPED UP ' + fmtCr(n) + '. YOUR MARGIN IS NOW ' + fmtCr(pr.margin) + '.' }; }
@@ -4256,7 +4264,7 @@ function dealsInput(E) {
     if (F.row === 0) F.t = F.t === 'sell' ? 'buy' : 'sell'; else if (F.row === 1) F.p = ids[(Math.max(0, ids.indexOf(F.p)) + ids.length + d) % ids.length]; else if (F.row === 2) F.k = ECO[(ECO.indexOf(F.k) + ECO.length + d) % ECO.length];
     else if (F.row === 3) F.n = clamp(F.n + d * (F.n >= 20 ? 5 : 1), 1, 999); else if (F.row === 4) F.days = PR_DAYS[(PR_DAYS.indexOf(F.days) + 3 + d) % 3]; else if (F.row === 5) { const V = prVenues(c); F.venue = V[(V.indexOf(F.venue) + V.length + d) % V.length]; }
     F.say = null; Audio.sfx('move'); return true; }
-  if (E.confirm) { if (F.row !== nrow) { F.row = nrow; Audio.sfx('move'); return true; } const R = prOpen(c, F); F.say = R.err ? { t: R.err, col: '#ff6a6a' } : { t: R.say, col: '#5aff8a' }; if (!R.err) { F.view = 'pos'; F.pos = Math.max(0, (c.proms || []).length - 1); } Audio.sfx(R.err ? 'empty' : 'made'); return true; }
+  if (E.confirm) { if (F.row !== nrow) { F.row = nrow; Audio.sfx('move'); return true; } const R = prOpen(c, F); F.say = R.err ? { t: R.err, col: '#ff6a6a' } : { t: R.say, col: '#5aff8a' }; if (!R.err) { F.view = 'pos'; F.pos = Math.max(0, (c.proms || []).length - 1); futSheet(c, c.proms[c.proms.length - 1]); } Audio.sfx(R.err ? 'empty' : 'made'); return true; }
   if (E.c1) { const B = MKS(); B.p = F.p; B.k = F.k; goPage(TABS.indexOf('chart')); Audio.sfx('click'); return true; }
   return false;
 }
@@ -4472,7 +4480,7 @@ const pirateBounty = (i) => i < 8 ? Math.round([6000, 5200, 4600, 4000, 3500, 31
 // pirates roam: who is seen in which sector changes every few stardays
 const piratesAt = (id) => PIRATES.map((_, i) => i).filter((i) => seenAt(i) === id);
 function localPirate(id) { const hg = heldBy(id); if (hg >= 0 && Math.random() < 0.7) return hg; const here = piratesAt(id).filter((i) => i >= 8 || Math.random() < 0.25); return here.length ? here[(Math.random() * here.length) | 0] : 8 + ((Math.random() * (PIRATES.length - 8)) | 0); }
-const VERSION = '0.99.112';
+const VERSION = '0.99.113';
 const CHANGELOG = [
   ['0.99.112', 'THE SEAT, PART ONE: THREE SCREENS AND A DRAWER. THE SIX SECTIONS BECOME SHIP ◄ RUNS ► CRAFT ON L1 / R1 (NO WRAP), AND THE LOG ON △. SHIP: THE HANGAR, SHIPS, THE SHOP, MODULES, WINGMEN. RUNS (DUTY FOR THE POLICE, SALVAGE FOR SALVAGERS) OPENS ON HOME, THEN THE BOARD AND YOUR MISSION. CRAFT IS YOUR CAREER\'S BENCHES AND, FOR EVERY CAREER, THE MARKET BENCH: THE CHART AND FUTURES (SMUGGLERS: THE WEB, WANTED; POLICE: CASES, THE PRECINCT, BOUNTIES; SALVAGERS: HOLD AND SELL, THE WORKSHOP). THE LOG IS EVERYTHING YOU LOOK UP: MAIL, NEWS, THE MAP, MARKETS, THE BOARD OF PRICES, THE SCAN, CONTROL, YOUR FILE, YOUR BOOKS, MEDALS AND ACHIEVEMENTS. △ OPENS THE LOG ON THE PAGE YOU LAST READ THERE; △ AGAIN TAKES YOU BACK. ○ STILL CLIMBS TO HOME. EVERY DOCK STILL OPENS ON HOME. UNREAD MAIL SHOWS ON THE LOG\'S TAB. EVERY \'SECTION > PAGE\' IN THE GAME\'S OWN TEXTS NOW NAMES THE NEW PLACES'],
   ['0.99.111', 'FIXES FROM AN INDEPENDENT REVIEW. THE SHIP\'S TERMINAL: A PAGE YOU HAVE NO MODULE FOR NO LONGER TAKES INPUT (YOU COULD TRADE OR SIGN BEHIND THE NOTICE). MARGIN CALLS: THE CALL NOW COMES WHEN YOUR EQUITY (MARGIN LESS THE LOSS) FALLS BELOW A SHARE OF YOUR INITIAL MARGIN, A TOP-UP BRINGS IT BACK TO THE INITIAL MARGIN AND CLEARS THE CALL FOR GOOD, AND THE AMOUNT DUE FOLLOWS THE PRICE. A MARGIN CALL IS NOW THE PINNED DO NEXT ON HOME, AND ✕ THERE OPENS THAT POSITION. AN ARMED CLOSE OR REFINANCE WAITS 3 SECONDS, AND THE FUTURES AND MODULES FORMS FORGET OLD MESSAGES WHEN YOU DOCK OR CHANGE CAREER. YOUR MARGIN COMING BACK IS NO LONGER COUNTED AS EARNINGS. GOOD FOR IT COUNTS ONLY A FORWARD\'S MARKER, AT LEAST A DAY OLD (NOT A LOAN REPAID ON THE SPOT). THE HEAT WATCH NO LONGER SWITCHES OFF WITH TERMINAL MOODS', 'THE LOGON: A TAP SKIPS IT EVEN WITH A PROMOTION OR A STORY CARD WAITING; A BUTTON DURING THE TOP-TO-BOTTOM REDRAW ENDS IT INSTEAD OF REACHING THE PAGE; CLICKS NO LONGER GO THROUGH A STORY CARD. AN OVER-THE-AIR UPDATE IS INSTALLED THE MOMENT YOU START IT. HOME SAYS WHEN UPDATES WAIT HERE. A PICK SAYS STORY ONLY WHEN THE STORY WANTS A JOB', 'LOOKS: THE MACD VALUES SIT ON A DARK PLATE; A SHORT FUTURES CHART DROPS ITS MACD STRIP RATHER THAN SPILL; RESULT MESSAGES GET A FOURTH LINE; POSITION NAMES USE THE WIDTH THERE IS; THE STRANGER\'S LABEL HAS A BACKING; THE HEAT WATCH SITS ABOVE THE HINTS ON SMALL SCREENS; ON SHORT SCREENS MODULES GIVES ITS TEXT THE WHOLE WIDTH; THE SELF-TEST\'S DOTS LINE UP; MODULES NO LONGER OFFERS A TUBE THAT IS NOT SOLD'],
@@ -10073,6 +10081,7 @@ function drawDashBlock(why, px, y, pw, bottom) {   // a whole tab you can't use 
 function dashInput(E) {   // the terminal's own keys, plus ○ to close it from the top level
   const T0 = G.term; if (T0.recap) T0.recap = false;
   if (T0.post) { T0.post.t += 1 / 60; if (E.confirm || E.back || E.c1 || E.erase || E.up || E.down || E.left || E.right || T0.post.t > T0.post.lines.length * 0.12 + 0.7) T0.post = null; return; }   // the self-test: any button skips
+  if (sheetTick(1 / 60, E)) return;
   if (E.back && T0.mode === 'list' && T0.bar == null && !T0.drop) { dashClose(); return; }
   termInput(E); updTerm(1 / 60);
 }
@@ -11724,7 +11733,7 @@ function termAct(tab, i) {
   else if (tab === 'quit') { Save.save(); toTitle(); }
 }
 function termTap(x, y) {
-  { const T0 = G.term; if (T0.post) { T0.post = null; return; } if (T0.boot) { termBootStep(0, { confirm: true }); return; } }
+  { const T0 = G.term; if (T0.post) { T0.post = null; return; } if (T0.boot) { termBootStep(0, { confirm: true }); return; } if (T0.sheets && T0.sheets.length) { sheetTick(0, { confirm: true }); return; } }
   if (G.promo) { promoInput({ confirm: true }); return; }
   if (G.scard) { storyCardInput({ confirm: true }); return; }
   { const T0 = G.term; if (T0.arrest) { T0.arrest = null; Audio.sfx('click'); return; }
@@ -11850,6 +11859,7 @@ function termBootStep(dt, E) {   // true when the boot (or a fault) eats this fr
   const T0 = G.term, c = car(), B = T0.boot;
   if (c && !G.dash && !G.tut && G.state === 'term') { T0.dAcc = (T0.dAcc || 0) + dt / 86400; if (T0.dAcc >= 1e-4) { c.date += T0.dAcc; T0.dAcc = 0; } T0.tsess = (T0.tsess || 0) + dt; }   // at a public terminal the clock runs in real time
   if (!B && heatTick(dt, E)) return true;
+  if (!B && sheetTick(dt, E)) return true;
   if (B) { const pre = bootSeg(B);
     if (pre.k === 'reveal' && (E.confirm || E.back || E.c1 || E.erase || E.pause)) { T0.boot = null; if (T0.tfx) T0.tfx.wait = false; return true; }
     if (pre.k !== 'reveal' && (E.confirm || E.back || E.c1 || E.erase || E.pause)) { const r = B.seg.find((s0) => s0.k === 'reveal'); B.t = r.t0 + 0.75; if (B.ev === 'coin' && !B.paid) { B.paid = true; c.credits = Math.max(0, c.credits - 1); } Audio.sfx('click'); return true; }
@@ -12090,6 +12100,26 @@ function dashPostDraw() {   // the ship's terminal checks itself when it powers 
   text('ANY BUTTON: SKIP', sx + sw - 6, sy + sh - 12, { color: '#6a6a6a', align: 'right', nohl: true });
 }
 function dashGlassDraw() { const c = car(); if (!c || Save.d.noMoods) return; const t = c.tube || 1; if (t === 5) return; const [x0, y0, w0, h0] = dashRect(), sx = x0 + 6, sy = y0 + 6, sw = w0 - 12, sh = h0 - 14; ctx.drawImage(stOverlay(t, sw, sh), sx, sy, sw, sh); const nz = [0, 50, 20, 6, 0, 0, 0][t]; for (let i = 0; i < nz; i++) { ctx.fillStyle = Math.random() < 0.5 ? 'rgba(255,255,255,0.10)' : 'rgba(0,0,0,0.25)'; ctx.fillRect(sx + Math.random() * sw, sy + Math.random() * sh, 1, 1); } }
+// ── PRINTED SHEETS: the moments that matter come out of the printer, on paper, one at a time (✕ or ○ takes each one). At a station
+//    there is always a printer; in flight, only with the PRINTER module. ──
+function printSheet(c, S) { if (!c || G.tut || G.tour) return; if (G.dash && !modOf(c, 'printer')) return; G.term.sheets = (G.term.sheets || []).concat([Object.assign({ t0: null }, S)]).slice(-4); }
+function sheetTick(dt, E) {   // true when a sheet takes the input
+  const T0 = G.term, Q = T0.sheets; if (!Q || !Q.length || T0.boot) return false; const S = Q[0]; if (S.t0 == null) { S.t0 = G.t; Audio.sfx('stamp'); }
+  if (E.confirm || E.back || E.erase) { if (G.t - S.t0 < 0.5) { S.t0 = G.t - 1; return true; } Q.shift(); Audio.sfx('click'); return true; }
+  return E.up || E.down || E.left || E.right || E.c1 || E.l1 || E.r1 || E.l2 || E.r2;
+}
+function sheetDraw(x0, y0, w0, h0) {   // the paper: it feeds out of the printer from the top
+  const Q = G.term.sheets; if (!Q || !Q.length || G.term.boot) return; const S = Q[0], f = S.t0 == null ? 0 : clamp((G.t - S.t0) / 0.5, 0, 1), bw = Math.min(w0 - 30, 380);
+  const body = [], wrapW = Math.floor((bw - 24) / 6); for (const r of S.rows || []) body.push(r); if (S.note) { body.push(null); for (const l of wrapT(S.note, wrapW)) body.push({ w: l }); }
+  const bh = Math.min(h0 - 16, 36 + body.reduce((a, r) => a + (r === null ? 4 : 9), 0) + 18), bx = x0 + (w0 - bw) / 2, by = y0 + Math.max(4, (h0 - bh) / 2 - 4), vis = Math.round(bh * f);
+  ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(x0, y0, w0, h0); ctx.save(); ctx.beginPath(); ctx.rect(bx - 2, by, bw + 4, vis); ctx.clip();
+  ctx.fillStyle = S.paper || '#f2ecd8'; ctx.fillRect(bx, by, bw, bh); ctx.fillStyle = '#d8d0b8'; for (let yy = by + 4; yy < by + bh; yy += 6) { ctx.fillRect(bx + 3, yy, 2, 2); ctx.fillRect(bx + bw - 5, yy, 2, 2); }
+  let y = by + 6; text(S.head || 'KEPLER-NET', bx + 12, y, { color: '#7a6a50', nohl: true }); text(S.no || '', bx + bw - 12, y, { color: '#7a6a50', align: 'right', nohl: true }); y += 11;
+  text(S.title, bx + 12, y, { color: S.tcol || '#2a2418', size: 2, nohl: true }); if (S.stamp) { const sw0 = S.stamp.length * 6 + 10, sx0 = bx + bw - 12 - sw0; ctx.strokeStyle = S.scol || '#a02010'; ctx.strokeRect(sx0 + 0.5, y + 1.5, sw0, 12); text(S.stamp, sx0 + 5, y + 4, { color: S.scol || '#a02010', nohl: true }); } y += 19;
+  for (const r of body) { if (y > by + bh - 20) break; if (r === null) { y += 4; continue; } if (r.w) { text(r.w, bx + 12, y, { color: r.col || '#4a4030', nohl: true }); y += 9; continue; } text(r[0], bx + 12, y, { color: '#7a6a50', nohl: true }); text(String(r[1]), bx + bw - 12, y, { color: r[2] || '#2a2418', align: 'right', nohl: true }); y += 9; }
+  text('✕ OK' + (Q.length > 1 ? ' · ' + (Q.length - 1) + ' MORE' : ''), bx + 12, by + bh - 11, { color: '#4a4030', nohl: true }); ctx.restore();
+  if (f < 1) { ctx.fillStyle = '#d8d8c8'; ctx.fillRect(bx - 4, by + vis - 1, bw + 8, 2); }
+}
 function pwShowDraw(dt) {   // your K-NET password, shown once, for two seconds, when the pilot is named: it goes on the post-it on your dash
   const P0 = G.pwShow; P0.t -= dt; if (P0.t <= 0) { G.pwShow = null; return; } const bw = 260, bh = 64, bx = (W - bw) / 2, by = (H - bh) / 2; ctx.globalAlpha = clamp(P0.t * 3, 0, 1);
   ctx.fillStyle = '#0c0c0c'; ctx.fillRect(bx, by, bw, bh); ctx.strokeStyle = '#d8d8d8'; ctx.strokeRect(bx + 0.5, by + 0.5, bw - 1, bh - 1);
@@ -12109,7 +12139,8 @@ function scrollMark(s0, per, n, x, y, bottom) {
   if (n <= per) return; const h = bottom - y; ctx.fillStyle = TF; ctx.fillRect(x, y, 1, h); ctx.fillStyle = TG;
   ctx.fillRect(x - 1, y + Math.round(h * s0 / n), 3, Math.max(4, Math.round(h * per / n)));
 }
-function drawTerm() { const h0 = HL_ON; HL_ON = !Save.d.noHl; try { drawTerm0(); if (G.dash) { if (G.term.post) dashPostDraw(); dashGlassDraw(); } if (!G.dash) { const B = G.term.boot; if (B && bootSeg(B).k !== 'reveal') termBootDraw(B); else { termFxDraw(); heatDraw(); if (B) termRevealDraw(B); } termGlassDraw(); } } finally { HL_ON = h0; } }
+function drawTerm() { const h0 = HL_ON; HL_ON = !Save.d.noHl; try { drawTerm0(); if (G.dash) { if (dashBlocked(baseTab(TABS[G.term.tab])) === 'mod:feed' && !G.term.post) { const [x0, y0, w0] = dashRect(), t0 = 'AS LAST SEEN · NO PRICE FEED · READ ONLY · SHIP > MODULES', bw = Math.min(w0 - 20, t0.length * 6 + 12), bx = x0 + w0 - bw - 14, by = y0 + 71; ctx.fillStyle = 'rgba(40,28,6,0.92)'; ctx.fillRect(bx, by, bw, 11); ctx.strokeStyle = '#c89a40'; ctx.strokeRect(bx + 0.5, by + 0.5, bw - 1, 10); text(fitText(t0, bw - 8), bx + bw / 2, by + 2, { color: '#ffd27a', align: 'center' }); }
+    if (G.term.post) dashPostDraw(); else { const [x0, y0, w0, h0] = dashRect(); sheetDraw(x0 + 6, y0 + 6, w0 - 12, h0 - 14); } dashGlassDraw(); } if (!G.dash) { const B = G.term.boot; if (B && bootSeg(B).k !== 'reveal') termBootDraw(B); else { termFxDraw(); heatDraw(); sheetDraw(...stGlassRect()); if (B) termRevealDraw(B); } termGlassDraw(); } } finally { HL_ON = h0; } }
 function drawTerm0() {
   TABS = tabsFor();
   TK = isSalv() ? '#2a1806' : isPolice() ? '#06122a' : '#062a12';
@@ -12157,9 +12188,15 @@ function drawTerm0() {
     const lbOf = (q) => tabName(q) + (PAGE_KIDS.includes(q) || q === 'ach' ? ' >' : ''), tw = pg.reduce((a0, q) => a0 + lbOf(q).length * 6, 0), roomH = pw - 16 - tw - 36,
       gap = pg.length > 1 ? clamp(Math.floor((roomH > 0 ? roomH : pw - 16 - tw) / (pg.length - 1)), 5, 14) : 0, showH = pg.length > 1 && roomH >= (pg.length - 1) * 5;
     let x = px + 6; const pgX = {};
-    pg.forEach((q) => { const lb = lbOf(q), w = lb.length * 6, on = q === cur; pgX[q] = [x, w];
+    let pv = pg, more = 0;   // a long row (THE LOG) slides: a window of pages around the open one, ◄ ► where there are more
+    if (tw + (pg.length - 1) * gap > pw - 16 - (showH ? 36 : 0)) { const room = pw - 16 - 36 - 16, ci = Math.max(0, pg.indexOf(cur)), wOf = (q) => lbOf(q).length * 6 + 8; let a0 = ci, b0 = ci, used = wOf(pg[ci]);
+      while (true) { let grew = false; if (b0 + 1 < pg.length && used + wOf(pg[b0 + 1]) <= room) { b0++; used += wOf(pg[b0]); grew = true; } if (a0 > 0 && used + wOf(pg[a0 - 1]) <= room) { a0--; used += wOf(pg[a0]); grew = true; } if (!grew) break; }
+      pv = pg.slice(a0, b0 + 1); more = (a0 > 0 ? 1 : 0) | (b0 < pg.length - 1 ? 2 : 0); if (more & 1) { text('◄', x, dy + 3, { color: TF }); x += 10; } }
+    const gp = pv === pg ? gap : 8;
+    pv.forEach((q) => { const lb = lbOf(q), w = lb.length * 6, on = q === cur; pgX[q] = [x, w];
       text(lb, x, dy + 3, { color: on ? '#ffffff' : TG }); if (on) { ctx.fillStyle = TG; ctx.fillRect(x - 1, dy + 11, w + 1, 1); }   // a one-pixel underline
-      T0.rects.push([x - 3, dy, w + 6, 13, 'tab', TABS.indexOf(q)]); x += w + gap; });
+      T0.rects.push([x - 3, dy, w + 6, 13, 'tab', TABS.indexOf(q)]); x += w + gp; });
+    if (more & 2) text('►', x - 2, dy + 3, { color: TF });
     if (showH) hint('L2 R2', dy + 3);
     if (cur === 'home' && pg.length === 1) winStrip(c, px + pw - 4, dy + 3);   // HOME's drawer is empty: how you win goes there
     y = dy + 15;
@@ -12182,7 +12219,7 @@ function drawTerm0() {
     T0.rects.push([px - 2, y0 - 2, pw + 4, h, 'row', i]); return on;
   };
   const pips = (d, x, yy) => { for (let k = 0; k < 4; k++) { ctx.fillStyle = k <= d ? DIFF[d][2] : TK; ctx.fillRect(x + k * 5, yy + 1, 4, 5); } };
-  if (G.dash && dashBlocked(tab) && T0.mode === 'list') drawDashBlock(dashBlocked(tab), px, y, pw, bottom);
+  if (G.dash && dashBlocked(tab) && dashBlocked(tab) !== 'mod:feed' && T0.mode === 'list') drawDashBlock(dashBlocked(tab), px, y, pw, bottom);   // without a price feed the market pages still show, as last seen
   else if (isSalv() && T0.mode !== 'card' && (T0.mode === 'site' || ['sites', 'hold', 'market'].includes(tab))) drawSalvTab(tab, px, y, pw, bottom, row);
   else if (tab === 'home') drawHome(px, y, pw, bottom, row);
   else if (tab === 'news') drawNews(px, y, pw, bottom);
@@ -18459,7 +18496,7 @@ const instAt = (id) => { const it = INST_BY[id]; return it && it.last ? it.last 
 function termShot(persona, tab, setup) {
   G.promo = null;
   demoCareer(persona); G.state = 'term'; G.mode = 'career';
-  Object.assign(G.term, { boot: null, tfx: null, thw: null, post: null, ps: null, md: null, watch: 0, idchk: null, arrest: null, tell: null, tab: TABS.indexOf(tab), sel: 0, mode: 'list', pct: 95, auction: null, msg: null, msgT: 0, rects: [], cat: 0, focus: 'grid', lost: null, rsel: 0, ysub: 0, bay: null, msub: 0, mopen: false, msort: 0, mfilt: 0 });
+  Object.assign(G.term, { boot: null, tfx: null, thw: null, post: null, ps: null, md: null, sheets: null, watch: 0, idchk: null, arrest: null, tell: null, tab: TABS.indexOf(tab), sel: 0, mode: 'list', pct: 95, auction: null, msg: null, msgT: 0, rects: [], cat: 0, focus: 'grid', lost: null, rsel: 0, ysub: 0, bay: null, msub: 0, mopen: false, msort: 0, mfilt: 0 });
   if (setup) setup(car());
   HI.sync = true; try { drawTerm(); } finally { HI.sync = false; }   // a manual picture is taken in one go: build every ship model it shows
   const px = 17, pw = W - 34, sy = 10, sh = H - 22;
