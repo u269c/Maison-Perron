@@ -4046,7 +4046,6 @@ function mkSay(a, I, gap) { const L = a.length - 1, out = [], pb = (a[L] - I.lo[
   if (I.s21[L] != null) out.push(a[L] > I.s21[L] ? 'ABOVE ITS 21-DAY LINE' + (I.s7[L] > I.s21[L] ? ', 7 OVER 21: UPTREND.' : '.') : 'BELOW ITS 21-DAY LINE' + (I.s7[L] < I.s21[L] ? ', 7 UNDER 21: DOWNTREND.' : '.'));
   out.push(I.hist[L] >= 0 ? (I.hist[L] < I.hist[L - 1] ? 'MACD UP BUT FADING.' : 'MACD RISING.') : (I.hist[L] > I.hist[L - 1] ? 'MACD DOWN BUT TURNING.' : 'MACD FALLING.'));
   if (I.up[L] != null) out.push(pb > 0.95 ? 'TOP OF ITS BAND: DEAR, LIKELY TO SLIP BACK.' : pb < 0.05 ? 'BOTTOM OF ITS BAND: CHEAP, LIKELY TO RECOVER.' : 'INSIDE ITS BAND.');
-  if (I.rsi[L] != null) out.push('RSI ' + I.rsi[L].toFixed(0) + (I.rsi[L] > 80 ? ': OVERBOUGHT.' : I.rsi[L] < 20 ? ': OVERSOLD.' : '.'));
   if (gap > 0) out.push('THIS IS ' + gap + ' DAY' + (gap > 1 ? 'S' : '') + ' OLD: SOMETHING MAY HAVE HAPPENED SINCE.'); return out.join(' '); }
 function mkFeedBuy(c) { const atCap = c.loc === XGEN.cap, cost = atCap ? Math.round(MK_FEED.cost / 2) : MK_FEED.cost; if (!place(c.loc).station && !atCap) return { err: 'THE EXCHANGE SELLS ITS FEED AT STATIONS ONLY.' }; if (c.credits < cost) return { err: 'NOT ENOUGH CREDITS: ' + fmtCr(cost) };   // the exchange's head office, at the capital, sells it at half price
   c.credits -= cost; c.feed = { until: +(Math.max(c.date, (c.feed && c.feed.until) || 0) + MK_FEED.days).toFixed(1) }; achBump('feed', 1, c); Save.save(); return { say: 'KEPLER EXCHANGE FEED: PRICES 2 DAYS BEHIND, EVERYWHERE, FOR ' + MK_FEED.days + ' DAYS.' }; }
@@ -4061,9 +4060,9 @@ function mkLinesTick(c) {   // at each dock: did a price cross one of your lines
 //    head. Pay it, work it off (half of what you earn), sell it to a rival, or watch the creditor fall. Lose your ship while they are hunting you
 //    and they take what is left of it: you start again in a wreck. ──
 const MK_STG = ['A LETTER', 'DOUBLE TOLLS', 'CARGO TAKEN', 'HUNTED', 'A PRICE ON YOUR HEAD'];
-const mkRate = (c, g) => c.wst[g] >= 20 ? 0.015 : c.wst[g] >= 0 ? 0.025 : 0.04;
+const mkRate = (c, g) => Math.max(0.01, (c.wst[g] >= 20 ? 0.015 : c.wst[g] >= 0 ? 0.025 : 0.04) - 0.005 * Math.min(2, gfiOf(c, g)));   // GOOD FOR IT makes the next marker cheaper
 function markerAdd(c, g, owe, why) {
-  c.markers = c.markers || []; let M = c.markers.find((q) => q.g === g); if (!M) { M = { g, owe: 0, d0: +c.date.toFixed(1), last: +c.date.toFixed(1), stage: 0, work: false }; c.markers.push(M); }
+  c.markers = c.markers || []; let M = c.markers.find((q) => q.g === g); if (!M) { M = { g, owe: 0, d0: +c.date.toFixed(1), b0: +c.date.toFixed(1), last: +c.date.toFixed(1), stage: 0, work: false }; c.markers.push(M); }
   M.owe = Math.round(M.owe + owe); mkEvent(c, 'prom', c.loc, null, 'MARKER: ' + gangName(g) + ' +' + owe);
   mailAdd(c, 'GANGS', fixerOf(world(c), g), 'YOU OWE US', (why || 'A DEBT') + '. ' + fmtCr(Math.round(owe)) + ' ON YOUR MARKER, NOW ' + fmtCr(M.owe) + '. INTEREST: ' + (mkRate(c, g) * 100).toFixed(1) + '% A DAY. WE ARE PATIENT. FOR A WHILE.'); Save.save();
 }
@@ -4074,101 +4073,187 @@ function markerTick(c) {   // at each dock: interest, the collector's next step,
     const days = Math.max(0, c.date - M.last); M.last = +c.date.toFixed(1); M.owe = Math.round(M.owe * Math.pow(1 + mkRate(c, M.g), days));
     const age = c.date - M.d0, st = M.work ? Math.min(M.stage, 1) : age >= 30 ? 4 : age >= 21 ? 3 : age >= 14 ? 2 : age >= 7 ? 1 : 0;
     if (st > M.stage) { M.stage = st; mailAdd(c, 'GANGS', fixerOf(w, M.g), 'ABOUT YOUR MARKER · ' + MK_STG[st], ['', 'FROM NOW ON YOU PAY DOUBLE ON OUR GROUND.', 'NEXT TIME YOU DOCK ON OUR GROUND, WE TAKE WHAT IS IN YOUR HOLD.', 'OUR SHIPS ARE LOOKING FOR YOU. EVERYWHERE.', 'THERE IS A PRICE ON YOUR HEAD. EVERY HUNGRY PILOT IN KEPLER KNOWS YOUR SHIP.'][st] + ' YOU OWE ' + fmtCr(M.owe) + '.');
-      if (st >= 3) { c.mark = c.mark || {}; c.mark[M.g] = +(c.date + 40).toFixed(1); } }
+      if (st >= 3) { c.mark = c.mark || {}; c.mark[M.g] = +(c.date + 40).toFixed(1); gfiBurn(c, M.g); } }
     if (M.stage >= 2 && heldBy(c.loc, c) === M.g && goodsT(c) > 0) { let v = 0; for (const k of ECO) if (c.goods[k]) { v += Math.round(c.goods[k] * TR_BASE[k] * ecoAt(c, c.loc, k) * 0.7); } c.goods = {}; c.gcost = {}; M.owe = Math.max(0, M.owe - v); logLine(gangName(M.g) + ' EMPTIED YOUR HOLD: ' + fmtCr(v) + ' OFF YOUR MARKER.'); }
     if (M.owe <= 0) markerClear(c, M, 'PAID IN FULL'); }
 }
 function markerClear(c, M, why) { c.markers = (c.markers || []).filter((q) => q !== M); if (c.mark && M.stage >= 3) delete c.mark[M.g]; mailAdd(c, 'GANGS', fixerOf(world(c), M.g), 'YOUR MARKER · ' + why, 'WE ARE SQUARE. FOR NOW.'); Save.save(); }
 function markerPay(c, g, amt) { const M = markerOf(c, g); if (!M) return { err: 'YOU OWE THEM NOTHING.' }; const v = Math.min(amt, M.owe, Math.max(0, c.credits)); if (v <= 0) return { err: 'NOT A CREDIT TO GIVE.' };
-  c.credits -= v; M.owe -= v; if (M.owe <= 0) { markerClear(c, M, 'PAID IN FULL'); return { say: 'PAID IN FULL. ' + gangName(g) + ' LETS IT GO.' }; } if (v >= M.owe * 0.5) { M.d0 = +c.date.toFixed(1); M.stage = 0; if (c.mark) delete c.mark[g]; } Save.save(); return { say: 'PAID ' + fmtCr(v) + '. YOU STILL OWE ' + fmtCr(M.owe) + '.' }; }
+  c.credits -= v; M.owe -= v; if (M.owe <= 0) { const gfi = c.date - (M.b0 != null ? M.b0 : M.d0) <= 7 && M.stage === 0; markerClear(c, M, 'PAID IN FULL'); if (gfi) { c.gfi = c.gfi || {}; c.gfi[g] = (c.gfi[g] | 0) + 1; worldStand(c, g, 5); return { say: 'PAID IN FULL, INSIDE A WEEK. ' + fixerOf(world(c), g) + ' REMEMBERS: GOOD FOR IT ' + c.gfi[g] + '. NEXT FORWARD AT ' + Math.round(futRate(c, true, g) * 100) + '%.' }; } return { say: 'PAID IN FULL. ' + gangName(g) + ' LETS IT GO.' }; } if (v >= M.owe * 0.5) { M.d0 = +c.date.toFixed(1); M.stage = 0; if (c.mark) delete c.mark[g]; } Save.save(); return { say: 'PAID ' + fmtCr(v) + '. YOU STILL OWE ' + fmtCr(M.owe) + '.' }; }
 function markerSell(c, g, h) {   // a rival buys your marker: you owe them instead, at their rate, and the two gangs like each other a little less
   const M = markerOf(c, g), w = world(c), R0 = wRel(w); if (!M) return { err: 'NOTHING TO SELL.' }; if (c.wst[h] < 20) return { err: gangName(h) + ' DOES NOT TRUST YOU ENOUGH (STANDING 20+).' };
-  if (markerOf(c, h)) return { err: 'YOU ALREADY OWE ' + gangName(h) + '.' }; c.markers = c.markers.filter((q) => q !== M); if (c.mark) delete c.mark[g]; R0[g][h] = R0[h][g] = clamp(R0[g][h] - 15, -100, 100);
+  if (markerOf(c, h)) return { err: 'YOU ALREADY OWE ' + gangName(h) + '.' }; c.markers = c.markers.filter((q) => q !== M); if (c.mark) delete c.mark[g]; worldStand(c, g, -10); R0[g][h] = R0[h][g] = clamp(R0[g][h] - 15, -100, 100);
   markerAdd(c, h, Math.round(M.owe * 1.05), gangName(h) + ' BOUGHT YOUR MARKER FROM ' + gangName(g)); return { say: gangName(h) + ' PAID OFF ' + gangName(g) + '. NOW YOU OWE THEM.' };
 }
-function markerBorrow(c, g) { const w = world(c), amt = webCost(c, 2000); if (c.wst[g] < 20) return { err: fixerOf(w, g) + ' DOES NOT LEND TO STRANGERS (STANDING 20+).' }; if (markerOf(c, g)) return { err: 'PAY WHAT YOU OWE FIRST.' };
+function gfiBurn(c, g) { if (c.gfi && c.gfi[g]) c.gfi[g] = 0; c.gfiBan = c.gfiBan || {}; c.gfiBan[g] = +(c.date + 20).toFixed(1); }   // hunted or seized: the record is gone, and the fixer wants 20% for a while
+function markerBorrow(c, g) { const w = world(c), amt = Math.round(webCost(c, 2000) * (1 + 0.5 * Math.min(2, gfiOf(c, g)))); if (c.wst[g] < 20) return { err: fixerOf(w, g) + ' DOES NOT LEND TO STRANGERS (STANDING 20+).' }; if (markerOf(c, g)) return { err: 'PAY WHAT YOU OWE FIRST.' };
   earn(c, amt); markerAdd(c, g, Math.round(amt * 1.1), 'A LOAN OF ' + fmtCr(amt)); return { say: fixerOf(w, g) + ' COUNTS OUT ' + fmtCr(amt) + '. YOU OWE ' + fmtCr(Math.round(amt * 1.1)) + ', PLUS THE DAYS.' }; }
 function markerSeize(c) {   // lost your ship while they were hunting you: they take what is left
   const M = (c.markers || []).find((q) => q.stage >= 3); if (!M) return false; const lost = c.ship;
   if (lost !== 'harfang') { c.owned = (c.owned || []).filter((q) => q !== lost); if (c.fleet) delete c.fleet[lost]; if (!c.owned.includes('harfang')) c.owned.push('harfang'); c.ship = 'harfang'; }
-  c.credits = 0; c.markers = c.markers.filter((q) => q !== M); if (c.mark) delete c.mark[M.g];
+  c.credits = 0; c.markers = c.markers.filter((q) => q !== M); if (c.mark) delete c.mark[M.g]; gfiBurn(c, M.g);
   mailAdd(c, 'GANGS', gangName(M.g), 'WE TOOK WHAT WAS LEFT', 'YOUR SHIP, YOUR CREDITS, YOUR CARGO. CALL IT SQUARE. YOU CAN HAVE THE OLD HARFANG. TRY NOT TO OWE ANYONE AGAIN.'); logLine(gangName(M.g) + ' SEIZED YOUR SHIP AND YOUR CREDITS. YOU START OVER.'); achBump('seizedShip', 1, c); return true;
 }
-// ── PROMISES: forwards for every career. PRE-SELL: you promise tons of a good at a place by a day, at a price locked today (a short: you win
-//    if it falls, buying cheap to deliver). PRE-BUY: you promise to take them at today's price (a long). Deliver in person any time before the
-//    day, at that place, from your hold (or into it); what is left on the day settles in cash against that day's price, and a fee comes off any
-//    gain. You post margin up front. The exchange is open to all; a smuggler can use a gang's fixer instead: bigger, cheaper margin, and if
-//    you cannot cover a loss, the gang holds your marker. ──
+// ── FUTURES: for every career. A SHORT sells tons of a good at a place by an expiry, at a contract price locked today (you win if it falls,
+//    buying cheap to deliver). A LONG buys them at today's price (you win if it rises). Physical delivery any time before expiry, at that place,
+//    from your hold (or into it); what is left at expiry is cash-settled against that day's price, and a commission comes off any gain. You post
+//    initial margin up front. The KEPLER EXCHANGE writes futures, open to all; a smuggler can take a FORWARD from a gang's fixer instead: bigger,
+//    cheaper margin, and if you cannot cover a loss the gang holds your marker. Both mark your position at their own live price and send a
+//    MARGIN CALL when the loss eats into your margin: top up, or be closed out at market. ──
 const PR_DAYS = [5, 10, 15];
 const prVenues = (c) => c.persona === 'smuggler' ? ['exch', 'fix'] : ['exch'];
+const futSide = (pr) => pr.t === 'sell' ? '▼ SHORT' : '▲ LONG';
+const futVerb = (t) => t === 'sell' ? 'SHORT' : 'LONG';
+const gfiOf = (c, g) => g >= 0 && c.gfi ? (c.gfi[g] | 0) : 0;   // GOOD FOR IT: markers this gang saw you pay in full, inside a week
+const gfiBanned = (c, g) => !!(g >= 0 && c.gfiBan && c.gfiBan[g] > c.date);
+const xcrOf = (c) => clamp(c.xcr | 0, 0, 5);   // the Exchange's credit file on you: clean settlements, 0 to 5
+const futRate = (c, fix, g) => fix ? (gfiBanned(c, g) ? 0.2 : 0.1 - 0.01 * Math.min(2, gfiOf(c, g))) : 0.25 - 0.01 * xcrOf(c);
+const FUT_CALL = { fix: 0.75, exch: 0.5 };   // a loss past this share of your margin brings a call (the Exchange calls at its maintenance margin)
 function prFixer(c, p) { const w = world(c), g = heldBy(p, c); if (g >= 0 && c.wst[g] >= 10) return g; let best = -1; for (let q = 0; q < 8; q++) if (gangAlive(w, q) && c.wst[q] >= 10 && (best < 0 || c.wst[q] > c.wst[best])) best = q; return best; }
 function prQuote(c, f) {   // the counterparty's price: from the exchange's own books, two days old, with its edge
   const w = world(c), H = ecoHist(w), a = H.v[f.p][f.k], lv = a[Math.max(0, a.length - 1 - MK_EXC)] / 100, mid = TR_BASE[f.k] * lv * (f.k === 'arms' && trBlack(c, f.p) ? 1.25 : 1);
-  const L = Math.round(mid * (f.t === 'sell' ? 0.98 : 1.02)), fix = f.venue === 'fix', notional = L * f.n, cap = Math.max(4, Math.round(salvStats(c.ship).cargo * (fix ? 3 : 1.5)));
-  return { L, notional, margin: Math.round(notional * (fix ? 0.1 : 0.25)), fee: Math.round(notional * (fix ? 0.02 : 0.01)), cap, g: fix ? prFixer(c, f.p) : -1 };
+  const L = Math.round(mid * (f.t === 'sell' ? 0.98 : 1.02)), fix = f.venue === 'fix', g = fix ? prFixer(c, f.p) : -1, notional = L * f.n, cap = Math.max(4, Math.round(salvStats(c.ship).cargo * (fix ? 3 * (1 + 0.25 * Math.min(2, gfiOf(c, g))) : 1.5))), rate = futRate(c, fix, g);
+  return { L, notional, rate, margin: Math.round(notional * rate), fee: Math.round(notional * (fix ? 0.02 : 0.01)), cap, g, call: Math.round(notional * rate * FUT_CALL[fix ? 'fix' : 'exch']) };
 }
 function prOpen(c, f) {
   const Q = prQuote(c, f); if (f.k === 'arms' && !trBlack(c, f.p) && f.venue !== 'fix') return { err: 'THE EXCHANGE DOES NOT DEAL IN ARMS ON LEGAL GROUND.' };
   if (f.n > Q.cap) return { err: 'TOO BIG FOR YOU: ' + Q.cap + ' T AT MOST.' }; if (f.venue === 'fix' && Q.g < 0) return { err: 'NO FIXER WILL BACK YOU (STANDING 10+ WITH A GANG).' };
-  if ((c.proms || []).length >= 4) return { err: 'FOUR PROMISES OPEN: THAT IS THE LIMIT.' }; if (c.credits < Q.margin + Q.fee) return { err: 'NOT ENOUGH CREDITS FOR THE MARGIN: ' + fmtCr(Q.margin + Q.fee) };
+  if ((c.proms || []).length >= 4) return { err: 'FOUR POSITIONS OPEN: THAT IS THE LIMIT.' }; if (c.credits < Q.margin + Q.fee) return { err: 'NOT ENOUGH CREDITS FOR THE INITIAL MARGIN: ' + fmtCr(Q.margin + Q.fee) };
   c.credits -= Q.margin + Q.fee; const pr = { id: c.rid = (c.rid || 1) + 1, t: f.t, p: f.p, k: f.k, n: f.n, done: 0, L: Q.L, d0: +c.date.toFixed(1), due: +(c.date + f.days).toFixed(1), venue: f.venue, g: Q.g, margin: Q.margin, fee: Q.fee };
-  c.proms = (c.proms || []).concat([pr]); mkEvent(c, 'prom', f.p, f.k, (f.t === 'sell' ? 'PRE-SOLD ' : 'PRE-BOUGHT ') + f.n + ' T AT ' + Q.L); achBump('promises', 1, c); Save.save();
-  return { say: (f.t === 'sell' ? 'PRE-SOLD ' : 'PRE-BOUGHT ') + f.n + ' T ' + ECO_N[f.k] + ' AT ' + placeShort(f.p) + ', ' + Q.L + '/T, BY DAY ' + Math.floor(pr.due) + '. MARGIN ' + fmtCr(Q.margin) + ' POSTED.' };
+  c.proms = (c.proms || []).concat([pr]); mkEvent(c, 'prom', f.p, f.k, futVerb(f.t) + ' ' + f.n + ' T AT ' + Q.L); achBump('promises', 1, c); Save.save();
+  return { say: (f.venue === 'fix' ? 'FORWARD SIGNED: ' : 'FUTURES SIGNED: ') + futVerb(f.t) + ' ' + f.n + ' T ' + ECO_N[f.k] + ' AT ' + placeShort(f.p) + ', ' + Q.L + '/T, EXPIRY DAY ' + Math.floor(pr.due) + '. INITIAL MARGIN ' + fmtCr(Q.margin) + ' POSTED.' };
 }
 const prMark = (c, pr) => { const S = mkSeries(c, pr.p, pr.k); return TR_BASE[pr.k] * S.a[S.a.length - 1] * (pr.k === 'arms' && trBlack(c, pr.p) ? 1.25 : 1); };   // what it is worth, as far as you know
+const futLive = (c, pr) => TR_BASE[pr.k] * ecoAt(c, pr.p, pr.k) * (pr.k === 'arms' && trBlack(c, pr.p) ? 1.25 : 1);   // the counterparty's own mark: today's real price there
 const prPnl = (c, pr, M) => Math.round((pr.t === 'sell' ? pr.L - M : M - pr.L) * (pr.n - pr.done));
-function prDock(c) {   // at the promised place: deliver from your hold (pre-sell) or take delivery into it (pre-buy)
+const futWho = (c, pr) => pr.venue === 'fix' && pr.g >= 0 ? fixerOf(world(c), pr.g) : 'KEPLER EXCHANGE';
+const futCallPx = (pr) => Math.round(pr.L + (pr.t === 'sell' ? 1 : -1) * pr.margin * FUT_CALL[pr.venue === 'fix' ? 'fix' : 'exch'] / Math.max(1, pr.n - pr.done));   // the price at which the call comes
+function prDock(c) {   // at the contract's place: physical delivery from your hold (short) or into it (long)
   if (!Array.isArray(c.proms) || G.tut) return; const G0 = goodsOf(c);
   for (const pr of c.proms) { if (pr.p !== c.loc || pr.done >= pr.n) continue; const left = pr.n - pr.done;
-    if (pr.t === 'sell') { const m = Math.min(left, G0[pr.k] | 0); if (m > 0) { G0[pr.k] -= m; const prof = (pr.L - (c.gcost[pr.k] || 0)) * m; if (!G0[pr.k]) delete c.gcost[pr.k]; earn(c, pr.L * m); pr.done += m; mkEvent(c, 'prom', pr.p, pr.k, 'DELIVERED ' + m + ' T AT ' + pr.L); logLine('PROMISE: DELIVERED ' + m + ' T ' + ECO_N[pr.k] + ' AT ' + pr.L + '/T (' + (prof >= 0 ? '+' : '') + fmtCr(Math.round(prof)) + ').'); } }
-    else { const room = goodsCap(c) - goodsT(c), m = Math.min(left, room, Math.floor(c.credits / pr.L)); if (m > 0) { c.credits -= pr.L * m; const had = G0[pr.k] | 0; c.gcost[pr.k] = Math.round(((c.gcost[pr.k] || 0) * had + pr.L * m) / (had + m)); G0[pr.k] = had + m; pr.done += m; mkEvent(c, 'prom', pr.p, pr.k, 'TOOK ' + m + ' T AT ' + pr.L); logLine('PROMISE: TOOK DELIVERY OF ' + m + ' T ' + ECO_N[pr.k] + ' AT ' + pr.L + '/T.'); } } }
-  prSettle(c);
+    if (pr.t === 'sell') { const m = Math.min(left, G0[pr.k] | 0); if (m > 0) { G0[pr.k] -= m; const prof = (pr.L - (c.gcost[pr.k] || 0)) * m; if (!G0[pr.k]) delete c.gcost[pr.k]; earn(c, pr.L * m); pr.done += m; mkEvent(c, 'prom', pr.p, pr.k, 'DELIVERED ' + m + ' T AT ' + pr.L); logLine('FUTURES: DELIVERED ' + m + ' T ' + ECO_N[pr.k] + ' AT THE CONTRACT PRICE ' + pr.L + '/T (' + (prof >= 0 ? '+' : '') + fmtCr(Math.round(prof)) + ').'); if (pr.done >= pr.n) pr.call = null; } }
+    else { const room = goodsCap(c) - goodsT(c), m = Math.min(left, room, Math.floor(c.credits / pr.L)); if (m > 0) { c.credits -= pr.L * m; const had = G0[pr.k] | 0; c.gcost[pr.k] = Math.round(((c.gcost[pr.k] || 0) * had + pr.L * m) / (had + m)); G0[pr.k] = had + m; pr.done += m; mkEvent(c, 'prom', pr.p, pr.k, 'TOOK ' + m + ' T AT ' + pr.L); logLine('FUTURES: TOOK DELIVERY OF ' + m + ' T ' + ECO_N[pr.k] + ' AT ' + pr.L + '/T.'); if (pr.done >= pr.n) pr.call = null; } } }
+  futCheck(c); prSettle(c);
 }
-function prSettle(c) {   // the day comes: what is left settles in cash against today's real price at that place
-  if (!Array.isArray(c.proms)) return; const keep = [];
-  for (const pr of c.proms) { if (pr.done < pr.n && c.date < pr.due) { keep.push(pr); continue; }
-    const M = TR_BASE[pr.k] * ecoAt(c, pr.p, pr.k) * (pr.k === 'arms' && trBlack(c, pr.p) ? 1.25 : 1), raw = prPnl(c, pr, M), pnl = raw > 0 ? Math.round(raw * 0.9) : raw, back = pr.margin + pnl;
-    if (back >= 0) earn(c, back); else { const owe = -back, pay = Math.min(Math.max(0, c.credits), owe); c.credits -= pay; if (owe > pay) prOwe(c, pr, owe - pay); }
-    c.prBook = c.prBook || { n: 0, net: 0 }; c.prBook.n++; c.prBook.net += pnl - pr.fee; mkEvent(c, 'prom', pr.p, pr.k, 'SETTLED ' + (pnl >= 0 ? '+' : '') + pnl);
-    mailAdd(c, 'JOBS', pr.venue === 'fix' ? fixerOf(world(c), pr.g) : 'KEPLER EXCHANGE', 'PROMISE SETTLED · ' + ECO_N[pr.k] + ' AT ' + placeShort(pr.p),
-      (pr.done ? pr.done + ' T DELIVERED IN PERSON. ' : '') + (pr.n - pr.done ? (pr.n - pr.done) + ' T SETTLED IN CASH AT ' + Math.round(M) + '/T AGAINST ' + pr.L + '/T: ' + (pnl >= 0 ? '+' : '') + fmtCr(pnl) + (raw > 0 ? ' (AFTER A 10% FEE)' : '') + '. ' : '') + 'YOUR MARGIN OF ' + fmtCr(pr.margin) + ' IS ' + (back >= pr.margin ? 'BACK.' : back > 0 ? 'PARTLY BACK.' : 'GONE.'));
-    if (pnl > 0) achBump('promWon', pnl, c); }
-  c.proms = keep;
+function futCheck(c) {   // the counterparty marks you to market at its live price: a call when the loss eats your margin; close-out when a call runs out
+  if (!Array.isArray(c.proms) || G.tut) return;
+  for (const pr of c.proms.slice()) { if (pr.done >= pr.n || c.date >= pr.due) continue; const M = futLive(c, pr), loss = -prPnl(c, pr, M), lim = pr.margin * FUT_CALL[pr.venue === 'fix' ? 'fix' : 'exch'];
+    if (pr.call) { if (c.date >= pr.call.due) futSettleOne(c, pr, M, 'closed'); else if (loss < lim * 0.5) { pr.call = null; mailAdd(c, 'JOBS', futWho(c, pr), 'MARGIN CALL LIFTED · ' + ECO_N[pr.k], 'THE PRICE CAME BACK. YOUR MARGIN COVERS YOU AGAIN.'); } continue; }
+    if (loss > lim) { pr.call = { need: Math.round(loss), due: +(c.date + (pr.venue === 'fix' ? 1.5 : 1)).toFixed(1), at: Math.round(M) };
+      mailAdd(c, 'JOBS', futWho(c, pr), 'MARGIN CALL · ' + futVerb(pr.t) + ' ' + ECO_N[pr.k] + ' AT ' + placeShort(pr.p), (pr.venue === 'fix' ? 'I MARKED YOU AT ' : 'MARKED TO MARKET AT ') + Math.round(M) + '/T AGAINST YOUR ' + pr.L + '. YOU ARE DOWN ' + fmtCr(Math.round(loss)) + ' ON A MARGIN OF ' + fmtCr(pr.margin) + '. TOP UP ' + fmtCr(pr.call.need) + ' BY DAY ' + pr.call.due.toFixed(1) + (pr.venue === 'fix' ? ', OR I CLOSE YOU OUT AT MARKET.' : ', OR THE EXCHANGE CLOSES YOUR POSITION AT THE NEXT SETTLEMENT.') + ' SECTOR > FUTURES.');
+      logLine('MARGIN CALL: TOP UP ' + fmtCr(pr.call.need) + ' BY DAY ' + pr.call.due.toFixed(1) + ' (' + futVerb(pr.t) + ' ' + ECO_N[pr.k] + ').'); Audio.sfx('alarm'); } }
 }
+function futSettleOne(c, pr, M, how) {   // settle one position at price M: at expiry, closed out by a call, or closed by you
+  const raw = prPnl(c, pr, M), pnl = raw > 0 ? Math.round(raw * 0.9) : raw, back = pr.margin + pnl; let unc = 0;
+  if (back >= 0) earn(c, back); else { const owe = -back, pay = Math.min(Math.max(0, c.credits), owe); c.credits -= pay; if (owe > pay) { unc = owe - pay; prOwe(c, pr, unc); } }
+  if (pr.venue !== 'fix') c.xcr = unc > 0 || how === 'closed' ? 0 : Math.min(5, xcrOf(c) + 1);   // the Exchange's credit file: clean settlements build it, a close-out or a loss you could not cover wipes it
+  c.prBook = c.prBook || { n: 0, net: 0 }; c.prBook.n++; c.prBook.net += pnl - pr.fee; mkEvent(c, 'prom', pr.p, pr.k, (how === 'closed' ? 'CLOSED OUT ' : 'SETTLED ') + (pnl >= 0 ? '+' : '') + pnl);
+  const left = pr.n - pr.done, head = how === 'closed' ? 'SETTLEMENT · CLOSED OUT' : how === 'mine' ? 'SETTLEMENT · YOU CLOSED IT' : 'SETTLEMENT';
+  mailAdd(c, 'JOBS', futWho(c, pr), head + ' · ' + ECO_N[pr.k] + ' AT ' + placeShort(pr.p),
+    (pr.done ? pr.done + ' T DELIVERED IN PERSON. ' : '') + (left ? left + ' T ' + (how === 'expiry' ? 'CASH-SETTLED' : 'CLOSED') + ' AT ' + Math.round(M) + '/T AGAINST ' + pr.L + '/T: ' + (pnl >= 0 ? '+' : '') + fmtCr(pnl) + (raw > 0 ? ' (AFTER A 10% COMMISSION)' : '') + '. ' : '') + 'YOUR INITIAL MARGIN OF ' + fmtCr(pr.margin) + ' IS ' + (back >= pr.margin ? 'BACK.' : back > 0 ? 'PARTLY BACK.' : 'GONE.') + (unc ? ' ' + fmtCr(unc) + ' YOU COULD NOT COVER: ' + (pr.venue === 'fix' && pr.g >= 0 ? 'A MARKER WITH ' + gangName(pr.g) + '.' : 'ON YOUR DEBT.') : ''));
+  if (how !== 'expiry') logLine((how === 'closed' ? 'CLOSED OUT: ' : 'YOU CLOSED: ') + futVerb(pr.t) + ' ' + ECO_N[pr.k] + ' AT ' + Math.round(M) + ' (' + (pnl >= 0 ? '+' : '') + fmtCr(pnl) + ').');
+  if (pnl > 0) achBump('promWon', pnl, c); c.proms = (c.proms || []).filter((q) => q !== pr); Save.save(); return { pnl, unc };
+}
+function prSettle(c) {   // expiry: what is left is cash-settled against today's real price at that place
+  if (!Array.isArray(c.proms)) return;
+  for (const pr of c.proms.slice()) { if (pr.done < pr.n && c.date < pr.due) continue; futSettleOne(c, pr, futLive(c, pr), 'expiry'); }
+}
+function futTopUp(c, pr) { if (!pr.call) return { err: 'NO MARGIN CALL ON THIS ONE.' }; const n = pr.call.need; if (c.credits < n) return { err: 'NOT ENOUGH: THE CALL IS ' + fmtCr(n) + ', YOU HAVE ' + fmtCr(Math.max(0, c.credits)) + '. □ CLOSES IT NOW.' };
+  c.credits -= n; pr.margin += n; pr.call = null; Save.save(); return { say: 'TOPPED UP ' + fmtCr(n) + '. YOUR MARGIN IS NOW ' + fmtCr(pr.margin) + '.' }; }
+function futCloseNow(c, pr) { const R = futSettleOne(c, pr, futLive(c, pr), 'mine'); return { say: 'CLOSED AT MARKET: ' + (R.pnl >= 0 ? '+' : '') + fmtCr(R.pnl) + (R.unc ? '. ' + fmtCr(R.unc) + ' UNCOVERED.' : '.') }; }
 function prOwe(c, pr, owe) {   // a loss you cannot cover: the exchange adds it to your debt; a fixer's gang holds your marker
-  if (pr.venue === 'fix' && pr.g >= 0) { markerAdd(c, pr.g, owe, 'A PROMISE YOU COULD NOT COVER'); return; }
+  if (pr.venue === 'fix' && pr.g >= 0) { markerAdd(c, pr.g, owe, 'A FORWARD YOU COULD NOT COVER'); return; }
   c.debt = (c.debt || 0) + owe; logLine('THE EXCHANGE ADDS ' + fmtCr(owe) + ' TO YOUR DEBT.');
 }
-const PS = () => { const T0 = G.term; return T0.ps || (T0.ps = { row: 0, t: 'sell', p: null, k: 'tech', n: 10, days: 10, venue: 'exch', say: null }); };
+function futRefiGang(c) {   // a fixer who knows you are good for it will buy your Exchange debt: loan-shark refinancing, at gang rates
+  if (c.persona !== 'smuggler' || !(c.debt > 0)) return -1; const w = world(c); let best = -1;
+  for (let g = 0; g < 8; g++) if (gangAlive(w, g) && gfiOf(c, g) >= 1 && !markerOf(c, g) && !gfiBanned(c, g) && (best < 0 || gfiOf(c, g) > gfiOf(c, best))) best = g; return best;
+}
+function futRefi(c) { const g = futRefiGang(c); if (g < 0) return { err: 'NOBODY WILL BUY YOUR DEBT.' }; const d = Math.round(c.debt), owe = Math.round(d * 1.05); c.debt = 0; c.workOff = false; markerAdd(c, g, owe, 'YOUR EXCHANGE DEBT OF ' + fmtCr(d) + ', BOUGHT');
+  return { say: fixerOf(world(c), g) + ' PAID THE EXCHANGE ' + fmtCr(d) + '. NOW YOU OWE ' + gangName(g) + ' ' + fmtCr(owe) + ', PLUS THE DAYS.' }; }
+const PS = () => { const T0 = G.term; return T0.ps || (T0.ps = { row: 0, t: 'sell', p: null, k: 'tech', n: 10, days: 10, venue: 'exch', say: null, view: null, pos: 0, arm: null }); };
+function drawFutChart(c, p, k, gx, y0, gw, h, o) {   // a tall chart for a contract: the last weeks, the contract lines, the outcome bands ahead, MACD under it
+  const S = mkSeries(c, p, k), a = S.a, I = mkInd(a), base = TR_BASE[k], blk = k === 'arms' && trBlack(c, p) ? 1.25 : 1, gap = S.today - S.kd, ahead = (o.days || 0), end = a.length, from = Math.max(0, end - 40), span = end - 1 - from + gap + ahead;
+  const cx0 = gx + 26, cw = gw - 30, chH = Math.round((h - 11) * 0.7), mH = Math.max(26, h - 11 - chH), lines = o.lines || [];
+  const vals = a.slice(from).concat(lines.map((L) => L.v / base / blk)); if (o.band) vals.push(o.band.hi / base / blk, o.band.lo / base / blk);
+  const lo = Math.min(...vals) * 0.98, hi = Math.max(...vals) * 1.02, X = (i) => cx0 + (i - from) / Math.max(1, span) * cw, Y = (v) => y0 + chH - (v - lo) / Math.max(1e-6, hi - lo) * chH, YP = (px0) => Y(px0 / base / blk);
+  ctx.strokeStyle = TK; ctx.strokeRect(gx + 0.5, y0 - 2.5, gw - 1, chH + 5);
+  for (let i = 0; i <= 3; i++) { const v = lo + (hi - lo) * i / 3, yy = Math.round(Y(v)); ctx.fillStyle = TK; ctx.fillRect(cx0, yy, cw, 1); text(String(Math.round(v * base * blk)), cx0 - 3, yy - 3, { color: TF, align: 'right' }); }
+  ctx.save(); ctx.beginPath(); ctx.rect(cx0, y0 - 2, cw + 2, chH + 4); ctx.clip();
+  const xT = X(end - 1 + gap), xE = X(end - 1 + gap + ahead);
+  if (gap > 0) { const g0 = X(end - 1); ctx.fillStyle = 'rgba(200,154,64,0.10)'; ctx.fillRect(g0, y0, xT - g0, chH); ctx.fillStyle = 'rgba(200,154,64,0.5)'; for (let yy = y0; yy < y0 + chH; yy += 6) ctx.fillRect(Math.round(xT), yy, 1, 3); }
+  if (o.band) { ctx.fillStyle = o.band.upGood ? 'rgba(90,255,138,0.12)' : 'rgba(255,106,106,0.12)'; ctx.fillRect(xT, YP(o.band.hi), xE - xT, YP(o.band.mid) - YP(o.band.hi)); ctx.fillStyle = o.band.upGood ? 'rgba(255,106,106,0.12)' : 'rgba(90,255,138,0.12)'; ctx.fillRect(xT, YP(o.band.mid), xE - xT, YP(o.band.lo) - YP(o.band.mid)); }
+  ctx.fillStyle = 'rgba(122,176,255,0.10)'; ctx.beginPath(); let st = false; for (let i = from; i < end; i++) if (I.up[i] != null) { if (!st) { ctx.moveTo(X(i), Y(I.up[i])); st = true; } else ctx.lineTo(X(i), Y(I.up[i])); } for (let i = end - 1; i >= from; i--) if (I.lo[i] != null) ctx.lineTo(X(i), Y(I.lo[i])); ctx.closePath(); ctx.fill();
+  for (const [arr, col] of [[I.s21, '#ff78ff'], [a, '#ffffff']]) { ctx.strokeStyle = col; ctx.beginPath(); let on = false; for (let i = from; i < end; i++) { const v = arr[i]; if (v == null) { on = false; continue; } if (on) ctx.lineTo(X(i), Y(v)); else ctx.moveTo(X(i), Y(v)); on = true; } ctx.stroke(); }
+  for (const [i, d] of mkCross(I, from, end)) { ctx.fillStyle = d > 0 ? 'rgba(90,255,138,0.35)' : 'rgba(255,106,106,0.35)'; const xx = Math.round(X(i)); for (let yy = y0; yy < y0 + chH; yy += 4) ctx.fillRect(xx, yy, 1, 1); }
+  for (const L of lines) { const yy = Math.round(YP(L.v)); ctx.strokeStyle = L.col; ctx.setLineDash(L.dash || [5, 3]); ctx.beginPath(); ctx.moveTo(cx0, yy + 0.5); ctx.lineTo(cx0 + cw, yy + 0.5); ctx.stroke(); ctx.setLineDash([]); }
+  ctx.restore();
+  let lastY = -99; for (const L of lines.slice().sort((p0, q0) => YP(p0.v) - YP(q0.v))) { let yy = Math.max(y0 + 1, Math.round(YP(L.v)) - 9); if (yy < lastY + 9) yy = lastY + 9; lastY = yy; const t0 = L.t; ctx.fillStyle = TB; ctx.fillRect(cx0 + cw - 4 - t0.length * 6, yy - 1, t0.length * 6 + 4, 9); text(t0, cx0 + cw - 2, yy, { color: L.col, align: 'right' }); }
+  text(gap ? gap + ' D UNSEEN' : 'TODAY', Math.min(cx0 + cw - 2, xT), y0 + chH + 2, { color: '#c89a40', align: gap ? 'right' : 'center' });
+  mkMacdStrip(I, from, end, X, cx0, cw, y0 + chH + 11, mH, base * blk, span, gx, gw - 1, end - 1);
+  return { I, a, L: end - 1 };
+}
+function futColRows(rx, yy, rw, rows) { for (const r of rows) { if (r === null) { yy += 4; continue; } if (r.h) { text(r.h, rx, yy, { color: r.col || '#e0e05a' }); yy += 10; continue; } if (r.big) { text(r.big, rx, yy, { color: r.col || TG, size: 2 }); yy += 17; continue; } if (r.w) { for (const l of wrapT(r.w, Math.floor(rw / 6))) { text(l, rx, yy, { color: r.col || TD }); yy += 9; } continue; } text(r[0], rx, yy, { color: TD }); text(fitText(String(r[1]), Math.max(12, rw - r[0].length * 6 - 6)), rx + rw, yy, { color: r[2] || TG, align: 'right' }); yy += 9; } return yy; }
 function drawDeals(px, y, pw, bottom) {
-  const c = car(), F = PS(), T1 = G.term; if (!F.p) F.p = c.loc; if (!prVenues(c).includes(F.venue)) F.venue = 'exch'; const bk = c.prBook;
-  mkHead(c, px, y, pw, 'PROMISES · PRE-SELL AND PRE-BUY'); y += 11; if (bk && bk.n) { text('SETTLED ' + bk.n + ' · NET ' + (bk.net >= 0 ? '+' : '') + fmtCr(bk.net), px, y, { color: TD }); y += 10; }
-  const P = c.proms || []; text('OPEN · ' + P.length + '/4', px, y, { color: '#e0e05a' }); y += 10;
-  if (!P.length) { text('NONE. A PROMISE LOCKS A PRICE TODAY FOR A DELIVERY LATER.', px, y, { color: TF }); y += 9; }
-  for (const pr of P) { const M = prMark(c, pr), pl = prPnl(c, pr, M), span = Math.max(0.1, pr.due - pr.d0), f0 = clamp((c.date - pr.d0) / span, 0, 1);
-    text((pr.t === 'sell' ? 'SELL ' : 'BUY  ') + ECO_N[pr.k], px, y, { color: pr.t === 'sell' ? '#ff9a6a' : '#7affe0' }); text(pr.done + '/' + pr.n + ' T AT ' + pr.L, px + 74, y, { color: TG }); text(fitText(placeShort(pr.p), 66), px + 170, y, { color: TG });
-    ctx.fillStyle = TK; ctx.fillRect(px + 240, y + 2, 80, 4); ctx.fillStyle = f0 > 0.8 ? '#ff6a6a' : '#ffd27a'; ctx.fillRect(px + 240, y + 2, Math.round(80 * f0), 4); text(Math.max(0, pr.due - c.date).toFixed(1) + ' D', px + 352, y, { color: TD, align: 'right' });
-    text((pl >= 0 ? '+' : '') + fmtCr(pl) + (pr.venue === 'fix' ? ' · FIXER' : ''), px + pw, y, { color: pl >= 0 ? '#5aff8a' : '#ff6a6a', align: 'right' }); y += 9; }
-  y += 4; ctx.fillStyle = TK; ctx.fillRect(px, y, pw, 1); y += 5; text('NEW PROMISE', px, y, { color: '#e0e05a' }); y += 11;
-  const Q = prQuote(c, F), kn = ecoKnown(c, F.p), now = kn ? Math.round(TR_BASE[F.k] * kn.p[F.k] * (F.k === 'arms' && trBlack(c, F.p) ? 1.25 : 1)) : null;
-  const rows = [['TYPE', F.t === 'sell' ? 'PRE-SELL (A SHORT: YOU WIN IF IT FALLS)' : 'PRE-BUY (A LONG: YOU WIN IF IT RISES)'], ['PLACE', placeShort(F.p) + (trBlack(c, F.p) ? ' · BLACK' : ' · LEGAL')], ['GOOD', ECO_N[F.k] + (now ? ' · NOW ~' + now + '/T (' + mkTier(c, F.p)[0] + ')' : '')], ['TONS', F.n + ' T  (AT MOST ' + Q.cap + ')'], ['DAYS', F.days + ' D'], ['WITH', F.venue === 'fix' ? (Q.g >= 0 ? 'FIXER · ' + fixerOf(world(c), Q.g) + ' (10% MARGIN)' : 'FIXER · NOBODY WILL BACK YOU') : 'KEPLER EXCHANGE (25% MARGIN)']];
+  const c = car(), F = PS(), T1 = G.term, P = c.proms || []; if (!F.p) F.p = c.loc; if (!prVenues(c).includes(F.venue)) F.venue = 'exch'; const bk = c.prBook;
+  if (F.view == null) F.view = P.length ? 'pos' : 'new'; if (F.view === 'pos' && !P.length && futRefiGang(c) < 0) F.view = 'new';
+  mkHead(c, px, y, pw, 'FUTURES · ' + (F.view === 'pos' ? 'POSITIONS' : 'NEW CONTRACT')); y += 11;
+  { let x = px; for (const [id, t0] of [['pos', 'POSITIONS ' + P.length + '/4'], ['new', 'NEW CONTRACT']]) { const on = F.view === id, ww = t0.length * 6 + 8; if (on) { ctx.fillStyle = TK; ctx.fillRect(x, y - 2, ww, 11); } text(t0, x + 4, y, { color: on ? '#e0e05a' : TD }); T1.rects.push([x, y - 2, ww, 11, 'fview', id === 'pos' ? 0 : 1]); x += ww + 4; }
+    text('R3 SWITCHES', x + 4, y, { color: TF }); if (bk && bk.n) text('SETTLED ' + bk.n + ' · NET ' + (bk.net >= 0 ? '+' : '') + fmtCr(bk.net), px + pw, y, { color: TD, align: 'right' }); y += 12; }
+  const colW = Math.round(pw * 0.27), gx = px + colW + 8, gw = px + pw - gx, rx = px, rw = colW;
+  if (F.view === 'pos') {
+    const refi = futRefiGang(c), nrow = P.length + (refi >= 0 ? 1 : 0); F.pos = clamp(F.pos | 0, 0, Math.max(0, nrow - 1));
+    for (let i = 0; i < P.length; i++) { const pr = P[i], M = prMark(c, pr), pl = prPnl(c, pr, M), on = F.pos === i, dl = Math.max(0, pr.due - c.date);
+      bRow(px, y, pw, '', on); text(futSide(pr), px + 2, y, { color: pr.t === 'sell' ? '#ff9a6a' : '#7affe0' }); text(fitText(ECO_N[pr.k] + ' · ' + placeShort(pr.p), 96), px + 50, y, { color: TG }); text(pr.done + '/' + pr.n + ' T AT ' + pr.L, px + 150, y, { color: TG });
+      const bx = px + 236, bw0 = Math.max(30, pw - 236 - 150); ctx.fillStyle = TK; ctx.fillRect(bx, y + 2, bw0, 4); ctx.fillStyle = dl < 2 ? '#ff6a6a' : '#ffd27a'; ctx.fillRect(bx, y + 2, Math.round(bw0 * clamp(1 - dl / Math.max(0.1, pr.due - pr.d0), 0, 1)), 4); text(dl.toFixed(1) + ' D', bx + bw0 + 30, y, { color: TD, align: 'right' });
+      text(pr.call ? 'MARGIN CALL' : (pl >= 0 ? '+' : '') + fmtCr(pl), px + pw - 2, y, { color: pr.call ? '#ff6a6a' : pl >= 0 ? '#5aff8a' : '#ff6a6a', align: 'right' }); T1.rects.push([px - 2, y - 1, pw + 4, 9, 'fpos', i]); y += 9; }
+    if (refi >= 0) { const on = F.pos === P.length; bRow(px, y, pw, fitText('REFINANCE: ' + fixerOf(world(c), refi) + ' BUYS YOUR DEBT OF ' + fmtCr(Math.round(c.debt)) + ' (+5%, GANG RATES)', pw - 6), on, null, '#ffb040'); T1.rects.push([px - 2, y - 1, pw + 4, 9, 'fpos', P.length]); y += 9; }
+    if (!P.length) { text('NO OPEN POSITIONS. R3 FOR A NEW CONTRACT.', px, y, { color: TF }); y += 9; }
+    y += 6; const pr = P[F.pos];
+    if (pr) { const M = prMark(c, pr), pl = prPnl(c, pr, M), fix = pr.venue === 'fix', cp = futCallPx(pr);
+      const lines = [{ v: pr.L, t: 'CONTRACT ' + pr.L, col: '#ffd27a' }, { v: cp, t: 'CALL AT ' + cp, col: '#ff6a6a', dash: [2, 3] }]; if (pr.call) lines.push({ v: pr.call.at, t: (fix ? 'HIS' : 'EXCHANGE') + ' MARK ' + pr.call.at, col: '#ff6a6a', dash: [] });
+      const R = drawFutChart(c, pr.p, pr.k, gx, y, gw, bottom - 16 - y, { lines, days: Math.max(0, Math.ceil(pr.due - c.date)) }), MS = mkMacdState(R.I, R.L, R.a), good = (MS.up === (pr.t !== 'sell'));
+      const rows = pr.call ? [{ h: 'MARGIN CALL', col: '#ff6a6a' }, ['TOP UP', fmtCr(pr.call.need), '#ff6a6a'], ['BY DAY', pr.call.due.toFixed(1), '#ff6a6a'], ['YOU HAVE', fmtCr(Math.max(0, c.credits)), c.credits >= pr.call.need ? '#5aff8a' : '#ff6a6a'], ['THEIR MARK', pr.call.at, '#ff6a6a'], ['YOUR FEED', Math.round(M), TD], null]
+        : [{ big: (pl >= 0 ? '+' : '') + fmtCr(pl), col: pl >= 0 ? '#5aff8a' : '#ff6a6a' }, ['MTM', 'AT ' + Math.round(M) + ' (FEED)', TD]];
+      futColRows(rx, y, rw, rows.concat([['CONTRACT', pr.L + '/T'], ['SIZE', (pr.n - pr.done) + ' OF ' + pr.n + ' T'], ['EXPIRY', 'DAY ' + Math.floor(pr.due)], ['INIT MARGIN', fmtCr(pr.margin)], ['CALL AT', cp, '#ff6a6a'], [fix ? 'FORWARD' : 'FUTURES', fix ? fixerOf(world(c), pr.g) : 'EXCHANGE'], null, { h: 'MACD 7 28 9' }, ['LAST CROSS', MS.lc, MS.up == null ? TD : MS.up ? '#5aff8a' : '#ff6a6a'], { w: MS.up == null ? MS.vd : MS.vd + (good ? ' GOOD FOR A ' : ' AGAINST A ') + futVerb(pr.t) + '.', col: TG }]));
+      if (F.say) { let yy = bottom - 16 - 9 * Math.min(3, wrapT(F.say.t, Math.floor(rw / 6)).length) - 2; ctx.fillStyle = TB; ctx.fillRect(rx, yy - 1, rw, bottom - 16 - yy); for (const l of wrapT(F.say.t, Math.floor(rw / 6)).slice(0, 3)) { text(l, rx, yy, { color: F.say.col }); yy += 9; } }
+    } else if (F.pos === P.length && refi >= 0) { futColRows(px, y, pw, [{ w: 'A FIXER WHO KNOWS YOU ARE GOOD FOR IT WILL PAY THE EXCHANGE AND HOLD YOUR MARKER INSTEAD: NO MORE TOWING COMPANY, BUT GANG INTEREST AND A COLLECTOR. ✕ TWICE TO AGREE.', col: TG }]); if (F.say) text(F.say.t, px, bottom - 26, { color: F.say.col }); }
+    const pr0 = P[F.pos]; text(F.arm ? (F.arm === 'close' ? '□ AGAIN TO CLOSE AT MARKET  ○ NO' : '✕ AGAIN TO AGREE  ○ NO') : pr0 ? (pr0.call ? '✕ TOP UP  □ CLOSE IT NOW  ▲ ▼ POSITION  R3 NEW CONTRACT' : '□ CLOSE IT NOW  ▲ ▼ POSITION  ✕ CHART IT  R3 NEW CONTRACT') : '▲ ▼ ROW  ✕ ' + (F.pos === P.length ? 'REFINANCE' : 'OPEN') + '  R3 NEW CONTRACT', px, bottom - 14, { color: F.arm ? '#ffb040' : TD });
+    return;
+  }
+  const Q = prQuote(c, F), fix = F.venue === 'fix', side = F.t === 'sell', rows = [['SIDE', side ? '▼ SHORT' : '▲ LONG'], ['PLACE', placeShort(F.p) + (trBlack(c, F.p) ? ' · BLACK' : '')], ['GOOD', ECO_N[F.k]], ['SIZE', F.n + ' T (MAX ' + Q.cap + ')'], ['EXPIRY', F.days + ' D'], ['WITH', fix ? (Q.g >= 0 ? 'FIXER ' + Math.round(Q.rate * 100) + '%' : 'NO FIXER') : 'EXCHANGE ' + Math.round(Q.rate * 100) + '%']];
   if (prVenues(c).length < 2) rows.pop(); F.row = clamp(F.row, 0, rows.length);
-  rows.forEach((r, i) => { const on = F.row === i; bRow(px, y, pw, fitText(r[0].padEnd(7) + '◄ ' + r[1] + ' ►', pw - 4), on); T1.rects.push([px - 2, y - 1, pw + 4, 9, 'prow', i]); y += 9; });
-  bRow(px, y, pw, 'SIGN IT', F.row === rows.length, null, '#5aff8a'); T1.rects.push([px - 2, y - 1, pw + 4, 9, 'prow', rows.length]); y += 12;
-  text('LOCKED ' + Q.L + '/T · WORTH ' + fmtCr(Q.notional) + ' · MARGIN ' + fmtCr(Q.margin) + ' · FEE ' + fmtCr(Q.fee), px, y, { color: TG }); y += 9;
-  text('IF THE PRICE MOVES 10% YOUR WAY: +' + fmtCr(Math.round(Q.notional * 0.1 * 0.9)) + ' · THE OTHER WAY: -' + fmtCr(Math.round(Q.notional * 0.1)), px, y, { color: TD }); y += 9;
-  if (F.say) { for (const l of wrapT(F.say.t, Math.floor(pw / 6))) { if (y > bottom - 24) break; text(l, px, y, { color: F.say.col }); y += 9; } }
-  else for (const l of wrapT('DELIVER IN PERSON BEFORE THE DAY, AT THAT PLACE: FROM YOUR HOLD (PRE-SELL) OR INTO IT (PRE-BUY). WHAT IS LEFT SETTLES IN CASH ON THE DAY. A LOSS YOU CANNOT COVER GOES ON YOUR DEBT, OR ON A GANG MARKER.', Math.floor(pw / 6))) { if (y > bottom - 24) break; text(l, px, y, { color: TF }); y += 9; }
-  text('▲ ▼ ROW  ◄ ► CHANGE  ✕ SIGN  □ CHART IT', px, bottom - 14, { color: TD });
+  const gridH = Math.ceil(rows.length / 2) * 10 + 12, chartH = Math.max(90, bottom - 16 - y - gridH - 4), up10 = Math.round(Q.L * 1.1), dn10 = Math.round(Q.L * 0.9), cp = Math.round(Q.L + (side ? 1 : -1) * Q.call / Math.max(1, F.n));
+  drawFutChart(c, F.p, F.k, gx, y, gw, chartH, { lines: [{ v: Q.L, t: 'CONTRACT ' + Q.L, col: '#ffd27a' }, { v: cp, t: 'CALL AT ' + cp, col: '#ff6a6a', dash: [2, 3] }], days: F.days, band: { hi: up10, mid: Q.L, lo: dn10, upGood: !side } });
+  const win = Math.round(Q.notional * 0.1 * 0.9), lose = Math.round(Q.notional * 0.1);
+  let yy = futColRows(rx, y, rw, [['CONTRACT', Q.L + '/T', '#ffd27a'], ['NOTIONAL', fmtCr(Q.notional)], ['INIT MARGIN', fmtCr(Q.margin)], ['COMMISSION', fmtCr(Q.fee)], [side ? 'FALLS 10%' : 'RISES 10%', '+' + fmtCr(win), '#5aff8a'], [side ? 'RISES 10%' : 'FALLS 10%', '-' + fmtCr(lose), '#ff6a6a'], ['CALL AT', cp, '#ff6a6a'], null,
+    fix ? (Q.g >= 0 ? ['FIXER', fixerOf(world(c), Q.g)] : ['FIXER', 'NONE', '#ff6a6a']) : ['EXCHANGE', 'RATING ' + xcrOf(c) + '/5'], fix && Q.g >= 0 ? ['GOOD FOR IT', gfiOf(c, Q.g) + (gfiBanned(c, Q.g) ? ' · BURNT' : ''), gfiBanned(c, Q.g) ? '#ff6a6a' : TG] : ['MARGIN', Math.round(Q.rate * 100) + '%']]);
+  yy += 4; const sayT = F.say ? F.say.t : 'PHYSICAL DELIVERY AT ' + placeShort(F.p) + ' BEFORE EXPIRY, OR CASH SETTLEMENT ON THE DAY.';
+  for (const l of wrapT(sayT, Math.floor(rw / 6))) { if (yy > bottom - 24) break; text(l, rx, yy, { color: F.say ? F.say.col : TF }); yy += 9; }
+  let gy = y + chartH + 4; const cw2 = Math.floor((gw - 4) / 2);
+  rows.forEach((r, i) => { const on = F.row === i, xx = gx + (i % 2) * (cw2 + 4), yy2 = gy + Math.floor(i / 2) * 10; bRow(xx, yy2, cw2, fitText(r[0].padEnd(7) + '◄ ' + r[1] + ' ►', cw2 - 4), on); T1.rects.push([xx - 2, yy2 - 1, cw2 + 4, 9, 'prow', i]); });
+  gy += Math.ceil(rows.length / 2) * 10; bRow(gx, gy, gw - 2, (fix ? 'SIGN THE FORWARD' : 'SIGN THE FUTURES') + ' · ' + (side ? '▼ SHORT ' : '▲ LONG ') + F.n + ' T AT ' + Q.L, F.row === rows.length, null, '#5aff8a'); T1.rects.push([gx - 2, gy - 1, gw + 2, 9, 'prow', rows.length]);
+  text('▲ ▼ ROW  ◄ ► CHANGE  ✕ SIGN  □ CHART IT  R3 POSITIONS'.length * 6 <= pw ? '▲ ▼ ROW  ◄ ► CHANGE  ✕ SIGN  □ CHART IT  R3 POSITIONS' : '▲▼ ROW ◄► CHANGE ✕ SIGN □ CHART R3 POSITIONS', px, bottom - 14, { color: TD });
 }
 function dealsInput(E) {
-  const c = car(), F = PS(); if (!c || G.tut) return false; const nrow = prVenues(c).length < 2 ? 5 : 6, ids = PLACES.filter((q) => isOpen(q.id)).map((q) => q.id);
-  if (E.up || E.down) { F.row = (F.row + nrow + 1 + (E.down ? 1 : -1)) % (nrow + 1); Audio.sfx('move'); return true; }
+  const c = car(), F = PS(); if (!c || G.tut) return false; const P = c.proms || [];
+  if (E.r3) { F.view = F.view === 'pos' ? 'new' : 'pos'; F.say = null; F.arm = null; Audio.sfx('click'); return true; }
+  if (F.view === 'pos') { const refi = futRefiGang(c), nrow = P.length + (refi >= 0 ? 1 : 0); const pr = P[F.pos];
+    if (F.arm && E.back) { F.arm = null; Audio.sfx('click'); return true; }
+    if (E.up || E.down) { if (nrow) { F.pos = (F.pos + nrow + (E.down ? 1 : -1)) % nrow; F.say = null; F.arm = null; Audio.sfx('move'); } return true; }
+    if (E.c1 && pr) { if (F.arm !== 'close') { F.arm = 'close'; Audio.sfx('alarm'); return true; } const R = futCloseNow(c, pr); F.arm = null; F.say = { t: R.say, col: '#ffd27a' }; Audio.sfx('made'); return true; }
+    if (E.confirm) { if (pr) { if (pr.call) { const R = futTopUp(c, pr); F.say = R.err ? { t: R.err, col: '#ff6a6a' } : { t: R.say, col: '#5aff8a' }; Audio.sfx(R.err ? 'empty' : 'made'); } else { const B = MKS(); B.p = pr.p; B.k = pr.k; goPage(TABS.indexOf('chart')); Audio.sfx('click'); } return true; }
+      if (F.pos === P.length && refi >= 0) { if (F.arm !== 'refi') { F.arm = 'refi'; Audio.sfx('alarm'); return true; } const R = futRefi(c); F.arm = null; F.say = R.err ? { t: R.err, col: '#ff6a6a' } : { t: R.say, col: '#ffd27a' }; Audio.sfx(R.err ? 'empty' : 'made'); return true; }
+      F.view = 'new'; Audio.sfx('click'); return true; }
+    return false; }
+  const nrow = prVenues(c).length < 2 ? 5 : 6, ids = PLACES.filter((q) => isOpen(q.id)).map((q) => q.id);
+  if (E.up || E.down) { F.row = (F.row + nrow + 1 + (E.down ? 1 : -1)) % (nrow + 1); F.say = null; Audio.sfx('move'); return true; }
   if (E.left || E.right) { const d = E.right ? 1 : -1;
-    if (F.row === 0) F.t = F.t === 'sell' ? 'buy' : 'sell'; else if (F.row === 1) F.p = ids[(Math.max(0, ids.indexOf(F.p)) + ids.length + d) % ids.length]; else if (F.row === 2) F.k = ECO[(ECO.indexOf(F.k) + 5 + d) % 5];
+    if (F.row === nrow) return true;
+    if (F.row === 0) F.t = F.t === 'sell' ? 'buy' : 'sell'; else if (F.row === 1) F.p = ids[(Math.max(0, ids.indexOf(F.p)) + ids.length + d) % ids.length]; else if (F.row === 2) F.k = ECO[(ECO.indexOf(F.k) + ECO.length + d) % ECO.length];
     else if (F.row === 3) F.n = clamp(F.n + d * (F.n >= 20 ? 5 : 1), 1, 999); else if (F.row === 4) F.days = PR_DAYS[(PR_DAYS.indexOf(F.days) + 3 + d) % 3]; else if (F.row === 5) { const V = prVenues(c); F.venue = V[(V.indexOf(F.venue) + V.length + d) % V.length]; }
     F.say = null; Audio.sfx('move'); return true; }
-  if (E.confirm) { const R = prOpen(c, F); F.say = R.err ? { t: R.err, col: '#ff6a6a' } : { t: R.say, col: '#5aff8a' }; Audio.sfx(R.err ? 'empty' : 'made'); return true; }
+  if (E.confirm) { if (F.row !== nrow) { F.row = nrow; Audio.sfx('move'); return true; } const R = prOpen(c, F); F.say = R.err ? { t: R.err, col: '#ff6a6a' } : { t: R.say, col: '#5aff8a' }; if (!R.err) { F.view = 'pos'; F.pos = Math.max(0, (c.proms || []).length - 1); } Audio.sfx(R.err ? 'empty' : 'made'); return true; }
   if (E.c1) { const B = MKS(); B.p = F.p; B.k = F.k; goPage(TABS.indexOf('chart')); Audio.sfx('click'); return true; }
   return false;
 }
@@ -4205,21 +4290,57 @@ function drawMkBoard(px, y, pw, bottom) {
   if (B.say) { ry += 3; for (const l of wrapT(B.say.t, Math.floor(rw / 6))) { text(l, rx, ry, { color: B.say.col }); ry += 9; } }
   text('◄ ► GOOD  ▲ ▼ RUN  ✕ CHART IT  □ ' + (mkFeedOn(c) ? 'EXTEND' : 'BUY') + ' THE EXCHANGE FEED (' + fmtCr(MK_FEED.cost) + ' / ' + MK_FEED.days + ' D)', px, bottom - 14, { color: TD });
 }
+function mkCross(I, from, end) {   // where MACD crosses its signal: [index, +1 up / -1 down]
+  const out = []; for (let i = Math.max(1, from); i < end; i++) { const s0 = Math.sign(I.macd[i - 1] - I.sig[i - 1]), s1 = Math.sign(I.macd[i] - I.sig[i]); if (s0 && s1 && s0 !== s1) out.push([i, s1]); } return out;
+}
+function mkMacdStrip(I, from, end, X, cx0, cw, my, mH, base, span, gx, gw, cur) {   // the MACD strip under a chart: the bars, the line (white), its signal (gold, dashed), a 0 line, ▲ ▼ at each cross
+  ctx.strokeStyle = TK; ctx.strokeRect(gx + 0.5, my - 1.5, gw, mH + 3);
+  const hv = I.hist, mm = Math.max(1e-6, ...I.macd.slice(from, end).map(Math.abs), ...I.sig.slice(from, end).map(Math.abs), ...hv.slice(from, end).map(Math.abs)), MY = (v) => my + mH / 2 - v / mm * (mH / 2 - 3);
+  ctx.save(); ctx.beginPath(); ctx.rect(cx0, my - 1, cw + 2, mH + 2); ctx.clip();
+  ctx.fillStyle = TF; ctx.fillRect(cx0, Math.round(MY(0)), cw, 1);
+  const hb = Math.max(1, Math.floor(cw / Math.max(1, span)) - 1);
+  for (let i = from; i < end; i++) { const v = hv[i]; ctx.fillStyle = v >= 0 ? 'rgba(90,255,138,0.55)' : 'rgba(255,106,106,0.55)'; ctx.fillRect(Math.round(X(i) - hb / 2), Math.min(MY(0), MY(v)), hb, Math.max(1, Math.abs(MY(v) - MY(0)))); }
+  for (const [arr, col, dash] of [[I.sig, '#ffb040', [3, 2]], [I.macd, '#ffffff', []]]) { ctx.strokeStyle = col; ctx.setLineDash(dash); ctx.beginPath(); for (let i = from; i < end; i++) { if (i === from) ctx.moveTo(X(i), MY(arr[i])); else ctx.lineTo(X(i), MY(arr[i])); } ctx.stroke(); ctx.setLineDash([]); }
+  const CR = mkCross(I, from, end); for (const [i, d] of CR) text(d > 0 ? '▲' : '▼', X(i), d > 0 ? my + mH - 8 : my, { color: d > 0 ? '#5aff8a' : '#ff6a6a', align: 'center' });
+  ctx.restore();
+  text('MACD', gx + 3, my, { color: TD }); text('0', cx0 - 3, Math.round(MY(0)) - 3, { color: TF, align: 'right' });
+  const L = cur != null ? cur : end - 1, f = (v) => (v >= 0 ? '+' : '') + (v * base).toFixed(1);
+  text('GAP ' + f(I.hist[L]), cx0 + cw - 2, my + 18, { color: I.hist[L] >= 0 ? '#5aff8a' : '#ff6a6a', align: 'right' });
+  text('SIGNAL ' + f(I.sig[L]), cx0 + cw - 2, my + 9, { color: '#ffb040', align: 'right' });
+  text('MACD ' + f(I.macd[L]), cx0 + cw - 2, my, { color: '#ffffff', align: 'right' });
+  return CR;
+}
+function mkMacdState(I, L, a) {   // the MACD in words, for the column: [state, last cross, verdict]
+  const CR = mkCross(I, 0, L + 1), lc = CR[CR.length - 1], above = I.macd[L] >= I.sig[L], rising = L > 0 && I.macd[L] >= I.macd[L - 1];
+  const ago = lc ? L - lc[0] : null, st = (above ? 'ABOVE' : 'BELOW') + ' · ' + (rising ? 'RISING' : 'FALLING');
+  const mid = I.mid[L], z = mid != null && I.up[L] != null ? (a[L] - mid) / Math.max(1e-6, (I.up[L] - mid) / 2) : 0;
+  const vd = above && rising ? (z > 1.5 ? 'UP, BUT STRETCHED.' : 'MOMENTUM UP.') : above ? 'UP, BUT TIRING.' : !rising ? (z < -1.5 ? 'DOWN, BUT STRETCHED.' : 'MOMENTUM DOWN.') : 'DOWN, BUT TURNING.';
+  return { st, lc: lc ? (lc[1] > 0 ? '▲ ' : '▼ ') + ago + ' D AGO' : 'NONE IN VIEW', up: lc ? lc[1] > 0 : null, vd };
+}
 function drawMkChart(px, y, pw, bottom, full) {
   const c = car(), B = MKS(), T1 = G.term; if (!B.p) B.p = c.loc; const p = B.p, k = B.k, S = mkSeries(c, p, k), a = S.a, I = mkInd(a), tier = mkTier(c, p), base = TR_BASE[k];
   { const J = G.termI, dt = 1 / 60; if (J && !B.draw) { if (Math.abs(J.pitch || 0) > 0.15) B.view = (B.view || 60) * Math.exp(-(Save.d.invY ? -1 : 1) * (J.pitch || 0) * dt * 1.6); if (Math.abs(J.lookX || 0) > 0.15) B.pan = (B.pan || 0) - (J.lookX || 0) * dt * 24 * (B.view || 60) / 60; } }   // like the map: left stick zooms, right stick moves back and forth in time
   B.view = clamp(B.view || 60, 12, Math.max(12, a.length)); B.pan = clamp(B.pan || 0, 0, Math.max(0, a.length - B.view)); const view = Math.min(Math.round(B.view), a.length), end = a.length - Math.round(B.pan), from = Math.max(0, end - view), live = end === a.length, gap = live ? S.today - S.kd : 0;
   mkHead(c, px, y, pw, 'THE CHART · ' + placeShort(p) + ' · ' + ECO_N[k]); y += 12;
-  const avail = Math.max(150, bottom - 14 - y - 10), cx0 = px + 26, cw = pw - (full ? 176 : 152), chH = Math.round(avail * 0.61), y0 = y, mH = Math.round(avail * 0.18), rH = Math.round(avail * 0.14), span = view - 1 + gap + (B.fc && live ? 10 : 0), F = B.fc && live ? mkRev(a) : null;
+  const L = end - 1, F = B.fc && live ? mkRev(a) : null, MS = mkMacdState(I, L, a), mid = I.s21[L], vs = mid ? (a[L] - mid) / mid * 100 : null;
+  const colOn = !full || B.col !== false, colW = colOn ? Math.round(pw * (full ? 0.25 : 0.28)) : 0;
+  if (!colOn) {   // the column folded away: the numbers that matter in one line
+    const parts = [['LAST ' + Math.round(a[L] * base), '#ffffff']]; if (vs != null) parts.push([(vs >= 0 ? '+' : '') + vs.toFixed(1) + '% VS 21-D', vs >= 0 ? '#ff8a6a' : '#7affe0']); if (I.up[L] != null) parts.push(['BAND ' + Math.round(I.lo[L] * base) + '-' + Math.round(I.up[L] * base), '#7ab0ff']);
+    if (F) parts.push(['IN 10 D ' + Math.round(F.at(gap + 10) * base) + '+/-' + Math.round(2 * F.sd(gap + 10) * base), '#e0e05a']); parts.push(['MACD ' + MS.lc, MS.up == null ? TD : MS.up ? '#5aff8a' : '#ff6a6a']); parts.push(['FEED ' + tier[0] + (gap ? ' ' + gap + 'D OLD' : ''), tier[1]]);
+    let x = px; for (const [t0, col] of parts) { if (x + t0.length * 6 > px + pw) break; text(t0, x, y, { color: col }); x += t0.length * 6 + 12; } y += 11; }
+  const gx = px + colW + (colOn ? 8 : 0), gw = px + pw - gx, cx0 = gx + 26, cw = gw - 30;
+  const avail = Math.max(120, bottom - 14 - y - 11), chH = Math.round(avail * 0.68), y0 = y, mH = Math.max(30, avail - chH - 11), span = view - 1 + gap + (B.fc && live ? 10 : 0);
   const vals = a.slice(from, end).concat(I.up.slice(from, end).filter((v) => v != null), I.lo.slice(from, end).filter((v) => v != null)); if (F) vals.push(F.at(gap + 10) + 2 * F.sd(gap + 10), F.at(gap + 10) - 2 * F.sd(gap + 10), F.at(0));
+  for (const pr of (c.proms || []).filter((q) => q.p === p && q.k === k)) vals.push(pr.L / base / (k === 'arms' && trBlack(c, p) ? 1.25 : 1));
   const lo = Math.min(...vals) * 0.97, hi = Math.max(...vals) * 1.03, X = (i) => cx0 + (i - from) / Math.max(1, span) * cw, Y = (v) => y0 + chH - (v - lo) / Math.max(1e-6, hi - lo) * chH;
-  ctx.strokeStyle = TK; ctx.lineWidth = 1; ctx.strokeRect(px + 0.5, y0 - 2.5, cw + 34, chH + 5);
+  ctx.strokeStyle = TK; ctx.lineWidth = 1; ctx.strokeRect(gx + 0.5, y0 - 2.5, gw - 1, chH + 5);
   for (let i = 0; i <= 4; i++) { const v = lo + (hi - lo) * i / 4, yy = Math.round(Y(v)); ctx.fillStyle = TK; ctx.fillRect(cx0, yy, cw, 1); text(String(Math.round(v * base)), cx0 - 3, yy - 3, { color: TF, align: 'right' }); }
   const pl = (arr, col, dash) => { ctx.strokeStyle = col; ctx.setLineDash(dash || []); ctx.beginPath(); let on = false; for (let i = from; i < end; i++) { const v = arr[i]; if (v == null) { on = false; continue; } const xx = X(i), yy = Y(v); if (on) ctx.lineTo(xx, yy); else ctx.moveTo(xx, yy); on = true; } ctx.stroke(); ctx.setLineDash([]); };
   ctx.save(); ctx.beginPath(); ctx.rect(cx0, y0 - 2, cw + 4, chH + 4); ctx.clip();
   if (gap > 0) { const g0 = X(a.length - 1), g1 = X(a.length - 1 + gap); ctx.fillStyle = 'rgba(200,154,64,0.10)'; ctx.fillRect(g0, y0, g1 - g0, chH); ctx.fillStyle = 'rgba(200,154,64,0.5)'; for (let yy = y0; yy < y0 + chH; yy += 6) ctx.fillRect(Math.round(g1), yy, 1, 3); }
   ctx.fillStyle = 'rgba(122,176,255,0.10)'; ctx.beginPath(); let st = false; for (let i = from; i < end; i++) if (I.up[i] != null) { if (!st) { ctx.moveTo(X(i), Y(I.up[i])); st = true; } else ctx.lineTo(X(i), Y(I.up[i])); } for (let i = end - 1; i >= from; i--) if (I.lo[i] != null) ctx.lineTo(X(i), Y(I.lo[i])); ctx.closePath(); ctx.fill();
   pl(I.up, 'rgba(122,176,255,0.55)', [2, 2]); pl(I.lo, 'rgba(122,176,255,0.55)', [2, 2]);
+  for (const [i, d] of mkCross(I, from, end)) { ctx.fillStyle = d > 0 ? 'rgba(90,255,138,0.35)' : 'rgba(255,106,106,0.35)'; const xx = Math.round(X(i)); for (let yy = y0; yy < y0 + chH; yy += 4) ctx.fillRect(xx, yy, 1, 1); }   // a MACD cross, echoed faintly on the price
   if (B.style === 'candle') {   // a day as a candle: it opened where yesterday closed; the wicks are the day's swings
     const ch0 = a.slice(-21).map((v, i, w0) => i ? Math.abs(v - w0[i - 1]) : null).filter((v) => v != null).sort((p0, q0) => p0 - q0), vol = (ch0[ch0.length >> 1] || 0.01), bw0 = Math.max(1, Math.floor(cw / Math.max(1, span)) - 1);
     for (let i = from; i < end; i++) { const o0 = i ? a[i - 1] : a[i], c0 = a[i], up = c0 >= o0, hs = hash1(i * 7 + ECO.indexOf(k) * 131 + p.length * 17), ls = hash1(i * 11 + ECO.indexOf(k) * 71 + p.length * 29), hi0 = Math.max(o0, c0) + vol * hs * 0.8, lo0 = Math.min(o0, c0) - vol * ls * 0.8, xx = Math.round(X(i));
@@ -4230,11 +4351,11 @@ function drawMkChart(px, y, pw, bottom, full) {
   if (F) { const ca = [], cb = [], cm = []; for (let d = 0; d <= gap + 10; d++) { const xx = X(a.length - 1 + d); cm.push([xx, Y(F.at(d))]); ca.push([xx, Y(F.at(d) + 2 * F.sd(d))]); cb.push([xx, Y(F.at(d) - 2 * F.sd(d))]); }
     ctx.fillStyle = 'rgba(224,224,90,0.12)'; ctx.beginPath(); ca.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); cb.slice().reverse().forEach((q) => ctx.lineTo(q[0], q[1])); ctx.closePath(); ctx.fill();
     ctx.strokeStyle = '#e0e05a'; ctx.setLineDash([3, 2]); ctx.beginPath(); cm.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.stroke(); ctx.setLineDash([]); }
-  const LS = (c.lines || []).filter((L) => L.p === p && L.k === k), dr = B.draw && B.draw.p === p && B.draw.k === k ? B.draw : null;
+  const LS = (c.lines || []).filter((L0) => L0.p === p && L0.k === k), dr = B.draw && B.draw.p === p && B.draw.k === k ? B.draw : null;
   const drawL = (d1, v1, d2, v2, col, open) => { const x1 = X(d1 - S.d0), y1 = Y(v1), x2 = X(d2 - S.d0), y2 = Y(v2), ex = cx0 + cw, ey = x2 === x1 ? y2 : y1 + (y2 - y1) * (ex - x1) / (x2 - x1); ctx.strokeStyle = col; ctx.setLineDash(open ? [2, 2] : []); ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(open ? x2 : ex, open ? y2 : ey); ctx.stroke(); ctx.setLineDash([]);
     for (const [hx, hy] of [[x1, y1], [x2, y2]]) { ctx.fillStyle = col; ctx.fillRect(hx - 2, hy - 2, 5, 5); ctx.fillStyle = TB; ctx.fillRect(hx - 1, hy - 1, 3, 3); } };
-  LS.forEach((L, i) => drawL(L.d1, L.v1, L.d2, L.v2, ['#7affe0', '#ffd27a', '#ff9aff'][i % 3], false));
-  for (const pr of (c.proms || []).filter((q) => q.p === p && q.k === k)) { const yy = Math.round(Y(pr.L / base / (k === 'arms' && trBlack(c, p) ? 1.25 : 1))); ctx.strokeStyle = '#ffd27a'; ctx.setLineDash([5, 3]); ctx.beginPath(); ctx.moveTo(cx0, yy + 0.5); ctx.lineTo(cx0 + cw, yy + 0.5); ctx.stroke(); ctx.setLineDash([]); text((pr.t === 'sell' ? 'PRE-SOLD ' : 'PRE-BOUGHT ') + (pr.n - pr.done) + 'T AT ' + pr.L + (k === 'arms' && trBlack(c, p) ? ' (BLACK)' : ''), cx0 + cw - 2, Math.max(y0 + 1, yy - 9), { color: '#ffd27a', align: 'right' }); }
+  LS.forEach((L0, i) => drawL(L0.d1, L0.v1, L0.d2, L0.v2, ['#7affe0', '#ffd27a', '#ff9aff'][i % 3], false));
+  for (const pr of (c.proms || []).filter((q) => q.p === p && q.k === k)) { const yy = Math.round(Y(pr.L / base / (k === 'arms' && trBlack(c, p) ? 1.25 : 1))); ctx.strokeStyle = '#ffd27a'; ctx.setLineDash([5, 3]); ctx.beginPath(); ctx.moveTo(cx0, yy + 0.5); ctx.lineTo(cx0 + cw, yy + 0.5); ctx.stroke(); ctx.setLineDash([]); const t0 = 'YOURS · ' + futSide(pr) + ' ' + (pr.n - pr.done) + 'T AT ' + pr.L; ctx.fillStyle = TB; ctx.fillRect(cx0 + cw - 4 - t0.length * 6, Math.max(y0 + 1, yy - 10), t0.length * 6 + 4, 9); text(t0, cx0 + cw - 2, Math.max(y0 + 1, yy - 9), { color: '#ffd27a', align: 'right' }); }
   if (B.ev !== false) {   // the events layer: your trades, cases, plays, and the world's shocks and flips, at this place
     const EV = (c.mkEv || []).concat(world(c).evs || []).filter((e) => e.p === p && (!e.g || e.g === k) && e.d - S.d0 >= from && e.d - S.d0 < end + gap), seenD = {};
     for (const e of EV) { const xx = Math.round(X(e.d - S.d0)), kk = MK_EVK[e.k] || ['?', TG], st0 = seenD[e.d] = (seenD[e.d] || 0) + 1; ctx.fillStyle = kk[1]; ctx.globalAlpha = 0.35; for (let yy = y0 + 10; yy < y0 + chH; yy += 4) ctx.fillRect(xx, yy, 1, 2); ctx.globalAlpha = 1; text(kk[0], xx, y0 + 1 + (st0 - 1) * 8, { color: kk[1], align: 'center' }); }
@@ -4242,23 +4363,20 @@ function drawMkChart(px, y, pw, bottom, full) {
   if (dr) { const cd = dr.d, cv = dr.v; if (dr.p1) drawL(dr.p1[0], dr.p1[1], cd, cv, '#7affe0', true); const xx = X(cd - S.d0), yy = Y(cv); ctx.fillStyle = 'rgba(224,224,90,0.5)'; ctx.fillRect(Math.round(xx), y0, 1, chH); ctx.fillRect(cx0, Math.round(yy), cw, 1); ctx.fillStyle = '#e0e05a'; ctx.fillRect(xx - 2, yy - 2, 5, 5); }
   ctx.restore();
   for (let i = end - 1 - (gap ? 15 : 0); i >= from; i -= Math.max(5, Math.round(view / 4))) text(i === a.length - 1 ? 'TODAY' : '-' + (S.today - S.d0 - i), X(i), y0 + chH + 2, { color: TF, align: 'center' }); if (gap) text('TODAY', X(a.length - 1 + gap), y0 + chH + 2, { color: '#c89a40', align: 'center' });
-  let my = y0 + chH + 11; ctx.strokeStyle = TK; ctx.strokeRect(px + 0.5, my - 1.5, cw + 34, mH + 3); const hv = I.hist, mm = Math.max(1e-6, ...I.macd.slice(from, end).map(Math.abs), ...hv.slice(from, end).map(Math.abs)), MY = (v) => my + mH / 2 - v / mm * (mH / 2 - 2);
-  ctx.fillStyle = TK; ctx.fillRect(cx0, Math.round(MY(0)), cw, 1); for (let i = from; i < end; i++) { const v = hv[i]; ctx.fillStyle = v >= 0 ? 'rgba(90,255,138,0.6)' : 'rgba(255,106,106,0.6)'; const hb = Math.max(2, Math.floor(cw / Math.max(1, span)) - 1); ctx.fillRect(Math.round(X(i) - hb / 2), Math.min(MY(0), MY(v)), hb, Math.max(1, Math.abs(MY(v) - MY(0)))); }
-  for (const [arr, col] of [[I.macd, '#ffffff'], [I.sig, '#ffb040']]) { ctx.strokeStyle = col; ctx.beginPath(); for (let i = from; i < end; i++) { if (i === from) ctx.moveTo(X(i), MY(arr[i])); else ctx.lineTo(X(i), MY(arr[i])); } ctx.stroke(); }
-  text('MACD 7 28 9', px + 3, my, { color: TF });
-  const ry0 = my + mH + 5; ctx.strokeStyle = TK; ctx.strokeRect(px + 0.5, ry0 - 1.5, cw + 34, rH + 3); const RY = (v) => ry0 + rH - v / 100 * rH; ctx.fillStyle = 'rgba(255,106,106,0.15)'; ctx.fillRect(cx0, RY(100), cw, RY(80) - RY(100)); ctx.fillStyle = 'rgba(90,150,255,0.15)'; ctx.fillRect(cx0, RY(20), cw, RY(0) - RY(20));
-  ctx.setLineDash([2, 2]); for (const [lv, col] of [[80, 'rgba(255,106,106,0.7)'], [20, 'rgba(90,150,255,0.7)']]) { ctx.strokeStyle = col; ctx.beginPath(); ctx.moveTo(cx0, Math.round(RY(lv)) + 0.5); ctx.lineTo(cx0 + cw, Math.round(RY(lv)) + 0.5); ctx.stroke(); } ctx.setLineDash([]);
-  for (let i = Math.max(from + 1, 1); i < end; i++) { const v0 = I.rsi[i - 1], v1 = I.rsi[i]; if (v0 == null || v1 == null) continue; const m0 = (v0 + v1) / 2; ctx.strokeStyle = m0 > 80 ? '#ff6a6a' : m0 < 20 ? '#5a96ff' : '#c0a0ff'; ctx.beginPath(); ctx.moveTo(X(i - 1), RY(v0)); ctx.lineTo(X(i), RY(v1)); ctx.stroke(); }
-  text('RSI 14 · 80 / 20', px + 3, ry0, { color: TF });
-  const rx = px + cw + 40, rw = px + pw - rx, L = end - 1; let yy = y0 - 2; const R = (t0, t1, col) => { text(t0, rx, yy, { color: TD }); text(t1, rx + rw, yy, { color: col || TG, align: 'right' }); yy += 9; };
-  R('FEED', tier[0] + (gap ? ' · ' + gap + 'D OLD' : ''), tier[1]); R('LAST', String(Math.round(a[L] * base)), '#ffffff'); if (L >= 7) R('7 D', ((a[L] - a[L - 7]) / a[L - 7] * 100).toFixed(1) + '%', a[L] >= a[L - 7] ? '#ff8a6a' : '#7affe0');
-  if (I.s7[L] != null) R('SMA 7', String(Math.round(I.s7[L] * base)), '#ffb040'); if (I.s21[L] != null) R('SMA 21', String(Math.round(I.s21[L] * base)), '#ff78ff'); if (I.up[L] != null) R('BAND', Math.round(I.lo[L] * base) + '-' + Math.round(I.up[L] * base), '#7ab0ff');
-  R('MACD', (I.macd[L] * base).toFixed(1), I.hist[L] >= 0 ? '#5aff8a' : '#ff6a6a'); if (I.rsi[L] != null) R('RSI', I.rsi[L].toFixed(0), I.rsi[L] > 80 ? '#ff6a6a' : I.rsi[L] < 20 ? '#5a96ff' : TG); if (F) R('IN 10 D', Math.round(F.at(gap + 10) * base) + ' +/-' + Math.round(2 * F.sd(gap + 10) * base), '#e0e05a');
-  if (full && B.ev !== false && (B._ev || []).length) { yy += 3; text('EVENTS IN VIEW', rx, yy, { color: '#e0e05a' }); yy += 10; for (const e of (B._ev || []).slice(-9).reverse()) { if (yy > bottom - 80) break; const kk = MK_EVK[e.k] || ['?', TG]; text(kk[0], rx, yy, { color: kk[1] }); text(fitText((S.today - e.d) + 'D ' + e.t, rw - 10), rx + 9, yy, { color: TG }); yy += 9; } }
-  yy += 3; const sayT = dr ? (dr.p1 ? 'NOW THE SECOND POINT. ✕ SETS IT; THE LINE RUNS ON TO TODAY.' : 'MOVE TO THE FIRST POINT WITH THE D-PAD. ✕ SETS IT.') : (B.say ? B.say.t : live ? mkSay(a, I, gap) : 'LOOKING BACK: DAY ' + (S.d0 + end - 1) + '. ' + view + ' DAYS IN VIEW. R3 BACK TO TODAY.');
-  for (const l of wrapT(sayT, Math.floor(rw / 6))) { if (yy > bottom - 24) break; text(l, rx, yy, { color: dr ? '#e0e05a' : B.say ? B.say.col : TG }); yy += 9; }
-  text(dr ? 'D-PAD MOVE  ✕ SET POINT  R3 CLEAR LINES HERE (' + LS.length + ')  ○ CANCEL' : fitText(full ? 'L3/○ EXIT  ◄►▲▼ PICK  ✕ FORECAST  □ LINE  L1 STYLE  R1 EVENTS  R3 RESET' : '◄ ► PLACE  ▲ ▼ GOOD  ✕ FORECAST  □ LINE  R3 RESET  L3 FULL', pw), px, bottom - 14, { color: TD });
+  mkMacdStrip(I, from, end, X, cx0, cw, y0 + chH + 12, mH, base, span, gx, gw - 1, L);
+  if (colOn) {   // the column: a narrow instrument rail on the left
+    const rx = px, rw = colW; let yy = y0 - 2; const R = (t0, t1, col) => { text(t0, rx, yy, { color: TD }); text(t1, rx + rw, yy, { color: col || TG, align: 'right' }); yy += 9; };
+    R('FEED', tier[0] + (gap ? ' ' + gap + 'D' : ''), tier[1]); R('LAST', String(Math.round(a[L] * base)), '#ffffff'); if (vs != null) R('VS 21-DAY', (vs >= 0 ? '+' : '') + vs.toFixed(1) + '%', vs >= 0 ? '#ff8a6a' : '#7affe0');
+    if (I.up[L] != null) R('BAND', Math.round(I.lo[L] * base) + '-' + Math.round(I.up[L] * base), '#7ab0ff'); if (F) R('IN 10 D', Math.round(F.at(gap + 10) * base) + '+/-' + Math.round(2 * F.sd(gap + 10) * base), '#e0e05a');
+    yy += 4; text('MACD 7 28 9', rx, yy, { color: '#e0e05a' }); yy += 10; R('STATE', MS.st.split(' · ')[0], I.macd[L] >= I.sig[L] ? '#5aff8a' : '#ff6a6a'); R('', MS.st.split(' · ')[1], TG); R('LAST CROSS', MS.lc, MS.up == null ? TD : MS.up ? '#5aff8a' : '#ff6a6a'); text(fitText(MS.vd, rw), rx, yy, { color: TG }); yy += 9;
+    if (full && B.ev !== false && (B._ev || []).length) { yy += 4; text('MARKS IN VIEW', rx, yy, { color: '#e0e05a' }); yy += 10; for (const e of (B._ev || []).slice(-6).reverse()) { if (yy > bottom - 60) break; const kk = MK_EVK[e.k] || ['?', TG]; text(kk[0], rx, yy, { color: kk[1] }); for (const l of wrapT((S.today - e.d) + 'D ' + e.t, Math.floor((rw - 9) / 6)).slice(0, 2)) { text(l, rx + 9, yy, { color: TG }); yy += 9; } } }
+    yy += 4; const sayT = dr ? (dr.p1 ? 'NOW THE SECOND POINT. ✕ SETS IT; THE LINE RUNS ON TO TODAY.' : 'MOVE TO THE FIRST POINT WITH THE D-PAD. ✕ SETS IT.') : (B.say ? B.say.t : live ? mkSay(a, I, gap) : 'LOOKING BACK: DAY ' + (S.d0 + end - 1) + '. ' + view + ' DAYS IN VIEW. R3 BACK TO TODAY.');
+    for (const l of wrapT(sayT, Math.floor(rw / 6))) { if (yy > bottom - 24) break; text(l, rx, yy, { color: dr ? '#e0e05a' : B.say ? B.say.col : TD }); yy += 9; }
+  } else if (dr || B.say) { const t0 = dr ? (dr.p1 ? 'SECOND POINT: ✕ SETS IT' : 'FIRST POINT: ✕ SETS IT') : B.say.t; text(fitText(t0, cw - 4), cx0 + 2, y0 + 1, { color: dr ? '#e0e05a' : B.say.col }); }
+  const hint = dr ? 'D-PAD MOVE  ✕ SET POINT  R3 CLEAR LINES HERE (' + LS.length + ')  ○ CANCEL' : full ? '○ EXIT  L3 ' + (colOn ? 'HIDE' : 'SHOW') + ' COLUMN  ✕ FORECAST  □ LINE  L1 STYLE  R1 MARKS  LS ZOOM  RS TIME  R3 TODAY' : '◄ ► PLACE  ▲ ▼ GOOD  ✕ FORECAST  □ LINE  L3 FULL  LS ZOOM  RS TIME  R3 TODAY';
+  text(hint.length * 6 <= pw ? hint : hint.replace(/  /g, ' ').length * 6 <= pw ? hint.replace(/  /g, ' ') : fitText(hint.replace(/  /g, ' '), pw), px, bottom - 14, { color: TD });
 }
+
 const standFullOn = () => { const T0 = G.term, B = T0.bn; return !!(B && B.full && B.mode === 'stand' && TABS[T0.tab] === 'bench' && car() && car().persona === 'salvager' && !G.tut); };
 function drawStandFull(sx, sy, sw, sh) {
   const c = car(), B = BN(), lv = Math.max(0, mechLv(c)); ctx.fillStyle = '#100a04'; ctx.fillRect(sx, sy, sw, sh);
@@ -4310,7 +4428,7 @@ function mkInput(E, page) {
     if (E.left || E.right) { const ids = mkPlaces(c).map((q) => q.id).concat(mkPlaces(c).some((q) => q.id === B.p) ? [] : [B.p]), i = Math.max(0, ids.indexOf(B.p)); B.p = ids[(i + ids.length + (E.right ? 1 : -1)) % ids.length]; B.say = null; Audio.sfx('move'); return true; }
     if (E.up || E.down) { const i = ECO.indexOf(B.k), n0 = ECO.length; B.k = ECO[(i + n0 + (E.down ? 1 : -1)) % n0]; B.say = null; Audio.sfx('move'); return true; }
     if (E.confirm) { B.fc = !B.fc; Audio.sfx('click'); return true; }
-    if (E.l3) { B.full = !B.full; Audio.sfx('click'); return true; }
+    if (E.l3) { if (B.full) B.col = B.col === false; else B.full = true; Audio.sfx('click'); return true; }
     if (B.full && E.back) { B.full = false; Audio.sfx('click'); return true; }
     if (B.full && E.r1) { B.ev = B.ev === false; Audio.sfx('click'); return true; }
     if (B.full && E.l1) { B.style = B.style === 'candle' ? 'line' : 'candle'; Save.d.mkStyle = B.style; Save.save(); Audio.sfx('click'); return true; }
@@ -4349,8 +4467,9 @@ const pirateBounty = (i) => i < 8 ? Math.round([6000, 5200, 4600, 4000, 3500, 31
 // pirates roam: who is seen in which sector changes every few stardays
 const piratesAt = (id) => PIRATES.map((_, i) => i).filter((i) => seenAt(i) === id);
 function localPirate(id) { const hg = heldBy(id); if (hg >= 0 && Math.random() < 0.7) return hg; const here = piratesAt(id).filter((i) => i >= 8 || Math.random() < 0.25); return here.length ? here[(Math.random() * here.length) | 0] : 8 + ((Math.random() * (PIRATES.length - 8)) | 0); }
-const VERSION = '0.99.104';
+const VERSION = '0.99.105';
 const CHANGELOG = [
+  ['0.99.105', 'FUTURES, IN REAL TERMS. SECTOR > PROMISES IS NOW SECTOR > FUTURES: ▼ SHORT (YOU WIN IF THE PRICE FALLS) OR ▲ LONG (IF IT RISES), A CONTRACT PRICE, AN EXPIRY, PHYSICAL DELIVERY OR CASH SETTLEMENT, INITIAL MARGIN, COMMISSION, MARKED TO MARKET. THE KEPLER EXCHANGE WRITES FUTURES (25% MARGIN); A SMUGGLER\'S FIXER WRITES A FORWARD (10%, TWICE THE SIZE). TWO VIEWS, R3 SWITCHES: POSITIONS, WITH A TALL CHART OF THE ONE YOU PICK (THE CONTRACT PRICE IN GOLD, WHERE A CALL WOULD COME IN RED), AND NEW CONTRACT, WITH THE OUTCOMES 10% EITHER WAY SHADED OVER THE DAYS AHEAD', 'MARGIN CALLS. BOTH MARK YOU AT THEIR OWN LIVE PRICE, EVEN WHEN YOUR FEED IS DAYS BEHIND. A FIXER CALLS WHEN THE LOSS PASSES 75% OF YOUR MARGIN, THE EXCHANGE AT ITS MAINTENANCE MARGIN (50%). TOP UP (✕) BEFORE THE DAY, OR BE CLOSED OUT AT MARKET. □ TWICE CLOSES A POSITION YOURSELF, ANY TIME. A CALL SHOWS IN RED ON HOME', 'CREDIT. PAY A GANG MARKER IN FULL INSIDE A WEEK AND THE FIXER REMEMBERS: GOOD FOR IT, +5 STANDING, AND EACH TIME HIS FORWARDS GET A POINT CHEAPER (DOWN TO 8%), BIGGER, HIS NEXT MARKER CHEAPER AND HIS LOANS LARGER. GET HUNTED OR SEIZED AND THE RECORD IS GONE: HE WANTS 20% FOR A WHILE. SELLING YOUR MARKER TO A RIVAL COSTS STANDING. THE EXCHANGE KEEPS ITS OWN RATING (0 TO 5): EACH CLEAN SETTLEMENT TAKES A POINT OFF ITS MARGIN, DOWN TO 20%; A CLOSE-OUT OR A LOSS YOU COULD NOT COVER WIPES IT. ONCE YOU ARE GOOD FOR IT, A FIXER WILL BUY YOUR EXCHANGE DEBT (+5%, AT GANG RATES)', 'THE CHART: THE NUMBERS MOVE TO A NARROW COLUMN ON THE LEFT, SO THE PRICE AND MACD GET THE WIDTH AND THE HEIGHT. RSI IS GONE; MACD IS TALLER, WITH ITS LINES NAMED, THE VALUES TODAY, AND ▲ ▼ WHERE IT CROSSES ITS SIGNAL (ECHOED FAINTLY ON THE PRICE). THE COLUMN SAYS WHEN IT LAST CROSSED AND WHAT THAT MEANS. FULL SCREEN, L3 HIDES OR SHOWS THE COLUMN AND ○ LEAVES. THE STICKS STILL ZOOM AND SCROLL, R3 STILL RETURNS TO TODAY', 'A NUMBER LIKE 3 196 NO LONGER BREAKS ACROSS TWO LINES'],
   ['0.99.104', 'THE SAME PAGE SLOTS IN EVERY CAREER: THE SECOND SECTION OPENS ON WHERE THE WORK IS AND ENDS ON YOUR CRAFT. POLICE: DUTY IS NOW ASSIGNMENTS · MISSION · BOUNTIES · PRECINCT · CASES. SALVAGER: SALVAGE IS NOW WRECKS · HOLD AND SELL · WORKSHOP (THE WORKSHOP MOVES IN FROM PORTSIDE)', 'HOLD AND SELL: THE HOLD AND THE MARKET ARE ONE PAGE. YOUR HOLD\'S ROOM ON TOP, THEN IDENTIFY ALL, SELL ALL AND EVERY PART WITH ITS SIZE AND PRICE. DOCKED, ✕ IDENTIFIES OR SELLS; IN SPACE, ✕ LOOKS. □ TWICE THROWS A PART OUT, ANYWHERE. THE TOURS, THE MANUAL AND THE ACHIEVEMENT LINKS FOLLOW THE MOVES'],
   ['0.99.103', 'THE SHOP IS A LIST NOW: EVERY ITEM IN THE AISLE WITH ITS PRICE OR STATE (OWNED, FITTED, TOO BIG, RANK NEEDED), AND THE PICKED ONE DRAWN LARGE BESIDE IT. ▲ ▼ PICK, ◄ ► CHANGE AISLE, ✕ OPENS THE SHEET. BUY A SHIP WHERE IT IS SOLD AND □ FLIES IT AT ONCE', 'THE CONTRACT SHEET IS REBUILT: ROUTE, LEGALITY, MANIFEST, FUEL AGAINST YOUR TANK, DEADLINE AND ETA, THE CLIENT, THEN A BID BOX WITH YOUR BUDGET AND ODDS. L2 R2 FLIP TO THE NEXT CONTRACT WITHOUT LEAVING THE SHEET. SHADY AND ILLEGAL JOBS WEAR A COLOURED TAG ON THE BOARD', 'LETTERS OPEN FULL WIDTH AND SCROLL WITH ▲ ▼; L2 R2 OR ◄ ► GO TO THE NEXT LETTER. A LETTER WITH A CHOICE KEEPS ITS ANSWERS ABOVE THE MESSAGE BAR, AND THE BUTTONS ON A SHOP SHEET RISE ABOVE IT TOO'],
   ['0.99.102', 'THE BUTTON RULES. ○ AT THE TOP OF ANY PAGE GOES UP TO HOME (△ THERE TAKES YOU BACK), AND THE BOOKS UNDER ME DO THE SAME. EVERY PAGE REMEMBERS YOUR ROW. A HELD ARROW REPEATS IN MENUS AND THE TERMINAL. VALUES CHANGE IN AN EDITOR: ON REPAIRS, ✕ OPENS YOUR PRICE, ◄ ► SET IT, ✕ BIDS, ○ CANCELS (AND ◄ ► SWITCH BENCH / REPAIRS / TUNING AGAIN); AT A MARKET, ✕ OPENS THE TRADE, ◄ ► SAY HOW MUCH (LEFT OF ZERO SELLS), ✕ TRADES, AND IT REMEMBERS YOUR LAST AMOUNT, SO A HELD ARROW CAN NEVER SPEND BY ITSELF', 'AUCTIONS: YOUR BID NOW OPENS AT A FAIR PRICE, THE HIGHEST THAT STILL USUALLY WINS AGAINST THE PILOTS YOU CAN SEE, AND THE BID ROW SHOWS YOUR ODDS (LOW, FAIR, GOOD). ONCE YOU HAVE WON AN AUCTION, ✕ SKIPS TO THE RESULT'],
@@ -13728,7 +13847,8 @@ function bayDrawing(px, y, pw, h, B, id, r) {
     say((c.cells || []).length ? '✕ NEXT CELL' : 'NONE IN STOCK', '#e0e05a'); }
 }
 function T0rect(x, y, w, h, kind, i) { G.term.rects.push([x, y, w, h, kind, i]); }
-function wrapT(t, n) { const out = []; let line = ''; for (const wd of (HL_ON ? hlGlue(t) : String(t)).split(' ')) { if ((line + ' ' + wd).trim().length > n) { if (line) out.push(line); line = wd; } else line = (line + ' ' + wd).trim(); } if (line) out.push(line); return out; }
+// wrapT: a number like 3 196 never breaks across lines
+function wrapT(t, n) { const out = []; let line = ''; for (const wd of (HL_ON ? hlGlue(t) : String(t)).replace(/(\d) (?=\d{3}\b)/g, '$1\u00a0').split(' ')) { if ((line + ' ' + wd).trim().length > n) { if (line) out.push(line); line = wd; } else line = (line + ' ' + wd).trim(); } if (line) out.push(line); return out; }
 // page 2 — the data sheet: stock against fitted, the same formulas the flight model and the guns use
 function baySpecs(px, y, pw, h, id) {
   const s0 = statsWith(id, UP0), s1 = shipStats(id), f0 = flightData(s0), f1 = flightData(s1), g0 = gunData(s0), g1 = gunData(s1), cw = Math.floor((pw - 8) / 2);
@@ -18223,7 +18343,7 @@ const SHOTS = {
   sw3: () => termShot('smuggler', 'web', (c) => webWalk(c, 3)),
   mkb: () => termShot('smuggler', 'board', (c) => { c.credits = 6000; for (let d = 0; d < 20; d++) { c.date += 1; worldTick(c); } Object.assign(MKS(), { good: 1, run: 0, say: null }); }),
   mkc: () => termShot('smuggler', 'chart', (c) => { for (let d = 0; d < 20; d++) { c.date += 1; worldTick(c); } const w = world(c); c.lines = [{ p: 'e', k: 'arms', d1: w.day - 40, v1: ecoHist(w).v.e.arms[ecoHist(w).v.e.arms.length - 41] / 100, d2: w.day - 20, v2: ecoHist(w).v.e.arms[ecoHist(w).v.e.arms.length - 21] / 100, al: 1, s: 0 }]; Object.assign(MKS(), { p: 'e', k: 'arms', fc: true, draw: null, say: null }); }),
-  mkd: () => termShot('smuggler', 'deals', (c) => { c.credits = 9000; c.done = 300; webInit(c); for (let g = 0; g < 8; g++) c.wst[g] = 25; prOpen(c, { t: 'sell', p: 'e', k: 'tech', n: 30, days: 10, venue: 'fix' }); prOpen(c, { t: 'buy', p: c.loc, k: 'fuel', n: 12, days: 5, venue: 'exch' }); Object.assign(PS(), { row: 0, t: 'sell', p: 'e', k: 'tech', n: 20, days: 10, venue: 'fix', say: null }); }),
+  mkd: () => termShot('smuggler', 'deals', (c) => { c.credits = 9000; c.done = 300; webInit(c); for (let g = 0; g < 8; g++) c.wst[g] = 25; prOpen(c, { t: 'sell', p: 'e', k: 'tech', n: 30, days: 10, venue: 'fix' }); prOpen(c, { t: 'buy', p: c.loc, k: 'fuel', n: 12, days: 5, venue: 'exch' }); Object.assign(PS(), { row: 0, t: 'sell', p: 'e', k: 'tech', n: 20, days: 10, venue: 'fix', say: null, view: 'pos', pos: 0, arm: null }); }),
   mks: () => termShot('smuggler', 'scan', (c) => { for (let d = 0; d < 20; d++) { c.date += 1; worldTick(c); } Object.assign(MKS(), { sr: 2, sc: 1 }); }),
   trade: () => termShot('smuggler', 'markets', (c) => { c.credits = 9000; ecoSee(c); const w = world(c); for (const q of PLACES) c.know[q.id] = { d: w.day - ((q.i || 1) % 6), p: Object.assign({}, ecoOf(w)[q.id]) }; goodsOf(c).food = 6; c.gcost.food = 96; goodsOf(c).tech = 4; c.gcost.tech = 268; c.trOffer = { k: 'tech', p: 420, loc: c.loc, until: c.date + 1, who: 'ANOTHER SMUGGLER' }; c.trBook = { n: 18, net: 1340 }; TS().sel = 1; G.term.wpage = 1; }),
   sctl: () => termShot('smuggler', 'control', (c) => { webInit(c); const w = world(c); w.hold.halte = [2, 3]; rumMake(c, 'fixer', { g: 2, k: 'stash', p: 'halte' }); conStart(c, 'skim', 'halte'); c.take.src.push({ k: 'piece', g: 2, p: 'halte', cr: 50, until: c.date + 30 }); worldNews(w, 'raid', 1, 6, 'c').you = 1; worldNews(w, 'shortage', -1, -1, 'b').you = 1; G.term.wpage = 0; }),
@@ -18388,13 +18508,13 @@ const MANUAL = [
       N([A.px + 300, A.sy + A.sh - 18], 'FOUR TIERS', 'LIVE WHERE YOU DOCK · YOUR OWN LAST VISIT · THE PUBLIC FEED (5 D BEHIND) · THE EXCHANGE FEED (2 D BEHIND, 400 CR A MONTH, AT STATIONS).')]; } },
     { shot: 'mkc', t: 'THE CHART', i: 'SECTOR > CHART: ONE GOOD AT ONE PLACE. THE CLASSIC TOOLS, ON THE GAME\'S OWN PRICES.', n: (A) => [
       N([A.px + 150, A.listY + 52], 'THE LINES', 'WHITE: THE PRICE. ORANGE: 7-DAY AVERAGE. PINK: 21-DAY. BLUE BAND: BOLLINGER, 20 DAYS, 2 STANDARD DEVIATIONS.'),
-      N([A.px + 150, A.listY + 128], 'MACD AND RSI', 'MACD 7 28 9: MOMENTUM, AND WHERE IT TURNS. RSI 14: OVER 80 (RED) STRETCHED, UNDER 20 (BLUE) BEATEN DOWN. L3: FULL SCREEN.'),
+      N([A.px + 150, A.listY + 150], 'MACD', 'MACD 7 28 9 UNDER THE PRICE: WHITE LINE, GOLD SIGNAL, THE BARS THE GAP. ▲ ▼ MARK WHERE THEY CROSS: MOMENTUM TURNING. THE COLUMN ON THE LEFT SAYS IT IN WORDS. L3: FULL SCREEN.'),
       N([A.px + 330, A.listY + 30], 'THE GAP · THE CONE', 'THE AMBER STRIP IS WHAT YOUR FEED HAS NOT SEEN YET. ✕: A FORECAST. PRICES DRIFT BACK TO THEIR MEAN, AND THE CONE WIDENS WITH THE GAP.'),
       N([A.px + 60, A.sy + A.sh - 18], 'LINES · FULL SCREEN', '□ DRAWS A LINE; THE EXCHANGE MAILS YOU WHEN THE PRICE CROSSES IT. STICKS ZOOM AND SCROLL. L3: FULL SCREEN, WITH THE EVENTS LAYER (R1): YOUR TRADES, CASES, ARRESTS, PLAYS, AND THE WORLD\'S SHOCKS, ON THE DAYS THEY HAPPENED.')] },
-    { shot: 'mkd', t: 'PROMISES', i: 'SECTOR > PROMISES: LOCK A PRICE TODAY FOR A DELIVERY LATER. EVERY CAREER.', n: (A) => { const r = A.rects.filter((q) => q[4] === 'prow'); return [
-      N([A.px + 200, A.listY + 30], 'OPEN PROMISES', 'WHAT YOU PROMISED, HOW MUCH IS DONE, THE DAYS LEFT, AND WHAT IT IS WORTH AT THE PRICE YOU KNOW.'),
-      N(r[0] ? [r[0][0] + 150, r[0][1] + 4] : [A.px + 200, A.listY + 80], 'PRE-SELL · PRE-BUY', 'PRE-SELL WINS IF THE PRICE FALLS (BUY CHEAP, DELIVER AT THE LOCKED PRICE). PRE-BUY WINS IF IT RISES. DELIVER IN PERSON, OR IT SETTLES IN CASH ON THE DAY.'),
-      N(r[5] ? [r[5][0] + 150, r[5][1] + 4] : [A.px + 200, A.listY + 120], 'EXCHANGE OR FIXER', 'THE EXCHANGE WANTS 25% MARGIN. A SMUGGLER\'S FIXER WANTS 10% AND LETS YOU GO BIGGER. A LOSS YOU CANNOT COVER: DEBT, OR A GANG MARKER, WITH INTEREST AND A COLLECTOR WHO CLIMBS.')]; } },
+    { shot: 'mkd', t: 'FUTURES', i: 'SECTOR > FUTURES: LOCK A CONTRACT PRICE TODAY FOR A DELIVERY LATER. EVERY CAREER.', n: (A) => { const r = A.rects.filter((q) => q[4] === 'fpos'); return [
+      N(r[0] ? [r[0][0] + 220, r[0][1] + 4] : [A.px + 200, A.listY + 30], 'POSITIONS', 'EACH OPEN CONTRACT: SHORT (WINS IF THE PRICE FALLS) OR LONG (WINS IF IT RISES), HOW MUCH IS DELIVERED, THE DAYS TO EXPIRY, AND WHAT IT IS WORTH MARKED TO MARKET. R3: A NEW CONTRACT.'),
+      N([A.px + 300, A.listY + 120], 'THE CHART', 'YOUR CONTRACT PRICE IN GOLD, AND WHERE A MARGIN CALL WOULD COME IN RED. PHYSICAL DELIVERY BEFORE EXPIRY, OR IT IS CASH-SETTLED ON THE DAY.'),
+      N([A.px + 60, A.listY + 100], 'MARGIN CALLS', 'THE EXCHANGE (FUTURES, 25%) AND A SMUGGLER\'S FIXER (A FORWARD, 10%) MARK YOU AT THEIR LIVE PRICE. A BIG LOSS BRINGS A CALL: TOP UP (✕), OR BE CLOSED OUT AT MARKET. A LOSS YOU CANNOT COVER: DEBT, OR A GANG MARKER.')]; } },
     { shot: 'mks', t: 'THE SCAN', i: 'SECTOR > SCAN: EVERYTHING AT ONCE. CHEAP OR DEAR, AGAINST ITS OWN 21 DAYS.', n: (A) => [
       N([A.px + 150, A.listY + 50], 'THE GRID', 'HOW MANY STANDARD DEVIATIONS FROM ITS 21-DAY MEAN. GREEN: CHEAP. RED: DEAR. THE ARROW: MACD MOMENTUM.'),
       N([A.px + 400, A.listY + 30], 'SIGNALS', 'WHAT STANDS OUT TODAY. BUT A STRIKE, A GLUT, A WAR OR AN ARREST CAN MOVE A PRICE BEFORE ANY CHART SEES IT. THE NEWS SEES IT FIRST.')] },
@@ -20717,7 +20837,7 @@ function drawPlayBench(sx, sy, sw, sh) {
   else if (k.kind === 'skim') win.push(['A WEEK OF FAKE CHITS AT ' + placeShort(k.p) + ': ' + E.day + '/DAY WHILE NOBODY NOTICES.', Gn]);
   else if (k.kind === 'shortage') win.push(['THE ' + ECO_N[k.good] + ' AT ' + placeShort(k.p) + ' JUMPS. YOUR STOCK SELLS BACK DEAR (~' + fmtCr(E.now) + ').', Gn]);
   else win.push([(CON_K[k.kind] || {}).n + ' MOVES ' + (k.good ? ECO_N[k.good] : 'THE MARKET') + ' AT ' + placeShort(k.p) + '. YOU KNOW FIRST: TRADE IT.', Gn]);
-  for (const pr of (c.proms || []).filter((q) => q.p === k.p)) win.push(['YOUR PROMISE: ' + (pr.t === 'sell' ? 'SELL ' : 'BUY ') + (pr.n - pr.done) + ' T ' + ECO_N[pr.k] + ' THERE BY DAY ' + Math.floor(pr.due) + '.', Y]);
+  for (const pr of (c.proms || []).filter((q) => q.p === k.p)) win.push(['YOUR FUTURES: ' + (pr.t === 'sell' ? 'SHORT ' : 'LONG ') + (pr.n - pr.done) + ' T ' + ECO_N[pr.k] + ' THERE BY DAY ' + Math.floor(pr.due) + '.', Y]);
   text('IF IT WORKS', rx, ry, { color: Dp }); ry += 10; lines(win, TG); ry += 6;
   text('IF IT SOURS' + (k.cover ? ' · COVERED (HALF)' : ''), rx, ry, { color: Rd }); ry += 10; lines(conFall(c, k).map(([a, b, to]) => [a + ' ' + b + (to != null ? ' (TO ' + to + '%)' : ''), Rd]), Rd); ry += 6;
   // what the world is about to do, that touches this play
@@ -21273,7 +21393,7 @@ function homeRows(c) {
     for (const k of c.cons || []) { const q = k.st[k.i]; if (q) add(conT(c, k) + ' · ' + q.t, (q.k === 'wait' ? 'WAIT ' : 'IN ') + Math.max(0, q.due - c.date).toFixed(1) + ' D', 'web', q.k !== 'wait' && q.due - c.date < 1.5 ? '#ff6a6a' : '#ff78ff'); }
     for (const g of mk) add('MARKED · ' + gangName(+g), 'FOR ' + Math.ceil(c.mark[g] - c.date) + ' D', 'web', '#ff6a6a'); }
   for (const M of c.markers || []) add('MARKER · ' + gangName(M.g), fmtCr(M.owe) + ' · ' + MK_STG[M.stage], 'web', M.stage >= 2 ? '#ff6a6a' : '#ffb040');
-  for (const pr of c.proms || []) add((pr.t === 'sell' ? 'PRE-SOLD ' : 'PRE-BOUGHT ') + (pr.n - pr.done) + ' T ' + ECO_N[pr.k] + ' · ' + placeShort(pr.p), 'DUE IN ' + Math.max(0, pr.due - c.date).toFixed(1) + ' D', 'deals', pr.due - c.date < 2 ? '#ff6a6a' : '#ffd27a');
+  for (const pr of c.proms || []) { if (pr.call) add('MARGIN CALL · ' + futVerb(pr.t) + ' ' + ECO_N[pr.k], 'TOP UP ' + fmtCr(pr.call.need) + ' BY DAY ' + pr.call.due.toFixed(1), 'deals', '#ff6a6a'); else add(futSide(pr) + ' ' + (pr.n - pr.done) + ' T ' + ECO_N[pr.k] + ' · ' + placeShort(pr.p), (pr.p === c.loc && pr.t === 'sell' ? 'DELIVER HERE · ' : 'EXPIRY IN ') + Math.max(0, pr.due - c.date).toFixed(1) + ' D', 'deals', pr.due - c.date < 2 ? '#ff6a6a' : '#ffd27a'); }
   if (c.goods && goodsT(c)) add('HOLD · TRADE GOODS', ECO.filter((k) => c.goods[k]).map((k) => c.goods[k] + ' T ' + ECO_N[k]).join(' · '), 'markets', (c.goods.arms | 0) && !trBlack(c, c.loc) ? '#ffb040' : null);
   { const ob = storyObjective(c), S0 = c.story && !c.story.over ? sBeat(c, c.story) : null, job = S0 && (S0.k === 'job' || (S0.k === 'gate' && S0.g && (S0.g.jobs != null || S0.g.rank != null))); if (ob && !(dn && dn.story)) add('* ' + ob, job ? 'STORY JOB' : 'STORY', job ? (isSalv() ? 'sites' : isPolice() ? 'jobs' : 'contracts') : 'comms', '#ffd27a'); }   // a story job: straight to the board, where it waits in gold
   for (const pc of c.parcels || []) { const t = SPAM_T.find((q) => q.id === pc.id); if (t) add('PARCEL · ' + LN(t.n), 'AT ' + placeShort(pc.p), 'map'); }
@@ -21321,7 +21441,7 @@ function drawHome(px, y, pw, bottom, row) {
   }
   text('✕ GO THERE · L1 R1 SECTIONS · L2 R2 PAGES', px, bottom - 22, { color: TD });
 }
-Object.assign(TAB_NAMES, { sites: 'WRECKS', hold: 'HOLD', market: 'HOLD AND SELL', home: 'HOME', ships: 'SHIPS', control: 'CONTROL', markets: 'MARKETS', deals: 'PROMISES', precinct: 'PRECINCT', board: 'BOARD', chart: 'CHART', scan: 'SCAN', album: 'ALBUM', almanac: 'ALMANAC', journal: 'JOURNAL', news: 'NEWS', ach: 'ACHIEVEMENTS', locker: 'LOCKER', medals: 'MEDALS', yard: 'HANGAR', crew: 'WINGS-4-HIRE', map: 'SYSTEM', file: 'RECORD', comms: 'INBOX' });
+Object.assign(TAB_NAMES, { sites: 'WRECKS', hold: 'HOLD', market: 'HOLD AND SELL', home: 'HOME', ships: 'SHIPS', control: 'CONTROL', markets: 'MARKETS', deals: 'FUTURES', precinct: 'PRECINCT', board: 'BOARD', chart: 'CHART', scan: 'SCAN', album: 'ALBUM', almanac: 'ALMANAC', journal: 'JOURNAL', news: 'NEWS', ach: 'ACHIEVEMENTS', locker: 'LOCKER', medals: 'MEDALS', yard: 'HANGAR', crew: 'WINGS-4-HIRE', map: 'SYSTEM', file: 'RECORD', comms: 'INBOX' });
 function drawSalvFile(px, y, pw, bottom) {
   const c = car(), r = salvRank(c), nx = SALV_SCORE[r + 1];
   text('SALVAGER FILE', px, y, { color: TD }); y += 12;
