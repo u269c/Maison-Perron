@@ -4787,8 +4787,9 @@ const pirateBounty = (i) => i < 8 ? Math.round([6000, 5200, 4600, 4000, 3500, 31
 // pirates roam: who is seen in which sector changes every few stardays
 const piratesAt = (id) => PIRATES.map((_, i) => i).filter((i) => seenAt(i) === id);
 function localPirate(id) { const hg = heldBy(id); if (hg >= 0 && Math.random() < 0.7) return hg; const here = piratesAt(id).filter((i) => i >= 8 || Math.random() < 0.25); return here.length ? here[(Math.random() * here.length) | 0] : 8 + ((Math.random() * (PIRATES.length - 8)) | 0); }
-const VERSION = '0.99.142';
+const VERSION = '0.99.143';
 const CHANGELOG = [
+  ['0.99.143', 'BUTTONS: A CONTRACT YOU WIN: □ GOES THERE NOW (IT FILES THE PAPER AND STARTS THE JOB\'S FIRST STEP); ✕ STILL OPENS THE MISSION PAGE. ON THE DESK, THE DO NEXT LINE LIGHTS UP WHEN IT IS SELECTED, SO NOTHING UNDER IT LOOKS PICKED.'],
   ['0.99.142', 'NOTHING BREAKS OVERNIGHT ANY MORE. A PART OR A DEVICE GOES FINE > DRIFT > FAULTY > FAILING > DEAD OVER TWO TO FOUR WEEKS OF USE, AND EVERY STAGE SHOWS: ON THE THING ITSELF, AND ON THE DESK (DRIFT IN YELLOW, CHEAP TO FIX; FROM FAULTY ON, A CHECK). EARLY IS A TUNE-UP, LATE IS A REPAIR, DEAD IS A REPLACEMENT; A WARRANTY CARD PAYS FOR ANY OF THEM. ONLY WHAT YOU USE AGES: THE PARTS OF THE SHIP YOU FLY, THE INSTRUMENT AND CELL FITTED TO IT, THE LAPTOP, THE PRINTER. AND THE INSTRUMENTS CAN LIE, ALWAYS WITH A TELL: THE TARGET SCREEN\'S RANGE WANDERS BY A FIFTH (±), THEN THE LOCK DROPS; THE THERMAL CAMERA SEES HEAT IN AN EMPTY HOLD (HOLD? FLICKERS), THEN WASHES OUT; THE CARGO MONITOR\'S SPOIL CLOCK IS OPTIMISTIC (~), ITS HEAT DIGIT STICKS, IT CRIES WOLF; THE CASE TRACKER WOBBLES, POINTS WHERE HE WAS (STALE), MIXES HIM UP WITH SOMEONE ELSE; THE COMMS INTERCEPT GARBLES, THEN PLAYS OLD CHATTER AS LIVE (REC); THE BOT TRACKER\'S ETAS ARE HOPEFUL, ITS DOTS LATE, A BOT GOES MISSING. A TIRED CELL RECHARGES SLOWER, BROWNS OUT, HOLDS LESS. THE LAPTOP BURNS IN, ROLLS, PANICS (KN-OS PANIC, REBOOTING), DIES. THE PRINTER FADES, PRINTS CROOKED, JAMS, AND FINALLY SAYS PC LOAD LETTER. AND IN THE PAGE ROW: A PAGE WITH SUB-PAGES WEARS ITS > TIGHT (ALMANAC>), THE UNDERLINE IS EXACTLY AS LONG AS THE WORD, AND THE LITTLE ELBOW UNDER IT IS GONE.'],
   ['0.99.141', 'FIXES FROM A REVIEW AND THREE CHEATERS. FAULTS: A JUMP\'S DAYS NOW COUNT (A PILOT WHO ONLY FLEW NEVER SAW ONE); A FAULT FIXED IN THE FIELD IS GONE; ONE LEFT UNREPAIRED GETS WORSE INSTEAD OF MAKING THE SHIP IMMUNE; THE CARD PAYS ONLY WHAT THE FAULT REALLY ADDED; THE BAY FIXES A FAULT UNDER WARRANTY BEFORE FITTING ANYTHING; A WEAPON\'S CARD COVERS A GUN FAULT; A REMOVED PART TAKES ITS CARD WITH IT; A CELL OR WEAPON TUNE PAST ±2 NOW COUNTS FOR THE GUN, FOR THE ODDS AND THE COVER ALIKE; FIXING WEAR YOUR OWN TUNE CAUSED, OR A FREE WARRANTY JOB, TEACHES A SALVAGER NOTHING. CASES: THE RANK RULE HOLDS HOWEVER A FILE REACHES YOU (A LINKED FILE COULD HAND A ROOKIE THE MOST WANTED); THE DESK NO LONGER OFFERS THE CAUGHT, THE DEAD, OR A FILE YOU DROPPED THIS WEEK; A HUNT PRINTS ITS ORDER; THE CASE FILE SHOWS WHAT IT PAYS. THE TRIP SHEET TAKES ITS OWN CLICKS (A CLICK BESIDE IT CLOSES IT, IT NO LONGER FLIES YOU OFF) AND ITS CHOICE IS THE SAME SWITCH AS OPTIONS > JUMPS. PAYING PART OF A DEBT PAYS IT (IT USED TO EAT THE MONEY). ONE SALVAGE PART SELLS ON ✕ TWICE AND PRINTS A SLIP; SELL ALL\'S SLIP SAYS WHAT WENT TO YOUR DEBT. A STORY WRECK IS PICKED WHEN A LETTER SENDS YOU THERE. SECTIONS ONLY RESET AT A REAL DOCK. MISSILES AND DECOYS FILE A BILL. A DAMAGED SAVE\'S RECEIPTS AND FAULTS ARE CLEANED ON LOAD.'],
   ['0.99.140', 'STORY LETTERS POINT THE WAY. THE NEWEST LETTER, WHEN THE STORY WANTS A JOB, HAS ✕ TO THE JOB: ON THE BOARD ITS CONTRACT OPENS (✕ AGAIN TO SIGN), ON THE GO IT OPENS YOUR MISSION, AND FOR A SALVAGER THE WRECKS. CHECKED ACROSS EVERY BEAT OF ALL THREE STORIES: EVERY ROW ON THE DESK LANDS ON A REAL PAGE.'],
@@ -5732,7 +5733,7 @@ function finishAuction() {
   c.board = c.board.filter((k) => k.id !== A.k.id); applyView(c);
   G.term.lost = null; G.term.rsel = 3;   // lost: the cursor waits on LET IT GO, not on a haggle
   if (A.win.me) {
-    achBump('auction'); if (A.my <= A.k.budget * 0.6) achBump('lowball'); const won = addMission(c, makeMission(A.k, A.my)); rcJob(c, A.k, A.my); logLine('CONTRACT WON: ' + fmtCr(A.my)); Audio.sfx('clear');
+    achBump('auction'); if (A.my <= A.k.budget * 0.6) achBump('lowball'); const won = addMission(c, makeMission(A.k, A.my)); A.wonM = won; rcJob(c, A.k, A.my); logLine('CONTRACT WON: ' + fmtCr(A.my)); Audio.sfx('clear');
     // a rival with a grudge who bid too may come after you
     let foe = null;
     for (const b of A.bids) { if (b.me || !(b.rv.hate > 0)) continue; const close = Math.abs(b.amt - A.my) <= A.k.budget * 0.05;
@@ -12111,6 +12112,7 @@ function termInput(E) {
       if (E.back) { T0.lost = null; T0.mode = 'list'; T0.sel = clamp(T0.sel | 0, 0, Math.max(0, (car().boardVis || 1) - 1)); }
       return;
     }
+    if (E.c1 && T0.auction && T0.auction.win && T0.auction.win.me && !G.tut) { const m = T0.auction.wonM, i = !m ? -1 : m === c.active ? 0 : (c.missions || []).indexOf(m) + 1; T0.mode = 'list'; goPage(TABS.indexOf('mission')); if (i >= 0) { T0.sel = i; termAct('mission', i); } return; }   // □ : there, now (the job's first step: the flight, the pickup)
     if (E.confirm && T0.auction && T0.auction.win && T0.auction.win.me && !G.tut) { T0.mode = 'list'; goPage(TABS.indexOf('mission')); return; }   // won: straight to the job
     if (E.confirm || E.back) { T0.mode = 'list'; T0.sel = 0; } return;
   }
@@ -12401,6 +12403,7 @@ function termTap(x, y) {
     else if (r[4] === 'winp') { if (G.term.wsel === r[5]) termInput({ confirm: true }); else { G.term.wsel = r[5]; Audio.sfx('move'); } }
     else if (r[4] === 'sqrow') { G.term.sel = r[5]; Audio.sfx('move'); }
     else if (r[4] === 'mwait') mapWait(car(), true);
+    else if (r[4] === 'wongo') termInput({ c1: true });
     else if (r[4] === 'sroute') { const c = car(), S = storyOf(c), r0 = S && storyRoute(c, S.inbox[T0.msgI]); if (r0) { Audio.sfx('click'); r0.go(); } }
     else if (r[4] === 'rsub') { if ((T0.rsub | 0) !== r[5]) { T0.rsub = r[5]; T0.sel = 0; T0.mode = 'list'; Audio.sfx('move'); } }
     else if (r[4] === 'rcnav') rcInput(car(), r[5] < 0 ? { left: true } : { right: true });
@@ -12711,6 +12714,7 @@ const sheetUp = () => { const T0 = G.term, c = car(); return !!(sheetsHere().len
 function sheetTick(dt, E) {   // true when a sheet takes the input
   const T0 = G.term; if (!sheetUp()) return false; const S = sheetsHere()[0]; if (S.t0 == null) { S.t0 = G.t; Audio.sfx('stamp'); }
   if (E.confirm || E.back || E.erase) { if (G.t - S.t0 < 0.5) { S.t0 = G.t - 1; return true; } T0.sheets = T0.sheets.filter((q) => q !== S); Audio.sfx('click'); return true; }
+  if (E.c1 && S.rc && T0.mode === 'result') { T0.sheets = T0.sheets.filter((q) => q !== S); Audio.sfx('click'); return false; }   // □ on a won contract: file the paper and go, in one press
   return !(E.pause || E.manual);   // the paper is in the way: nothing reaches the page under it
 }
 function sheetDraw(x0, y0, w0, h0) {   // the paper: it feeds out of the printer from the top
@@ -12722,7 +12726,7 @@ function sheetDraw(x0, y0, w0, h0) {   // the paper: it feeds out of the printer
   let y = by + 6; text(S.head || 'KEPLER-NET', bx + 12, y, { color: '#7a6a50', nohl: true }); text(S.no || '', bx + bw - 12, y, { color: '#7a6a50', align: 'right', nohl: true }); y += 11;
   text(S.title, bx + 12, y, { color: S.tcol || '#2a2418', size: 2, nohl: true }); if (S.stamp) { const sw0 = S.stamp.length * 6 + 10, sx0 = bx + bw - 12 - sw0; ctx.strokeStyle = S.scol || '#a02010'; ctx.strokeRect(sx0 + 0.5, y + 1.5, sw0, 12); text(S.stamp, sx0 + 5, y + 4, { color: S.scol || '#a02010', nohl: true }); } y += 19;
   for (const r of body) { if (y > by + bh - 20) break; if (r === null) { y += 4; continue; } if (r.w) { text(r.w, bx + 12, y, { color: r.col || '#4a4030', nohl: true }); y += 9; continue; } text(r[0], bx + 12, y, { color: '#7a6a50', nohl: true }); text(String(r[1]), bx + bw - 12, y, { color: r[2] || '#2a2418', align: 'right', nohl: true }); y += 9; }
-  text(kbHint(S.rc ? '✕ FILE IT' : '✕ OK') + (Q.length > 1 ? ' · ' + (Q.length - 1) + ' MORE' : ''), bx + 12, by + bh - 11, { color: '#4a4030', nohl: true }); if (S.rc) text('> PROFILE > RECEIPTS', bx + bw - 12, by + bh - 11, { color: '#9a8a68', align: 'right', nohl: true }); ctx.restore();
+  text(kbHint(S.rc ? (G.term.mode === 'result' && !G.tut ? '✕ FILE IT · □ FILE IT AND GO' : '✕ FILE IT') : '✕ OK') + (Q.length > 1 ? ' · ' + (Q.length - 1) + ' MORE' : ''), bx + 12, by + bh - 11, { color: '#4a4030', nohl: true }); if (S.rc) text('> PROFILE > RECEIPTS', bx + bw - 12, by + bh - 11, { color: '#9a8a68', align: 'right', nohl: true }); ctx.restore();
   if (f < 1) { ctx.fillStyle = '#d8d8c8'; ctx.fillRect(bx - 4, by + vis - 1, bw + 8, 2); }
 }
 // ── RECEIPTS: every commitment leaves paper, and the paper goes in a folder. A job you took, an order the market filled, a bill from
@@ -15212,7 +15216,7 @@ function drawTermContract(px, y, pw, bottom) {
       text((won ? '> ' : '  ') + fitText(name, pw - 90 - ew), px, y, { color: col }); text(fmtCr(b.amt), px + pw - ew, y, { color: b.me || won ? '#e0e05a' : b.barge ? '#ff6a6a' : TD, align: 'right' });
       if (res) text('= ' + fmtCr(b.eff), px + pw, y, { color: won ? '#e0e05a' : TF, align: 'right' }); y += 11; }
     if (T0.mode === 'result') {
-      y += 4; text(A.win.me ? 'CONTRACT WON! ✕ TO THE MISSION PAGE.' : 'WON BY ' + LN(RIVALS[A.win.rv.i]) + '.', px, y, { color: A.win.me ? '#e0e05a' : '#ff6a6a' });
+      y += 4; text(A.win.me ? (G.tut ? 'CONTRACT WON! ✕ TO THE MISSION PAGE.' : 'CONTRACT WON! ✕ THE MISSION PAGE · □ GO NOW.') : 'WON BY ' + LN(RIVALS[A.win.rv.i]) + '.', px, y, { color: A.win.me ? '#e0e05a' : '#ff6a6a' });
       y += 11;
       { const mine = A.bids.find((b) => b.me), w0 = A.win, why = [];   // a lower bid that lost, or a higher one that won: say it was reputation
         if (mine && !w0.me && mine.amt < w0.amt) { if (w0.rv.rep > 0) why.push('THEIR REPUTATION: ' + w0.rv.rep); if ((A.sr || 0) < 0) why.push('YOUR STANDING WITH THIS CLIENT: ' + A.sr); else if (!A.rep && !(A.sr > 0)) why.push('YOU: NO REPUTATION YET');
@@ -15225,7 +15229,8 @@ function drawTermContract(px, y, pw, bottom) {
         opts.forEach(([a, b2, ok], i) => { const on = i === T0.rsel; if (on) { ctx.fillStyle = '#0d3a1c'; ctx.fillRect(px - 2, y - 2, pw + 4, 11); } T0.rects.push([px - 2, y - 2, pw + 4, 11, 'still', i]);   // one line each, the note dimmed after it
           const aw = Math.min(a.length * 6, pw - 6); text(fitText(a, pw), px, y, { color: ok ? TG : TF }); if (b2 && aw + 12 + b2.length * 6 <= pw) text(b2, px + aw + 6, y, { color: ok ? TD : '#a05a3a' }); y += 12; });
         if ((T0.rsel === 1 || T0.rsel === 2) && y < bottom - 10) text('WIN AND YOU EARN THEIR BID: ' + fmtCr(T0.lost.amt), px, y + 2, { color: '#e0e05a' });
-      } else { ctx.fillStyle = TG; ctx.fillRect(px, y - 2, 40, 12); text('✕ OK', px + 6, y, { color: TB }); T0.rects.push([px, y - 2, 40, 12, 'ok']); }
+      } else { ctx.fillStyle = TG; ctx.fillRect(px, y - 2, 40, 12); text('✕ OK', px + 6, y, { color: TB }); T0.rects.push([px, y - 2, 40, 12, 'ok']);
+        if (A.win && A.win.me && !G.tut) { ctx.fillStyle = TK; ctx.fillRect(px + 46, y - 2, 64, 12); ctx.strokeStyle = TG; ctx.strokeRect(px + 46.5, y - 1.5, 63, 11); text('□ GO NOW', px + 52, y, { color: TG }); T0.rects.push([px + 46, y - 2, 64, 12, 'wongo', 0]); } }
     }
   }
 }
@@ -22787,8 +22792,8 @@ function drawHome(px, y, pw, bottom, row, which) {
     if (yy > bottom - 34) { text('▼ MORE', px + pw, bottom - 22, { color: TD, align: 'right' }); break; }
     if (q.sec && yy + 14 > bottom - 34) { text('▼ MORE', px + pw, bottom - 22, { color: TD, align: 'right' }); break; }   // no section title alone at the bottom
     if (q.sec) { if (yy > y) yy += 3; text(q.sec, px, yy, { color: '#e0e05a' }); ctx.fillStyle = TK; ctx.fillRect(px + q.sec.length * 6 + 6, yy + 3, pw - q.sec.length * 6 - 6, 1); yy += 11; continue; }
-    if (q.pin) { const on = i === (G.term.sel | 0), dest = tabName(q.to); ctx.fillStyle = on ? '#4a3608' : '#2a2006'; ctx.fillRect(px - 2, yy - 2, pw + 4, 11); ctx.fillStyle = '#ffd27a'; ctx.fillRect(px - 2, yy - 2, 3, 11); G.term.rects.push([px - 2, yy - 2, pw + 4, 11, 'row', i]);
-      text('DO NEXT ' + fitText(q.l, pw - 66 - dest.length * 6), px + 3, yy, { color: on ? '#ffffff' : '#ffd27a' }); text('> ' + dest, px + pw, yy, { color: '#ffd27a', align: 'right' }); yy += 13; i++; continue; }
+    if (q.pin) { const on = i === (G.term.sel | 0), dest = tabName(q.to); ctx.fillStyle = on ? '#ffd27a' : '#2a2006'; ctx.fillRect(px - 2, yy - 2, pw + 4, 11); ctx.fillStyle = on ? '#fff0c0' : '#ffd27a'; ctx.fillRect(px - 2, yy - 2, 3, 11); G.term.rects.push([px - 2, yy - 2, pw + 4, 11, 'row', i]);   // selected: lit up like a key, so nothing below looks picked instead
+      text((on ? '> ' : '') + 'DO NEXT ' + fitText(q.l, pw - 66 - dest.length * 6 - (on ? 12 : 0)), px + 3, yy, { color: on ? '#1a1204' : '#ffd27a', nohl: on }); text('> ' + dest, px + pw, yy, { color: on ? '#1a1204' : '#ffd27a', align: 'right', nohl: on }); yy += 13; i++; continue; }
     const open = rows.indexOf(q) === openK, on = row(i, open ? 30 : 10, yy), dest = tabName(q.to);
     text((on ? '> ' : '  ') + fitText(q.l, pw - q.v.length * 6 - dest.length * 6 - 40), px, yy, { color: q.col || TG }); text(q.v, px + pw - dest.length * 6 - 22, yy, { color: q.col || TD, align: 'right' }); text('> ' + dest, px + pw, yy, { color: on ? TG : TF, align: 'right' });
     if (open) { const k = q.pk.k, rt = k.from && k.to ? placeShort(k.from) + ' > ' + placeShort(k.to) : k.at ? 'AT ' + placeShort(k.at) : '', due = k.deadline != null ? Math.max(0, k.deadline - c.date).toFixed(1) + ' D' : '-', law = k.law >= 3 ? 'ILLEGAL' : k.law >= 2 ? 'SHADY' : 'LEGAL', fair = isPolice() ? 90 : bidFair(k);
