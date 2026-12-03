@@ -4787,8 +4787,9 @@ const pirateBounty = (i) => i < 8 ? Math.round([6000, 5200, 4600, 4000, 3500, 31
 // pirates roam: who is seen in which sector changes every few stardays
 const piratesAt = (id) => PIRATES.map((_, i) => i).filter((i) => seenAt(i) === id);
 function localPirate(id) { const hg = heldBy(id); if (hg >= 0 && Math.random() < 0.7) return hg; const here = piratesAt(id).filter((i) => i >= 8 || Math.random() < 0.25); return here.length ? here[(Math.random() * here.length) | 0] : 8 + ((Math.random() * (PIRATES.length - 8)) | 0); }
-const VERSION = '0.99.145';
+const VERSION = '0.99.146';
 const CHANGELOG = [
+  ['0.99.146', '△ GOES TO THE DESK, AND △ AGAIN TAKES YOU BACK TO WHERE YOU WERE: THE PAGE, ITS ROW, THE SHEET YOU HAD OPEN (BROWSING THE DESK COLUMNS IN BETWEEN IS FINE). STARTED ON THE DESK, △ STAYS PUT. THE TWO STREAMERS IN THE OPTIONS HAVE THEIR OWN WORDS NOW: PERMADEATH SAYS LIFE WORTH LIVING, SPACE PHYSICS SAYS I KNOW HOW TO FLY. FLIP ONE ON AND THE CORD SNAPS: THE STREAMER TUMBLES AWAY AND A FRAYED STUB STAYS ON THE LEVER. FLIP IT BACK OFF AND A NEW CORD IS TIED ON, THEN THE STREAMER CLIPS BACK, CLICK.'],
   ['0.99.145', 'AFTER AN INTERDICTION, IF YOU JUMP BY HAND, YOU STAY IN THE COCKPIT: SECTOR CLEARED, AND YOU ARE OUT IN THE OPEN SHORT OF WHERE YOU WERE GOING, NO MOVIE, NO COURSE SET, NO DOCKING COMPUTER. FLY IN YOURSELF, OR OPEN THE LAPTOP, PICK ANOTHER PLACE ON THE MAP (FOR REPAIRS, SAY), ENTER THE COORDINATES AND PLAJE THERE. THE FIRST TIME, A LONGER HINT SAYS SO. ON AUTOPILOT, NOTHING CHANGES. AND IN THE OPTIONS: SPACE PHYSICS AND PERMADEATH EACH HAVE THEIR OWN DANGER STREAMER NOW; THEY SHARED ONE, WHICH SET IT FLAILING FOREVER AND MADE THE PERMADEATH SWITCH LOOK FLIPPED WHEN YOU FLIPPED SPACE PHYSICS (IT WAS NOT).'],
   ['0.99.144', 'A PAGE THAT BELONGS IN TWO SECTIONS IS NOW THE SAME PAGE IN BOTH, NOT A SIGNPOST: MARKETS IN THE TAKE IS THE MARKETS, THE WEB IN SECTOR IS THE WEB, THE WORKSHOP IN THE SHIPYARD IS THE WORKSHOP, AND YOU STAY IN THE SECTION YOU CAME THROUGH. AND MARKETS HAS ITS OWN PAGES NOW, IN A ROW UNDER IT: TRADE, PRICES, SCAN, CHART, FUTURES (L2 R2 STEP THROUGH THEM, OR CLICK ONE), IN SECTOR AND IN THE TAKE ALIKE. THE SECTOR ROW IS SHORT AGAIN: MAP, NEWS, MARKETS>, CONTROL, WANTED, THE WEB.'],
   ['0.99.143', 'BUTTONS: A CONTRACT YOU WIN: □ GOES THERE NOW (IT FILES THE PAPER AND STARTS THE JOB\'S FIRST STEP); ✕ STILL OPENS THE MISSION PAGE. ON THE DESK, THE DO NEXT LINE LIGHTS UP WHEN IT IS SELECTED, SO NOTHING UNDER IT LOOKS PICKED.'],
@@ -17920,20 +17921,31 @@ function drawKnob(x, y, lv, sel) {   // a rotary selector 14 wide, 22 tall: thre
 // little stiff; the lever snaps in 70 ms and drags the knot with it, so flipping up throws the ribbon up and round, flipping down drops it
 // until the string catches. It also twists on its string and unwinds. At rest it hangs straight down, still.
 const TAG = { L: 18, seg: 21, wide: 10, g: 1400, flip: 0.07, air: 1.4 };   // string, half the ribbon, its width (px); gravity (px/s²); the lever's snap (s); air drag (1/s)
-const tagS = { init: false }, tagSs = {}, tagSt = (k) => tagSs[k] || (tagSs[k] = { init: false });   // one streamer per tagged switch: they must not share a lever or a ribbon
+const TAG_LABEL = { perma: 'LIFE WORTH LIVING', newton: 'I KNOW HOW TO FLY' };
+const tagS = { init: false }, tagSs = {}, tagSt = (k) => tagSs[k] || (tagSs[k] = { init: false, label: TAG_LABEL[k] || 'DANGER', seg: Math.max(TAG.seg, Math.ceil(((TAG_LABEL[k] || 'DANGER').length * 4 + 14) / 2)) });
+// flipped up (on), the cord snaps and the streamer falls away; flipped back down, a new cord is tied on and the streamer clipped back   // one streamer per tagged switch: they must not share a lever or a ribbon
 function tagLever(on, S = tagS) {   // where the lever is, 0 (down) to 1 (up), animating the flip; call once a frame before drawing the switch
   const t = G.t;
-  if (!S.init || t - S.lt > 0.3) { S.on = on; S.f0 = -1; }
-  if (on !== S.on) { S.on = on; S.f0 = t; S.kick = true; }
+  if (!S.init || t - S.lt > 0.3) { S.on = on; S.f0 = -1; S.mode = on ? 'gone' : 'hang'; }
+  if (on !== S.on) { S.on = on; S.f0 = t; S.kick = true; if (on) { S.mode = 'fall'; S.fallT = t; Audio.sfx('tink'); } else { S.mode = 'tie'; S.tieT = t; } }
   if (S.f0 < 0) return on ? 1 : 0; const u = clamp((t - S.f0) / TAG.flip, 0, 1), k = u * u;   // the spring in the switch: slow off the notch, fast into the next
   if (u >= 1) S.f0 = -1; return on ? k : 1 - k;
 }
 function tagPivot(sx, sy, k) { return [sx + 7.5 + Math.sin(Math.PI * k) * 3, sy + 19.5 - 13 * k]; }   // the knot on the lever's tip; the tip swings on an arc
 function tagStep(px, py, dt, S = tagS) {
-  const L = TAG.L, sg0 = TAG.seg, n = 8, h = dt / n, keep = Math.exp(-TAG.air * h);
+  const L = TAG.L, sg0 = S.seg || TAG.seg, n = 8, h = dt / n, keep = Math.exp(-TAG.air * h);
   if (!S.init || G.t - S.lt > 0.3 || Math.hypot(px - S.px, py - S.py) > 30) {   // a fresh panel: hanging still
-    S.pt = [0, 1, 2].map((k) => { const y = py + L + k * sg0; return { x: px, y, ox: px, oy: y }; }); Object.assign(S, { init: true, px, py, ph: 0, pv: 0 }); S.lt = G.t; return; }
+    S.pt = [0, 1, 2].map((k) => { const y = py + L + k * sg0; return { x: px, y, ox: px, oy: y }; }); Object.assign(S, { init: true, px, py, ph: 0, pv: 0 }); if (!S.mode) S.mode = S.on ? 'gone' : 'hang'; S.lt = G.t; return; }
   S.lt = G.t; if (dt <= 0) return;
+  if (S.mode === 'gone') { S.px = px; S.py = py; return; }
+  if (S.mode === 'tie') {   // a new cord: it is knotted on, then the streamer clips to it with a click and drops into place
+    if (G.t - S.tieT < 0.55) { S.pt = [0, 1, 2].map((k) => { const y = py + L + k * sg0; return { x: px, y, ox: px, oy: y }; }); S.px = px; S.py = py; S.ph = 0; S.pv = 0; return; }
+    S.mode = 'hang'; Audio.sfx('stamp'); for (const P of S.pt) P.oy -= 1.5; S.pv = (Math.random() - 0.5) * 6; }
+  if (S.mode === 'fall') {   // the cord snapped: the streamer tumbles away, the ribbon still a ribbon
+    const A = S.pt[0], M = S.pt[1], B = S.pt[2], hh = dt / 4, kp = Math.exp(-0.6 * hh), lk = (P, Q, len) => { const dx = Q.x - P.x, dy = Q.y - P.y, d = Math.hypot(dx, dy) || 1e-6, e = (d - len) / d * 0.5; P.x += dx * e; P.y += dy * e; Q.x -= dx * e; Q.y -= dy * e; };
+    if (S.kick) { S.kick = false; const sg = Math.random() < 0.5 ? -1 : 1; A.ox -= sg * 1.8; A.oy += 2.2; M.ox -= sg * 0.6; S.pv += sg * 9; }   // the lever flicks it as the cord goes
+    for (let i = 0; i < 4; i++) { for (const P of S.pt) { const vx = (P.x - P.ox) * kp, vy = (P.y - P.oy) * kp; P.ox = P.x; P.oy = P.y; P.x += vx; P.y += vy + TAG.g * 0.7 * hh * hh; } for (let it = 0; it < 2; it++) { lk(A, M, sg0); lk(M, B, sg0); } }
+    S.ph += S.pv * dt; if (Math.min(A.y, M.y, B.y) > H + 40 || G.t - S.fallT > 4) S.mode = 'gone'; S.px = px; S.py = py; return; }
   const A = S.pt[0], M = S.pt[1], B = S.pt[2];
   if (S.kick) {   // the jolt of the flip: a twist, and a sideways push on the ribbon
     S.kick = false; const sg = Math.random() < 0.5 ? -1 : 1, up = S.on;
@@ -17955,10 +17967,14 @@ function tagStep(px, py, dt, S = tagS) {
   S.px = px; S.py = py;
 }
 function tagDraw(px, py, S = tagS) {
-  const [A, M, B] = S.pt, dx = A.x - px, dy = A.y - py, d = Math.hypot(dx, dy);
-  ctx.strokeStyle = '#c8c0a0'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(px, py);
-  if (d < TAG.L * 0.95) { const sag = Math.sqrt(Math.max(0, TAG.L * TAG.L - d * d)) * 0.5; ctx.quadraticCurveTo((px + A.x) / 2, (py + A.y) / 2 + sag, A.x, A.y); }   // slack: it sags
-  else ctx.lineTo(A.x, A.y); ctx.stroke();
+  const [A, M, B] = S.pt, dx = A.x - px, dy = A.y - py, d = Math.hypot(dx, dy), md = S.mode || 'hang';
+  ctx.strokeStyle = '#c8c0a0'; ctx.lineWidth = 1;
+  if (md === 'gone' || md === 'fall') { ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px + 1, py + 3); ctx.lineTo(px - 1, py + 4); ctx.stroke(); if (md === 'gone') return; }   // a frayed stub where the cord was
+  else if (md === 'tie') { const u = clamp((G.t - S.tieT) / 0.4, 0, 1), ln = TAG.L * u; ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px + Math.sin(G.t * 40) * (1 - u), py + ln); ctx.stroke();   // the cord being tied on, then the clip
+    if (u < 1) { ctx.fillStyle = '#e8e0c0'; ctx.fillRect(Math.round(px) - 1, Math.round(py) - 1, 3, 2); } else { ctx.fillStyle = '#9aa0b0'; ctx.fillRect(Math.round(px) - 1, Math.round(py + ln) - 1, 3, 3); } return; }
+  else { ctx.beginPath(); ctx.moveTo(px, py);
+    if (d < TAG.L * 0.95) { const sag = Math.sqrt(Math.max(0, TAG.L * TAG.L - d * d)) * 0.5; ctx.quadraticCurveTo((px + A.x) / 2, (py + A.y) / 2 + sag, A.x, A.y); }   // slack: it sags
+    else ctx.lineTo(A.x, A.y); ctx.stroke(); }
   const cs = Math.cos(S.ph), w = Math.max(0.08, Math.abs(cs)), hw = TAG.wide / 2 * w;
   const side = (P, Q) => { const ux = Q.x - P.x, uy = Q.y - P.y, l = Math.hypot(ux, uy) || 1; return [-uy / l * hw, ux / l * hw]; };
   const nA = side(A, M), nB = side(M, B), nM = [(nA[0] + nB[0]) / 2, (nA[1] + nB[1]) / 2];
@@ -17968,9 +17984,10 @@ function tagDraw(px, py, S = tagS) {
   poly(1, cs > 0 ? '#5a0a08' : '#3a0604'); poly(0, cs > 0 ? '#d42a1e' : '#9a1e14');   // the ribbon, its edge darker; the back a shade duller
   if (cs > 0.35) {   // the front: the word along the ribbon, read top to bottom, and the maker's small print by the grommet
     const ang = Math.atan2(B.y - A.y, B.x - A.x); ctx.save(); ctx.translate((A.x + B.x) / 2, (A.y + B.y) / 2); ctx.rotate(ang); ctx.scale(1, w);
-    text('DANGER', 3, -3, { color: '#fff4ec', align: 'center' }); ctx.fillStyle = '#f0c8c0'; ctx.fillRect(-19, -2, 2, 1); ctx.fillRect(-19, 1, 2, 1); ctx.restore(); }
+    const lb = S.label || 'DANGER', half = (S.seg || TAG.seg); if (lb === 'DANGER') text(lb, 3, -3, { color: '#fff4ec', align: 'center' }); else tinyT(lb, 3, -2, '#fff4ec', 'center'); ctx.fillStyle = '#f0c8c0'; ctx.fillRect(-half + 2, -2, 2, 1); ctx.fillRect(-half + 2, 1, 2, 1); ctx.restore(); }
   if (w < 0.6) { ctx.globalAlpha = (0.6 - w) * 0.9; poly(1, '#000'); ctx.globalAlpha = 1; }   // edge-on: in shadow
   ctx.fillStyle = '#9aa0b0'; ctx.fillRect(Math.round(A.x) - 1, Math.round(A.y) - 1, 2, 2);   // the grommet
+  if (md === 'fall') { ctx.strokeStyle = '#c8c0a0'; ctx.beginPath(); ctx.moveTo(A.x, A.y); ctx.lineTo(A.x - 2, A.y - 4); ctx.stroke(); }   // the other end of the snapped cord
 }
 function drawPauseOverlay() {
   ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 0.86; ctx.fillStyle = '#05030e'; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1;
@@ -21323,10 +21340,10 @@ function syncPage() {   // pages that are views of an older tab: put that tab in
   if (BOOK_PAGES.includes(p) && T0.mode !== p) openBook(p);
   if (p === 'file' && BOOK_PAGES.includes(T0.mode)) T0.mode = 'list';
 }
-function termLog() {   // △ from anywhere: the DESK (its first column when you are already on it)
-  const T0 = G.term; TABS = tabsFor(); const gs = grpSet(), here = curPg();
-  if (curGrp() === 0) { if (here !== gs[0][1][0]) goPage(TABS.indexOf(gs[0][1][0])); Audio.sfx('click'); return; }
-  goGroup(0); Audio.sfx('click'); }
+function termLog() {   // △ : to the DESK, and △ again back to where you were (a page, its row, the sheet you had open). Started on the DESK: it stays
+  const T0 = G.term; TABS = tabsFor();
+  if (curGrp() === 0) { const B = T0.deskBack; T0.deskBack = null; if (B && TABS.indexOf(B.p) >= 0) { backTo(B); Audio.sfx('click'); } else Audio.sfx('empty'); return; }
+  const B0 = { p: curPg(), sel: T0.sel | 0, mode: T0.mode, id: wayId(T0.mode) }; goPage(TABS.indexOf(grpSet()[0][1][0])); T0.deskBack = B0; Audio.sfx('click'); }
 const nextSec = (gi, d) => { const n = grpSet().length; if (gi <= 0) return d > 0 ? 1 : n - 1; let k = gi + d; if (k < 1) k = n - 1; if (k > n - 1) k = 1; return k; };   // L1 / R1 go round the four sections; from the DESK, R1 is the SHIPYARD and L1 your PROFILE
 function wayId(m) {   // what was open, by its id: the board and the wreck list can change while you are away
   const T0 = G.term, c = car(); if (!c) return null; const i = T0.sel | 0;
@@ -21346,7 +21363,7 @@ function termHome() {   // ○ at the top of a page: up one level. The section's
   return false; }
 function goPage(ix) { const T0 = G.term, was = TABS[T0.tab]; if (was && T0.mode === 'list') (T0.rows = T0.rows || {})[was] = T0.sel | 0; T0.lastPg = T0.lastPg || {}; if (was) T0.lastPg[curGrp()] = curPg(); T0.tab = clamp(ix, 0, TABS.length - 1); T0.via = null;
   { const nw = TABS[T0.tab]; if (isLink(nw) && TABS.indexOf(lnkPg(nw)) >= 0) { T0.via = { gi: grpOfPage(nw), p: nw }; T0.tab = TABS.indexOf(lnkPg(nw)); T0.lastPg[T0.via.gi] = nw; } else if (grpOfPage(nw) >= 0) T0.lastPg[grpOfPage(nw)] = nw; }   /* a page that lives in two sections: the same page, shown where you are */
-  T0.sel = !G.tut && !G.tour && T0.rows ? T0.rows[TABS[T0.tab]] | 0 : 0; T0.mode = 'list'; T0.dropArm = null; T0.wArm = null; T0.focus = 'grid'; T0.bar = null; T0.drop = null; T0.scr = 0; T0.scrT = false; T0.logBack = null; T0.profOff = false; if (TABS[T0.tab] !== 'home') T0.homeBack = null; syncPage(); Audio.sfx('move'); }   // each page keeps its row; each group keeps its last page; leaving THE LOG forgets the way back
+  T0.sel = !G.tut && !G.tour && T0.rows ? T0.rows[TABS[T0.tab]] | 0 : 0; T0.mode = 'list'; T0.dropArm = null; T0.wArm = null; T0.focus = 'grid'; T0.bar = null; T0.drop = null; T0.scr = 0; T0.scrT = false; T0.logBack = null; T0.profOff = false; if (curGrp() !== 0) T0.deskBack = null; if (TABS[T0.tab] !== 'home') T0.homeBack = null; syncPage(); Audio.sfx('move'); }   // each page keeps its row; each group keeps its last page; leaving THE LOG forgets the way back
 function goGroup(gi) { const T0 = G.term, gs = grpSet(), here = TABS[T0.tab]; T0.lastPg = T0.lastPg || {}; const p = T0.lastPg[gi] && gs[gi][1].includes(T0.lastPg[gi]) ? T0.lastPg[gi] : gs[gi][1][0], li = gs.findIndex((g) => g[0] === 'log'); const B1 = gi === li && grpOfPage(here) !== li ? { p: here, sel: T0.sel, mode: T0.mode, id: wayId(T0.mode) } : null; goPage(TABS.indexOf(p)); if (B1) T0.logBack = B1; }   // into THE LOG by any way: △ there brings you back
 function termTrail(c) {   // a page with pages of its own shows them in the second row, after its own name
   const T0 = G.term, p = TABS[T0.tab];
