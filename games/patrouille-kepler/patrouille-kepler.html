@@ -2517,7 +2517,7 @@ function faultRisk(c, id) { const r = shipRec(id), dm = shipDmg(id), w = SUBSYS.
   return FAULT_BASE * (1 + 5 * w + 0.06 * Math.min(10, r.fx || 0) + 0.12 * rigOver(id) + 0.5 * wild); }
 function wtyCover(c, id, k) {   // the card that pays for this fault, if there is one
   if (!c || twWild(id, k)) return null;
-  return (c.rc || []).find((R) => R.w && !R.w.void && c.date <= R.w.until && ((R.w.k === 'ship' && R.w.id === id && !(R.w.ex || []).includes(k)) || (R.w.k === 'part' && (R.w.id === id + ':' + k || (k === 'gun' && R.w.id === 'wpn:' + shipRec(id).weapon))))) || null;   // the weapon fitted feeds the gun: its card covers a gun fault
+  return (c.rc || []).find((R) => R.w && !R.w.void && c.date <= R.w.until && !(R.w.b === 4 && setN(c, id, 4) < 3) && ((R.w.k === 'ship' && R.w.id === id && !(R.w.ex || []).includes(k)) || (R.w.k === 'part' && (R.w.id === id + ':' + k || (k === 'gun' && R.w.id === 'wpn:' + shipRec(id).weapon))))) || null;   // the weapon fitted feeds the gun: its card covers a gun fault
 }
 function wtyVoid(c, id, k) {   // tuned past ±2: the part's card is void, and the ship's card no longer covers that part
   let n = 0; for (const R of c.rc || []) { if (!R.w || R.w.void || c.date > R.w.until) continue; if (R.w.k === 'part' && (R.w.id === id + ':' + k || (k === 'gun' && R.w.id === 'wpn:' + shipRec(id).weapon))) { R.w.void = true; n++; } else if (R.w.k === 'ship' && R.w.id === id && !(R.w.ex || []).includes(k)) { R.w.ex = (R.w.ex || []).concat([k]); n++; } }
@@ -2527,6 +2527,30 @@ function wtyVoid(c, id, k) {   // tuned past ±2: the part's card is void, and t
 //    and every stage shows: on the thing itself (a jitter, a ± on a reading, a flicker), and on the DESK from FAULTY on. The middle stages
 //    can LIE (a range off by a fifth, heat in an empty hold, old chatter replayed as new), but never without a tell. Early is cheap to fix,
 //    late is a repair, dead is a replacement. Only what you use ages: the fitted instrument, the fitted cell, the laptop, the printer. ──
+// ── THE MAKERS: five of them build the parts, the instruments, the cells and the ships (the weapons already carried their names).
+//    Each has a price, a fault rate, a speed of decline and a warranty. A yard sells one maker's parts and devices; a ship comes with its
+//    factory's. Things of one make get along: 2 of a maker on a ship fail 15% less, 3 or more 30% less. And a cell from the same maker as
+//    the gun browns out half as often. ──
+const BRANDS = [
+  { n: 'BRICOLO', full: 'BRICOLO', col: '#c8a060', price: 0.85, fault: 1.35, grace: 1.5, wty: 0.7, say: 'CHEAP. FAILS OFTEN, AND SLOWLY: YOU SEE IT COMING' },
+  { n: 'KEPLA', full: 'KEPLA INDUSTRIES', col: '#7ad8ff', price: 1, fault: 1, grace: 1, wty: 1, say: 'THE STANDARD. PARTS EVERYWHERE' },
+  { n: 'NOVATEK', full: 'NOVATEK', col: '#c0a0ff', price: 1.15, fault: 0.65, grace: 0.6, wty: 1, say: 'RARELY FAILS. WHEN IT DOES, FAST' },
+  { n: 'ORION-X', full: 'ORION-X GROUP', col: '#a0c080', price: 1.3, fault: 0.7, grace: 1.3, wty: 1.5, say: 'MILITARY SURPLUS: RUGGED, A LONG WARRANTY' },
+  { n: 'ZÉNITH', full: 'ZÉNITH & CO', col: '#ffd27a', price: 1.6, fault: 0.6, grace: 1, wty: 1.2, say: 'LUXURY. ITS CARD PAYS ONLY ON A SHIP WITH 3 ZÉNITH PIECES' }];
+const shipBrand = (id) => { const p = (SHIPS[id] || {}).price || 0; return p <= 4000 ? 0 : p <= 11000 ? 1 : p <= 20000 ? 2 : p <= 42000 ? 3 : 4; };   // the factory's make
+const stBrand = (id) => { const g = clamp(stGen(id) | 0, 0, 3); return g + (Math.abs(hashStr('mk' + id)) % 2); };   // what this yard sells: rough places the cheap makes, rich ones the dear
+const brandPrice = (c, base) => Math.max(5, Math.round(base * BRANDS[stBrand(c.loc)].price / 5) * 5);
+const partBrand = (id, k) => { const r = shipRec(id); const v = r.up && r.up[k] > 0 && r.ub ? r.ub[k] : null; return v >= 0 && v <= 4 ? v | 0 : shipBrand(id); };
+function rigBrands(c, id) {   // every made thing on a ship: the six systems, the weapon, the instrument, the cell
+  if (!c || !SHIPS[id]) return []; const r = shipRec(id), out = SUBSYS.map((q) => ({ k: 'part:' + q.k, b: partBrand(id, q.k) }));
+  { const w = typeof weapon === 'function' ? weapon(r.weapon) : null; if (w && w.tier != null && w.tier >= 0 && w.tier < 5) out.push({ k: 'wpn', b: w.tier }); }
+  if (r.r1) out.push({ k: 'inst:' + r.r1, b: (c.instB || {})[r.r1] != null ? c.instB[r.r1] : 1 });
+  if (r.cell) out.push({ k: 'cell:' + r.cell, b: (c.cellB || {})[r.cell] != null ? c.cellB[r.cell] : 1 });
+  return out;
+}
+const setN = (c, id, b) => rigBrands(c, id).filter((x) => x.b === b).length, setK = (n) => n >= 3 ? 0.7 : n >= 2 ? 0.85 : 1;
+const keyBrand = (c, id, key) => { const x = rigBrands(c, id).find((q) => q.k === key); return x ? x.b : 1; };
+function rigMakers(c, id) { const B = {}; for (const x of rigBrands(c, id)) B[x.b] = (B[x.b] | 0) + 1; return Object.entries(B).map(([b, n]) => ({ b: +b, n })).sort((a, b) => b.n - a.n); }
 const DEC_N = ['FINE', 'DRIFT', 'FAULTY', 'FAILING', 'DEAD'], DEC_COL = ['#5aff8a', '#c8e05a', '#ffb040', '#ff7a3a', '#ff4a4a'], DEC_PEN = [0, 0.06, 0.15, 0.28, 0.45], DEC_FIX = [0, 0.08, 0.2, 0.4, 0.7];
 const decLen = () => [6 + Math.random() * 6, 4 + Math.random() * 4, 3 + Math.random() * 2].map((v) => +v.toFixed(1));   // days in DRIFT, FAULTY, FAILING
 function devList(c) {   // the devices that age with the ship you fly
@@ -2539,7 +2563,7 @@ function devList(c) {   // the devices that age with the ship you fly
 }
 const devSt = (key) => { const c = G.mode === 'career' && !G.tut && !G.shot ? car() : null, D = c && c.dev && c.dev[key]; return D ? D.s | 0 : 0; };
 const r1St = () => { const k = r1Of(); return k ? devSt('inst:' + k) : 0; };
-function wtyCoverDev(c, key) { return (c.rc || []).find((R) => R.w && !R.w.void && c.date <= R.w.until && R.w.k === 'dev' && R.w.id === key) || null; }
+function wtyCoverDev(c, key) { return (c.rc || []).find((R) => R.w && !R.w.void && c.date <= R.w.until && R.w.k === 'dev' && R.w.id === key && !(R.w.b === 4 && setN(c, c.ship, 4) < 3)) || null; }
 function decStep(c, n, s, cov) {   // a stage change: said once, where you will see it
   const say = n + ': ' + DEC_N[s] + (s === 1 ? ' · A TUNE-UP NOW IS CHEAP' : s === 4 ? ' · IT NEEDS REPLACING' : ' · CHECK THE DESK') + (cov && s > 1 ? ' · UNDER WARRANTY' : '');
   logLine(say); if (!G.tut && s >= 2) toast(say); if (s >= 3) Audio.sfx('alarm');
@@ -2553,20 +2577,22 @@ function faultTick(c, dd) {
   if (r.fault && r.fault.s < 4) { const F = r.fault; F.t = +(F.t + dd).toFixed(2); while (F.s < 4 && F.t >= F.L[F.s - 1]) { F.t = +(F.t - F.L[F.s - 1]).toFixed(2); F.s++; const dm = shipDmg(id), was = dm[F.k] || 0, nw = Math.min(0.9, was + DEC_PEN[F.s] - DEC_PEN[F.s - 1]); dm[F.k] = +nw.toFixed(3); F.add = +(F.add + nw - was).toFixed(3); const q = SUBSYS.find((x) => x.k === F.k); decStep(c, LN(q ? q.n : F.k), F.s, wtyCover(c, id, F.k)); } if (G.mode === 'career') sysApplyDmg(); }
   for (const dv of DL) { const D = c.dev[dv.key]; if (!D || D.s >= 4) continue; D.t = +(D.t + dd).toFixed(2); while (D.s < 4 && D.t >= D.L[D.s - 1]) { D.t = +(D.t - D.L[D.s - 1]).toFixed(2); D.s++; decStep(c, dv.n, D.s, wtyCoverDev(c, dv.key)); } if (dv.kind === 'cell' && G.mode === 'career') sysApplyDmg(); }
   if (c.fault0 == null) c.fault0 = +(c.date + 6).toFixed(1); if (c.date < c.fault0) return;   // never in your first week
-  if (Math.random() >= 1 - Math.pow(1 - faultRisk(c, id), dd)) return;
+  const RB = rigBrands(c, id), mkK = RB.length ? RB.reduce((a, x) => a + BRANDS[x.b].fault * setK(setN(c, id, x.b)), 0) / RB.length / 0.92 : 1;   /* what the ship is made of: a matched ship of a good make fails less; scaled so the stock BRICOLO starter keeps the old rate */
+  if (Math.random() >= 1 - Math.pow(1 - faultRisk(c, id) * mkK, dd)) return;
   // something new starts to go: a part (if none is going on this ship) or a device in use
   const dm = shipDmg(id), C0 = [];
-  if (!r.fault) for (const q of SUBSYS) C0.push({ w: 0.06 + Math.min(0.3, dm[q.k] || 0) + (twWild(id, q.k) ? 0.3 : 0), part: q });
-  for (const dv of DL) if (!c.dev[dv.key]) C0.push({ w: 0.09, dv });
+  const bk = (key) => { const b = keyBrand(c, id, key); return { b, k: BRANDS[b].fault * setK(setN(c, id, b)) }; };
+  if (!r.fault) for (const q of SUBSYS) { const B0 = bk('part:' + q.k); C0.push({ w: (0.06 + Math.min(0.3, dm[q.k] || 0) + (twWild(id, q.k) ? 0.3 : 0)) * B0.k, part: q, b: B0.b }); }
+  for (const dv of DL) if (!c.dev[dv.key]) { const B0 = dv.kind === 'inst' || dv.kind === 'cell' ? bk(dv.key) : { b: 1, k: 1 }; C0.push({ w: 0.09 * B0.k, dv, b: B0.b }); }
   if (!C0.length) return; let x = Math.random() * C0.reduce((a, b) => a + b.w, 0), i = 0; while (i < C0.length - 1 && (x -= C0[i].w) > 0) i++; const pk = C0[i]; c.faults = (c.faults | 0) + 1;
-  if (pk.part) { const q = pk.part, was0 = dm[q.k] || 0; dm[q.k] = +Math.min(0.9, was0 + DEC_PEN[1]).toFixed(3); r.fault = { k: q.k, d: +c.date.toFixed(1), add: +(dm[q.k] - was0).toFixed(3), s: 1, t: 0, L: decLen() }; decStep(c, LN(q.n), 1, wtyCover(c, id, q.k)); if (G.mode === 'career') sysApplyDmg(); }
-  else { c.dev[pk.dv.key] = { s: 1, t: 0, L: decLen(), d: +c.date.toFixed(1) }; decStep(c, pk.dv.n, 1, wtyCoverDev(c, pk.dv.key)); }
+  if (pk.part) { const q = pk.part, was0 = dm[q.k] || 0; dm[q.k] = +Math.min(0.9, was0 + DEC_PEN[1]).toFixed(3); r.fault = { k: q.k, d: +c.date.toFixed(1), add: +(dm[q.k] - was0).toFixed(3), s: 1, t: 0, L: decLen().map((v) => +(v * BRANDS[pk.b].grace).toFixed(1)) }; decStep(c, LN(q.n), 1, wtyCover(c, id, q.k)); if (G.mode === 'career') sysApplyDmg(); }
+  else { c.dev[pk.dv.key] = { s: 1, t: 0, L: decLen().map((v) => +(v * BRANDS[pk.b].grace).toFixed(1)), d: +c.date.toFixed(1) }; decStep(c, pk.dv.n, 1, wtyCoverDev(c, pk.dv.key)); }
 }
 
 function sysApplyDmg() {   // damaged parts work at a fraction of their rating until a yard fixes them
   if (G.mode !== 'career' || !car()) { P.thrK = 1; return; }
   const id = car().ship, st = shipStats(id), d = shipDmg(id), sal = car().persona === 'salvager' ? 2 : 1;
-  const cS = (() => { const r0 = shipRec(id); return r0.cell ? devSt('cell:' + r0.cell) : 0; })(); P.cellS = cS;
+  const cS = (() => { const r0 = shipRec(id); return r0.cell ? devSt('cell:' + r0.cell) : 0; })(); P.cellS = cS; { const c0 = car(), r0 = shipRec(id); P.cellMatch = !!(r0.cell && keyBrand(c0, id, 'cell:' + r0.cell) === keyBrand(c0, id, 'wpn')); }
   P.rech = st.rech * 0.5 * (1 - 0.5 * (d.gun || 0)) * [1, 0.85, 0.8, 0.7, 0.35][cS]; if (P.energyMax) { P.energyMax = st.energy * [1, 1, 1, 0.7, 0.2][cS]; P.energy = Math.min(P.energy || 0, P.energyMax); }   /* a tired cell: slower, then smaller */ P.speedAdd = st.speed - 110 - 40 * (d.thrust || 0); P.overK = rigOver(id); P.thrK = (1 - 0.35 * (d.thrust || 0)) * Math.max(0.7, 1 - 0.04 * P.overK) * (st.push || 1); P.twQuiet = st.quiet || 1; P.twRate = st.wrate || 1; P.twCool = st.wcool || 1;
   P.agility = st.agility * (1 - 0.4 * (d.agility || 0)) * Math.max(0.8, 1 - 0.03 * P.overK); P.regenMul = st.regen * (1 - 0.6 * (d.shield || 0)); P.radarMul = st.radar * sal * (1 - 0.5 * (d.radar || 0));
 }
@@ -2724,7 +2750,7 @@ function updPlayerCommon(dt, pw, I) {
   if (burn > 0.05) { P.energy = Math.max(0, P.energy - burn * dt); P.energyT = 0; }
   P.energyT = (P.energyT || 0) + dt;
   P.energy = Math.min(P.energyMax, P.energy + P.rech * (pwr === 2 ? 1.3 : 1) * (P.energyT > 0.6 ? 1 : 0.25) * (P.thermK || 1) * dt);
-  if ((P.cellS | 0) >= 2 && Math.random() < dt * (P.cellS >= 3 ? 0.12 : 0.05)) { P.energy *= 0.55; P.brown = G.t; Audio.sfx('empty'); }   // a brownout: the cell drops what it holds
+  if ((P.cellS | 0) >= 2 && Math.random() < dt * (P.cellS >= 3 ? 0.12 : 0.05) * (P.cellMatch ? 0.5 : 1)) { P.energy *= 0.55; P.brown = G.t; Audio.sfx('empty'); }   // a brownout: the cell drops what it holds
   if (P.hullRegen) P.hull = Math.min(P.hullMax, P.hull + P.hullRegen * dt);
   P.inThr = Math.max(I.thrust || 0, I.retro || 0);
   if (!G.panel && !(P.empT > 0)) {   // an EMP hit: the guns are dead until the blackout ends
@@ -4787,8 +4813,9 @@ const pirateBounty = (i) => i < 8 ? Math.round([6000, 5200, 4600, 4000, 3500, 31
 // pirates roam: who is seen in which sector changes every few stardays
 const piratesAt = (id) => PIRATES.map((_, i) => i).filter((i) => seenAt(i) === id);
 function localPirate(id) { const hg = heldBy(id); if (hg >= 0 && Math.random() < 0.7) return hg; const here = piratesAt(id).filter((i) => i >= 8 || Math.random() < 0.25); return here.length ? here[(Math.random() * here.length) | 0] : 8 + ((Math.random() * (PIRATES.length - 8)) | 0); }
-const VERSION = '0.99.152';
+const VERSION = '0.99.153';
 const CHANGELOG = [
+  ['0.99.153', 'THE MAKERS. FIVE OF THEM BUILD YOUR PARTS, INSTRUMENTS, CELLS AND SHIPS: BRICOLO (CHEAP, FAILS OFTEN BUT SLOWLY, SO YOU SEE IT COMING), KEPLA INDUSTRIES (THE STANDARD), NOVATEK (RARELY FAILS, BUT FAST WHEN IT DOES), ORION-X GROUP (MILITARY SURPLUS, A LONG WARRANTY) AND ZÉNITH & CO (LUXURY; ITS CARD ONLY PAYS ON A SHIP WITH 3 ZÉNITH PIECES). EACH YARD SELLS ONE MAKER, AT ITS PRICE: THE SHOP SAYS WHICH, AND THE CARD SAYS HOW LONG ITS WARRANTY RUNS. A SHIP COMES WITH ITS FACTORY\'S PARTS, AND THE WEAPONS KEEP THE NAMES THEY ALWAYS HAD. THINGS OF ONE MAKE GET ALONG: 2 OF A MAKER ON A SHIP FAIL 15% LESS, 3 OR MORE 30% LESS, AND A CELL FROM THE GUN\'S MAKER BROWNS OUT HALF AS OFTEN. DESK > SHIP SHOWS WHAT YOUR SHIP IS MADE OF; RECEIPTS NAME THE MAKER. A STOCK STARTER FAILS AS OFTEN AS BEFORE.'],
   ['0.99.152', 'L1 AND R1 GO ROUND ALL FIVE SECTIONS NOW, THE DESK INCLUDED: L1 FROM THE SHIPYARD, OR R1 FROM YOUR PROFILE, LANDS ON THE DESK.'],
   ['0.99.151', 'THE DESK, TIDIED: EVERY COLUMN WEARS THE SMALL CATEGORY LETTERS NOW, SO THE > PAGE ON THE RIGHT IS GONE AND THE LINES HAVE THE ROOM. WHAT IS ON THE RIGHT IS RIGHT-ALIGNED, AND ON THE SUGGESTIONS THE WHY (STORY, BEST PAY, EASIEST) IS ONE COLUMN AND THE MONEY ANOTHER.'],
   ['0.99.150', 'THE CATEGORY LETTERS ON THE DESK ARE SMALL AND DIM NOW, IN THE COCKPIT\'S LITTLE LETTERS: THEY SORT THE LIST WITHOUT SHOUTING.'],
@@ -12786,7 +12813,7 @@ function rcFile(c, cat, S, how) {   // file a receipt, and print it: 'sheet' (�
   if (!c || G.tut || G.tour || !G.term || c !== car()) return null;
   c.rc = c.rc || []; c.rcN = (c.rcN | 0) + 1; const th = !!(G.dash && !G.port && modOf(c, 'printer'));
   const R = { id: c.rcN, cat, d: +c.date.toFixed(1), at: c.loc, t: String(S.title || ''), h: String(S.head || ''), st: String(S.stamp || ''), amt: S.amt != null ? Math.round(S.amt) : null, rows: (S.rows || []).filter(Boolean).slice(0, 8).map((r) => [String(r[0]), String(r[1])]), note: String(S.note || ''), th: th ? 1 : 0 };
-  if (S.wty && RC_WTY[S.wty.k]) R.w = { k: S.wty.k, id: S.wty.id || null, n: String(S.wty.n || ''), until: +(c.date + RC_WTY[S.wty.k]).toFixed(1) };
+  if (S.wty && RC_WTY[S.wty.k]) { const bw = S.wty.b != null && BRANDS[S.wty.b] ? S.wty.b : null; R.w = { k: S.wty.k, id: S.wty.id || null, n: String(S.wty.n || ''), until: +(c.date + Math.round(RC_WTY[S.wty.k] * (bw != null ? BRANDS[bw].wty : 1))).toFixed(1) }; if (bw != null) { R.w.b = bw; R.rows.push(['MAKER', BRANDS[bw].full]); } }
   c.rc.unshift(R); if (c.rc.length > 150) { const live = (q) => q.w && c.date <= q.w.until && !q.w.void; for (let i = c.rc.length - 1; i > 0 && c.rc.length > 150; i--) if (!live(c.rc[i])) c.rc.splice(i, 1); }
   if (how === 'sheet') printSheet(c, Object.assign({}, S, { rows: (S.rows || []).filter(Boolean), no: S.no || 'KN-' + String(R.id).padStart(5, '0'), rc: R.id }));
   else if (!(G.dash && !G.port && !th)) G.term.slips = (G.term.slips || []).concat([{ R, t0: null }]).slice(-4);   // in flight without a printer it just goes in the folder
@@ -13264,6 +13291,7 @@ function drawShop(px, y, pw, bottom) {
   });
   if (cat === 'weapons') text((isSalv() ? Math.min(20, catalogOpen()) + '/20' : catalogOpen() + '/' + WEAPONS.length), px + pw, y, { color: TD, align: 'right' });
   y += 13; }
+  if (cat === 'ups' || cat === 'inst' || cat === 'cells') { const B = BRANDS[stBrand(car().loc)], n0 = setN(car(), car().ship, stBrand(car().loc)); text(fitText('THIS YARD BUILDS ' + B.full + ' · ' + n0 + ' ON YOUR SHIP' + (n0 >= 3 ? ' · SET: 30% FEWER FAULTS' : n0 === 2 ? ' · SET -15% · ONE MORE: -30%' : n0 === 1 ? ' · ONE MORE MAKES A SET (-15%)' : ''), pw), px, y, { color: B.col }); y += 11; text(fitText(B.say, pw), px, y, { color: TD }); y += 12; }   // a part bought here is this maker's
   // one column: the list on the left (name, price or state), the selected card drawn large on the right
   const lw = Math.floor(pw * 0.47), rh = 12, n = items.length; T0.cols = 1; T0.sel = clamp(T0.sel, 0, Math.max(0, n - 1));
   const vis = T0.shopVis = Math.max(1, Math.floor((bottom - y + 2) / rh)), first = win(T0.sel, vis, n), grid = T0.focus === 'grid';
@@ -13360,6 +13388,7 @@ function drawCardBody(it, x, y, w, h, on) {
     const d = LN(u.d), n = Math.floor(w / 6); text(d.slice(0, n), x, y + 36, { color: TF }); if (d.length > n) text(d.slice(n, n * 2), x, y + 45, { color: TF });
   }
   if (it.kind !== 'msl' && it.kind !== 'decoy') text(status, x + w, y + h - 8, { color: stCol, align: 'right' });
+  if (w >= 150 && (it.kind === 'up' || it.kind === 'inst' || it.kind === 'cell') && !it.owned && !it.max && car()) { const b = stBrand(car().loc); text(BRANDS[b].n + ' · ' + Math.round(RC_WTY[it.kind === 'up' ? 'part' : 'dev'] * BRANDS[b].wty) + ' D CARD', x, y + h - 8, { color: TF }); }   // who made it, and how long its card runs
 }
 // ── the mission tab's second half: the logbook ──
 function subStrip(px, y, labs, cur, kind) { const T0 = G.term; let x = px;
@@ -14768,7 +14797,7 @@ function bayMenuDo() {
   if (row.a === 'fit') { installUp(id, k, row.price); if (ml >= 3) mechXp(c, 8); return done(); }
   if (row.a === 'refit') { parts.splice(parts.indexOf(row.p), 1); r.up[k] = lv + 1; if (k === 'hull' && id === c.ship) c.hull += 30; dm[k] = +Math.min(0.6, (dm[k] || 0) + row.p.w * 0.5).toFixed(3); const dd = yardDays(c, HANGAR_T); workOrder(id, 'refit:' + k, 0); rigChanged(id); logLine('PART REFITTED: ' + LN(UPS.find((u) => u.k === k).n) + ' · ' + dd + ' D'); return done(); }
   if (row.a === 'rmYard' || row.a === 'rmSelf') {
-    const self = row.a === 'rmSelf', fee = self ? 0 : rmFee(lv); c.credits -= fee; r.up[k] = lv - 1; for (const R of c.rc || []) if (R.w && !R.w.void && R.w.k === 'part' && R.w.id === id + ':' + k && R.w.n && / LV (\d+)$/.test(R.w.n) && +R.w.n.match(/ LV (\d+)$/)[1] >= lv) { R.w.void = true; R.w.why = 'REMOVED'; }   /* the card goes with the part */ parts.push({ k, lv, w: !self || ml >= 4 ? 0 : ml >= 3 ? 0.06 : 0.18 }); if (self && ml < 3) dm[k] = +Math.min(0.6, (dm[k] || 0) + 0.05).toFixed(3); if (self && ml >= 0) mechXp(c, 8);
+    const self = row.a === 'rmSelf', fee = self ? 0 : rmFee(lv); c.credits -= fee; r.up[k] = lv - 1; if (!r.up[k] && r.ub) delete r.ub[k]; for (const R of c.rc || []) if (R.w && !R.w.void && R.w.k === 'part' && R.w.id === id + ':' + k && R.w.n && / LV (\d+)$/.test(R.w.n) && +R.w.n.match(/ LV (\d+)$/)[1] >= lv) { R.w.void = true; R.w.why = 'REMOVED'; }   /* the card goes with the part */ parts.push({ k, lv, w: !self || ml >= 4 ? 0 : ml >= 3 ? 0.06 : 0.18 }); if (self && ml < 3) dm[k] = +Math.min(0.6, (dm[k] || 0) + 0.05).toFixed(3); if (self && ml >= 0) mechXp(c, 8);
     if (k === 'hull' && id === c.ship) c.hull = Math.max(1, Math.min(c.hull, shipStats(id).hull)); const sd = ml >= 3 ? +(0.5 * MECH_SLOW[ml]).toFixed(1) : 0.8, dd = self ? (G.tut ? 0 : (advanceTime(c, sd, 'bench'), sd)) : yardDays(c, HANGAR_T);
     workOrder(id, 'rm:' + k + ':' + lv, fee); rigChanged(id); logLine('PART REMOVED: ' + LN(UPS.find((u) => u.k === k).n) + ' ' + lv + ' · ' + dd + ' D' + (self ? ' · WORN' : '')); return done('switch');
   }
@@ -14795,7 +14824,7 @@ const shipLog = (id) => { const r = shipRec(id); return r.log || (r.log = { sinc
 function workOrder(id, what, cost) { const g = shipLog(id); g.wo.unshift([+car().date.toFixed(1), what, cost | 0, 0]); g.wo.length = Math.min(g.wo.length, 40); }
 function installUp(id, k, price) {   // the shop's upgrade cards and the bay's workbench both come here
   const c = car(), r = shipRec(id), u = UPS.find((q) => q.k === k);
-  c.credits -= price; r.up[k]++; c.bought++; rcBill(c, LN(u.n) + ' LV ' + r.up[k], price, [['FITTED TO', LN(SHIPS[id].name)]], { k: 'part', id: id + ':' + k, n: LN(u.n) + ' LV ' + r.up[k] }, true); if (k === 'hull' && id === c.ship) c.hull += 30; if (!G.tut && place(c.loc).station) yardDays(c, HANGAR_T);
+  c.credits -= price; r.up[k]++; c.bought++; r.ub = r.ub || {}; r.ub[k] = stBrand(c.loc); rcBill(c, LN(u.n) + ' LV ' + r.up[k], price, [['FITTED TO', LN(SHIPS[id].name)]], { k: 'part', id: id + ':' + k, n: LN(u.n) + ' LV ' + r.up[k], b: r.ub[k] }, true); if (k === 'hull' && id === c.ship) c.hull += 30; if (!G.tut && place(c.loc).station) yardDays(c, HANGAR_T);
   workOrder(id, u.k + ':' + r.up[k], price); rigChanged(id);
   logLine('INSTALLED: ' + LN(u.n) + ' ' + 'LV. ' + r.up[k] + (id !== c.ship ? ' (' + LN(SHIPS[id].name) + ')' : '')); Audio.sfx('made'); Save.save();
 }
@@ -14803,7 +14832,7 @@ function fitInst(id, k) {   // the screen on the right console takes this instru
   const c = car(); if (k) for (const s0 of c.owned || []) if (shipRec(s0).r1 === k) shipRec(s0).r1 = null; shipRec(id).r1 = k || null; workOrder(id, (k ? 'inst:' : 'uninst:') + (k || '-'), 0); Save.save();
 }
 function buyInst(k) {   // bought once, yours for every ship; fitted on the spot if the screen is empty
-  const c = car(), q = instQ(k); c.instOwn = c.instOwn || {}; c.credits -= q.price; c.bought++; rcBill(c, 'INSTRUMENT', q.price, [['ITEM', String(q.n || k).toUpperCase()]], { k: 'dev', id: 'inst:' + k, n: String(q.n || k).toUpperCase() }, true); c.instOwn[k] = 1; if (!shipRec(c.ship).r1) fitInst(c.ship, k);
+  const c = car(), q = instQ(k), pr = brandPrice(c, q.price), mb = stBrand(c.loc); c.instOwn = c.instOwn || {}; c.instB = c.instB || {}; c.instB[k] = mb; c.credits -= pr; c.bought++; rcBill(c, 'INSTRUMENT', pr, [['ITEM', String(q.n || k).toUpperCase()]], { k: 'dev', id: 'inst:' + k, n: String(q.n || k).toUpperCase(), b: mb }, true); c.instOwn[k] = 1; if (!shipRec(c.ship).r1) fitInst(c.ship, k);
   logLine('BOUGHT: ' + LN(q.n) + (shipRec(c.ship).r1 === k ? ' · FITTED' : ' · FIT IT AT SHIP > HANGAR')); Audio.sfx('made'); Save.save();
 }
 const BAY_PAGES = ['SCHEMATIC', 'SPECS', 'ENVELOPE', 'LOGBOOK'];
@@ -16872,9 +16901,9 @@ function shopItems(cat) {
   if (cat === 'missiles') { const S0 = mslStore(c), R0 = rackOf(), k = ecoHere('arms');
     return MISSILES.filter((q) => !q.police || c.persona === 'police').map((q) => ({ kind: 'msl', id: q.id, q, price: Math.max(1, Math.round(q.price * k)), have: (S0.stock[q.id] | 0) + (R0.m === q.id ? R0.n : 0), on: R0.m === q.id, fits: mslFits(q, c.ship) }))
       .concat([{ kind: 'decoy', id: 'decoy', price: Math.max(1, Math.round(DECOY_PRICE * k)), have: S0.decoys | 0 }]); }
-  if (cat === 'inst') { const r = shipRec(c.ship), own = c.instOwn || {}; return INSTRS.map((q) => ({ kind: 'inst', id: q.k, q, price: q.price, owned: !!own[q.k], on: r.r1 === q.k })); }
-  if (cat === 'cells') { const fit = shipRec(c.ship).cell; c.cells = c.cells || []; return CELLS.concat(PACO_C.filter((x) => c.cells.includes(x.id))).map((x) => ({ kind: 'cell', id: x.id, x, price: x.price, owned: c.cells.includes(x.id), on: fit === x.id })); }
-  const r = shipRec(c.ship); return UPS.map((u) => ({ kind: 'up', id: u.k, u, lv: r.up[u.k], price: r.up[u.k] < 5 ? upPrice(r.up[u.k]) : 0, max: r.up[u.k] >= 5, shut: stHere() === 2 && r.up[u.k] >= 2 }));
+  if (cat === 'inst') { const r = shipRec(c.ship), own = c.instOwn || {}; return INSTRS.map((q) => ({ kind: 'inst', id: q.k, q, price: brandPrice(c, q.price), owned: !!own[q.k], on: r.r1 === q.k })); }
+  if (cat === 'cells') { const fit = shipRec(c.ship).cell; c.cells = c.cells || []; return CELLS.concat(PACO_C.filter((x) => c.cells.includes(x.id))).map((x) => ({ kind: 'cell', id: x.id, x, price: c.cells.includes(x.id) ? x.price : brandPrice(c, x.price), owned: c.cells.includes(x.id), on: fit === x.id })); }
+  const r = shipRec(c.ship); return UPS.map((u) => ({ kind: 'up', id: u.k, u, lv: r.up[u.k], price: r.up[u.k] < 5 ? brandPrice(c, upPrice(r.up[u.k])) : 0, max: r.up[u.k] >= 5, shut: stHere() === 2 && r.up[u.k] >= 2 }));
 }
 // buying missiles: ✕ one, □ ten, △ put this type on the rack (what was on it goes back to the hold). Decoys: ✕ ten, □ fill up
 function buyMissiles(it, n) {
@@ -16912,8 +16941,8 @@ function orderItem(it) {
   const at = it.kind === 'ship' ? it.s.dealer : it.w.dealer;
   if (!isOpen(at) && at !== c.loc) termMsg('DELIVERED TO ' + placeShort(at) + ': CLOSED SECTOR, PASS NEEDED');
   c.credits -= it.price; if (it.kind === 'weapon') c.bought++;
-  if (it.kind === 'ship') rcBill(c, LN(it.s.name), it.price, [['SHIP', LN(it.s.name) + ' (' + LN(it.s.cat) + ')'], ['PICK UP AT', placeShort(at)]], { k: 'ship', id: it.id, n: LN(it.s.name) });
-  else rcBill(c, wName(it.w), it.price, [['WEAPON', wName(it.w)], ['PICK UP AT', placeShort(at)]], { k: 'part', id: 'wpn:' + it.id, n: wName(it.w) }, true);
+  if (it.kind === 'ship') rcBill(c, LN(it.s.name), it.price, [['SHIP', LN(it.s.name) + ' (' + LN(it.s.cat) + ')'], ['PICK UP AT', placeShort(at)]], { k: 'ship', id: it.id, n: LN(it.s.name), b: shipBrand(it.id) });
+  else rcBill(c, wName(it.w), it.price, [['WEAPON', wName(it.w)], ['PICK UP AT', placeShort(at)]], { k: 'part', id: 'wpn:' + it.id, n: wName(it.w), b: it.w.tier != null && it.w.tier < 5 ? it.w.tier : null }, true);
   if (at === c.loc) collectOrder({ kind: it.kind, id: it.id, at }); else {
     c.orders.push({ kind: it.kind, id: it.id, at });
     logLine('ORDERED: ' + (it.kind === 'ship' ? LN(it.s.name) : wName(it.w)) + ' > PICK UP AT ' + placeShort(at));
@@ -16931,7 +16960,7 @@ function orderCell(it) {   // bought and fitted on the spot at a station; owned 
   if (!place(c.loc).station) { termMsg('INSTALLED AT STATIONS ONLY.'); Audio.sfx('empty'); return; }
   if (!it.owned) {
     if (c.credits < it.price) { termMsg('NOT ENOUGH CREDITS.'); Audio.sfx('empty'); return; } c.credits -= it.price;
-    rcBill(c, 'CELL', it.price, [['ITEM', cellName(it.x)]], { k: 'dev', id: 'cell:' + it.id, n: cellName(it.x) }, true);
+    c.cellB = c.cellB || {}; c.cellB[it.id] = stBrand(c.loc); rcBill(c, 'CELL', it.price, [['ITEM', cellName(it.x)]], { k: 'dev', id: 'cell:' + it.id, n: cellName(it.x), b: c.cellB[it.id] }, true);
     c.cells.push(it.id); logLine('CELL BOUGHT: ' + cellName(it.x));
   }
   for (const id in (c.fleet || {})) if (c.fleet[id].cell === it.id) c.fleet[id].cell = null;   // one cell, one ship
@@ -20226,6 +20255,7 @@ function drawManualFooter(ch, book) {
 function validCareer(c) {
   if (!c || typeof c !== 'object' || Array.isArray(c) || !['smuggler', 'police', 'salvager'].includes(c.persona)) return null;
   if (c.rc != null) { if (!Array.isArray(c.rc)) delete c.rc; else c.rc = c.rc.filter((R) => R && typeof R === 'object' && isFinite(R.id) && 'cob'.includes(R.cat) && R.cat.length === 1 && isFinite(R.d) && Array.isArray(R.rows) && (!R.w || (isFinite(R.w.until) && R.w.until - R.d <= 181))).slice(0, 150); }   // receipts: whole ones only, and no card longer than the longest warranty
+  for (const kk of ['instB', 'cellB']) if (c[kk] != null && (typeof c[kk] !== 'object' || Array.isArray(c[kk]))) delete c[kk]; else if (c[kk]) for (const q in c[kk]) if (!(c[kk][q] >= 0 && c[kk][q] <= 4)) delete c[kk][q];
   if (c.dev != null) { if (typeof c.dev !== 'object' || Array.isArray(c.dev)) delete c.dev; else for (const k in c.dev) { const D = c.dev[k]; if (!D || !(D.s >= 1 && D.s <= 4) || !Array.isArray(D.L) || D.L.length !== 3 || !isFinite(D.t)) delete c.dev[k]; } }
   if (c.fleet && typeof c.fleet === 'object') for (const f of Object.values(c.fleet)) if (f && f.fault && !(f.fault && typeof f.fault.k === 'string' && isFinite(f.fault.add) && f.fault.add >= 0 && f.fault.add <= 0.9)) f.fault = null;
   const T = { number: ['credits', 'hull', 'fuel', 'date', 'heat', 'honor', 'done', 'rep', 'debt', 'score', 'rank', 'arrests', 'bought', 'botDmg', 'nextId', 'missiles', 'sinceBounty', 'boardDate', 'lastPay', 'empAmmo', 'albumNo', 'gRes', 'gLast', 'mlogNo', 'burn', 'jumps', 'fixes', 'slips', 'pacoJ', 'pacoN'],
@@ -22743,6 +22773,7 @@ function homeRows(c) {
     if (!c.tourDone && !c.tourOff && !off) R.push({ l: 'TOUR · ' + CRAFT_OF[c.persona].n, v: 'YOUR CRAFT, IN A FEW MINUTES', to: 'home', col: SEAL_COL.craft, tour: 1 });
     else if (c.persona === 'smuggler' && careerRank(c) >= 1 && !c.tourCon && !off) R.push({ l: 'TOUR · THE CON', v: 'THE BIG PLAYS, IN TWO MINUTES', to: 'home', col: SEAL_COL.craft, tour: 'con' }); }
   sec('SHIP');
+  if (!G.tut && SHIPS[c.ship]) { const MK = rigMakers(c, c.ship), top = MK[0]; if (top) add('MAKERS', MK.slice(0, 2).map((m) => BRANDS[m.b].n + ' ' + m.n).join(' · ') + (top.n >= 2 ? ' · SET -' + Math.round((1 - setK(top.n)) * 100) + '%' : ''), 'yard', BRANDS[top.b].col); }
   if (!G.tut && !G.tour && !G.dash && place(c.loc).station) { if (pitUndoOk(c)) { add('PIT CREW · ' + c.pitUndo.what, fmtCr(c.pitUndo.cost) + ' · UNDO AT THE HANGAR', 'yard', '#7affe0'); R[R.length - 1].pitU = 1; } else if (pitMode() === 'ask') { const pq = pitQuote(c); if (pq) { add('PIT CREW · ' + pq.what, fmtCr(pq.cost) + ' · ' + kbHint('✕ GO AHEAD'), 'yard', '#7affe0'); R[R.length - 1].pit = 1; } } }
   { const fm = fuelMax(), f = c.fuel, low = f < fm * 0.5; add('FUEL', f.toFixed(1) + ' / ' + fm + ' T' + (f < fm - 0.05 ? ' · REFUEL' : ''), 'yard', f < fm * 0.25 ? '#ff6a6a' : low ? '#ffb040' : null); }
   { const hm = shipStats(c.ship).hull; if (c.hull < hm - 0.5) add('HULL', Math.round(c.hull / hm * 100) + ' % · REPAIR', 'yard', c.hull < hm * 0.4 ? '#ff6a6a' : '#ffb040'); }
