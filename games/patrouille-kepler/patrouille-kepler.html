@@ -4787,8 +4787,9 @@ const pirateBounty = (i) => i < 8 ? Math.round([6000, 5200, 4600, 4000, 3500, 31
 // pirates roam: who is seen in which sector changes every few stardays
 const piratesAt = (id) => PIRATES.map((_, i) => i).filter((i) => seenAt(i) === id);
 function localPirate(id) { const hg = heldBy(id); if (hg >= 0 && Math.random() < 0.7) return hg; const here = piratesAt(id).filter((i) => i >= 8 || Math.random() < 0.25); return here.length ? here[(Math.random() * here.length) | 0] : 8 + ((Math.random() * (PIRATES.length - 8)) | 0); }
-const VERSION = '0.99.144';
+const VERSION = '0.99.145';
 const CHANGELOG = [
+  ['0.99.145', 'AFTER AN INTERDICTION, IF YOU JUMP BY HAND, YOU STAY IN THE COCKPIT: SECTOR CLEARED, AND YOU ARE OUT IN THE OPEN SHORT OF WHERE YOU WERE GOING, NO MOVIE, NO COURSE SET, NO DOCKING COMPUTER. FLY IN YOURSELF, OR OPEN THE LAPTOP, PICK ANOTHER PLACE ON THE MAP (FOR REPAIRS, SAY), ENTER THE COORDINATES AND PLAJE THERE. THE FIRST TIME, A LONGER HINT SAYS SO. ON AUTOPILOT, NOTHING CHANGES. AND IN THE OPTIONS: SPACE PHYSICS AND PERMADEATH EACH HAVE THEIR OWN DANGER STREAMER NOW; THEY SHARED ONE, WHICH SET IT FLAILING FOREVER AND MADE THE PERMADEATH SWITCH LOOK FLIPPED WHEN YOU FLIPPED SPACE PHYSICS (IT WAS NOT).'],
   ['0.99.144', 'A PAGE THAT BELONGS IN TWO SECTIONS IS NOW THE SAME PAGE IN BOTH, NOT A SIGNPOST: MARKETS IN THE TAKE IS THE MARKETS, THE WEB IN SECTOR IS THE WEB, THE WORKSHOP IN THE SHIPYARD IS THE WORKSHOP, AND YOU STAY IN THE SECTION YOU CAME THROUGH. AND MARKETS HAS ITS OWN PAGES NOW, IN A ROW UNDER IT: TRADE, PRICES, SCAN, CHART, FUTURES (L2 R2 STEP THROUGH THEM, OR CLICK ONE), IN SECTOR AND IN THE TAKE ALIKE. THE SECTOR ROW IS SHORT AGAIN: MAP, NEWS, MARKETS>, CONTROL, WANTED, THE WEB.'],
   ['0.99.143', 'BUTTONS: A CONTRACT YOU WIN: □ GOES THERE NOW (IT FILES THE PAPER AND STARTS THE JOB\'S FIRST STEP); ✕ STILL OPENS THE MISSION PAGE. ON THE DESK, THE DO NEXT LINE LIGHTS UP WHEN IT IS SELECTED, SO NOTHING UNDER IT LOOKS PICKED.'],
   ['0.99.142', 'NOTHING BREAKS OVERNIGHT ANY MORE. A PART OR A DEVICE GOES FINE > DRIFT > FAULTY > FAILING > DEAD OVER TWO TO FOUR WEEKS OF USE, AND EVERY STAGE SHOWS: ON THE THING ITSELF, AND ON THE DESK (DRIFT IN YELLOW, CHEAP TO FIX; FROM FAULTY ON, A CHECK). EARLY IS A TUNE-UP, LATE IS A REPAIR, DEAD IS A REPLACEMENT; A WARRANTY CARD PAYS FOR ANY OF THEM. ONLY WHAT YOU USE AGES: THE PARTS OF THE SHIP YOU FLY, THE INSTRUMENT AND CELL FITTED TO IT, THE LAPTOP, THE PRINTER. AND THE INSTRUMENTS CAN LIE, ALWAYS WITH A TELL: THE TARGET SCREEN\'S RANGE WANDERS BY A FIFTH (±), THEN THE LOCK DROPS; THE THERMAL CAMERA SEES HEAT IN AN EMPTY HOLD (HOLD? FLICKERS), THEN WASHES OUT; THE CARGO MONITOR\'S SPOIL CLOCK IS OPTIMISTIC (~), ITS HEAT DIGIT STICKS, IT CRIES WOLF; THE CASE TRACKER WOBBLES, POINTS WHERE HE WAS (STALE), MIXES HIM UP WITH SOMEONE ELSE; THE COMMS INTERCEPT GARBLES, THEN PLAYS OLD CHATTER AS LIVE (REC); THE BOT TRACKER\'S ETAS ARE HOPEFUL, ITS DOTS LATE, A BOT GOES MISSING. A TIRED CELL RECHARGES SLOWER, BROWNS OUT, HOLDS LESS. THE LAPTOP BURNS IN, ROLLS, PANICS (KN-OS PANIC, REBOOTING), DIES. THE PRINTER FADES, PRINTS CROOKED, JAMS, AND FINALLY SAYS PC LOAD LETTER. AND IN THE PAGE ROW: A PAGE WITH SUB-PAGES WEARS ITS > TIGHT (ALMANAC>), THE UNDERLINE IS EXACTLY AS LONG AS THE WORD, AND THE LITTLE ELBOW UNDER IT IS GONE.'],
@@ -5907,6 +5908,10 @@ function expireMissions(c) {   // past the deadline (plus a short grace), the cl
   }
   if (!c.active && c.missions && c.missions.length) c.active = c.missions.shift();
 }
+function adriftAfter(J) {   // jumps by hand: after an interdiction you stay in the cockpit, out in the open short of where you were going. Fly in, or open the laptop and set a course anywhere
+  const c = car(); if (G.tut || J.local || J.hop || !J.interdict || pjMode(c) !== 'plaje' || !hasPort(J.to) || (J.opts && (J.opts.salvage || J.opts.visit))) { arrive(J.to); return; }
+  G.adriftNext = true; try { arrive(J.to); } finally { G.adriftNext = false; }
+}
 function arrive(to) {
   const c = car(), was = c.loc; c.loc = to; c.arrN = (c.arrN | 0) + 1; { const N0 = worldHeard(c); c.dockNid0 = c.dockNid1 == null ? (N0.length ? N0[0].n : 0) : c.dockNid1 | 0; c.dockNid1 = N0.length ? N0[0].n : 0; if (G.term) G.term.lastPg = null; }   /* a new dock: every section opens on its first page (an old save starts with nothing NEW) */ delete c.transit; logLine('ARRIVED: ' + placeName(to)); if (was !== to) { wearJump(c); const sg = G.tut ? 0 : stStage(to, c); if (sg) logLine(placeShort(to) + ' : ' + LN(ST_N[sg]) + '. REDUCED SERVICES.'); } c.visited = c.visited || []; if (!c.visited.includes(to)) c.visited.push(to); if (!genP(to)) almUnlock('p:' + to); xArrive(c, to);
   if (c.persona === 'smuggler' && XGEN.pcs.length) { if ((c.heat || 0) > (c.heatLast || 0) + 0.5) c.heatPc = precOf(was); if (c.heat >= 70 && !(c.heatLast >= 70)) logLine('CENTRAL HAS YOUR FILE NOW: EVERY PRECINCT IS LOOKING FOR YOU.'); }   // where the heat was earned
@@ -5918,7 +5923,8 @@ function arrive(to) {
   if (G.jump && G.jump.opts && G.jump.opts.salvage && G.jump.to === to) { const st = G.jump.opts.salvage; G.jump.opts.salvage = null; startSalvage(st); return; }
   G.portNews = null; if (!G.tut && (place(to).station || Math.random() < 0.5)) { const nw = newsNext(c, place(to).station ? 0.25 : 0); if (nw) { logLine('RADIO KEPLER: ' + LN(nw.t)); G.portNews = nw; } }   // the bulletin as you come in
   const tab = G.tut ? tabsFor().indexOf(isSalv() ? 'sites' : isPolice() ? 'jobs' : 'contracts') : tabIx('home');   // every arrival opens on HOME: what needs you here (fuel, repairs, jobs) at a glance
-  if (!G.tut && hasPort(to) && portScene(to, 'arrive', { tab, pjq: G.jump && G.jump.to === to && G.jump.pj ? G.jump.pj.q : null })) { if (Save.d.autoDock) { G.port.auto = true; G.port.usedAuto = true; } return; }
+  const adr = !!G.adriftNext;
+  if (!G.tut && hasPort(to) && portScene(to, 'arrive', { tab, adrift: adr, pjq: !adr && G.jump && G.jump.to === to && G.jump.pj ? G.jump.pj.q : null })) { if (Save.d.autoDock && !adr) { G.port.auto = true; G.port.usedAuto = true; } return; }
   toTerm(tab);
 }
 function runStep() {
@@ -9298,6 +9304,11 @@ function portScene(id, mode, o = {}) {   // mode: 'arrive' (in from a jump), 'la
     Q.say.push([3.3, 'hail']); portRival(Q, c); portThemed(Q, c);
     if (G.portNews) { Q.say.push([8.5, 'news', { t: G.portNews.t }]); G.portNews = null; }
     if (o.pjq != null && o.pjq < PJ_TIERS[1].q) pjFarDrop(Q, o.pjq);   // a shaky PlaJE: well out, the rest is yours to fly
+    if (o.adrift) { const ad0 = norm(D.arrive), sd0 = norm(cross(ad0, [0, 1, 0])), sg0 = Math.random() < 0.5 ? -1 : 1, far = pjWell(D) + 1600;   // pulled out of the jump: out in the open, the station a light in the distance, no course set
+      P.pos = add(Q.S.pos, add(mul(ad0, far), mul(sd0, sg0 * far * 0.35))); P.B = bOf(add(norm(sub(Q.S.pos, P.pos)), mul(sd0, sg0 * 0.5)), [0, 1, 0]); P.vel = add(Q.S.vel, mul(P.B.f, 12)); P.speed = 12; P.lat = [0, 0]; Q.adrift = true;
+      const first = !c.adriftTip; c.adriftTip = 1;
+      G.toast = { t: first ? 'SECTOR CLEARED · YOU ARE ON YOUR OWN OUT HERE: FLY IN, OR OPEN THE LAPTOP, PICK A PLACE ON THE MAP, ENTER THE COORDINATES AND PLAJE' : 'SECTOR CLEARED · OPEN SPACE NEAR ' + placeShort(id) + ' · WHERE TO?', life: first ? 9 : 4.5 };
+      logLine('PULLED OUT SHORT OF ' + placeName(id) + '. THE NEXT MOVE IS YOURS.'); }
     else if (o.pjq != null && o.pjq >= PJ_TIERS[0].q) Q.say.push([6.5, 'pjnice']);   // a perfect one: the tower noticed
   } else {
     const b = D.bays[o.bay != null ? o.bay : (c.portBay && c.portBay.id === id ? c.portBay.bay : pick(lights).i)] || lights[0]; Q.bay = b.i;
@@ -9314,7 +9325,7 @@ function portScene(id, mode, o = {}) {   // mode: 'arrive' (in from a jump), 'la
   for (let k = 0; k < (D.tows || 0); k++) trafSpawn(Q, 'tow', { at: 0.2 + k * 0.35 });
   Hum.start(); if (!String(Audio.music.key || '').startsWith('radio')) Radio.start();
   c.portVisits = (c.portVisits || 0) + 1; almUnlock('x:port'); if (id === 'halte' || id === 'i') almUnlock('x:spin'); if (id === 'c') almUnlock('x:elevator');
-  if (mode === 'arrive') { Q.cine = cineInit(Q, o); for (const sv of Q.say) sv[0] += CINE_DUR; }
+  if (mode === 'arrive' && !o.adrift) { Q.cine = cineInit(Q, o); for (const sv of Q.say) sv[0] += CINE_DUR; }   // after an interdiction you never left the cockpit: no movie
   curioSpawn(Q);
   return true;
 }
@@ -15245,7 +15256,7 @@ function updJump(dt) {
   c.date = +(J.d0 + J.dt * clamp(J.t / J.dur, 0, 1)).toFixed(1);
   if (J.t >= J.dur) {
     c.date = +(J.d0 + J.dt).toFixed(1); if (!J.logged && !G.tut) { J.logged = 1; c.waited = 0; try { faultTick(c, J.dt); } catch (e) { /* the jump lands either way */ } if (c.persona === 'police') { const room = Math.max(0, ...allMissions(c).map((m) => !m.k || m.k.story || m.k.deadline == null ? J.dt : m.k.deadline + 2 - J.d0)); if (room > 0) c.duty = +((c.duty || 0) + Math.min(J.dt, room)).toFixed(1); } c.tlog = Array.isArray(c.tlog) ? c.tlog : []; c.tlog.unshift({ d: +J.d0.toFixed(1), dd: +J.dt.toFixed(1), why: 'trip', at: J.from, to: J.to }); if (c.tlog.length > 80) c.tlog.length = 80; }
-    const go = () => { if (J.fight) startEncounter(Object.assign({ slip: true, pjEsc: !J.local }, J.fight), () => arrive(J.to)); else arrive(J.to); };
+    const go = () => { if (J.fight) startEncounter(Object.assign({ slip: true, pjEsc: !J.local }, J.fight), () => adriftAfter(J)); else arrive(J.to); };
     if (J.opts && J.opts.visit) { pacoScene({ visit: true, then: () => pacoHome(J) }); return; }
     if (J.paco) { J.paco = false; pacoScene({ then: go }); return; }
     go();
@@ -17909,17 +17920,17 @@ function drawKnob(x, y, lv, sel) {   // a rotary selector 14 wide, 22 tall: thre
 // little stiff; the lever snaps in 70 ms and drags the knot with it, so flipping up throws the ribbon up and round, flipping down drops it
 // until the string catches. It also twists on its string and unwinds. At rest it hangs straight down, still.
 const TAG = { L: 18, seg: 21, wide: 10, g: 1400, flip: 0.07, air: 1.4 };   // string, half the ribbon, its width (px); gravity (px/s²); the lever's snap (s); air drag (1/s)
-const tagS = { init: false };
-function tagLever(on) {   // where the lever is, 0 (down) to 1 (up), animating the flip; call once a frame before drawing the switch
-  const S = tagS, t = G.t;
+const tagS = { init: false }, tagSs = {}, tagSt = (k) => tagSs[k] || (tagSs[k] = { init: false });   // one streamer per tagged switch: they must not share a lever or a ribbon
+function tagLever(on, S = tagS) {   // where the lever is, 0 (down) to 1 (up), animating the flip; call once a frame before drawing the switch
+  const t = G.t;
   if (!S.init || t - S.lt > 0.3) { S.on = on; S.f0 = -1; }
   if (on !== S.on) { S.on = on; S.f0 = t; S.kick = true; }
   if (S.f0 < 0) return on ? 1 : 0; const u = clamp((t - S.f0) / TAG.flip, 0, 1), k = u * u;   // the spring in the switch: slow off the notch, fast into the next
   if (u >= 1) S.f0 = -1; return on ? k : 1 - k;
 }
 function tagPivot(sx, sy, k) { return [sx + 7.5 + Math.sin(Math.PI * k) * 3, sy + 19.5 - 13 * k]; }   // the knot on the lever's tip; the tip swings on an arc
-function tagStep(px, py, dt) {
-  const S = tagS, L = TAG.L, sg0 = TAG.seg, n = 8, h = dt / n, keep = Math.exp(-TAG.air * h);
+function tagStep(px, py, dt, S = tagS) {
+  const L = TAG.L, sg0 = TAG.seg, n = 8, h = dt / n, keep = Math.exp(-TAG.air * h);
   if (!S.init || G.t - S.lt > 0.3 || Math.hypot(px - S.px, py - S.py) > 30) {   // a fresh panel: hanging still
     S.pt = [0, 1, 2].map((k) => { const y = py + L + k * sg0; return { x: px, y, ox: px, oy: y }; }); Object.assign(S, { init: true, px, py, ph: 0, pv: 0 }); S.lt = G.t; return; }
   S.lt = G.t; if (dt <= 0) return;
@@ -17943,8 +17954,8 @@ function tagStep(px, py, dt) {
   }
   S.px = px; S.py = py;
 }
-function tagDraw(px, py) {
-  const S = tagS, [A, M, B] = S.pt, dx = A.x - px, dy = A.y - py, d = Math.hypot(dx, dy);
+function tagDraw(px, py, S = tagS) {
+  const [A, M, B] = S.pt, dx = A.x - px, dy = A.y - py, d = Math.hypot(dx, dy);
   ctx.strokeStyle = '#c8c0a0'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(px, py);
   if (d < TAG.L * 0.95) { const sag = Math.sqrt(Math.max(0, TAG.L * TAG.L - d * d)) * 0.5; ctx.quadraticCurveTo((px + A.x) / 2, (py + A.y) / 2 + sag, A.x, A.y); }   // slack: it sags
   else ctx.lineTo(A.x, A.y); ctx.stroke();
@@ -17964,7 +17975,7 @@ function tagDraw(px, py) {
 function drawPauseOverlay() {
   ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 0.86; ctx.fillStyle = '#05030e'; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1;
   Menu.rects = []; const items = Menu.items, idx = (it) => items.indexOf(it), sw = items.filter((it) => it.grp), keys = items.filter((it) => !it.grp);
-  let tagAt = null;   // the DANGER tag's knot, drawn last so it hangs in front of everything
+  const tagAt = [];   // the DANGER tags' knots, drawn last so they hang in front of everything
   const labW = (it) => Math.max(28, Math.max(...(it.tri ? [it.lines[0], ...RUMBLE_N.map((f) => f())] : it.fader ? [it.lines[0], '100%'] : it.rot ? [it.lines[0], ...TR_SIZE_N.map((f) => f())] : it.lines).map((l) => txtW(l)))), CH = 42, PH = CH + 12;   // a cell: switch, then two lines of label; a plate: its title, then the cells
   const avail = W - 8, plates = [], pads = new Map(), cellW = (it) => labW(it) + (pads.get(it) || 8);
   for (const grp of PAUSE_GROUPS) {   // a plate too wide closes up its gaps first; still too wide, it splits in two, the second with the same title
@@ -17986,9 +17997,9 @@ function drawPauseOverlay() {
       let cx = x + 4;
       for (const it of p.its) {
         const w = cellW(it), i = idx(it), sel = i === Menu.sel, on = it.tri ? it.lv() === 2 : it.rot ? false : it.on(), lk = !!(it.locked && it.locked()), sx = cx + Math.round(w / 2) - 7;
-        const kk = it.tag ? tagLever(on) : null, mid = !!it.tri && it.lv() === 1 || (kk != null && kk > 0.3 && kk < 0.7);   // the tagged switch shows its lever passing through the middle
+        const kk = it.tag ? tagLever(on, tagSt(it.key)) : null, mid = !!it.tri && it.lv() === 1 || (kk != null && kk > 0.3 && kk < 0.7);   // the tagged switch shows its lever passing through the middle
         if (lk) ctx.globalAlpha = 0.35; if (it.fader) drawFader(sx, y + 12, it.lv(), sel); else if (it.rot) drawKnob(sx, y + 12, it.lv(), sel); else drawSwitch(sx, y + 12, kk != null ? kk >= 0.7 : on, sel, mid); ctx.globalAlpha = 1;
-        if (kk != null) tagAt = tagPivot(sx, y + 12, kk);
+        if (kk != null) tagAt.push([tagSt(it.key), tagPivot(sx, y + 12, kk)]);
         const lab = it.tri || it.rot || it.fader ? [it.lines[0], it.state()] : it.lines;   // the three-way switch and the knob say where they sit
         lab.forEach((l, k) => text(l, cx + Math.round(w / 2), y + 12 + 24 + k * 9, { color: lk ? (sel ? '#8a7a5a' : '#4a5068') : sel ? '#ffd27a' : it.rot ? (k ? '#ffd27a' : '#d8e0f8') : it.fader ? (k ? (on ? '#5aff8a' : '#8a94b8') : on ? '#d8e0f8' : '#8a94b8') : it.tri && k ? (on ? '#5aff8a' : mid ? '#ffb040' : '#8a94b8') : on || mid ? '#d8e0f8' : '#8a94b8', align: 'center' }));
         Menu.rects.push([cx, y + 11, w, CH + 1, i]); cx += w;
@@ -18004,7 +18015,7 @@ function drawPauseOverlay() {
     ctx.fillStyle = sel ? '#ffd27a' : '#3a425e'; ctx.fillRect(kx, y, w, 15); ctx.fillStyle = sel ? '#2a6a4a' : '#101828'; ctx.fillRect(kx + 1, y + 1, w - 2, 13);
     text(it.label(), kx + Math.round(w / 2), y + 4, { color: sel ? '#ffffff' : '#b4c0ec', align: 'center' }); Menu.rects.push([kx, y, w, 15, i]); kx += w + 6;
   }
-  if (tagAt) { const now = G.t, dt = clamp(now - (tagS.lt || now), 0, 0.05); tagStep(tagAt[0], tagAt[1], dt); tagDraw(tagAt[0], tagAt[1]); }
+  for (const [S, at] of tagAt) { const now = G.t, dt = clamp(now - (S.lt || now), 0, 0.05); tagStep(at[0], at[1], dt, S); tagDraw(at[0], at[1], S); }
   const it0 = items[Menu.sel]; if (it0 && it0.locked && it0.locked()) text('900 M/S COMES FAST: OPENS AT YOUR 4TH PROMOTION', CX, y + 22, { color: '#ff8a6a', align: 'center' });   // why it is shut
   { const bk = G.state === 'board' && G.boardFrom === 'title' ? 'BACK' : 'RESUME'; text(kbHint(it0 && it0.fader ? '✕ UP   □ DOWN   ◄ ► ▲ ▼ MOVE   ○ ' + bk : '✕ FLIP / SELECT   ◄ ► ▲ ▼ MOVE   ○ ' + bk), 8, H - 12, { color: '#5a6488' }); }
   text('V' + VERSION + (pilotName() && G.mode === 'career' ? '  ·  ' + pilotName() : ''), W - 8, H - 12, { color: '#5a6488', align: 'right' });
