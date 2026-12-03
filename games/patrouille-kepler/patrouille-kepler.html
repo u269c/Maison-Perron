@@ -4755,8 +4755,9 @@ const pirateBounty = (i) => i < 8 ? Math.round([6000, 5200, 4600, 4000, 3500, 31
 // pirates roam: who is seen in which sector changes every few stardays
 const piratesAt = (id) => PIRATES.map((_, i) => i).filter((i) => seenAt(i) === id);
 function localPirate(id) { const hg = heldBy(id); if (hg >= 0 && Math.random() < 0.7) return hg; const here = piratesAt(id).filter((i) => i >= 8 || Math.random() < 0.25); return here.length ? here[(Math.random() * here.length) | 0] : 8 + ((Math.random() * (PIRATES.length - 8)) | 0); }
-const VERSION = '0.99.139';
+const VERSION = '0.99.140';
 const CHANGELOG = [
+  ['0.99.140', 'STORY LETTERS POINT THE WAY. THE NEWEST LETTER, WHEN THE STORY WANTS A JOB, HAS ✕ TO THE JOB: ON THE BOARD ITS CONTRACT OPENS (✕ AGAIN TO SIGN), ON THE GO IT OPENS YOUR MISSION, AND FOR A SALVAGER THE WRECKS. CHECKED ACROSS EVERY BEAT OF ALL THREE STORIES: EVERY ROW ON THE DESK LANDS ON A REAL PAGE.'],
   ['0.99.139', 'PARTS FAIL, NOW AND THEN. ONCE IN A WHILE A PART SIMPLY GIVES OUT: IT KEEPS WORKING, BADLY, UNTIL A YARD FIXES IT, AND THE DESK SAYS CHECK. THE ODDS RISE WITH WEAR, RECENT FIGHTS, AN OVERLOADED FRAME (IT RUNS HOT) AND A SALVAGER\'S TUNE PAST ±2; A CAREFUL PILOT SEES ONE EVERY 20 TO 30 DAYS, A ROUGH ONE TWICE AS OFTEN, AND NEVER IN THE FIRST WEEK. THE WARRANTY CARDS IN YOUR FOLDER NOW PAY: A FAULT ON A SHIP OR PART STILL UNDER WARRANTY IS FIXED FREE (A WARRANTY REPAIR SLIP COMES OUT), UNLESS YOU TUNED IT PAST ±2, WHICH VOIDS THE PART\'S CARD AND TAKES THAT PART OFF THE SHIP\'S. SALVAGERS FIX THEIR OWN, AS ALWAYS, FOR MECHANIC XP.'],
   ['0.99.138', 'PAPER, AND A FOLDER FOR IT. EVERY COMMITMENT PRINTS: A JOB YOU TAKE, A CASE YOU OPEN, AN ORDER THE MARKET FILLS, A FUTURES CONTRACT, A SHIP, A PART, A WINGMAN, A BILL FROM THE YARD. BIG ONES PRINT A SHEET YOU FILE WITH ✕; SMALL ONES PRINT A SLIP THAT DROPS INTO THE FOLDER BY ITSELF. IT ALL GOES IN PROFILE > RECEIPTS (THE FOLDER IS CALLED "BILLS (DO NOT THROW OUT)"), SORTED INTO CONTRACTS, ORDERS, AND BILLS & WARRANTIES: A SHIP COMES WITH A 180-DAY WARRANTY CARD, A PART 90, A DEVICE 60. LAPTOP MODULES GET NO CARD: UPDATES COME OVER THE AIR, AND THAT IS ALL YOU GET. IN FLIGHT, THE SHIP\'S PRINTER PRINTS ON A TILL ROLL: NARROW, THERMAL, CURLING, WITH SOMETHING ON THE BACK, AND THE INK FADES AFTER A FEW WEEKS. TWO STEPS BEFORE ANYTHING HAPPENS: ✕ ON THE MAP OPENS A TRIP SHEET (ENTER COORDINATES AND FLY IT YOURSELF, LET THE AUTOPILOT FLY NOW, OR WAIT FOR THE WINDOW; ◄ ► PICKS THE BURN), AND □ JUST GOES. ✕ ON A NEW CASE OPENS HIS FILE; ✕ THERE TAKES THE CASE. THE JOURNAL MOVED INTO MY FILE.'],
   ['0.99.137', 'THE TERMINAL, REORGANISED. FIVE SECTIONS: THE DESK (△, ALWAYS): WHAT TO DO NEXT, YOUR SHIP, YOUR MAIL, AND BEFORE YOU GO (WHAT IS NEW SINCE YOUR LAST DOCK, WHAT TO CHECK). SHIPYARD: WHERE YOU SPEND (HANGAR, SHIPS, SHOP, AVIONICS, WINGMEN). THE TAKE / THE CATCH / THE FIND: WHERE YOU EARN. SECTOR: WHAT IS GOING ON OUT THERE (MAP, NEWS, MARKETS, PRICES, SCAN, CHART, FUTURES, CONTROL, WANTED). PROFILE: YOU (YOUR FILE, MEDALS, ACHIEVEMENTS, BOOKS). A PAGE THAT BELONGS IN TWO PLACES LIVES IN ONE AND HAS A > LINK IN THE OTHER. THE PAGES BESIDE THE ONE YOU READ SHOW AS NARROW GLANCES (ON A WIDE ENOUGH SCREEN): THEIR HEADLINE AT A LOOK, A CLICK TO GO. L1 R1 MOVE BETWEEN SECTIONS, L2 R2 BETWEEN PAGES AND STOP AT THE ENDS, ○ CLIMBS ONE LEVEL (THE SECTION\'S FIRST PAGE, THEN THE DESK). EVERY DOCK OPENS EACH SECTION ON ITS FIRST PAGE; DURING A VISIT IT KEEPS YOUR PLACE.'],
@@ -8561,6 +8562,7 @@ function drawStoryMsg(px, y, pw, bottom) {
       const wt = T0.optArm === T0.opt ? '✕ AGAIN TO CONFIRM' : commit ? 'THIS CHOICE SETS YOUR ROAD FOR THE WHOLE STORY' : 'THIS CHOICE MOVES YOUR ' + LN(def.meter);
       if (tight) wrapT(wt, Math.floor((pw - 60) / 6)).slice(0, 2).forEach((ln, j) => text(ln, px + 58, y + 33 + j * 9, { color: T0.optArm === T0.opt ? '#ffffff' : '#ff8a6a' })); else text(fitText(wt, pw), px, bottom - 9, { color: T0.optArm === T0.opt ? '#ffffff' : '#ff8a6a' });
     } else { const cb = m.cb && def.beats.find((q) => q.id === m.cb); if (cb && m.picked != null && cb.opts[m.picked]) text(fitText('YOUR CHOICE: ' + LN(cb.opts[m.picked].n), pw), px, Math.min(ty + 4, bottom - 20), { color: '#ffd27a' });
+      { const r0 = storyRoute(c, m); if (r0) { const lb = kbHint('✕ ' + r0.l); ctx.fillStyle = TK; ctx.fillRect(px, bottom - 22, lb.length * 6 + 8, 11); text(lb, px + 4, bottom - 20, { color: '#ffd27a' }); T0.rects.push([px, bottom - 22, lb.length * 6 + 8, 11, 'sroute', 0]); } }
       text(fitText('○ BACK' + (m.arch ? ' · □ TO INBOX' : ' · □ ARCHIVE') + (m.imp ? ' · R3 UNFLAG' : ' · R3 !') + ' · ▲ ▼ SCROLL · ◄► L2 R2 NEXT', pw), px, bottom - 9, { color: TF }); }
 
   }
@@ -8582,8 +8584,16 @@ function commsInput(E) {
   if (!waiting && !(m && m.choice) && (E.up || E.down)) { T0.rdY = Math.max(0, (T0.rdY | 0) + (E.down ? 1 : -1)); Audio.sfx('move'); return true; }
   if (m && m.choice) { const B = sBeat(c, S), n = B && B.opts ? B.opts.length : 1; if (E.up || E.down) { T0.opt = ((T0.opt || 0) + (E.down ? 1 : -1) + n) % n; T0.optArm = null; Audio.sfx('move'); }
     if (E.confirm) { if (T0.optArm !== T0.opt) { T0.optArm = T0.opt; Audio.sfx('click'); } else { T0.optArm = null; const ri = storyChoose(c, m, T0.opt); Audio.sfx('stamp'); T0.msgI = ri || 0; T0.opt = 0; } } }
+  if (E.confirm && !(m && m.choice)) { const r = storyRoute(c, m); if (r) { Audio.sfx('click'); r.go(); return true; } }
   if (E.back) { T0.mode = 'list'; T0.optArm = null; Audio.sfx('click'); }
   return true;
+}
+function storyRoute(c, m) {   // the newest story letter, when the story wants a job: ✕ takes you to it (on the board, its contract opens; on the go, your mission)
+  const S = storyOf(c); if (!S || S.over || !m || S.inbox[0] !== m || m.choice) return null; const d = doNext(c); if (!d) return null;
+  if (d.to === 'mission' && c.active && c.active.k && c.active.k.story) return { l: 'TO THE JOB', go: () => { G.term.mode = 'list'; goPage(TABS.indexOf('mission')); } };
+  if (!d.story || d.to === 'comms' || TABS.indexOf(d.to) < 0) return null;
+  const n = c.boardVis != null ? c.boardVis : (c.board || []).length, ki = d.to === 'contracts' || d.to === 'jobs' ? (c.board || []).slice(0, n).findIndex((k) => k && k.story) : -1;
+  return { l: ki >= 0 ? 'TO THE JOB' : 'TO ' + tabName(d.to), go: () => { G.term.mode = 'list'; goPage(TABS.indexOf(d.to)); if (ki >= 0) { G.term.sel = ki; termAct(d.to, ki); } } };
 }
 function mailPending(c, q) { if (q.src !== 's' || !q.choice) return false; const S = storyOf(c), B = S && sBeat(c, S); return !!(B && B.k === 'choice' && B.id === q.m.choice); }
 function mailArchive(c, q) {   // □ : out of the INBOX (it stays in its own label and under ARCHIVE), or back into it
@@ -12341,6 +12351,7 @@ function termTap(x, y) {
     else if (r[4] === 'winp') { if (G.term.wsel === r[5]) termInput({ confirm: true }); else { G.term.wsel = r[5]; Audio.sfx('move'); } }
     else if (r[4] === 'sqrow') { G.term.sel = r[5]; Audio.sfx('move'); }
     else if (r[4] === 'mwait') mapWait(car(), true);
+    else if (r[4] === 'sroute') { const c = car(), S = storyOf(c), r0 = S && storyRoute(c, S.inbox[T0.msgI]); if (r0) { Audio.sfx('click'); r0.go(); } }
     else if (r[4] === 'rsub') { if ((T0.rsub | 0) !== r[5]) { T0.rsub = r[5]; T0.sel = 0; T0.mode = 'list'; Audio.sfx('move'); } }
     else if (r[4] === 'rcnav') rcInput(car(), r[5] < 0 ? { left: true } : { right: true });
     else if (r[4] === 'msub') { if ((T0.msub || 0) !== r[5]) termInput({ right: true }); }
