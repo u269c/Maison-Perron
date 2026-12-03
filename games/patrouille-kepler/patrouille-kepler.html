@@ -2484,7 +2484,7 @@ const SUBSYS = [{ k: 'gun', code: 'CAP', n: 'CAPACITORS' }, { k: 'thrust', code:
 const shipDmg = (id) => { const r = shipRec(id); return r.dmg || (r.dmg = {}); };
 const DMG_WORN = 0.05, dmgPct = (v) => (v < 0.1 ? (v * 100).toFixed(1) : String(Math.round(v * 100)));   // under 5%: worn, and shown with its decimal so it never reads 0%
 const dmgAny = (id) => SUBSYS.some((q) => (shipDmg(id)[q.k] || 0) > 0.001);
-function repairCost(id, k) { let d = shipDmg(id)[k] || 0; { const F = SHIPS[id] ? shipRec(id).fault : null, c = car(); if (F && F.k === k && c && wtyCover(c, id, k)) d = Math.max(0, d - F.add); } return d > 0.001 ? Math.round((40 + 260 * d) * (1 + (SHIPS[id].price || 0) / 40000) * ecoHere('parts') * yardCost() / 5) * 5 : 0; }
+function repairCost(id, k) { let d = shipDmg(id)[k] || 0; { const F = SHIPS[id] ? shipRec(id).fault : null, c = car(); if (F && F.k === k && c && wtyCover(c, id, k)) d = Math.max(0, d - Math.min(F.add, d)); } return d > 0.001 ? Math.round((40 + 260 * d) * (1 + (SHIPS[id].price || 0) / 40000) * ecoHere('parts') * yardCost() / 5) * 5 : 0; }
 const hazOf = (c) => c.active && c.active.cargo && c.active.k ? c.active.k.haz || '' : '';
 function silentHint() { return Input.last === 'touch' ? 'PANEL > EMCON' : Input.last === 'pad' ? 'D-PAD ^' : 'X'; }
 // ── THE RIG: a frame only carries so much. Every upgrade level and every mark of cell loads it; past what the
@@ -2512,24 +2512,26 @@ const wearFight = (c) => { if (c && !G.tut && SHIPS[c.ship]) { const r = shipRec
 //    wear, with recent fights, with an overloaded frame (it runs hot) and with a salvager's tune past ±2. A careful pilot sees one every
 //    20-30 days. A part or ship still under warranty is fixed free, unless the tune voided the card; salvagers fix their own. ──
 const FAULT_BASE = 0.03;
-const twWild = (id, k) => { if (!isSalv()) return false; const t = twAt(id, k === 'gun' ? 'gun' : k); return !!(t && Math.abs(t.v || 0) > 2); };
+const twWild = (id, k) => { if (!isSalv()) return false; return (k === 'gun' ? ['gun', 'cell', 'weapon'] : [k]).some((q) => { const t = twAt(id, q); return !!(t && Math.abs(t.v || 0) > 2); }); };   // the capacitors, the cell and the weapon all feed the gun
 function faultRisk(c, id) { const r = shipRec(id), dm = shipDmg(id), w = SUBSYS.reduce((a, q) => a + Math.min(0.3, dm[q.k] || 0), 0) / SUBSYS.length, wild = SUBSYS.filter((q) => twWild(id, q.k)).length;
   return FAULT_BASE * (1 + 5 * w + 0.06 * Math.min(10, r.fx || 0) + 0.12 * rigOver(id) + 0.5 * wild); }
 function wtyCover(c, id, k) {   // the card that pays for this fault, if there is one
   if (!c || twWild(id, k)) return null;
-  return (c.rc || []).find((R) => R.w && !R.w.void && c.date <= R.w.until && ((R.w.k === 'ship' && R.w.id === id && !(R.w.ex || []).includes(k)) || (R.w.k === 'part' && R.w.id === id + ':' + k))) || null;
+  return (c.rc || []).find((R) => R.w && !R.w.void && c.date <= R.w.until && ((R.w.k === 'ship' && R.w.id === id && !(R.w.ex || []).includes(k)) || (R.w.k === 'part' && (R.w.id === id + ':' + k || (k === 'gun' && R.w.id === 'wpn:' + shipRec(id).weapon))))) || null;   // the weapon fitted feeds the gun: its card covers a gun fault
 }
 function wtyVoid(c, id, k) {   // tuned past ±2: the part's card is void, and the ship's card no longer covers that part
-  let n = 0; for (const R of c.rc || []) { if (!R.w || R.w.void || c.date > R.w.until) continue; if (R.w.k === 'part' && R.w.id === id + ':' + k) { R.w.void = true; n++; } else if (R.w.k === 'ship' && R.w.id === id && !(R.w.ex || []).includes(k)) { R.w.ex = (R.w.ex || []).concat([k]); n++; } }
+  let n = 0; for (const R of c.rc || []) { if (!R.w || R.w.void || c.date > R.w.until) continue; if (R.w.k === 'part' && (R.w.id === id + ':' + k || (k === 'gun' && R.w.id === 'wpn:' + shipRec(id).weapon))) { R.w.void = true; n++; } else if (R.w.k === 'ship' && R.w.id === id && !(R.w.ex || []).includes(k)) { R.w.ex = (R.w.ex || []).concat([k]); n++; } }
   if (n) { const q = SUBSYS.find((x) => x.k === k); logLine('WARRANTY VOID: ' + LN(q ? q.n : k) + ' TUNED PAST ±2. THE CARD SAYS SO IN SMALL PRINT.'); termMsg('WARRANTY VOID: TUNED PAST ±2'); }
 }
 function faultTick(c, dd) {
   if (!c || G.tut || G.tour || !SHIPS[c.ship] || !(dd > 0)) return; const id = c.ship, r = shipRec(id); r.fx = +((r.fx || 0) * Math.pow(0.9, dd)).toFixed(2);
-  if (c.fault0 == null) c.fault0 = +(c.date + 6).toFixed(1); if (r.fault || c.date < c.fault0) return;   // never in your first week, and one at a time
+  if (r.fault && (shipDmg(id)[r.fault.k] || 0) < 0.01) r.fault = null;   // fixed some other way (a field repair): gone
+  if (c.fault0 == null) c.fault0 = +(c.date + 6).toFixed(1); if (c.date < c.fault0) return;   // never in your first week
   if (Math.random() >= 1 - Math.pow(1 - faultRisk(c, id), dd)) return;
+  if (r.fault) { const dmF = shipDmg(id), q0 = SUBSYS.find((x) => x.k === r.fault.k), was = dmF[r.fault.k] || 0, nw = Math.min(0.9, was + 0.1); dmF[r.fault.k] = +nw.toFixed(3); r.fault.add = +(r.fault.add + (nw - was)).toFixed(3); logLine('THE ' + LN(q0 ? q0.n : 'PART') + ' FAULT IS GETTING WORSE.'); if (G.mode === 'career') sysApplyDmg(); return; }   // one left alone gets worse, it does not make you immune
   const dm = shipDmg(id), W = SUBSYS.map((q) => 0.06 + Math.min(0.3, dm[q.k] || 0) + (twWild(id, q.k) ? 0.3 : 0)); let x = Math.random() * W.reduce((a, b) => a + b, 0), i = 0; while (i < W.length - 1 && (x -= W[i]) > 0) i++;
-  const q = SUBSYS[i], add = 0.25; dm[q.k] = +Math.min(0.9, (dm[q.k] || 0) + add).toFixed(3); r.fault = { k: q.k, d: +c.date.toFixed(1), add }; c.faults = (c.faults | 0) + 1;
-  const cov = wtyCover(c, id, q.k); logLine('FAULT: ' + LN(q.n) + '. IT STILL WORKS, BADLY. ' + (cov ? 'UNDER WARRANTY: THE YARD FIXES IT FREE.' : isSalv() ? 'YOUR BENCH CAN FIX IT.' : 'A YARD CAN FIX IT.'));
+  const q = SUBSYS[i], was0 = dm[q.k] || 0; dm[q.k] = +Math.min(0.9, was0 + 0.25).toFixed(3); const add = +(dm[q.k] - was0).toFixed(3); r.fault = { k: q.k, d: +c.date.toFixed(1), add }; c.faults = (c.faults | 0) + 1;
+  const cov = wtyCover(c, id, q.k); logLine('FAULT: ' + LN(q.n) + '. IT STILL WORKS, BADLY. ' + (cov ? 'UNDER WARRANTY: THE YARD FIXES IT FREE.' : isSalv() ? 'SHIPYARD > HANGAR: FIX IT YOURSELF.' : 'A YARD CAN FIX IT.'));
   if (!G.tut) toast('FAULT: ' + LN(q.n) + ' · CHECK THE DESK'); if (G.mode === 'career') sysApplyDmg();
 }
 
@@ -4755,8 +4757,9 @@ const pirateBounty = (i) => i < 8 ? Math.round([6000, 5200, 4600, 4000, 3500, 31
 // pirates roam: who is seen in which sector changes every few stardays
 const piratesAt = (id) => PIRATES.map((_, i) => i).filter((i) => seenAt(i) === id);
 function localPirate(id) { const hg = heldBy(id); if (hg >= 0 && Math.random() < 0.7) return hg; const here = piratesAt(id).filter((i) => i >= 8 || Math.random() < 0.25); return here.length ? here[(Math.random() * here.length) | 0] : 8 + ((Math.random() * (PIRATES.length - 8)) | 0); }
-const VERSION = '0.99.140';
+const VERSION = '0.99.141';
 const CHANGELOG = [
+  ['0.99.141', 'FIXES FROM A REVIEW AND THREE CHEATERS. FAULTS: A JUMP\'S DAYS NOW COUNT (A PILOT WHO ONLY FLEW NEVER SAW ONE); A FAULT FIXED IN THE FIELD IS GONE; ONE LEFT UNREPAIRED GETS WORSE INSTEAD OF MAKING THE SHIP IMMUNE; THE CARD PAYS ONLY WHAT THE FAULT REALLY ADDED; THE BAY FIXES A FAULT UNDER WARRANTY BEFORE FITTING ANYTHING; A WEAPON\'S CARD COVERS A GUN FAULT; A REMOVED PART TAKES ITS CARD WITH IT; A CELL OR WEAPON TUNE PAST ±2 NOW COUNTS FOR THE GUN, FOR THE ODDS AND THE COVER ALIKE; FIXING WEAR YOUR OWN TUNE CAUSED, OR A FREE WARRANTY JOB, TEACHES A SALVAGER NOTHING. CASES: THE RANK RULE HOLDS HOWEVER A FILE REACHES YOU (A LINKED FILE COULD HAND A ROOKIE THE MOST WANTED); THE DESK NO LONGER OFFERS THE CAUGHT, THE DEAD, OR A FILE YOU DROPPED THIS WEEK; A HUNT PRINTS ITS ORDER; THE CASE FILE SHOWS WHAT IT PAYS. THE TRIP SHEET TAKES ITS OWN CLICKS (A CLICK BESIDE IT CLOSES IT, IT NO LONGER FLIES YOU OFF) AND ITS CHOICE IS THE SAME SWITCH AS OPTIONS > JUMPS. PAYING PART OF A DEBT PAYS IT (IT USED TO EAT THE MONEY). ONE SALVAGE PART SELLS ON ✕ TWICE AND PRINTS A SLIP; SELL ALL\'S SLIP SAYS WHAT WENT TO YOUR DEBT. A STORY WRECK IS PICKED WHEN A LETTER SENDS YOU THERE. SECTIONS ONLY RESET AT A REAL DOCK. MISSILES AND DECOYS FILE A BILL. A DAMAGED SAVE\'S RECEIPTS AND FAULTS ARE CLEANED ON LOAD.'],
   ['0.99.140', 'STORY LETTERS POINT THE WAY. THE NEWEST LETTER, WHEN THE STORY WANTS A JOB, HAS ✕ TO THE JOB: ON THE BOARD ITS CONTRACT OPENS (✕ AGAIN TO SIGN), ON THE GO IT OPENS YOUR MISSION, AND FOR A SALVAGER THE WRECKS. CHECKED ACROSS EVERY BEAT OF ALL THREE STORIES: EVERY ROW ON THE DESK LANDS ON A REAL PAGE.'],
   ['0.99.139', 'PARTS FAIL, NOW AND THEN. ONCE IN A WHILE A PART SIMPLY GIVES OUT: IT KEEPS WORKING, BADLY, UNTIL A YARD FIXES IT, AND THE DESK SAYS CHECK. THE ODDS RISE WITH WEAR, RECENT FIGHTS, AN OVERLOADED FRAME (IT RUNS HOT) AND A SALVAGER\'S TUNE PAST ±2; A CAREFUL PILOT SEES ONE EVERY 20 TO 30 DAYS, A ROUGH ONE TWICE AS OFTEN, AND NEVER IN THE FIRST WEEK. THE WARRANTY CARDS IN YOUR FOLDER NOW PAY: A FAULT ON A SHIP OR PART STILL UNDER WARRANTY IS FIXED FREE (A WARRANTY REPAIR SLIP COMES OUT), UNLESS YOU TUNED IT PAST ±2, WHICH VOIDS THE PART\'S CARD AND TAKES THAT PART OFF THE SHIP\'S. SALVAGERS FIX THEIR OWN, AS ALWAYS, FOR MECHANIC XP.'],
   ['0.99.138', 'PAPER, AND A FOLDER FOR IT. EVERY COMMITMENT PRINTS: A JOB YOU TAKE, A CASE YOU OPEN, AN ORDER THE MARKET FILLS, A FUTURES CONTRACT, A SHIP, A PART, A WINGMAN, A BILL FROM THE YARD. BIG ONES PRINT A SHEET YOU FILE WITH ✕; SMALL ONES PRINT A SLIP THAT DROPS INTO THE FOLDER BY ITSELF. IT ALL GOES IN PROFILE > RECEIPTS (THE FOLDER IS CALLED "BILLS (DO NOT THROW OUT)"), SORTED INTO CONTRACTS, ORDERS, AND BILLS & WARRANTIES: A SHIP COMES WITH A 180-DAY WARRANTY CARD, A PART 90, A DEVICE 60. LAPTOP MODULES GET NO CARD: UPDATES COME OVER THE AIR, AND THAT IS ALL YOU GET. IN FLIGHT, THE SHIP\'S PRINTER PRINTS ON A TILL ROLL: NARROW, THERMAL, CURLING, WITH SOMETHING ON THE BACK, AND THE INK FADES AFTER A FEW WEEKS. TWO STEPS BEFORE ANYTHING HAPPENS: ✕ ON THE MAP OPENS A TRIP SHEET (ENTER COORDINATES AND FLY IT YOURSELF, LET THE AUTOPILOT FLY NOW, OR WAIT FOR THE WINDOW; ◄ ► PICKS THE BURN), AND □ JUST GOES. ✕ ON A NEW CASE OPENS HIS FILE; ✕ THERE TAKES THE CASE. THE JOURNAL MOVED INTO MY FILE.'],
@@ -5872,7 +5875,7 @@ function expireMissions(c) {   // past the deadline (plus a short grace), the cl
   if (!c.active && c.missions && c.missions.length) c.active = c.missions.shift();
 }
 function arrive(to) {
-  const c = car(), was = c.loc; c.loc = to; c.arrN = (c.arrN | 0) + 1; { const N0 = worldHeard(c); c.dockNid0 = c.dockNid1 | 0; c.dockNid1 = N0.length ? N0[0].n : 0; } delete c.transit; logLine('ARRIVED: ' + placeName(to)); if (was !== to) { wearJump(c); const sg = G.tut ? 0 : stStage(to, c); if (sg) logLine(placeShort(to) + ' : ' + LN(ST_N[sg]) + '. REDUCED SERVICES.'); } c.visited = c.visited || []; if (!c.visited.includes(to)) c.visited.push(to); if (!genP(to)) almUnlock('p:' + to); xArrive(c, to);
+  const c = car(), was = c.loc; c.loc = to; c.arrN = (c.arrN | 0) + 1; { const N0 = worldHeard(c); c.dockNid0 = c.dockNid1 == null ? (N0.length ? N0[0].n : 0) : c.dockNid1 | 0; c.dockNid1 = N0.length ? N0[0].n : 0; if (G.term) G.term.lastPg = null; }   /* a new dock: every section opens on its first page (an old save starts with nothing NEW) */ delete c.transit; logLine('ARRIVED: ' + placeName(to)); if (was !== to) { wearJump(c); const sg = G.tut ? 0 : stStage(to, c); if (sg) logLine(placeShort(to) + ' : ' + LN(ST_N[sg]) + '. REDUCED SERVICES.'); } c.visited = c.visited || []; if (!c.visited.includes(to)) c.visited.push(to); if (!genP(to)) almUnlock('p:' + to); xArrive(c, to);
   if (c.persona === 'smuggler' && XGEN.pcs.length) { if ((c.heat || 0) > (c.heatLast || 0) + 0.5) c.heatPc = precOf(was); if (c.heat >= 70 && !(c.heatLast >= 70)) logLine('CENTRAL HAS YOUR FILE NOW: EVERY PRECINCT IS LOOKING FOR YOU.'); }   // where the heat was earned
   c.heat = Math.max(0, c.heat - (G.jump && G.jump.to === to ? G.jump.dt : travelTime(was, to)) * 1.2);   // the police slowly forget you
   if (c.persona === 'smuggler') c.heatLast = c.heat;
@@ -8592,7 +8595,7 @@ function storyRoute(c, m) {   // the newest story letter, when the story wants a
   const S = storyOf(c); if (!S || S.over || !m || S.inbox[0] !== m || m.choice) return null; const d = doNext(c); if (!d) return null;
   if (d.to === 'mission' && c.active && c.active.k && c.active.k.story) return { l: 'TO THE JOB', go: () => { G.term.mode = 'list'; goPage(TABS.indexOf('mission')); } };
   if (!d.story || d.to === 'comms' || TABS.indexOf(d.to) < 0) return null;
-  const n = c.boardVis != null ? c.boardVis : (c.board || []).length, ki = d.to === 'contracts' || d.to === 'jobs' ? (c.board || []).slice(0, n).findIndex((k) => k && k.story) : -1;
+  const n = c.boardVis != null ? c.boardVis : (c.board || []).length, ki = d.to === 'contracts' || d.to === 'jobs' ? (c.board || []).slice(0, n).findIndex((k) => k && k.story) : d.to === 'sites' ? (c.sites || []).findIndex((q) => q && q.story) : -1;
   return { l: ki >= 0 ? 'TO THE JOB' : 'TO ' + tabName(d.to), go: () => { G.term.mode = 'list'; goPage(TABS.indexOf(d.to)); if (ki >= 0) { G.term.sel = ki; termAct(d.to, ki); } } };
 }
 function mailPending(c, q) { if (q.src !== 's' || !q.choice) return false; const S = storyOf(c), B = S && sBeat(c, S); return !!(B && B.k === 'choice' && B.id === q.m.choice); }
@@ -11964,7 +11967,7 @@ G.term = { tab: 0, sel: 0, mode: 'list', pct: 100, auction: null, msg: null, msg
 function toTerm(tab) {
   G.encCr0 = null;
   { const c0 = Save.d.car && !G.tut ? car() : null; if (c0 && c0.deathPend) { G.mode = 'career'; const D = c0.deathPend; delete c0.deathPend; P.alive = false; G.ejected = !!D.ej; P.missiles = c0.missiles | 0; careerRescue(); return; } if (c0 && c0.transit) delete c0.transit; }   // the wreck you closed the game on; and a terminal means no trip is half-flown   // at a terminal no fight is open: nothing held back from the save
-  if (G.term) { G.term.logBack = null; G.term.homeBack = null; G.term.lastPg = null; }   // a new visit: no way back into the last one, and every section opens on its first column
+  if (G.term) { G.term.logBack = null; G.term.homeBack = null; }   // a new visit: no way back into the last one (the sections reset at the dock itself)
   if (tab === undefined) tab = tabIx('home');   // no page named: HOME (0 is the hangar now, the first page of SHIP)
   if (G.tut && tab === tabIx('home')) tab = tabIx(isSalv() ? 'sites' : isPolice() ? 'jobs' : 'contracts');   // the tutorial starts on the board, not on HOME
   if (G.dash && !G.port) { G.dash = false; G.lap = null; G.term.ad = null; }   // the flight ends under the laptop: it folds away and the terminal takes over
@@ -11995,7 +11998,8 @@ function yardItems() {
   if (hasPort(c.loc) && !G.dash && !G.tut) items.push({ label: 'UNDOCK AND FLY AROUND ' + placeShort(c.loc), cost: 0, ok: true, why: '', fly: true, act: () => portScene(c.loc, 'undock', {}) });   // out of the bay, free flight; △ or your bay to come back
   if (dmgAny(c.ship) || !G.tut) { const dm = shipDmg(c.ship), list = SUBSYS.filter((q) => (dm[q.k] || 0) > 0.001), cost = list.length ? repairPay(c, list.reduce((a, q) => a + repairCost(c.ship, q.k), 0)) : 0;   // under half a percent rounds to 0 %: nothing to repair, the row goes dim
     items.push({ label: 'REPAIR SYSTEMS' + (list.length ? ' (' + list.map((q) => q.code + ' ' + dmgPct(dm[q.k]) + '%').join(' ') + ')' : '') + (shipRec(c.ship).fault && wtyCover(c, c.ship, shipRec(c.ship).fault.k) ? ' · FAULT UNDER WARRANTY' : ''), cost, ok: st && !noRep && list.length > 0, why: !list.length ? 'INTACT' : st ? 'BLOCKED' : 'AT STATIONS',
-      act: () => { for (const q of list) { workOrder(c.ship, 'fix:' + q.k, repairCost(c.ship, q.k)); yardFix(c.ship, q.k); c.fixes = (c.fixes || 0) + 1; } if (repairSelf(c, c.ship, list.length)) return; if (!G.tut) { const dd = yardDays(c, HANGAR_T * list.length); logLine('REPAIRS: ' + dd + ' D IN THE HANGAR'); } } }); }
+      act: () => { const rr = shipRec(c.ship), F0 = rr.fault, xn = list.filter((q) => { let d = (dm[q.k] || 0) - ((rr.twd || {})[q.k] || 0); if (F0 && F0.k === q.k && wtyCover(c, c.ship, q.k)) d -= F0.add; return d > 0.02; }).length; rr.twd = {};   // XP for real wear, not for a tune's own wear or a free warranty job
+        for (const q of list) { workOrder(c.ship, 'fix:' + q.k, repairCost(c.ship, q.k)); yardFix(c.ship, q.k); c.fixes = (c.fixes || 0) + 1; } if (repairSelf(c, c.ship, list.length, xn)) return; if (!G.tut) { const dd = yardDays(c, HANGAR_T * list.length); logLine('REPAIRS: ' + dd + ' D IN THE HANGAR'); } } }); }
   items.push({ label: 'REPAIR HULL' + ' (' + Math.round(c.hull) + '/' + hm + ')', cost: Math.round(rep * 5), ok: st && rep > 0 && !noRep, why: noRep ? 'BLOCKED (STOLEN JOB)' : st ? 'INTACT' : 'STATION ONLY', act: () => { c.hull = hm; } });
   const fp = st ? 20 : 35, canBuy = Math.min(fuelNeed, Math.floor(Math.max(0, c.credits) / fp * 10) / 10);   // fuel is sold by the tonne, tenths included
   if (canBuy >= fuelNeed || canBuy <= 0) items.push({ fuel: true, label: 'REFUEL' + ' (' + c.fuel.toFixed(1) + '/' + fuelMax() + ' T)', cost: Math.ceil(fuelNeed * fp), ok: fuelNeed > 0, why: 'FULL', act: () => { c.fuel = fuelMax(); achBump('refuel'); } });
@@ -12027,7 +12031,8 @@ function yardItems() {
     const rl = LORDS[id].police;
     if (rl.price && !c.permits[id]) items.push({ label: 'PATROL PERMIT: ' + placeShort(id), cost: rl.price, ok: st, why: 'STATION ONLY', act: () => { c.permits[id] = true; logLine('PERMIT BOUGHT: ' + placeName(id)); } });
   }
-  if (c.debt > 0) items.push({ label: 'PAY OFF THE DEBT' + ' (' + fmtCr(c.debt) + ')', cost: Math.max(0, Math.min(c.credits, c.debt)), ok: c.credits > 0, why: 'NOT A CENT', act: () => { const pay = Math.min(c.credits, c.debt); c.debt -= pay; if (c.debt <= 0) { c.debt = 0; logLine('DEBT PAID OFF!'); } } });
+  const dPay = Math.max(0, Math.min(c.credits, c.debt || 0));   // what the row charges is what goes to the debt
+  if (c.debt > 0) items.push({ label: 'PAY OFF THE DEBT' + ' (' + fmtCr(c.debt) + ')', cost: Math.max(0, Math.min(c.credits, c.debt)), ok: c.credits > 0, why: 'NOT A CENT', act: () => { const pay = Math.max(0, Math.min(c.debt, dPay)); c.debt -= pay; if (c.debt <= 0) { c.debt = 0; logLine('DEBT PAID OFF!'); } } });
   if (c.persona === 'salvager' && c.botDmg > 0.01) items.push({ label: 'REPAIR THE BOTS' + ' (' + Math.round(Math.min(1, c.botDmg) * 100) + '%)', cost: Math.round(Math.min(1, c.botDmg) * botById(c.bot).price), ok: st, why: 'STATION ONLY', act: () => { c.botDmg = 0; } });
   for (const id of c.owned) if (id !== c.ship) {
     const fits = c.persona !== 'salvager' || cargoUsed(c) <= salvStats(id).cargo;
@@ -12174,7 +12179,7 @@ function termInput(E) {
   if (tab === 'rcpt' && rcInput(c, E)) return;
   if (tab === 'map' && T0.mode === 'trip') { tripInput(c, E); return; }   // the trip sheet: how to go
   if (tab === 'map' && (E.nleft || E.nright) && !G.tut) { c.trip = pjMode(c) === 'plaje' ? 'auto' : 'plaje'; Audio.sfx('switch'); Save.save(); if (c.trip === 'plaje') almUnlock('x:plaje'); return; }   // ◄ ► : autopilot or PlaJE
-  if (tab === 'map' && E.c1) { T0.mapGo = true; termAct('map', T0.sel); T0.mapGo = false; return; }   // □ : just go, the way you went last time (✕ plans it first)
+  if (tab === 'map' && E.c1) { T0.mapGo = true; termAct('map', T0.sel); T0.mapGo = false; return; }   // (mapGo is cleared even when termAct stops early)   // □ : just go, the way you went last time (✕ plans it first)
   if (tab === 'mission' && (E.left || E.right)) { T0.msub = T0.msub === 1 ? 0 : 1; T0.sel = 0; T0.mopen = false; Audio.sfx('move'); return; }   // ◄ ► : jobs / logbook
   if (tab === 'mission' && T0.msub !== 1 && E.c1 && allMissions(c).length) { T0.mode = 'jobdoc'; T0.mdocY = 0; Audio.sfx('click'); return; }   // □ : the original contract
   if (tab === 'mission' && T0.msub === 1 && E.c1) { T0.msort = ((T0.msort || 0) + 1) % 3; T0.sel = 0; Audio.sfx('switch'); return; }
@@ -12197,7 +12202,7 @@ function tripInput(c, E) {
   if (E.back) { T0.mode = 'list'; Audio.sfx('click'); return; }
   if (E.up || E.down) { T0.tsel = ((T0.tsel | 0) + (E.up ? O.length - 1 : 1)) % O.length; Audio.sfx('move'); }
   if (E.left || E.right || E.nleft || E.nright) { c.burn = ((c.burn != null ? c.burn : 1) + (E.left || E.nleft ? BURNS.length - 1 : 1)) % BURNS.length; Audio.sfx('switch'); Save.save(); }
-  const go = (k) => { T0.mode = 'list'; c.trip = k; if (k === 'plaje') almUnlock('x:plaje'); Save.save(); T0.mapGo = true; termAct('map', T0.sel); };
+  const go = (k) => { T0.mode = 'list'; c.trip = k; Save.d.autoDock = k === 'auto'; if (k === 'plaje') almUnlock('x:plaje'); Save.save(); T0.mapGo = true; termAct('map', T0.sel); T0.mapGo = false; };   // the same switch as OPTIONS > JUMPS
   if (E.c1) { go('auto'); return; }
   if (E.confirm) { const o = O[clamp(T0.tsel | 0, 0, O.length - 1)]; if (o.k === 'wait') { T0.mode = 'list'; mapWait(c, false); return; } go(o.k); }
 }
@@ -12218,6 +12223,7 @@ function mapWait(c, arm) {   // wait for the selected trip's better window; a cl
   const T0 = G.term, ML = mapList(c), p = ML[clamp(T0.sel, 0, ML.length - 1)]; if (!p || p.id === c.loc) return; const W0 = bestWindow(c.loc, p.id);
   if (!(W0.best.wait > 0 && W0.save > 0.04)) { termMsg('NO BETTER WINDOW: GO NOW.'); Audio.sfx('empty'); return; }
   if (G.dash) { termMsg('DOCK FIRST: YOU WAIT FOR A WINDOW AT THE DOCK, NOT HOVERING IN THE LANES.'); Audio.sfx('empty'); return; }
+  if (G.tut) { termMsg('NOT DURING THE LESSON: GO NOW.'); Audio.sfx('empty'); return; }
   if (c.waited) { termMsg('YOU ALREADY WAITED FOR A WINDOW: FLY SOMEWHERE FIRST.'); Audio.sfx('empty'); return; }
   if (arm && T0.waitArm !== p.id) { T0.waitArm = p.id; Audio.sfx('click'); return; }
   T0.waitArm = null; waitDays(W0.best.wait); Audio.sfx('made'); termMsg('THE WINDOW IS OPEN.');
@@ -12238,7 +12244,7 @@ function termAct(tab, i) {
   }
   if (isSalv() && ['sites', 'hold', 'market'].includes(tab)) return salvAct(tab, i);
   if ((tab === 'contracts' || tab === 'jobs') && c.board[i] && i < (c.boardVis != null ? c.boardVis : c.board.length)) { G.term.mode = 'detail'; G.term.pct = G.tut || tab === 'jobs' ? 90 : bidFair(c.board[i]); }   // the bid opens at a fair price: the highest that still usually wins
-  else if (tab === 'bounties') { G.term.mode = 'profile'; G.term.psel = i; c.st = c.st || {}; c.st.prof = c.st.prof || {}; c.st.prof[i] = 1; Save.save(); }
+  else if (tab === 'bounties') { G.term.mode = 'profile'; G.term.psel = i; G.term.profOff = false; c.st = c.st || {}; c.st.prof = c.st.prof || {}; c.st.prof[i] = 1; Save.save(); }
   else if (tab === 'crew') crewAct(c, i);
   else if (tab === 'file') { const bk = FILE_BOOKS[i] || 'album', bi = TABS.indexOf(bk); if (BOOK_PAGES.includes(bk) && bi >= 0) goPage(bi); else openBook(bk); }   // a book with its own page under ME opens there
   else if (tab === 'comms') mailOpen(i);
@@ -12249,6 +12255,7 @@ function termAct(tab, i) {
   else if (tab === 'mission' && c.active) { if (selectMission(c, i)) { G.term.sel = 0; runStep(); } }
   else if (tab === 'map') {
     const p = mapList(c)[i]; if (!p) return;
+    if (G.term.mode === 'trip' && !G.term.mapGo) return;   // only the sheet's own choices launch from here
     if (G.term.mode === 'list' && !G.tut && !G.tour && p.id !== c.loc && !p.hidden && isOpen(p.id) && !(G.dash && !G.port) && !G.term.mapGo) { G.term.mode = 'trip'; G.term.tsel = pjMode(c) === 'plaje' ? 0 : 1; return; }   // ✕ on a place: the trip sheet first
     G.term.mapGo = false;
     if (p.id === c.loc) { if (G.dash && G.pj && G.port && G.pj.mode === 'depart') { G.pj = null; dashClose(); G.port.auto = true; G.port.usedAuto = true; toast('PLAJE CANCELLED · BACK TO THE DOCK'); return; }
@@ -12281,7 +12288,9 @@ function termTap(x, y) {
   if (mechNoteInput({ confirm: true })) return;
   if (summonTap(x, y)) return;
   const pd = Input.last === 'touch' ? 3 : 0;   // fingers are fat: a little slack around every target
+  if (G.term.mode === 'trip' && TABS[G.term.tab] === 'map') { const hit = G.term.rects.slice().reverse().find((r) => x >= r[0] - pd && x <= r[0] + r[2] + pd && y >= r[1] - pd && y <= r[1] + r[3] + pd && ['topt', 'mburn', 'tab', 'grp', 'manual', 'dashclose'].includes(r[4])); if (!hit) { G.term.mode = 'list'; Audio.sfx('click'); return; } }   // the sheet is on top: the map under it does not take clicks
   for (const r of G.term.rects.slice().reverse()) if (x >= r[0] - pd && x <= r[0] + r[2] + pd && y >= r[1] - pd && y <= r[1] + r[3] + pd) {
+    if (G.term.mode === 'trip' && TABS[G.term.tab] === 'map' && !['topt', 'mburn', 'tab', 'grp', 'manual', 'dashclose'].includes(r[4])) continue;
     const T0 = G.term;
     const touch = Input.last === 'touch';   // a finger means it: one tap opens, no select-then-tap
     if (T0.recap) { T0.recap = false; Audio.sfx('click'); return; }
@@ -12681,7 +12690,7 @@ const RC_CAT = { c: 'CONTRACTS', o: 'ORDERS', b: 'BILLS & WARRANTIES' }, RC_SUB 
 const RC_COUPON = ['ON THE BACK: 2-FOR-1 HULL PATCHES AT FERRAILLE-7', 'ON THE BACK: A FREE COFFEE AT THE TIDE CANTINA (EXPIRED)', 'ON THE BACK: WIN A TRIP TO KEPLER-90! (YOU LIVE HERE)', 'ON THE BACK: 10% OFF YOUR NEXT PAPER ROLL', 'ON THE BACK: LOST CAT. ANSWERS TO "PROPELLANT"', 'ON THE BACK: SOMEONE\'S GROCERY LIST. MOSTLY PICKLES'];
 function tillDraw(S, Q, x0, y0, w0, h0) {   // the ship's printer: a till roll, narrow, thermal, curling at the end
   const f = S.t0 == null ? 0 : clamp((G.t - S.t0) / 0.9, 0, 1), bw = Math.min(w0 - 30, 200), wrapW = Math.floor((bw - 16) / 6), body = []; for (const r of S.rows || []) body.push(r); if (S.note) { body.push(null); for (const l of wrapT(S.note, wrapW)) body.push({ w: l }); }
-  const bh = Math.min(h0 - 10, 52 + body.reduce((a, r) => a + (r === null ? 4 : 9), 0) + 40), bx = x0 + (w0 - bw) / 2, by = y0 + 2, vis = Math.round(bh * f), ink = '#4a3f78', dim = '#8a80a8';
+  const bh = Math.min(h0 - 10, 52 + body.reduce((a, r) => a + (r === null ? 4 : 9), 0) + 50), bx = x0 + (w0 - bw) / 2, by = y0 + 2, vis = Math.round(bh * f), ink = '#4a3f78', dim = '#8a80a8';
   ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(x0, y0, w0, h0); ctx.fillStyle = '#101010'; ctx.fillRect(bx - 10, by - 3, bw + 20, 5);   // the slot
   ctx.save(); ctx.beginPath(); ctx.rect(bx - 2, by + 2, bw + 4, vis); ctx.clip(); const sk = (1 - f) * 2;
   ctx.fillStyle = '#f4f4ee'; ctx.fillRect(bx + sk, by, bw, bh); const g0 = ctx.createLinearGradient(bx, 0, bx + bw, 0); g0.addColorStop(0, 'rgba(0,0,0,0.12)'); g0.addColorStop(0.1, 'rgba(0,0,0,0)'); g0.addColorStop(0.9, 'rgba(0,0,0,0)'); g0.addColorStop(1, 'rgba(0,0,0,0.14)'); ctx.fillStyle = g0; ctx.fillRect(bx, by, bw, bh);
@@ -12689,8 +12698,8 @@ function tillDraw(S, Q, x0, y0, w0, h0) {   // the ship's printer: a till roll, 
   let y = by + 8; text('* * SHIP\'S PRINTER * *', bx + bw / 2, y, { color: dim, align: 'center', nohl: true }); y += 10; text(fitText(S.head || 'KEPLER-NET', bw - 16), bx + bw / 2, y, { color: dim, align: 'center', nohl: true }); y += 12;
   text(fitText(S.title, bw - 16), bx + bw / 2, y, { color: ink, align: 'center', nohl: true }); y += 10; if (S.stamp) { text(fitText('[ ' + S.stamp + ' ]', bw - 16), bx + bw / 2, y, { color: '#a02010', align: 'center', nohl: true }); y += 10; }
   ctx.fillStyle = dim; for (let x = bx + 8; x < bx + bw - 8; x += 4) ctx.fillRect(x, y + 2, 2, 1); y += 7;
-  for (const r of body) { if (y > by + bh - 34) break; if (r === null) { y += 4; continue; } if (r.w) { text(r.w, bx + 8, y, { color: dim, nohl: true }); y += 9; continue; } text(fitText(r[0], bw - 20 - String(r[1]).length * 6), bx + 8, y, { color: dim, nohl: true }); text(String(r[1]), bx + bw - 8, y, { color: ink, align: 'right', nohl: true }); y += 9; }
-  text(fitText(S.no || '', bw - 16), bx + bw / 2, by + bh - 30, { color: dim, align: 'center', nohl: true }); text(fitText(RC_COUPON[(S.rc | 0) % RC_COUPON.length], bw - 16), bx + bw / 2, by + bh - 20, { color: dim, align: 'center', nohl: true });
+  for (const r of body) { if (y > by + bh - 46) break; if (r === null) { y += 4; continue; } if (r.w) { text(r.w, bx + 8, y, { color: dim, nohl: true }); y += 9; continue; } text(fitText(r[0], bw - 20 - String(r[1]).length * 6), bx + 8, y, { color: dim, nohl: true }); text(String(r[1]), bx + bw - 8, y, { color: ink, align: 'right', nohl: true }); y += 9; }
+  text(fitText(S.no || '', bw - 16), bx + bw / 2, by + bh - 36, { color: dim, align: 'center', nohl: true }); wrapT(RC_COUPON[(S.rc | 0) % RC_COUPON.length], Math.floor((bw - 16) / 6)).slice(0, 2).forEach((l, j) => text(l, bx + bw / 2, by + bh - 26 + j * 9, { color: dim, align: 'center', nohl: true }));
   ctx.restore();
   if (f >= 1) text(kbHint(S.rc ? '✕ FILE IT' : '✕ TEAR IT OFF') + (Q.length > 1 ? ' · ' + (Q.length - 1) + ' MORE' : ''), bx + bw / 2, Math.min(y0 + h0 - 10, by + bh + 4), { color: '#d0d0c0', align: 'center', nohl: true });
 }
@@ -12736,7 +12745,7 @@ function rcPaper(c, R, bx, by, bw, bh) {   // a receipt as it sits in the folder
   for (const r of R.rows) { if (y > by + bh - 34) break; text(fitText(r[0], w0 - Math.min(w0 / 2, r[1].length * 6) - 6), L, y, { color: dim, nohl: true }); text(fitText(r[1], w0 / 2), Rt, y, { color: ink, align: 'right', nohl: true }); y += 9; }
   if (R.amt != null && y <= by + bh - 30) { ctx.fillStyle = dim; ctx.fillRect(L, y, w0, 1); y += 3; text('TOTAL', L, y, { color: dim, nohl: true }); text((R.amt < 0 ? '-' : '') + fmtCr(Math.abs(R.amt)), Rt, y, { color: ink, align: 'right', nohl: true }); y += 11; }
   if (R.note) for (const l of wrapT(R.note, Math.floor(w0 / 6)).slice(0, 3)) { if (y > by + bh - 26) break; text(l, L, y, { color: dim, nohl: true }); y += 9; }
-  const W = rcWty(c, R); if (W && y <= by + bh - 24) { y += 2; ctx.strokeStyle = dim; ctx.setLineDash([2, 2]); ctx.strokeRect(L + 0.5, y + 0.5, w0 - 1, 20); ctx.setLineDash([]); text(fitText('WARRANTY CARD · ' + (R.w.n || 'THIS ITEM') + ' · ' + { ship: '180', part: '90', dev: '60' }[R.w.k] + ' D', w0 - 8), L + 4, y + 3, { color: ink, nohl: true }); text(fitText(R.w.void ? 'VOID: YOU TUNED IT PAST THE LIMIT' : c.date > R.w.until ? 'EXPIRED ON DAY ' + R.w.until.toFixed(1) : 'GOOD UNTIL DAY ' + R.w.until.toFixed(1) + ((R.w.ex || []).length ? ' · NOT ' + R.w.ex.map((k) => (SUBSYS.find((x) => x.k === k) || { code: k }).code).join(' ') : ' · KEEP THIS SLIP'), w0 - 8), L + 4, y + 12, { color: W[0] === 'VOID' ? '#a02010' : dim, nohl: true }); y += 24; }
+  const W = rcWty(c, R); if (W && y <= by + bh - 24) { y += 2; ctx.strokeStyle = dim; ctx.setLineDash([2, 2]); ctx.strokeRect(L + 0.5, y + 0.5, w0 - 1, 20); ctx.setLineDash([]); text(fitText('WARRANTY CARD · ' + (R.w.n || 'THIS ITEM') + ' · ' + { ship: '180', part: '90', dev: '60' }[R.w.k] + ' D', w0 - 8), L + 4, y + 3, { color: ink, nohl: true }); text(fitText(R.w.void ? (R.w.why === 'REMOVED' ? 'VOID: THE PART CAME OFF' : 'VOID: YOU TUNED IT PAST THE LIMIT') : c.date > R.w.until ? 'EXPIRED ON DAY ' + R.w.until.toFixed(1) : 'GOOD UNTIL DAY ' + R.w.until.toFixed(1) + ((R.w.ex || []).length ? ' · NOT ' + R.w.ex.map((k) => (SUBSYS.find((x) => x.k === k) || { code: k }).code).join(' ') : ' · KEEP THIS SLIP'), w0 - 8), L + 4, y + 12, { color: W[0] === 'VOID' ? '#a02010' : dim, nohl: true }); y += 24; }
   if (th && y <= by + bh - 20) { text(fitText(RC_COUPON[R.id % RC_COUPON.length], w0), L, by + bh - 20, { color: dim, nohl: true }); }
   ctx.restore();
   if (fd > 0.6) text(fitText('THE INK HAS FADED. IT WAS ABOUT ' + (R.amt != null ? fmtCr(Math.abs(R.amt)) : 'SOMETHING') + ', YOU THINK.', bw - 16), bx + bw / 2, by + bh / 2, { color: '#6a6a7a', align: 'center', nohl: true });
@@ -13171,7 +13180,7 @@ function drawPirateFile(px, y, pw, bottom) {
   }
   y += 4;
   if (w.caught) text(w.dead ? 'DEAD. THE FILE IS CLOSED.' : 'ALREADY IN CUSTODY.', px, y, { color: '#5aff8a' });
-  else { const ok0 = c.rank >= need || T0.profOff; ctx.fillStyle = ok0 ? TG : '#0a1a3a'; ctx.fillRect(px, y - 2, 140, 12); text(T0.profOff ? '✕ TAKE THE CASE' : '✕ START THE HUNT', px + 6, y, { color: ok0 ? TB : TF }); T0.rects.push([px, y - 2, 140, 12, 'ok']); }
+  else { const ok0 = c.rank >= need; ctx.fillStyle = ok0 ? TG : '#0a1a3a'; ctx.fillRect(px, y - 2, 140, 12); text(T0.profOff ? '✕ TAKE THE CASE' : '✕ START THE HUNT', px + 6, y, { color: ok0 ? TB : TF }); T0.rects.push([px, y - 2, 140, 12, 'ok']); }
   text('○ BACK', px + 152, y, { color: TG }); T0.rects.push([px + 148, y - 2, 60, 12, 'back']);
 }
 function drawShop(px, y, pw, bottom) {
@@ -13565,7 +13574,7 @@ function twApply(c, id, T0, v) {   // do the work
   if (!v) { delete tw[T0.k]; } else { const bad = Math.random() < MECH_BAD[lv] * (0.4 + Math.abs(v) / 5), sg = Math.random() < 0.5 ? -1 : 1;   // the sweet spot: near the middle, or (a rough job) far off it
     tw[T0.k] = { v, q: +(R.q[0] + Math.random() * (R.q[1] - R.q[0])).toFixed(3), s: +(bad ? sg * (2.5 + Math.random() * 2.5) : (Math.random() - 0.5) * 1.6).toFixed(2), tr: 0,
       ld: +((Math.random() < MECH_BAD[lv] * 1.5 ? 1.4 + Math.random() * 1.8 : Math.random() * 0.7) * (Math.random() < 0.5 ? -1 : 1)).toFixed(2) };   // and how far the spot moves when the frame flexes under G
-    const wk = T0.k === 'cell' || T0.k === 'weapon' ? 'gun' : T0.k; if (R.wear) dm[wk] = +Math.min(0.6, (dm[wk] || 0) + R.wear).toFixed(3); }
+    const wk = T0.k === 'cell' || T0.k === 'weapon' ? 'gun' : T0.k; if (R.wear) { dm[wk] = +Math.min(0.6, (dm[wk] || 0) + R.wear).toFixed(3); const rr = shipRec(id); rr.twd = rr.twd || {}; rr.twd[wk] = +((rr.twd[wk] || 0) + R.wear).toFixed(3); } }   // remember what the tune itself wore: fixing that teaches nothing
   if (Math.abs(v || 0) > 2) wtyVoid(c, id, T0.k === 'cell' || T0.k === 'weapon' ? 'gun' : T0.k);
   const dd = mechDays(c, v ? 1.2 : 0.5); workOrder(id, 'tune:' + T0.k + ':' + v, 0); if (v) { c.twSeen = c.twSeen && typeof c.twSeen === 'object' ? c.twSeen : {}; const sk = id + ':' + T0.k + ':' + v; if (!c.twSeen[sk]) { c.twSeen[sk] = 1; mechXp(c, 6); } } if (id === c.ship) { Ships.cache = {}; sysApplyDmg(); }
   logLine((v ? 'TUNED: ' : 'BACK TO FACTORY: ') + LN(T0.n) + ' · ' + dd + ' D' + (v && lv >= 4 && tw[T0.k].q > 1.005 ? ' · A GAIN' : '')); Save.save(); return dd;
@@ -14074,9 +14083,11 @@ function caseOffers(c) {   // what the desk has on file here
   if (!c || c.persona !== 'police' || G.tut) return; if (c.coAt === c.loc && c.date - (c.coDate || 0) < 3 && Array.isArray(c.caseOff)) return; c.coAt = c.loc; c.coDate = c.date;
   const open = casesOf(c).map((k) => k.pi), caught = c.caught || []; c.caseOff = stStage(c.loc, c) >= 3 || !place(c.loc).station ? [] : policeWanted().filter((w) => !w.caught && !caught.includes(w.i) && !open.includes(w.i) && c.rank >= huntRank(w.pos)).sort(() => Math.random() - 0.5).slice(0, 3).map((w) => w.i); linkOffer(c);
   { const w = world(c), open0 = casesOf(c).map((k) => k.pi); const mp = (w && w.manip || []).filter((m) => w.day - m.d <= 20 && !open0.includes(m.pi) && !(c.caseOff || []).includes(m.pi)); if (mp.length && place(c.loc).station) c.caseOff = (c.caseOff || []).concat([mp[mp.length - 1].pi]).slice(-4); }   // market watch: someone played a market; the desk wants a name
+  { const D0 = c.caseDrop || {}, P0 = policeWanted(); c.caseOff = (c.caseOff || []).filter((pi) => { const w = P0[pi]; return w && !w.caught && !w.dead && c.rank >= huntRank(w.pos) && !(D0[pi] != null && c.date - D0[pi] < 10); }); }   // nobody caught, dead, above your rank, or dropped this week
 }
 function caseOpen(c, pi) {
   const cs = casesOf(c); if (cs.some((k) => k.pi === pi)) return cs.find((k) => k.pi === pi);
+  if (!G.tut) { const w0 = policeWanted()[pi]; if (w0 && c.rank < huntRank(w0.pos)) { termMsg('RANK TOO LOW: ' + LN(RANKS[huntRank(w0.pos)]) + ' NEEDED'); Audio.sfx('empty'); return null; } }   // however the file reached you
   if ((c.dead || []).includes(pi) || (c.caught || []).includes(pi)) { termMsg((c.dead || []).includes(pi) ? 'HE IS DEAD. THE FILE IS CLOSED.' : 'ALREADY IN CUSTODY.'); Audio.sfx('empty'); return null; }
   if (tenOf(c)[pi] === 'S') { termMsg('YOU TOOK HIS ENVELOPE. THAT FILE STAYS SHUT.'); Audio.sfx('empty'); return null; }
   if (G.dash && (modOf(c, 'uplink') || { g: 9 }).g < 2) { termMsg('UPLINK 1.0 IS READ-ONLY: UPDATE IT, OR DO THIS AT A TERMINAL'); Audio.sfx('empty'); return null; }
@@ -14086,7 +14097,7 @@ function caseOpen(c, pi) {
   k.leave = +Math.max(c.date + 0.5, A + rnd(3, 7)).toFixed(1); k.next = tgtNext(c, k); k.arr = +(k.leave + Math.max(0.8, travelTime(k.pos, k.next) * 0.6)).toFixed(1);
   { const m = linkMate(c, k, ['same', 'crew']); if (m) linkCopy(k, m); }   // the same pilot, or his crew: the same trail
   for (const s of ['rec', 'bar', 'inf']) { const l = leadMake(c, k, s); l.got = +(c.date - rnd(0.5, 3)).toFixed(1); k.leads.push(l); }
-  casesOf(c).push(k); if (!G.tut) mkPolice(c, pi, 'case'); if (!G.tut) { achBump('caseOpen', 1, c); achMax('casesMax', cs.length, c); } c.caseOff = (c.caseOff || []).filter((q) => q !== pi); logLine('CASE OPENED: ' + LN(PIRATES[pi].n)); if (!G.tut) rcFile(c, 'c', { head: 'SPACE POLICE · CASES · ' + placeShort(c.loc), title: 'CASE FILE', stamp: 'OPENED', rows: [['SUSPECT', LN(PIRATES[pi].n)], ['LAST SEEN', placeShort(k.pos)], ['BOUNTY', fmtCr(pirateBounty(pi))], ['GOES COLD', 'DAY ' + k.cold.toFixed(1)]], note: 'EXPENSES ARE YOURS. A CASE THAT GOES COLD GOES BACK IN THE DRAWER.' }, 'sheet'); Audio.sfx('wave'); Save.save(); return k;
+  casesOf(c).push(k); if (!G.tut) mkPolice(c, pi, 'case'); if (!G.tut) { achBump('caseOpen', 1, c); achMax('casesMax', cs.length, c); } c.caseOff = (c.caseOff || []).filter((q) => q !== pi); logLine('CASE OPENED: ' + LN(PIRATES[pi].n)); if (!G.tut) rcFile(c, 'c', { head: 'SPACE POLICE · CASES · ' + placeShort(c.loc), title: 'CASE FILE', stamp: 'OPENED', rows: [['SUSPECT', LN(PIRATES[pi].n)], ['LAST SEEN', placeShort(k.pos)], ['BOUNTY', fmtCr(caseBounty(k))], ['GOES COLD', 'DAY ' + k.cold.toFixed(1)]], note: 'EXPENSES ARE YOURS. A CASE THAT GOES COLD GOES BACK IN THE DRAWER.' }, 'sheet'); Audio.sfx('wave'); Save.save(); return k;
 }
 const ASK = [
   { s: 'rec', n: 'DOCK RECORDS', cr: 0, d: 0.2, u: 'OLD BUT TRUE' },
@@ -14110,7 +14121,7 @@ function caseStrike(c, k, surprise) {   // you have him in front of you: the hun
   if (allMissions(c).some((m) => m.k && m.k.kind === 'hunt' && (m.k.case === k.id || m.k.pirate === k.pi || m.k.pirate === mate))) { termMsg('THE HUNT IS ALREADY ON: FLY IT.'); Audio.sfx('empty'); return false; }
   if (missionCount(c) >= MAX_MISSIONS) { termMsg('THREE ASSIGNMENTS ON THE GO: FINISH ONE FIRST.'); Audio.sfx('empty'); return false; }
   const w = policeWanted()[k.pi], kh = { id: c.nextId++, kind: 'hunt', at: c.loc, diff: Math.min(3, Math.max(1, (w.pos <= 2 ? 3 : w.pos <= 5 ? 2 : 1) - (surprise ? 1 : 0)) + (crewOn(c, k) ? 1 : 0)), budget: Math.round(caseBounty(k) * ((c.acq || []).includes(k.pi) ? 0.25 : 1)), pirate: k.pi, deadline: +(c.date + 12).toFixed(1), law: 0, case: k.id, clean: !!surprise, temper: temperOf(k.pi) }; jurAccept(c, kh); const m = policeMission(kh);
-  if (c.active) { c.missions = c.missions || []; c.missions.push(c.active); c.active = null; } addMission(c, m); logLine('CONTACT: ' + LN(w.p.n) + (surprise ? ' · HE HAS NOT SEEN YOU' : '')); Audio.sfx('wave'); Save.save(); toTerm(tabIx('mission')); return true;
+  if (c.active) { c.missions = c.missions || []; c.missions.push(c.active); c.active = null; } addMission(c, m); rcFile(c, 'c', { head: 'SPACE POLICE · CASES · ' + placeShort(c.loc), title: 'HUNT ORDER', stamp: surprise ? 'UNSEEN' : 'GO', amt: kh.budget, rows: [['SUSPECT', LN(w.p.n)], ['AT', placeShort(kh.at)], ['DUE', 'DAY ' + kh.deadline.toFixed(1)], ['PAYS', fmtCr(kh.budget)]], note: 'BRING HIM IN. ALIVE IS BETTER.' }, 'sheet'); logLine('CONTACT: ' + LN(w.p.n) + (surprise ? ' · HE HAS NOT SEEN YOU' : '')); Audio.sfx('wave'); Save.save(); toTerm(tabIx('mission')); return true;
 }
 const POL_DAYS = { patrol: [7, 14], arrest: [4, 10], hunt: [3, 6] };   // 1.0 pass: a police story in ~500 days, not ~680
 const SALARY_K = 0.4;   // assignments last weeks now: the same career's pay, spread over three times the days
@@ -14645,7 +14656,7 @@ function yardQ(id, c) {   // one to four stars
 }
 const yardHere = () => { const c = car(); return c ? yardQ(c.loc, c) : 3; };
 const repairPay = (c, rc) => { const l = mechLv(c); return l < 0 ? rc : l >= 5 ? 0 : Math.round(rc * 0.5 / 5) * 5; };   // a scavenger does the work: half price for the parts, nothing at all once good enough
-function repairSelf(c, id, n) { const l = mechLv(c); if (l < 0) return false; if (l >= 4) shipRec(id).yq = 4; const dd = l >= 5 ? +(0.4 * n).toFixed(1) : mechDays(c, HANGAR_T * n); if (l >= 5 && !G.tut) c.date = +(c.date + dd).toFixed(1); mechXp(c, 4 * n); logLine('REPAIRED WITH YOUR OWN HANDS: ' + n + ' SYSTEM(S) · ' + dd + ' D'); return true; }
+function repairSelf(c, id, n, xn) { const l = mechLv(c); if (l < 0) return false; if (l >= 4) shipRec(id).yq = 4; const dd = l >= 5 ? +(0.4 * n).toFixed(1) : mechDays(c, HANGAR_T * n); if (l >= 5 && !G.tut) c.date = +(c.date + dd).toFixed(1); mechXp(c, 4 * (xn != null ? xn : n)); logLine('REPAIRED WITH YOUR OWN HANDS: ' + n + ' SYSTEM(S) · ' + dd + ' D'); return true; }
 const starsT = (n) => '★'.repeat(Math.max(0, n | 0));
 function stCut() {   // the gang's cut on everything, unless you are a friend
   const c = car(); if (!c || G.tut) return 1; const g = heldBy(c.loc, c); return g >= 0 && c.wst[g] < 40 ? 1.2 : 1;
@@ -14684,7 +14695,7 @@ function bayMenuDo() {
   if (row.a === 'fit') { installUp(id, k, row.price); if (ml >= 3) mechXp(c, 8); return done(); }
   if (row.a === 'refit') { parts.splice(parts.indexOf(row.p), 1); r.up[k] = lv + 1; if (k === 'hull' && id === c.ship) c.hull += 30; dm[k] = +Math.min(0.6, (dm[k] || 0) + row.p.w * 0.5).toFixed(3); const dd = yardDays(c, HANGAR_T); workOrder(id, 'refit:' + k, 0); rigChanged(id); logLine('PART REFITTED: ' + LN(UPS.find((u) => u.k === k).n) + ' · ' + dd + ' D'); return done(); }
   if (row.a === 'rmYard' || row.a === 'rmSelf') {
-    const self = row.a === 'rmSelf', fee = self ? 0 : rmFee(lv); c.credits -= fee; r.up[k] = lv - 1; parts.push({ k, lv, w: !self || ml >= 4 ? 0 : ml >= 3 ? 0.06 : 0.18 }); if (self && ml < 3) dm[k] = +Math.min(0.6, (dm[k] || 0) + 0.05).toFixed(3); if (self && ml >= 0) mechXp(c, 8);
+    const self = row.a === 'rmSelf', fee = self ? 0 : rmFee(lv); c.credits -= fee; r.up[k] = lv - 1; for (const R of c.rc || []) if (R.w && !R.w.void && R.w.k === 'part' && R.w.id === id + ':' + k && R.w.n && / LV (\d+)$/.test(R.w.n) && +R.w.n.match(/ LV (\d+)$/)[1] >= lv) { R.w.void = true; R.w.why = 'REMOVED'; }   /* the card goes with the part */ parts.push({ k, lv, w: !self || ml >= 4 ? 0 : ml >= 3 ? 0.06 : 0.18 }); if (self && ml < 3) dm[k] = +Math.min(0.6, (dm[k] || 0) + 0.05).toFixed(3); if (self && ml >= 0) mechXp(c, 8);
     if (k === 'hull' && id === c.ship) c.hull = Math.max(1, Math.min(c.hull, shipStats(id).hull)); const sd = ml >= 3 ? +(0.5 * MECH_SLOW[ml]).toFixed(1) : 0.8, dd = self ? (G.tut ? 0 : (advanceTime(c, sd, 'bench'), sd)) : yardDays(c, HANGAR_T);
     workOrder(id, 'rm:' + k + ':' + lv, fee); rigChanged(id); logLine('PART REMOVED: ' + LN(UPS.find((u) => u.k === k).n) + ' ' + lv + ' · ' + dd + ' D' + (self ? ' · WORN' : '')); return done('switch');
   }
@@ -14762,7 +14773,7 @@ function bayWeapons(id) { const c = car(); return c.weapons.filter((wid) => WCLA
 function bayAct() {   // ✕ on the workbench
   const c = car(), B = G.term.bay, id = B.id, r = shipRec(id), P0 = BAY_PARTS[B.part], st = place(c.loc).station;
   if (!st) { termMsg('THE BAY ONLY WORKS AT STATIONS.'); Audio.sfx('empty'); return; }
-  if (repairCost(id, P0.k)) {   // a damaged part gets fixed before anything else is done to it
+  if (repairCost(id, P0.k) || (r.fault && r.fault.k === P0.k)) {   // a damaged part gets fixed before anything else is done to it (a fault under warranty too, for nothing)
     const rc = repairPay(c, repairCost(id, P0.k)); if (c.credits < rc) { termMsg('NOT ENOUGH CREDITS.'); Audio.sfx('empty'); return; }
     c.credits -= rc; yardFix(id, P0.k); c.fixes = (c.fixes || 0) + 1; workOrder(id, 'fix:' + P0.k, rc); if (!repairSelf(c, id, 1)) yardDays(c, HANGAR_T); B.flash = 1; B.flashPart = B.part; Audio.sfx('made'); Save.save(); return;
   }
@@ -15177,7 +15188,7 @@ function updJump(dt) {
   const J = G.jump; J.t += dt; const c = car();
   c.date = +(J.d0 + J.dt * clamp(J.t / J.dur, 0, 1)).toFixed(1);
   if (J.t >= J.dur) {
-    c.date = +(J.d0 + J.dt).toFixed(1); if (!J.logged && !G.tut) { J.logged = 1; c.waited = 0; if (c.persona === 'police') { const room = Math.max(0, ...allMissions(c).map((m) => !m.k || m.k.story || m.k.deadline == null ? J.dt : m.k.deadline + 2 - J.d0)); if (room > 0) c.duty = +((c.duty || 0) + Math.min(J.dt, room)).toFixed(1); } c.tlog = Array.isArray(c.tlog) ? c.tlog : []; c.tlog.unshift({ d: +J.d0.toFixed(1), dd: +J.dt.toFixed(1), why: 'trip', at: J.from, to: J.to }); if (c.tlog.length > 80) c.tlog.length = 80; }
+    c.date = +(J.d0 + J.dt).toFixed(1); if (!J.logged && !G.tut) { J.logged = 1; c.waited = 0; try { faultTick(c, J.dt); } catch (e) { /* the jump lands either way */ } if (c.persona === 'police') { const room = Math.max(0, ...allMissions(c).map((m) => !m.k || m.k.story || m.k.deadline == null ? J.dt : m.k.deadline + 2 - J.d0)); if (room > 0) c.duty = +((c.duty || 0) + Math.min(J.dt, room)).toFixed(1); } c.tlog = Array.isArray(c.tlog) ? c.tlog : []; c.tlog.unshift({ d: +J.d0.toFixed(1), dd: +J.dt.toFixed(1), why: 'trip', at: J.from, to: J.to }); if (c.tlog.length > 80) c.tlog.length = 80; }
     const go = () => { if (J.fight) startEncounter(Object.assign({ slip: true, pjEsc: !J.local }, J.fight), () => arrive(J.to)); else arrive(J.to); };
     if (J.opts && J.opts.visit) { pacoScene({ visit: true, then: () => pacoHome(J) }); return; }
     if (J.paco) { J.paco = false; pacoScene({ then: go }); return; }
@@ -16795,12 +16806,12 @@ function shopItems(cat) {
 function buyMissiles(it, n) {
   const c = car(), S0 = mslStore(c);
   if (it.kind === 'decoy') { const room = DECOY_MAX - (S0.decoys | 0), k = Math.min(n, room), cost = k * it.price; if (k <= 0) { termMsg('FULL: ' + DECOY_MAX + ' DECOYS'); Audio.sfx('empty'); return; }
-    if (c.credits < cost) { termMsg('NOT ENOUGH CREDITS.'); Audio.sfx('empty'); return; } c.credits -= cost; S0.decoys = (S0.decoys | 0) + k; termMsg('+' + k + ' DECOYS'); Audio.sfx('made'); Save.save(); return; }
+    if (c.credits < cost) { termMsg('NOT ENOUGH CREDITS.'); Audio.sfx('empty'); return; } c.credits -= cost; S0.decoys = (S0.decoys | 0) + k; rcBill(c, k + ' DECOY' + (k > 1 ? 'S' : ''), cost, [['AT', placeShort(c.loc)]], null, true); termMsg('+' + k + ' DECOYS'); Audio.sfx('made'); Save.save(); return; }
   const q = it.q, room = Math.floor((STORE_SLOTS[myShip().cls || 'S'] - storeSlots(c)) / MSL_SLOT[q.sz]), k = Math.min(n, room), cost = k * it.price;
   if (!mslFits(q, c.ship)) { termMsg('TOO BIG FOR THIS SHIP (' + q.sz + ' > ' + myShip().cls + ')'); Audio.sfx('empty'); return; }
   if (k <= 0) { termMsg('MISSILE HOLD FULL.'); Audio.sfx('empty'); return; }
   if (c.credits < cost) { termMsg('NOT ENOUGH CREDITS.'); Audio.sfx('empty'); return; }
-  c.credits -= cost; S0.stock[q.id] = (S0.stock[q.id] | 0) + k; termMsg('+' + k + ' ' + mslName(q) + (k < n ? ' (HOLD FULL)' : '')); Audio.sfx('made'); Save.save();
+  c.credits -= cost; S0.stock[q.id] = (S0.stock[q.id] | 0) + k; rcBill(c, k + ' × ' + mslName(q), cost, [['AT', placeShort(c.loc)]], null, true); termMsg('+' + k + ' ' + mslName(q) + (k < n ? ' (HOLD FULL)' : '')); Audio.sfx('made'); Save.save();
 }
 function equipMissile(it, id) {   // put a type on a ship's rack: what was on it goes back to the hold
   const c = car(), S0 = mslStore(c), q = it.q; id = id || c.ship; if (!q) return; const R0 = rackFor(id);
@@ -16828,7 +16839,7 @@ function orderItem(it) {
   if (!isOpen(at) && at !== c.loc) termMsg('DELIVERED TO ' + placeShort(at) + ': CLOSED SECTOR, PASS NEEDED');
   c.credits -= it.price; if (it.kind === 'weapon') c.bought++;
   if (it.kind === 'ship') rcBill(c, LN(it.s.name), it.price, [['SHIP', LN(it.s.name) + ' (' + LN(it.s.cat) + ')'], ['PICK UP AT', placeShort(at)]], { k: 'ship', id: it.id, n: LN(it.s.name) });
-  else rcBill(c, wName(it.w), it.price, [['WEAPON', wName(it.w)], ['PICK UP AT', placeShort(at)]], { k: 'part', id: it.id, n: wName(it.w) }, true);
+  else rcBill(c, wName(it.w), it.price, [['WEAPON', wName(it.w)], ['PICK UP AT', placeShort(at)]], { k: 'part', id: 'wpn:' + it.id, n: wName(it.w) }, true);
   if (at === c.loc) collectOrder({ kind: it.kind, id: it.id, at }); else {
     c.orders.push({ kind: it.kind, id: it.id, at });
     logLine('ORDERED: ' + (it.kind === 'ship' ? LN(it.s.name) : wName(it.w)) + ' > PICK UP AT ' + placeShort(at));
@@ -20108,6 +20119,8 @@ function drawManualFooter(ch, book) {
 // look like a career is dropped rather than crashing the terminal; small holes are patched.
 function validCareer(c) {
   if (!c || typeof c !== 'object' || Array.isArray(c) || !['smuggler', 'police', 'salvager'].includes(c.persona)) return null;
+  if (c.rc != null) { if (!Array.isArray(c.rc)) delete c.rc; else c.rc = c.rc.filter((R) => R && typeof R === 'object' && isFinite(R.id) && 'cob'.includes(R.cat) && R.cat.length === 1 && isFinite(R.d) && Array.isArray(R.rows) && (!R.w || (isFinite(R.w.until) && R.w.until - R.d <= 181))).slice(0, 150); }   // receipts: whole ones only, and no card longer than the longest warranty
+  if (c.fleet && typeof c.fleet === 'object') for (const f of Object.values(c.fleet)) if (f && f.fault && !(f.fault && typeof f.fault.k === 'string' && isFinite(f.fault.add) && f.fault.add >= 0 && f.fault.add <= 0.9)) f.fault = null;
   const T = { number: ['credits', 'hull', 'fuel', 'date', 'heat', 'honor', 'done', 'rep', 'debt', 'score', 'rank', 'arrests', 'bought', 'botDmg', 'nextId', 'missiles', 'sinceBounty', 'boardDate', 'lastPay', 'empAmmo', 'albumNo', 'gRes', 'gLast', 'mlogNo', 'burn', 'jumps', 'fixes', 'slips', 'pacoJ', 'pacoN'],
     array: ['owned', 'weapons', 'orders', 'missions', 'board', 'rivals', 'hold', 'sites', 'bots', 'cells', 'log', 'caught', 'album', 'mlog', 'visited'], object: ['fleet', 'permits', 'favors', 'srep', 'side'] };
   for (const k of T.number) if (c[k] != null && (typeof c[k] !== 'number' || !isFinite(c[k]) || Math.abs(c[k]) > 1e9)) return null;
@@ -20937,13 +20950,14 @@ function salvAct(tab, i) {
       termMsg(n ? n + ' PART(S) IDENTIFIED' : 'NOTHING TO IDENTIFY (OR NOT ENOUGH MONEY)');
     }
     else if (m.k === 'sellall') {
-      let tot = 0, n = 0;
+      let tot = 0, n = 0; const debt0 = c.debt || 0;
       const allC = c.hold.filter((it) => it.ident).every((it) => !it.rarity); for (const it of c.hold.slice()) if (it.ident) { tot += sell(it); n++; } if (tot >= 5000) achMax('bigSale', 1, c); if (n >= 20 && allC) achMax('trash', 1, c);
       const fee = (c.pacoCut | 0) - (m.cut0 | 0); termMsg(n ? 'SOLD: ' + n + ' · ' + fmtCr(tot) + (fee > 0 ? ' · PACO TOOK ' + fmtCr(fee) : '') : 'IDENTIFY YOUR PARTS FIRST'); if (n && !G.tut) toast('SOLD ' + fmtCr(tot) + ' · ' + payNext(c, 0));
-      if (n) { bumpRep(c, c.loc, n >= 3 ? 1 : 0); rcFile(c, 'o', { head: 'SALVAGE DESK · ' + placeShort(c.loc), title: 'SOLD ' + n + ' LOT' + (n > 1 ? 'S' : ''), stamp: 'PAID OUT', amt: tot, rows: [['AT', placeShort(c.loc)], fee > 0 ? ['PACO TOOK', fmtCr(fee)] : null] }); }
+      if (n) { bumpRep(c, c.loc, n >= 3 ? 1 : 0); rcFile(c, 'o', { head: 'SALVAGE DESK · ' + placeShort(c.loc), title: 'SOLD ' + n + ' LOT' + (n > 1 ? 'S' : ''), stamp: 'PAID OUT', amt: tot, rows: [['AT', placeShort(c.loc)], fee > 0 ? ['PACO TOOK', fmtCr(fee)] : null, debt0 - (c.debt || 0) > 0 ? ['TO YOUR DEBT', fmtCr(Math.round(debt0 - (c.debt || 0)))] : null] }); }
     }
     else if (!m.it.ident) { if (!ident(m.it)) termMsg('NOT ENOUGH CREDITS'); }
-    else { const p = sell(m.it), fee = (c.pacoCut | 0) - (m.cut0 | 0); termMsg('SOLD: ' + fmtCr(p) + (fee > 0 ? ' · PACO TOOK ' + fmtCr(fee) : '')); }
+    else if (!G.tut && G.term.sellArm !== m.it) { G.term.sellArm = m.it; termMsg('✕ AGAIN: SELL IT FOR ABOUT ' + fmtCr(sellPrice(c, m.it))); Audio.sfx('click'); return; }   // one part, one decision: ✕ twice
+    else { G.term.sellArm = null; const p = sell(m.it), fee = (c.pacoCut | 0) - (m.cut0 | 0); termMsg('SOLD: ' + fmtCr(p) + (fee > 0 ? ' · PACO TOOK ' + fmtCr(fee) : '')); rcFile(c, 'o', { head: 'SALVAGE DESK · ' + placeShort(c.loc), title: 'SOLD ' + String(m.it.n || m.it.model || 'A PART').slice(0, 22), stamp: 'PAID OUT', amt: p, rows: [['AT', placeShort(c.loc)], fee > 0 ? ['PACO TOOK', fmtCr(fee)] : null] }); }
     const r0 = c.salvRank || 0, r1 = salvRank(c);
     if (r1 > r0) { c.salvRank = r1; logLine('NEW TITLE: ' + LN(SALV_RANKS[r1])); termMsg('YOU ARE NOW ' + LN(SALV_RANKS[r1]) + ' !'); Audio.sfx('assign'); } else Audio.sfx('get');
     Save.save(); return;
@@ -21241,7 +21255,7 @@ function termHome() {   // ○ at the top of a page: up one level. The section's
   if (here !== first) { goPage(TABS.indexOf(first)); Audio.sfx('click'); return true; }
   if (gi !== 0) { goPage(TABS.indexOf(gs[0][1][0])); Audio.sfx('click'); return true; }
   return false; }
-function goPage(ix) { const T0 = G.term, was = TABS[T0.tab]; if (was && T0.mode === 'list') (T0.rows = T0.rows || {})[was] = T0.sel | 0; T0.lastPg = T0.lastPg || {}; if (was) T0.lastPg[grpOfPage(was)] = was; T0.tab = clamp(ix, 0, TABS.length - 1); { const nw = TABS[T0.tab]; if (grpOfPage(nw) >= 0) T0.lastPg[grpOfPage(nw)] = nw; } T0.sel = !G.tut && !G.tour && T0.rows ? T0.rows[TABS[T0.tab]] | 0 : 0; T0.mode = 'list'; T0.dropArm = null; T0.wArm = null; T0.focus = 'grid'; T0.bar = null; T0.drop = null; T0.scr = 0; T0.scrT = false; T0.logBack = grpOfPage(TABS[T0.tab]) === grpSet().findIndex((g) => g[0] === 'log') ? T0.logBack : null; if (TABS[T0.tab] !== 'home') T0.homeBack = null; syncPage(); Audio.sfx('move'); }   // each page keeps its row; each group keeps its last page; leaving THE LOG forgets the way back
+function goPage(ix) { const T0 = G.term, was = TABS[T0.tab]; if (was && T0.mode === 'list') (T0.rows = T0.rows || {})[was] = T0.sel | 0; T0.lastPg = T0.lastPg || {}; if (was) T0.lastPg[grpOfPage(was)] = was; T0.tab = clamp(ix, 0, TABS.length - 1); { const nw = TABS[T0.tab]; if (grpOfPage(nw) >= 0) T0.lastPg[grpOfPage(nw)] = nw; } T0.sel = !G.tut && !G.tour && T0.rows ? T0.rows[TABS[T0.tab]] | 0 : 0; T0.mode = 'list'; T0.dropArm = null; T0.wArm = null; T0.focus = 'grid'; T0.bar = null; T0.drop = null; T0.scr = 0; T0.scrT = false; T0.logBack = null; T0.profOff = false; if (TABS[T0.tab] !== 'home') T0.homeBack = null; syncPage(); Audio.sfx('move'); }   // each page keeps its row; each group keeps its last page; leaving THE LOG forgets the way back
 function goGroup(gi) { const T0 = G.term, gs = grpSet(), here = TABS[T0.tab]; T0.lastPg = T0.lastPg || {}; const p = T0.lastPg[gi] && gs[gi][1].includes(T0.lastPg[gi]) ? T0.lastPg[gi] : gs[gi][1][0], li = gs.findIndex((g) => g[0] === 'log'); const B1 = gi === li && grpOfPage(here) !== li ? { p: here, sel: T0.sel, mode: T0.mode, id: wayId(T0.mode) } : null; goPage(TABS.indexOf(p)); if (B1) T0.logBack = B1; }   // into THE LOG by any way: △ there brings you back
 function termTrail(c) {   // a page with pages of its own shows them in the second row, after its own name
   const T0 = G.term, p = TABS[T0.tab];
@@ -22638,7 +22652,7 @@ function deskRows(c, which) {
     hd.slice().reverse().forEach((n) => { const i = out.findIndex((q) => q.to === 'control' && /^NEWS/.test(q.l)); if (i >= 0) out.splice(i, 1); });
     hd.forEach((n, j) => out.splice(j, 0, { l: (n.n > prev ? 'NEW · ' : '') + worldNewsT(n), v: '', to: 'news', col: n.n > prev ? '#ffd27a' : null, isNew: n.n > prev })); }
   if (which === 'ship' || which === 'go') { const ids = [c.ship].concat((c.owned || []).filter((x) => x !== c.ship)); ids.slice().reverse().forEach((id) => { const F = SHIPS[id] ? shipRec(id).fault : null; if (!F) return; const q = SUBSYS.find((x) => x.k === F.k); if (!q) return; const cov = wtyCover(c, id, F.k);
-    out.unshift({ l: 'CHECK · ' + LN(q.n) + ' FAULT' + (id !== c.ship ? ' (' + LN(SHIPS[id].name) + ')' : ''), v: cov ? 'FREE UNDER WARRANTY' : isSalv() ? 'YOUR BENCH' : 'THE YARD', to: 'yard', col: '#ffb040' }); }); }
+    out.unshift({ l: 'CHECK · ' + LN(q.n) + ' FAULT' + (id !== c.ship ? ' (' + LN(SHIPS[id].name) + ')' : ''), v: (id !== c.ship ? 'IN ITS BAY · ' : '') + (cov ? 'FREE UNDER WARRANTY' : isSalv() ? 'YOUR OWN HANDS' : 'THE YARD'), to: 'yard', col: '#ffb040' }); }); }
   if (!out.length) out.push({ l: which === 'ship' ? 'ALL GOOD' : which === 'go' ? 'NOTHING NEW' : 'NOTHING URGENT', v: '', to: which === 'ship' ? 'yard' : which === 'go' ? 'news' : (isSalv() ? 'sites' : isPolice() ? 'jobs' : 'contracts'), col: TD });
   return out;
 }
@@ -23149,7 +23163,7 @@ const TOUR = {
   ],
   police: () => [
     { pg: 'cases', t: 'PART 2 · THE CATCH. ASSIGNMENTS PAY A SALARY; THE BIG NAMES ARE HUNTED, CASE BY CASE. OPEN THE CATCH > CASES.', hl: () => hlTab('cases'), ok: () => tabIs('cases'), on: () => { const c = car(); c.coAt = null; const t = G.tut; G.tut = null; try { caseOffers(c); } finally { G.tut = t; } } },
-    { t: 'NEW CASES AT THIS DESK: OPEN THE LIST (✕) AND TAKE A NAME (✕).', hl: () => { const c = car(), B = CS(); if (!tabIs('cases')) return hlTab('cases'); return B.mode === 'list' ? tutRect((r) => r[4] === 'case' && r[5] === casesOf(c).length) : hlKind('case'); }, ok: () => casesOf(car()).length > 0 && CS().mode === 'file' },
+    { t: 'NEW CASES AT THIS DESK: OPEN THE LIST (✕), READ A NAME\'S FILE (✕), AND TAKE THE CASE (✕).', hl: () => { const c = car(), B = CS(); if (!tabIs('cases')) return hlTab('cases'); if (G.term.mode === 'profile') return hlKind('ok'); return B.mode === 'list' ? tutRect((r) => r[4] === 'case' && r[5] === casesOf(c).length) : hlKind('case'); }, ok: () => casesOf(car()).length > 0 && CS().mode === 'file' },
     { t: 'A CASE FILE. HIS TRAIL IS OLD: ASK AROUND HERE FIRST.', hl: () => CS().mode === 'file' ? tutRect((r) => r[4] === 'case' && r[5] === 1) : null, ok: () => CS().mode === 'ask' },
     { t: 'EVERY SOURCE HAS A PRICE AND A HABIT. THE DOCK HAND IS FREE AND USUALLY RIGHT, BUT IT COSTS YOU TRUST. PICK ONE AND ✕.', on: () => { const k = csCase(car()); G.tour.n0 = k ? (k.leads || []).length : 0; }, ok: () => { const k = csCase(car()); return !!k && (k.leads || []).length > (G.tour.n0 | 0); } },
     { t: 'A RUMOUR. NOW ○ BACK TO THE FILE AND WORK THE BOARD: WHERE CAN HE BE, FROM HIS HABITS AND WHAT YOU KNOW?', hl: () => CS().mode === 'file' ? tutRect((r) => r[4] === 'case' && r[5] === 0) : null, ok: () => CS().mode === 'board' },
