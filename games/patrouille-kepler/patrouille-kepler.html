@@ -4441,9 +4441,9 @@ function futCheck(c) {   // the counterparty marks you to market at its live pri
   for (const pr of c.proms.slice()) { if (pr.done >= pr.n || c.date >= pr.due) continue; const M = futFwd(c, pr), loss = -prPnl(c, pr, M), m0 = futM0(pr), sh = futShare(pr), eq = pr.margin - loss;   // equity: your margin less the loss, marked at their price
     if (pr.call) { if (c.date >= pr.call.due) futSettleOne(c, pr, futBook(c, pr, true), 'closed'); else if (eq >= m0 * (1 - sh * 0.5)) { pr.call = null; mailAdd(c, 'JOBS', futWho(c, pr), 'MARGIN CALL LIFTED · ' + ECO_N[pr.k], 'THE PRICE CAME BACK. YOUR MARGIN COVERS YOU AGAIN.'); } else { pr.call.need = Math.max(1, Math.round(m0 - eq)); pr.call.at = Math.round(M); } continue; }
     if (eq < m0 * (1 - sh)) { pr.call = { need: Math.max(1, Math.round(m0 - eq)), due: +(c.date + (pr.venue === 'fix' ? 1.5 : 1)).toFixed(1), at: Math.round(M) };
-      mailAdd(c, 'JOBS', futWho(c, pr), 'MARGIN CALL · ' + futVerb(pr.t) + ' ' + ECO_N[pr.k] + ' AT ' + placeShort(pr.p), (pr.venue === 'fix' ? 'I MARKED YOU AT ' : 'MARKED TO MARKET AT ') + Math.round(M) + '/T AGAINST YOUR ' + pr.L + '. YOU ARE DOWN ' + fmtCr(Math.round(loss)) + ' ON A MARGIN OF ' + fmtCr(pr.margin) + '. TOP UP ' + fmtCr(pr.call.need) + ' (BACK TO YOUR INITIAL MARGIN)' + ' BY DAY ' + pr.call.due.toFixed(1) + (pr.venue === 'fix' ? ', OR I CLOSE YOU OUT AT MARKET.' : ', OR THE EXCHANGE CLOSES YOUR POSITION AT THE NEXT SETTLEMENT.') + ' SECTOR > FUTURES.');
+      mailAdd(c, 'JOBS', futWho(c, pr), 'MARGIN CALL · ' + futVerb(pr.t) + ' ' + ECO_N[pr.k] + ' AT ' + placeShort(pr.p), (pr.venue === 'fix' ? 'I MARKED YOU AT ' : 'MARKED TO MARKET AT ') + Math.round(M) + '/T AGAINST YOUR ' + pr.L + '. YOU ARE DOWN ' + fmtCr(Math.round(loss)) + ' ON A MARGIN OF ' + fmtCr(pr.margin) + '. TOP UP ' + fmtCr(pr.call.need) + ' (BACK TO YOUR INITIAL MARGIN)' + ' BY DAY ' + pr.call.due.toFixed(1) + (pr.venue === 'fix' ? ', OR I CLOSE YOU OUT AT MARKET.' : ', OR THE EXCHANGE CLOSES YOUR POSITION AT THE NEXT SETTLEMENT.') + ' MARKETS > FUTURES.');
       logLine('MARGIN CALL: TOP UP ' + fmtCr(pr.call.need) + ' BY DAY ' + pr.call.due.toFixed(1) + ' (' + futVerb(pr.t) + ' ' + ECO_N[pr.k] + ').'); Audio.sfx('alarm');
-      rcFile(c, 'o', { head: futWho(c, pr), no: 'NO. ' + String(pr.id).padStart(5, '0'), title: 'MARGIN CALL', stamp: 'TOP UP BY DAY ' + pr.call.due.toFixed(1), tcol: '#a02010', paper: '#f4e4d8', rows: [['POSITION', futVerb(pr.t) + ' ' + (pr.n - pr.done) + ' T ' + ECO_N[pr.k] + ' · ' + placeShort(pr.p)], ['CONTRACT PRICE', pr.L + ' CR/T'], [pr.venue === 'fix' ? 'HIS MARK' : 'EXCHANGE MARK', Math.round(M) + ' CR/T', '#a02010'], ['YOU ARE DOWN', fmtCr(Math.round(loss)), '#a02010'], ['YOUR MARGIN', fmtCr(pr.margin)], ['TOP UP', fmtCr(pr.call.need), '#a02010']], note: (pr.venue === 'fix' ? 'PAY BY THE DAY OR I CLOSE YOU OUT AT MARKET.' : 'PAY BY THE DAY OR THE EXCHANGE CLOSES YOUR POSITION AT THE NEXT SETTLEMENT.') + ' SECTOR > FUTURES: ✕ TOPS UP, □ CLOSES IT YOURSELF.' }, 'sheet'); } }
+      rcFile(c, 'o', { head: futWho(c, pr), no: 'NO. ' + String(pr.id).padStart(5, '0'), title: 'MARGIN CALL', stamp: 'TOP UP BY DAY ' + pr.call.due.toFixed(1), tcol: '#a02010', paper: '#f4e4d8', rows: [['POSITION', futVerb(pr.t) + ' ' + (pr.n - pr.done) + ' T ' + ECO_N[pr.k] + ' · ' + placeShort(pr.p)], ['CONTRACT PRICE', pr.L + ' CR/T'], [pr.venue === 'fix' ? 'HIS MARK' : 'EXCHANGE MARK', Math.round(M) + ' CR/T', '#a02010'], ['YOU ARE DOWN', fmtCr(Math.round(loss)), '#a02010'], ['YOUR MARGIN', fmtCr(pr.margin)], ['TOP UP', fmtCr(pr.call.need), '#a02010']], note: (pr.venue === 'fix' ? 'PAY BY THE DAY OR I CLOSE YOU OUT AT MARKET.' : 'PAY BY THE DAY OR THE EXCHANGE CLOSES YOUR POSITION AT THE NEXT SETTLEMENT.') + ' MARKETS > FUTURES: ✕ TOPS UP, □ CLOSES IT YOURSELF.' }, 'sheet'); } }
 }
 function futSettleOne(c, pr, M, how) {   // settle one position at price M: at expiry, closed out by a call, or closed by you
   const raw = prPnl(c, pr, M); let pnl = raw > 0 ? Math.round(raw * 0.9) : raw, forf = 0; if (pr.ins && pnl > 0 && !G.tut) { forf = pnl; pnl = 0; c.heat = Math.min(100, (c.heat || 0) + 5); logLine('MARKET ABUSE: YOU MOVED THAT MARKET YOURSELF. THE GAIN OF ' + fmtCr(forf) + ' IS FORFEIT.'); }   // disgorgement: no profit on news you made
@@ -4766,7 +4766,7 @@ function mkPlaces(c, sc) { sc = sc == null ? (MKS().scope | 0) : sc; if (sc === 
 const mkScopeTag = () => 'L3: ' + MK_SCOPE[MKS().scope | 0];
 function drawEco(px, y, pw, bottom) {
   const c = car(), w = world(c); let yy = y; const nameW = 72, colW = Math.floor((pw - nameW - 34) / ECO.length);
-  if (!G.tut && w && w.hold[c.loc] && bottom - y < 11 + 10 + 9 + 9 + 120) { text(fitText('PRICES ELSEWHERE: SECTOR > SCAN · ' + mkScopeTag(), pw - 90), px, yy, { color: TD }); return drawTrade(c, px, yy + 13, pw, bottom); }   // a small screen: the market you are standing in comes first
+  if (!G.tut && w && w.hold[c.loc] && bottom - y < 11 + 10 + 9 + 9 + 120) { text(fitText('PRICES ELSEWHERE: MARKETS > SCAN · ' + mkScopeTag(), pw - 90), px, yy, { color: TD }); return drawTrade(c, px, yy + 13, pw, bottom); }   // a small screen: the market you are standing in comes first
   text(fitText('KNOWN PRICES · 100 = NORMAL · ' + mkScopeTag(), pw - 90), px, yy, { color: TD }); yy += 11;
   ECO.forEach((k, i) => text(fitText(LN(ECO_N[k]), colW - 4), px + nameW + (i + 1) * colW, yy, { color: TD, align: 'right' })); text('SEEN', px + pw, yy, { color: TD, align: 'right' }); yy += 10;
   const PL = mkPlaces(c), fit = Math.max(2, Math.floor((bottom - yy - 124) / 9)), PL2 = PL.length > fit ? PL.slice().sort((a, b) => (b.id === c.loc) - (a.id === c.loc)).slice(0, fit - 1) : PL;
@@ -4776,7 +4776,7 @@ function drawEco(px, y, pw, bottom) {
     ECO.forEach((k, i) => { const v = kn ? Math.round(kn.p[k] * 100) : 0; text(kn && v > 0 ? String(v) : '?', px + nameW + (i + 1) * colW, yy, { color: !kn ? TF : v >= 125 ? '#ff8a6a' : v <= 85 ? '#7affe0' : kn.age > 10 ? TD : TG, align: 'right' }); });
     text(here ? 'HERE' : kn ? kn.age + ' D' : '-', px + pw, yy, { color: here ? '#e0e05a' : kn && kn.age > 10 ? '#c89a40' : TD, align: 'right' }); yy += 9;
   }
-  if (PL2.length < PL.length) { text('+' + (PL.length - PL2.length) + ' MORE: SECTOR > SCAN SHOWS THEM ALL', px, yy, { color: TF }); yy += 9; }
+  if (PL2.length < PL.length) { text('+' + (PL.length - PL2.length) + ' MORE: MARKETS > SCAN SHOWS THEM ALL', px, yy, { color: TF }); yy += 9; }
   yy += 4; if (!G.tut && w && w.hold[c.loc]) { yy = drawTrade(c, px, yy + 2, pw, bottom); }
   for (const t of ['FOOD, TECH, ARMS: WHAT A LEGAL, SHADY, ILLEGAL DELIVERY PAYS THERE.', 'ARMS: THE SHOP. FUEL: REFUELLING. PARTS: REPAIRS AND SALVAGE SALES.', 'YOU ONLY KNOW WHAT YOU SAW: AN OLD PRICE MAY HAVE MOVED. YOUR OWN SALES AND DELIVERIES PUSH THE LOCAL PRICE DOWN.'])
     for (const l of wrapT(t, Math.floor(pw / 6))) { if (yy > bottom - 26) return; text(l, px, yy, { color: TF }); yy += 9; }
@@ -4787,8 +4787,9 @@ const pirateBounty = (i) => i < 8 ? Math.round([6000, 5200, 4600, 4000, 3500, 31
 // pirates roam: who is seen in which sector changes every few stardays
 const piratesAt = (id) => PIRATES.map((_, i) => i).filter((i) => seenAt(i) === id);
 function localPirate(id) { const hg = heldBy(id); if (hg >= 0 && Math.random() < 0.7) return hg; const here = piratesAt(id).filter((i) => i >= 8 || Math.random() < 0.25); return here.length ? here[(Math.random() * here.length) | 0] : 8 + ((Math.random() * (PIRATES.length - 8)) | 0); }
-const VERSION = '0.99.143';
+const VERSION = '0.99.144';
 const CHANGELOG = [
+  ['0.99.144', 'A PAGE THAT BELONGS IN TWO SECTIONS IS NOW THE SAME PAGE IN BOTH, NOT A SIGNPOST: MARKETS IN THE TAKE IS THE MARKETS, THE WEB IN SECTOR IS THE WEB, THE WORKSHOP IN THE SHIPYARD IS THE WORKSHOP, AND YOU STAY IN THE SECTION YOU CAME THROUGH. AND MARKETS HAS ITS OWN PAGES NOW, IN A ROW UNDER IT: TRADE, PRICES, SCAN, CHART, FUTURES (L2 R2 STEP THROUGH THEM, OR CLICK ONE), IN SECTOR AND IN THE TAKE ALIKE. THE SECTOR ROW IS SHORT AGAIN: MAP, NEWS, MARKETS>, CONTROL, WANTED, THE WEB.'],
   ['0.99.143', 'BUTTONS: A CONTRACT YOU WIN: □ GOES THERE NOW (IT FILES THE PAPER AND STARTS THE JOB\'S FIRST STEP); ✕ STILL OPENS THE MISSION PAGE. ON THE DESK, THE DO NEXT LINE LIGHTS UP WHEN IT IS SELECTED, SO NOTHING UNDER IT LOOKS PICKED.'],
   ['0.99.142', 'NOTHING BREAKS OVERNIGHT ANY MORE. A PART OR A DEVICE GOES FINE > DRIFT > FAULTY > FAILING > DEAD OVER TWO TO FOUR WEEKS OF USE, AND EVERY STAGE SHOWS: ON THE THING ITSELF, AND ON THE DESK (DRIFT IN YELLOW, CHEAP TO FIX; FROM FAULTY ON, A CHECK). EARLY IS A TUNE-UP, LATE IS A REPAIR, DEAD IS A REPLACEMENT; A WARRANTY CARD PAYS FOR ANY OF THEM. ONLY WHAT YOU USE AGES: THE PARTS OF THE SHIP YOU FLY, THE INSTRUMENT AND CELL FITTED TO IT, THE LAPTOP, THE PRINTER. AND THE INSTRUMENTS CAN LIE, ALWAYS WITH A TELL: THE TARGET SCREEN\'S RANGE WANDERS BY A FIFTH (±), THEN THE LOCK DROPS; THE THERMAL CAMERA SEES HEAT IN AN EMPTY HOLD (HOLD? FLICKERS), THEN WASHES OUT; THE CARGO MONITOR\'S SPOIL CLOCK IS OPTIMISTIC (~), ITS HEAT DIGIT STICKS, IT CRIES WOLF; THE CASE TRACKER WOBBLES, POINTS WHERE HE WAS (STALE), MIXES HIM UP WITH SOMEONE ELSE; THE COMMS INTERCEPT GARBLES, THEN PLAYS OLD CHATTER AS LIVE (REC); THE BOT TRACKER\'S ETAS ARE HOPEFUL, ITS DOTS LATE, A BOT GOES MISSING. A TIRED CELL RECHARGES SLOWER, BROWNS OUT, HOLDS LESS. THE LAPTOP BURNS IN, ROLLS, PANICS (KN-OS PANIC, REBOOTING), DIES. THE PRINTER FADES, PRINTS CROOKED, JAMS, AND FINALLY SAYS PC LOAD LETTER. AND IN THE PAGE ROW: A PAGE WITH SUB-PAGES WEARS ITS > TIGHT (ALMANAC>), THE UNDERLINE IS EXACTLY AS LONG AS THE WORD, AND THE LITTLE ELBOW UNDER IT IS GONE.'],
   ['0.99.141', 'FIXES FROM A REVIEW AND THREE CHEATERS. FAULTS: A JUMP\'S DAYS NOW COUNT (A PILOT WHO ONLY FLEW NEVER SAW ONE); A FAULT FIXED IN THE FIELD IS GONE; ONE LEFT UNREPAIRED GETS WORSE INSTEAD OF MAKING THE SHIP IMMUNE; THE CARD PAYS ONLY WHAT THE FAULT REALLY ADDED; THE BAY FIXES A FAULT UNDER WARRANTY BEFORE FITTING ANYTHING; A WEAPON\'S CARD COVERS A GUN FAULT; A REMOVED PART TAKES ITS CARD WITH IT; A CELL OR WEAPON TUNE PAST ±2 NOW COUNTS FOR THE GUN, FOR THE ODDS AND THE COVER ALIKE; FIXING WEAR YOUR OWN TUNE CAUSED, OR A FREE WARRANTY JOB, TEACHES A SALVAGER NOTHING. CASES: THE RANK RULE HOLDS HOWEVER A FILE REACHES YOU (A LINKED FILE COULD HAND A ROOKIE THE MOST WANTED); THE DESK NO LONGER OFFERS THE CAUGHT, THE DEAD, OR A FILE YOU DROPPED THIS WEEK; A HUNT PRINTS ITS ORDER; THE CASE FILE SHOWS WHAT IT PAYS. THE TRIP SHEET TAKES ITS OWN CLICKS (A CLICK BESIDE IT CLOSES IT, IT NO LONGER FLIES YOU OFF) AND ITS CHOICE IS THE SAME SWITCH AS OPTIONS > JUMPS. PAYING PART OF A DEBT PAYS IT (IT USED TO EAT THE MONEY). ONE SALVAGE PART SELLS ON ✕ TWICE AND PRINTS A SLIP; SELL ALL\'S SLIP SAYS WHAT WENT TO YOUR DEBT. A STORY WRECK IS PICKED WHEN A LETTER SENDS YOU THERE. SECTIONS ONLY RESET AT A REAL DOCK. MISSILES AND DECOYS FILE A BILL. A DAMAGED SAVE\'S RECEIPTS AND FAULTS ARE CLEANED ON LOAD.'],
@@ -11994,7 +11995,7 @@ function trkOverlay(t, cx, cy, rot = 0) {   // cx, cy: the centre of the 24×24 
 const SMUG_TABS = ['contracts', 'mission', 'map', 'shop', 'yard', 'file', 'wanted', 'crew', 'world', 'comms', 'quit'], COP_TABS = ['jobs', 'mission', 'map', 'bounties', 'cases', 'shop', 'yard', 'file', 'crew', 'world', 'comms', 'quit'];
 let TABS = SMUG_TABS;
 const TAB_NAMES = { rcpt: 'RECEIPTS', contracts: 'CONTRACTS', mission: 'MISSION', map: 'MAP', shop: 'SHOP', yard: 'SHIPYARD', file: 'MY FILE', wanted: 'WANTED', quit: 'QUIT', comms: 'COMMS', jobs: 'ASSIGNMENTS', bounties: 'BOUNTIES', crew: 'WINGMEN', world: 'SECTOR', bench: 'WORKSHOP', cases: 'CASES', web: 'THE WEB' };
-const tabName = (tb) => typeof tb === 'string' && tb[0] === '@' ? '> ' + tabName(tb.slice(1)).replace(/ \(\d+\)$/, '') : tb === 'comms' ? 'MAIL' + (mailUnread(car()) ? ' (' + mailUnread(car()) + ')' : '') : isPolice() && tb === 'shop' ? 'ARMOURY' : LN(TAB_NAMES[tb] || [String(tb || ''), String(tb || '')]);
+const tabName = (tb) => typeof tb === 'string' && tb[0] === '@' ? tabName(tb.slice(1)) : tb === 'comms' ? 'MAIL' + (mailUnread(car()) ? ' (' + mailUnread(car()) + ')' : '') : isPolice() && tb === 'shop' ? 'ARMOURY' : LN(TAB_NAMES[tb] || [String(tb || ''), String(tb || '')]);
 G.term = { tab: 0, sel: 0, mode: 'list', pct: 100, auction: null, msg: null, msgT: 0, rects: [], confirmNew: false, cat: 0, focus: 'grid', cols: 3 };
 function toTerm(tab) {
   G.encCr0 = null;
@@ -12146,9 +12147,9 @@ function termInput(E) {
   }
   if (T0.mode === 'site') { if (E.confirm) goToSite(); if (E.back) T0.mode = 'list'; return; }
   if (BOOK_PAGES.includes(TABS[T0.tab]) && T0.mode === TABS[T0.tab]) {   // a book that is its own page: the shoulders still move between pages, ○ goes back to RECORD
-    const gs = grpSet(), gi = grpOfPage(TABS[T0.tab]);
+    const gs = grpSet(), gi = curGrp();
     if (E.l1 || E.r1) { goGroup(nextSec(gi, E.r1 ? 1 : -1)); Audio.sfx('move'); return; }
-    if (E.l2 || E.r2) { const pg = gs[gi][1], k = Math.max(0, pg.indexOf(TABS[T0.tab])), nk = k + (E.r2 ? 1 : -1); if (nk < 0 || nk >= pg.length) { Audio.sfx('empty'); return; } goPage(TABS.indexOf(pg[nk])); return; }
+    if (E.l2 || E.r2) { const pg = gs[gi][1], k = Math.max(0, pg.indexOf(curPg())), nk = k + (E.r2 ? 1 : -1); if (nk < 0 || nk >= pg.length) { Audio.sfx('empty'); return; } goPage(TABS.indexOf(pg[nk])); return; }
     if (E.back) { if (!G.tut && !G.tour && termHome()) return; if (G.dash) dashClose(); return; }   // ○ climbs: first page, the DESK; at the DESK it closes the ship's terminal
   }
   if (T0.mode === 'almanac') { almInput(E); return; }
@@ -12179,9 +12180,9 @@ function termInput(E) {
   if (TABS[T0.tab] === 'cases' && huntFullOn() && (E.l1 || E.r1 || E.l2 || E.r2)) return;   // a full-screen view keeps the shoulders
   if (TABS[T0.tab] === 'comms' && (T0.mode === 'msg' || T0.mode === 'mail') && (E.l2 || E.r2)) { commsInput(E); return; }   // an open letter: L2 R2 = the next letter
   if (T0.mode === 'detail' && (E.l2 || E.r2) && !G.tut) { const c0 = car(), n = c0.boardVis || c0.board.length; if (n > 1) { T0.sel = ((T0.sel | 0) + n + (E.r2 ? 1 : -1)) % n; const k1 = c0.board[T0.sel]; T0.pct = isPolice() ? 90 : bidFair(k1); Audio.sfx('move'); } return; }   // an open contract: L2 R2 compare the next one
-  { const gs = grpSet(), gi = grpOfPage(TABS[T0.tab]);   // L1 / R1: sections · L2 / R2: the pages of a section (in a ship's bay they still change ship)
+  { const gs = grpSet(), gi = curGrp();   // L1 / R1: sections · L2 / R2: the pages of a section (in a ship's bay they still change ship)
     if (E.l1 || E.r1) { goGroup(nextSec(gi, E.r1 ? 1 : -1)); Audio.sfx('move'); return; }
-    if ((E.l2 || E.r2) && T0.mode !== 'bay') { const pg = gs[gi][1]; if (pg.length > 1) { const k = Math.max(0, pg.indexOf(TABS[T0.tab])), nk = k + (E.r2 ? 1 : -1); if (nk < 0 || nk >= pg.length) { Audio.sfx('empty'); return; } goPage(TABS.indexOf(pg[nk])); return; } E.l2 = E.r2 = false; } }
+    if ((E.l2 || E.r2) && T0.mode !== 'bay') { const pg = gs[gi][1]; if (pg.length > 1) { const k = Math.max(0, pg.indexOf(curPg())), nk = k + (E.r2 ? 1 : -1); if (nk < 0 || nk >= pg.length) { Audio.sfx('empty'); return; } goPage(TABS.indexOf(pg[nk])); return; } E.l2 = E.r2 = false; } }
   if (tab === 'ach' && T0.mode === 'list' && achInput(E)) return;
   if (tab === 'bench' && isSalv() && (E.nleft || E.nright) && ['list', 'jobs', 'tjobs'].includes(BN().mode) && BN().edit == null) { const cur = ['list', 'jobs', 'tjobs'].indexOf(BN().mode); benchSub((cur + (E.nright ? 1 : 2)) % 3); return; }   // on REPAIRS ◄ ► set the price, so TUNING steps back to BENCH, never into REPAIRS; ○ leaves REPAIRS
   if (T0.mode === 'bay' && !E.l1 && !E.r1) { bayInput(E); return; }
@@ -12404,6 +12405,7 @@ function termTap(x, y) {
     else if (r[4] === 'sqrow') { G.term.sel = r[5]; Audio.sfx('move'); }
     else if (r[4] === 'mwait') mapWait(car(), true);
     else if (r[4] === 'wongo') termInput({ c1: true });
+    else if (r[4] === 'mkid') { const k0 = MK_FAM[r[5]], vl = T0.via ? '@' + k0 : k0, ix = TABS.indexOf(vl) >= 0 ? TABS.indexOf(vl) : TABS.indexOf(k0); if (ix >= 0 && TABS[T0.tab] !== k0) goPage(ix); }
     else if (r[4] === 'sroute') { const c = car(), S = storyOf(c), r0 = S && storyRoute(c, S.inbox[T0.msgI]); if (r0) { Audio.sfx('click'); r0.go(); } }
     else if (r[4] === 'rsub') { if ((T0.rsub | 0) !== r[5]) { T0.rsub = r[5]; T0.sel = 0; T0.mode = 'list'; Audio.sfx('move'); } }
     else if (r[4] === 'rcnav') rcInput(car(), r[5] < 0 ? { left: true } : { right: true });
@@ -12919,16 +12921,17 @@ function drawTerm0() {
   text(fitText((G.dash && pacoNet() ? 'PACO-NET · LA BROCANTE · EN ROUTE' + (pw > 400 ? ' FROM ' : '') : G.dash && !G.port ? 'OPEN SPACE · NEAR ' : G.dash ? 'IN FLIGHT: ' : place(c.loc).station ? 'DOCKED: ' : genP(c.loc) ? 'LANDED: ' : 'IN ORBIT: ') + (G.dash && pacoNet() && pw <= 400 ? '' : placeName(c.loc)) + (!G.dash && G.term.thw ? ' · ' + G.term.thw[1] : ''), pw - 80), px, y, { color: G.dash ? '#7affe0' : TD });
   text(fmtCr(c.credits) + (c.debt > 0 ? '  DEBT ' + fmtCr(c.debt) : ''), px + pw, y, { color: c.debt > 0 ? '#ff6a6a' : '#e0e05a', align: 'right' }); y += 12;
   // the bar: the six sections on top, the pages of the open one in a black drawer under them, and the pages of the open page hanging from it
-  syncPage(); { const gs = grpSet(), gi = grpOfPage(TABS[T0.tab]), gw = Math.floor((pw + 2) / gs.length), tint = isPolice() ? '#06122a' : isSalv() ? '#2a1806' : TK;
+  syncPage(); { const gs = grpSet(), gi = curGrp(), gw = Math.floor((pw + 2) / gs.length), tint = isPolice() ? '#06122a' : isSalv() ? '#2a1806' : TK;
     gs.forEach((g, i) => { const tx = px + i * gw, on = i === gi, s0 = fitText((g[0] === 'desk' && Input.last !== 'touch' ? '\u25b3 ' : '') + grpName(g[0], c), gw - 6);   // △ is the DESK from anywhere
       ctx.fillStyle = on ? TG : tint; ctx.fillRect(tx, y - 2, gw - 2, 11);
       const alert = g[0] === 'desk' && mailUnread(c) ? (blink(1.5) ? '#ffd27a' : '#c89a40') : g[1].includes('wanted') && c.heat >= 40 && blink(1.5) ? '#ff4a4a' : TG;
       text(s0, tx + Math.max(3, Math.round((gw - 2 - s0.length * 6) / 2)), y, { color: on ? TB : alert }); T0.rects.push([tx, y - 2, gw - 2, 11, 'grp', i]); });
-    const gx = px + gi * gw, tr = termTrail(c), pg = gs[gi][1], cur = TABS[T0.tab], hint = (str, yy) => text(str, px + pw - 2, yy, { color: TF, align: 'right' });
+    const gx = px + gi * gw, tr = termTrail(c); let pg = gs[gi][1], cur = curPg(); const hint = (str, yy) => text(str, px + pw - 2, yy, { color: TF, align: 'right' });
     y += 11;
     // row 2, the drawer: black, and the open section's block runs down into it like a folder tab
     const dy = y; ctx.fillStyle = '#000000'; ctx.fillRect(px, dy, pw - 2, 13); ctx.fillStyle = TG; ctx.fillRect(gx, dy - 1, gw - 2, 2);
-    const lbOf = (q) => tabName(q) + (PAGE_KIDS.includes(q) || q === 'ach' ? '>' : ''), tw = pg.reduce((a0, q) => a0 + lbOf(q).length * 6, 0), roomH = pw - 16 - tw - 36,
+    const pgAll = pg; pg = pg.filter((q) => !isKid(q)); const curAll = cur; cur = rowOf(cur);   // MARKETS' sub-pages live under it, not in the row
+    const lbOf = (q) => tabName(q) + (PAGE_KIDS.includes(q) || q === 'ach' || lnkPg(q) === 'markets' ? '>' : ''), tw = pg.reduce((a0, q) => a0 + lbOf(q).length * 6, 0), roomH = pw - 16 - tw - 36,
       gap = pg.length > 1 ? clamp(Math.floor((roomH > 0 ? roomH : pw - 16 - tw) / (pg.length - 1)), 5, 14) : 0, showH = pg.length > 1 && roomH >= (pg.length - 1) * 5;
     let x = px + 6; const pgX = {};
     let pv = pg, more = 0;   // a long row (THE LOG) slides: a window of pages around the open one, ◄ ► where there are more
@@ -12950,11 +12953,11 @@ function drawTerm0() {
         ctx.fillStyle = on ? '#e0e05a' : TD; ctx.fillRect(x, y - 1, w, 1); ctx.fillRect(x, y + 9, w, 1); ctx.fillRect(x, y - 1, 1, 11); ctx.fillRect(x + w - 1, y - 1, 1, 11);
         if (on) { ctx.globalAlpha = 0.18; ctx.fillStyle = '#e0e05a'; ctx.fillRect(x + 1, y, w - 2, 9); ctx.globalAlpha = 1; }
         text(lb, x + 4, y + 1, { color: on ? '#e0e05a' : dim ? TF : TG }); T0.rects.push([x, y - 1, w, 11, tr.kind, i]); x += w + 4; });
-      hint(tr.kind === 'bsub' && BN().edit != null ? '○' : '◄ ►', y + 1); }   // on REPAIRS the arrows set the price: ○ leaves
+      hint(tr.kind === 'bsub' && BN().edit != null ? '○' : tr.kind === 'mkid' ? '' : '◄ ►', y + 1); }   // on REPAIRS the arrows set the price: ○ leaves
     y -= 1;
   }
   y += 13; ctx.fillStyle = TD; ctx.fillRect(px, y, pw, 1); y += 4;
-  { const gs = grpSet(), cur = TABS[T0.tab], pg = gs[grpOfPage(cur)][1], k = pg.indexOf(cur), two = Math.min(112, Math.floor((fpw - 320) / 2) - 6), one = Math.min(112, fpw - 300 - 8 - 16);   // the neighbours as glances, while the page is a list: both when the screen has room, else the next one and a tab for the last
+  { const gs = grpSet(), cur = rowOf(curPg()), pg = gs[curGrp()][1].filter((q) => !isKid(q)), k = pg.indexOf(cur), two = Math.min(112, Math.floor((fpw - 320) / 2) - 6), one = Math.min(112, fpw - 300 - 8 - 16);   // the neighbours as glances, while the page is a list: both when the screen has room, else the next one and a tab for the last
     if (T0.mode === 'list' && !G.tut && !G.tour && k >= 0 && one >= 54 && !GLANCE_FULL.has(lnkPg(cur)) && !(G.dash && dashBlocked(baseTab(cur)))) { const gh = sy + sh - 13 - y - 2;
       if (two >= 54) { if (k > 0) { drawGlance(pg[k - 1], fpx, y, two, gh, c, k - 1, -1); px = fpx + two + 8; pw = fpw - two - 8; } if (k < pg.length - 1) { drawGlance(pg[k + 1], fpx + fpw - two, y, two, gh, c, pg.length - k - 2, 1); pw -= two + 8; } }
       else { if (k > 0) { ctx.fillStyle = TK; ctx.globalAlpha = 0.55; ctx.fillRect(fpx, y, 12, gh); ctx.globalAlpha = 1; text('◄', fpx + 3, y + 4, { color: TF }); T0.rects.push([fpx, y, 12, gh, 'tab', TABS.indexOf(pg[k - 1])]); px = fpx + 18; pw = fpw - 18; }   // the last page: a tab at the edge
@@ -19710,20 +19713,20 @@ const MANUAL = [
       N(at(0, 150), 'BUY · SELL', 'EVERY TON YOU BUY PUSHES THE PRICE UP, EVERY TON YOU SELL PUSHES IT DOWN. THE FIRST TONS ARE THE GOOD ONES.'),
       N(at(2, 20), 'LEGAL OR BLACK', 'MILITIA GROUND: FAIR, NO ARMS. GANG GROUND: ANYTHING, ARMS PAY MORE, THE GANG TAKES A CUT (NOT FROM A SMUGGLER THEY LIKE). ARMS ON LEGAL GROUND CAN BE SEIZED.'),
       N(at(1, 20), 'A BUYER', 'SOMETIMES SOMEONE WANTS WHAT YOU CARRY, ABOVE THE BOARD, WHILE YOU ARE DOCKED. LOSE YOUR SHIP AND YOUR HOLD GOES WITH IT.')]; } },
-    { shot: 'mkb', t: 'THE BOARD', i: 'SECTOR > PRICES: ONE GOOD ACROSS EVERY PLACE, AND THE BEST RUNS FROM WHERE YOU ARE.', n: (A) => { const b = A.rects.filter((q) => q[4] === 'mkb'), r = A.rects.find((q) => q[4] === 'mkr'); return [
+    { shot: 'mkb', t: 'THE BOARD', i: 'MARKETS > PRICES: ONE GOOD ACROSS EVERY PLACE, AND THE BEST RUNS FROM WHERE YOU ARE.', n: (A) => { const b = A.rects.filter((q) => q[4] === 'mkb'), r = A.rects.find((q) => q[4] === 'mkr'); return [
       N(b[4] ? [b[4][0] + b[4][2] / 2, b[4][1] + 40] : [A.px + 120, A.listY + 80], 'THE BARS', '100 IS NORMAL. COLOUR: WHO HOLDS IT. THE TICK: ITS 7-DAY AVERAGE. HATCHED: ONLY THE PUBLIC FEED, 5 DAYS OLD.'),
       N(r ? [r[0] + 40, r[1] + 4] : [A.px + 380, A.listY + 30], 'BEST RUNS', 'BUY HERE AT TODAY\'S PRICE, SELL THERE AT WHAT YOU KNOW OF IT. THE AGE IS HOW OLD THAT PRICE IS.'),
       N([A.px + 300, A.sy + A.sh - 18], 'FOUR TIERS', 'LIVE WHERE YOU DOCK · YOUR OWN LAST VISIT · THE PUBLIC FEED (5 D BEHIND) · THE EXCHANGE FEED (2 D BEHIND, 400 CR A MONTH, AT STATIONS).')]; } },
-    { shot: 'mkc', t: 'THE CHART', i: 'SECTOR > CHART: ONE GOOD AT ONE PLACE. THE CLASSIC TOOLS, ON THE GAME\'S OWN PRICES.', n: (A) => [
+    { shot: 'mkc', t: 'THE CHART', i: 'MARKETS > CHART: ONE GOOD AT ONE PLACE. THE CLASSIC TOOLS, ON THE GAME\'S OWN PRICES.', n: (A) => [
       N([A.px + 150, A.listY + 52], 'THE LINES', 'WHITE: THE PRICE. ORANGE: 7-DAY AVERAGE. PINK: 21-DAY. BLUE BAND: BOLLINGER, 20 DAYS, 2 STANDARD DEVIATIONS.'),
       N([A.px + 150, A.listY + 150], 'MACD', 'MACD 7 28 9 UNDER THE PRICE: WHITE LINE, GOLD SIGNAL, THE BARS THE GAP. ▲ ▼ MARK WHERE THEY CROSS: MOMENTUM TURNING. THE COLUMN ON THE LEFT SAYS IT IN WORDS. L3: FULL SCREEN.'),
       N([A.px + 330, A.listY + 30], 'THE GAP · THE CONE', 'THE AMBER STRIP IS WHAT YOUR FEED HAS NOT SEEN YET. ✕: A FORECAST. PRICES DRIFT BACK TO THEIR MEAN, AND THE CONE WIDENS WITH THE GAP.'),
       N([A.px + 60, A.sy + A.sh - 18], 'LINES · FULL SCREEN', '□ DRAWS A LINE; THE EXCHANGE MAILS YOU WHEN THE PRICE CROSSES IT. STICKS ZOOM AND SCROLL. L3: FULL SCREEN, WITH THE EVENTS LAYER (R1): YOUR TRADES, CASES, ARRESTS, PLAYS, AND THE WORLD\'S SHOCKS, ON THE DAYS THEY HAPPENED.')] },
-    { shot: 'mkd', t: 'FUTURES', i: 'SECTOR > FUTURES: LOCK A CONTRACT PRICE TODAY FOR A DELIVERY LATER. EVERY CAREER.', n: (A) => { const r = A.rects.filter((q) => q[4] === 'fpos'); return [
+    { shot: 'mkd', t: 'FUTURES', i: 'MARKETS > FUTURES: LOCK A CONTRACT PRICE TODAY FOR A DELIVERY LATER. EVERY CAREER.', n: (A) => { const r = A.rects.filter((q) => q[4] === 'fpos'); return [
       N(r[0] ? [r[0][0] + 220, r[0][1] + 4] : [A.px + 200, A.listY + 30], 'POSITIONS', 'EACH OPEN CONTRACT: SHORT (WINS IF THE PRICE FALLS) OR LONG (WINS IF IT RISES), HOW MUCH IS DELIVERED, THE DAYS TO EXPIRY, AND WHAT IT IS WORTH MARKED TO MARKET. R3: A NEW CONTRACT.'),
       N([A.px + 300, A.listY + 120], 'THE CHART', 'YOUR CONTRACT PRICE IN GOLD, AND WHERE A MARGIN CALL WOULD COME IN RED. PHYSICAL DELIVERY BEFORE EXPIRY, OR IT IS CASH-SETTLED ON THE DAY.'),
       N([A.px + 60, A.listY + 100], 'MARGIN CALLS', 'THE EXCHANGE (FUTURES, 25%) AND A SMUGGLER\'S FIXER (A FORWARD, 10%) MARK YOU AT THEIR LIVE PRICE. A BIG LOSS BRINGS A CALL: TOP UP (✕), OR BE CLOSED OUT AT MARKET. A LOSS YOU CANNOT COVER: DEBT, OR A GANG MARKER.')]; } },
-    { shot: 'mks', t: 'THE SCAN', i: 'SECTOR > SCAN: EVERYTHING AT ONCE. CHEAP OR DEAR, AGAINST ITS OWN 21 DAYS.', n: (A) => [
+    { shot: 'mks', t: 'THE SCAN', i: 'MARKETS > SCAN: EVERYTHING AT ONCE. CHEAP OR DEAR, AGAINST ITS OWN 21 DAYS.', n: (A) => [
       N([A.px + 150, A.listY + 50], 'THE GRID', 'HOW MANY STANDARD DEVIATIONS FROM ITS 21-DAY MEAN. GREEN: CHEAP. RED: DEAR. THE ARROW: MACD MOMENTUM.'),
       N([A.px + 400, A.listY + 30], 'SIGNALS', 'WHAT STANDS OUT TODAY. BUT A STRIKE, A GLUT, A WAR OR AN ARREST CAN MOVE A PRICE BEFORE ANY CHART SEES IT. THE NEWS SEES IT FIRST.')] },
     { shot: 'port', t: 'DOCKING', i: 'EVERY ARRIVAL ENDS IN A BAY. THE PORT DRIFTS ALONG ITS ORBIT.', n: (A) => [
@@ -21281,10 +21284,13 @@ const ME_PAGES = ['file', 'album', 'almanac', 'journal', 'locker', 'medals', 'ac
 const LOG_PAGES = ['comms', 'news', 'map', 'markets', 'board', 'scan', 'control'].concat(ME_PAGES);
 const DESK_PAGES = ['dnext', 'dship', 'comms', 'dgo'], PROF_PAGES = ['file', 'medals', 'ach', 'album', 'almanac', 'locker', 'rcpt'];   // the journal lives in MY FILE
 const SECT_PAGES = (cv) => ['map', 'news', 'markets', 'board', 'scan', 'chart', 'deals', 'control'].concat(cv === 'smug' ? ['wanted', '@web'] : cv === 'cop' ? ['bounties'] : []);
+const MK_KIDS = ['board', 'scan', 'chart', 'deals'], MK_FAM = ['markets'].concat(MK_KIDS), MK_LAB = ['TRADE', 'PRICES', 'SCAN', 'CHART', 'FUTURES'];   // MARKETS and its sub-pages: one entry in the page row, a chip each under it
+const isKid = (p) => MK_KIDS.includes(lnkPg(p)), rowOf = (p) => isKid(p) ? (isLink(p) ? '@markets' : 'markets') : p;
+const MK_LINKS = ['@markets', '@board', '@scan', '@chart', '@deals'];
 const TERM_GRP = {
-  smug: [['desk', DESK_PAGES], ['yard', ['yard', 'ships', 'shop', 'mods', 'crew']], ['take', ['contracts', 'mission', 'web', '@markets']], ['sector', SECT_PAGES('smug')], ['me', PROF_PAGES]],
+  smug: [['desk', DESK_PAGES], ['yard', ['yard', 'ships', 'shop', 'mods', 'crew']], ['take', ['contracts', 'mission', 'web'].concat(MK_LINKS)], ['sector', SECT_PAGES('smug')], ['me', PROF_PAGES]],
   cop: [['desk', DESK_PAGES], ['yard', ['yard', 'ships', 'shop', 'mods', 'crew']], ['take', ['jobs', 'mission', 'cases', 'precinct', '@bounties']], ['sector', SECT_PAGES('cop')], ['me', PROF_PAGES]],
-  salv: [['desk', DESK_PAGES], ['yard', ['yard', 'ships', 'shop', 'mods', '@bench']], ['take', ['sites', 'market', 'bench', '@markets']], ['sector', SECT_PAGES('salv')], ['me', PROF_PAGES]] };
+  salv: [['desk', DESK_PAGES], ['yard', ['yard', 'ships', 'shop', 'mods', '@bench']], ['take', ['sites', 'market', 'bench'].concat(MK_LINKS)], ['sector', SECT_PAGES('salv')], ['me', PROF_PAGES]] };
 const GRP_NAMES = { desk: 'DESK', yard: 'SHIPYARD', take: 'THE TAKE', sector: 'SECTOR', me: 'PROFILE', ship: 'SHIP', jobs: 'RUNS', duty: 'DUTY', salvage: 'SALVAGE', craft: 'CRAFT', log: 'THE LOG', home: 'HOME', port: 'PORTSIDE', comms: 'COMMS' };
 const GRP_WHY = { desk: 'CHECK BEFORE YOU UNDOCK', yard: 'WHERE YOU SPEND MONEY', take: 'WHERE YOU MAKE MONEY', sector: 'WHAT IS HAPPENING OUT THERE', me: 'YOU, FOR THE RECORD' };
 const isLink = (p) => typeof p === 'string' && p[0] === '@', lnkPg = (p) => isLink(p) ? p.slice(1) : p;
@@ -21293,6 +21299,8 @@ const PAGE_KIDS = ['ships', 'shop', 'almanac', 'bench', 'mission'];
 const baseTab = (p) => PAGE_BASE[p] || p;
 const grpSet = () => TERM_GRP[isSalv() ? 'salv' : isPolice() ? 'cop' : 'smug'];
 const grpOfPage = (p) => Math.max(0, grpSet().findIndex((g) => g[1].includes(p)));
+const curGrp = () => { const T0 = G.term, v = T0.via; return v && TABS[T0.tab] === lnkPg(v.p) && grpSet()[v.gi] && grpSet()[v.gi][1].includes(v.p) ? v.gi : grpOfPage(TABS[T0.tab]); };   // the section you are in (a shared page shows in the one you came through)
+const curPg = () => { const T0 = G.term, v = T0.via; return v && TABS[T0.tab] === lnkPg(v.p) && grpSet()[v.gi] && grpSet()[v.gi][1].includes(v.p) ? v.p : TABS[T0.tab]; };
 const grpName = (g, c) => g === 'take' ? (CRAFT_OF[(c || car() || {}).persona] || CRAFT_OF.smuggler).n : g === 'desk' && c && mailUnread(c) ? 'DESK · ' + (mailUnread(c) > 9 ? '9+' : mailUnread(c)) : GRP_NAMES[g];
 const tabsFor = () => { const sv = isSalv(); SHOP_CATS = sv ? ['ships', 'bots', 'weapons', 'missiles', 'inst', 'cells'] : ['ships', 'weapons', 'missiles', 'ups', 'inst', 'cells']; return grpSet().flatMap((g) => g[1]); };
 const tabIx = (p) => { const T = tabsFor(), i = T.indexOf(p === 'home' ? 'dnext' : p); return i >= 0 ? i : Math.max(0, T.indexOf('dnext')); };   // 'home' is the DESK's first column now   // a page this career does not have: HOME, not the first page
@@ -21305,8 +21313,8 @@ function syncPage() {   // pages that are views of an older tab: put that tab in
   if (p === 'file' && BOOK_PAGES.includes(T0.mode)) T0.mode = 'list';
 }
 function termLog() {   // △ from anywhere: the DESK (its first column when you are already on it)
-  const T0 = G.term; TABS = tabsFor(); const gs = grpSet(), here = TABS[T0.tab];
-  if (grpOfPage(here) === 0) { if (here !== gs[0][1][0]) goPage(TABS.indexOf(gs[0][1][0])); Audio.sfx('click'); return; }
+  const T0 = G.term; TABS = tabsFor(); const gs = grpSet(), here = curPg();
+  if (curGrp() === 0) { if (here !== gs[0][1][0]) goPage(TABS.indexOf(gs[0][1][0])); Audio.sfx('click'); return; }
   goGroup(0); Audio.sfx('click'); }
 const nextSec = (gi, d) => { const n = grpSet().length; if (gi <= 0) return d > 0 ? 1 : n - 1; let k = gi + d; if (k < 1) k = n - 1; if (k > n - 1) k = 1; return k; };   // L1 / R1 go round the four sections; from the DESK, R1 is the SHIPYARD and L1 your PROFILE
 function wayId(m) {   // what was open, by its id: the board and the wreck list can change while you are away
@@ -21321,11 +21329,13 @@ function backTo(B0) {   // back to a page as you left it: its row, and the sheet
   if (m === 'bay' ? !!T0.bay : m === 'card' ? B0.p === 'shop' && T0.sel < shopItems(SHOP_CATS[T0.cat]).length : m === 'jobdoc' ? B0.p === 'mission' && allMissions(c).length > 0 : m === 'profile' ? B0.p === 'bounties' : false) T0.mode = m;
 }
 function termHome() {   // ○ at the top of a page: up one level. The section's first page, then the DESK. True if it moved
-  const T0 = G.term; TABS = tabsFor(); const gs = grpSet(), here = TABS[T0.tab], gi = grpOfPage(here), first = gs[gi][1][0];
+  const T0 = G.term; TABS = tabsFor(); const gs = grpSet(), here = curPg(), gi = curGrp(), first = gs[gi][1][0];
   if (here !== first) { goPage(TABS.indexOf(first)); Audio.sfx('click'); return true; }
   if (gi !== 0) { goPage(TABS.indexOf(gs[0][1][0])); Audio.sfx('click'); return true; }
   return false; }
-function goPage(ix) { const T0 = G.term, was = TABS[T0.tab]; if (was && T0.mode === 'list') (T0.rows = T0.rows || {})[was] = T0.sel | 0; T0.lastPg = T0.lastPg || {}; if (was) T0.lastPg[grpOfPage(was)] = was; T0.tab = clamp(ix, 0, TABS.length - 1); { const nw = TABS[T0.tab]; if (grpOfPage(nw) >= 0) T0.lastPg[grpOfPage(nw)] = nw; } T0.sel = !G.tut && !G.tour && T0.rows ? T0.rows[TABS[T0.tab]] | 0 : 0; T0.mode = 'list'; T0.dropArm = null; T0.wArm = null; T0.focus = 'grid'; T0.bar = null; T0.drop = null; T0.scr = 0; T0.scrT = false; T0.logBack = null; T0.profOff = false; if (TABS[T0.tab] !== 'home') T0.homeBack = null; syncPage(); Audio.sfx('move'); }   // each page keeps its row; each group keeps its last page; leaving THE LOG forgets the way back
+function goPage(ix) { const T0 = G.term, was = TABS[T0.tab]; if (was && T0.mode === 'list') (T0.rows = T0.rows || {})[was] = T0.sel | 0; T0.lastPg = T0.lastPg || {}; if (was) T0.lastPg[curGrp()] = curPg(); T0.tab = clamp(ix, 0, TABS.length - 1); T0.via = null;
+  { const nw = TABS[T0.tab]; if (isLink(nw) && TABS.indexOf(lnkPg(nw)) >= 0) { T0.via = { gi: grpOfPage(nw), p: nw }; T0.tab = TABS.indexOf(lnkPg(nw)); T0.lastPg[T0.via.gi] = nw; } else if (grpOfPage(nw) >= 0) T0.lastPg[grpOfPage(nw)] = nw; }   /* a page that lives in two sections: the same page, shown where you are */
+  T0.sel = !G.tut && !G.tour && T0.rows ? T0.rows[TABS[T0.tab]] | 0 : 0; T0.mode = 'list'; T0.dropArm = null; T0.wArm = null; T0.focus = 'grid'; T0.bar = null; T0.drop = null; T0.scr = 0; T0.scrT = false; T0.logBack = null; T0.profOff = false; if (TABS[T0.tab] !== 'home') T0.homeBack = null; syncPage(); Audio.sfx('move'); }   // each page keeps its row; each group keeps its last page; leaving THE LOG forgets the way back
 function goGroup(gi) { const T0 = G.term, gs = grpSet(), here = TABS[T0.tab]; T0.lastPg = T0.lastPg || {}; const p = T0.lastPg[gi] && gs[gi][1].includes(T0.lastPg[gi]) ? T0.lastPg[gi] : gs[gi][1][0], li = gs.findIndex((g) => g[0] === 'log'); const B1 = gi === li && grpOfPage(here) !== li ? { p: here, sel: T0.sel, mode: T0.mode, id: wayId(T0.mode) } : null; goPage(TABS.indexOf(p)); if (B1) T0.logBack = B1; }   // into THE LOG by any way: △ there brings you back
 function termTrail(c) {   // a page with pages of its own shows them in the second row, after its own name
   const T0 = G.term, p = TABS[T0.tab];
@@ -21333,6 +21343,7 @@ function termTrail(c) {   // a page with pages of its own shows them in the seco
   if (p === 'ach') return { root: tabName('ach'), labels: ACH_SETS.map((k) => ACH_SET[k]), sel: T0.aset | 0, kind: 'aset' };
   if (p === 'shop') return { root: tabName('shop'), labels: SHOP_CATS.map((k) => LN(SHOP_CAT_N[k])), sel: T0.cat, kind: 'cat' };
   if (p === 'almanac' && T0.mode === 'almanac') { const all = almList(), cat = (all[clamp(T0.sel, 0, all.length - 1)] || { cat: 0 }).cat; return { root: tabName('almanac'), labels: ALM_CATS.map((n, k) => { const l = all.filter((q) => q.cat === k); return LN(n) + (k === cat ? ' ' + l.filter((q) => almHas(q.k)).length + '/' + l.length : ''); }), sel: cat, kind: 'almcat' }; }
+  if (MK_FAM.includes(p)) return { root: 'MARKETS', labels: MK_LAB, sel: MK_FAM.indexOf(p), kind: 'mkid' };
   if (p === 'mission') return { root: tabName('mission'), labels: ['ACTIVE' + ' (' + allMissions(c).length + ')', 'LOGBOOK' + ' (' + (c.mlog || []).length + ')'], sel: T0.msub === 1 ? 1 : 0, kind: 'msub' };
   if (p === 'bench' && isSalv()) { const B = BN(); return { root: tabName('bench'), labels: ['BENCH', 'REPAIRS', 'TUNING'], sel: B.mode === 'jobs' ? 1 : B.mode === 'tjobs' || (B.mode === 'stand' && B.rig) ? 2 : 0, kind: 'bsub', dim: [] }; }
   return null;
