@@ -4143,6 +4143,7 @@ function trBuy(c, k, n) {   // ton by ton: each one dearer than the last
   let got = 0, paid = 0; for (let i = 0; i < n; i++) { const m = trMkt(c, c.loc, k); if (m.no) return { err: 'NO ARMS ON A LEGAL MARKET. TRY A BLACK ONE.' }; if (m.noBuy) return { err: m.cap ? 'PRICE CAP: THE SHELVES ARE EMPTY.' : 'ONLY FAKES ON THE SHELVES HERE: NOBODY SELLS GENUINE PARTS.' }; if (c.credits < m.buy) break; c.credits -= m.buy; paid += m.buy; got++; ecoFlow(c, c.loc, k, 1); }
   if (!got) return { err: 'NOT ENOUGH CREDITS.' }; c.trLog = (c.trLog || []).concat([{ d: world(c).day, p: c.loc, k, b: 1, n: got }]).slice(-40); const had = G0[k] | 0; c.gcost[k] = Math.round(((c.gcost[k] || 0) * had + paid) / (had + got)); G0[k] = had + got; achBump('tradeBuy', got, c);
   if (k === 'arms' && c.persona === 'police') { c.heat = (c.heat || 0) + 4 * got; logLine('BUYING ARMS UNDER A BLACK FLAG. INTERNAL AFFAIRS WOULD BE INTERESTED.'); }
+  rcFile(c, 'o', { head: 'MARKET · ' + placeShort(c.loc), title: 'BUY ' + got + ' T ' + ECO_N[k], stamp: 'FILLED', amt: -paid, rows: [['AT', placeShort(c.loc)], ['AVERAGE', Math.round(paid / got) + ' CR/T']] });
   mkEvent(c, 'buy', c.loc, k, 'BOUGHT ' + got + ' T ' + ECO_N[k]); ecoSee(c); pacoPrice(c, 'buy', paid, heldBy(c.loc, c)); Save.save(); return { say: 'BOUGHT ' + got + ' T ' + ECO_N[k] + ' FOR ' + fmtCr(paid) + '.' };
 }
 function trSell(c, k, n) {
@@ -4150,6 +4151,7 @@ function trSell(c, k, n) {
   for (let i = 0; i < n; i++) { const m = trMkt(c, c.loc, k); if (m.no) return { err: 'NOBODY HERE WILL TOUCH ARMS. NOT OPENLY.' }; gotCr += m.sell; sold++; if (m.off && c.trOffer && c.trOffer.n != null) c.trOffer.n--; ecoFlow(c, c.loc, k, -1); }
   c.trLog = (c.trLog || []).concat([{ d: world(c).day, p: c.loc, k, b: 0, n: sold }]).slice(-40); G0[k] -= sold; const prof = gotCr - (c.gcost[k] || 0) * sold; if (!G0[k]) delete c.gcost[k]; earn(c, gotCr); achBump('tradeSell', sold, c); if (prof > 0) achBump('tradeProfit', Math.round(prof), c);
   pacoPrice(c, 'sell', gotCr, heldBy(c.loc, c)); mkEvent(c, 'sell', c.loc, k, 'SOLD ' + sold + ' T ' + ECO_N[k]); if (k === 'lux' && !G.tut) achBump('luxSold', sold, c); c.trBook = c.trBook || { n: 0, net: 0 }; c.trBook.n += sold; c.trBook.net = Math.round(c.trBook.net + prof); ecoSee(c); Save.save();
+  rcFile(c, 'o', { head: 'MARKET · ' + placeShort(c.loc), title: 'SELL ' + sold + ' T ' + ECO_N[k], stamp: 'FILLED', amt: gotCr, rows: [['AT', placeShort(c.loc)], ['ON COST', (prof >= 0 ? '+' : '') + fmtCr(Math.round(prof))]] });
   return { say: 'SOLD ' + sold + ' T ' + ECO_N[k] + ' FOR ' + fmtCr(gotCr) + ' (' + (prof >= 0 ? '+' : '') + fmtCr(Math.round(prof)) + ').' };
 }
 function tradeDock(c) {   // a private buyer, sometimes; and on legal ground with arms aboard, the militia may look
@@ -4384,7 +4386,7 @@ function futCheck(c) {   // the counterparty marks you to market at its live pri
     if (eq < m0 * (1 - sh)) { pr.call = { need: Math.max(1, Math.round(m0 - eq)), due: +(c.date + (pr.venue === 'fix' ? 1.5 : 1)).toFixed(1), at: Math.round(M) };
       mailAdd(c, 'JOBS', futWho(c, pr), 'MARGIN CALL · ' + futVerb(pr.t) + ' ' + ECO_N[pr.k] + ' AT ' + placeShort(pr.p), (pr.venue === 'fix' ? 'I MARKED YOU AT ' : 'MARKED TO MARKET AT ') + Math.round(M) + '/T AGAINST YOUR ' + pr.L + '. YOU ARE DOWN ' + fmtCr(Math.round(loss)) + ' ON A MARGIN OF ' + fmtCr(pr.margin) + '. TOP UP ' + fmtCr(pr.call.need) + ' (BACK TO YOUR INITIAL MARGIN)' + ' BY DAY ' + pr.call.due.toFixed(1) + (pr.venue === 'fix' ? ', OR I CLOSE YOU OUT AT MARKET.' : ', OR THE EXCHANGE CLOSES YOUR POSITION AT THE NEXT SETTLEMENT.') + ' SECTOR > FUTURES.');
       logLine('MARGIN CALL: TOP UP ' + fmtCr(pr.call.need) + ' BY DAY ' + pr.call.due.toFixed(1) + ' (' + futVerb(pr.t) + ' ' + ECO_N[pr.k] + ').'); Audio.sfx('alarm');
-      printSheet(c, { head: futWho(c, pr), no: 'NO. ' + String(pr.id).padStart(5, '0'), title: 'MARGIN CALL', stamp: 'TOP UP BY DAY ' + pr.call.due.toFixed(1), tcol: '#a02010', paper: '#f4e4d8', rows: [['POSITION', futVerb(pr.t) + ' ' + (pr.n - pr.done) + ' T ' + ECO_N[pr.k] + ' · ' + placeShort(pr.p)], ['CONTRACT PRICE', pr.L + ' CR/T'], [pr.venue === 'fix' ? 'HIS MARK' : 'EXCHANGE MARK', Math.round(M) + ' CR/T', '#a02010'], ['YOU ARE DOWN', fmtCr(Math.round(loss)), '#a02010'], ['YOUR MARGIN', fmtCr(pr.margin)], ['TOP UP', fmtCr(pr.call.need), '#a02010']], note: (pr.venue === 'fix' ? 'PAY BY THE DAY OR I CLOSE YOU OUT AT MARKET.' : 'PAY BY THE DAY OR THE EXCHANGE CLOSES YOUR POSITION AT THE NEXT SETTLEMENT.') + ' SECTOR > FUTURES: ✕ TOPS UP, □ CLOSES IT YOURSELF.' }); } }
+      rcFile(c, 'o', { head: futWho(c, pr), no: 'NO. ' + String(pr.id).padStart(5, '0'), title: 'MARGIN CALL', stamp: 'TOP UP BY DAY ' + pr.call.due.toFixed(1), tcol: '#a02010', paper: '#f4e4d8', rows: [['POSITION', futVerb(pr.t) + ' ' + (pr.n - pr.done) + ' T ' + ECO_N[pr.k] + ' · ' + placeShort(pr.p)], ['CONTRACT PRICE', pr.L + ' CR/T'], [pr.venue === 'fix' ? 'HIS MARK' : 'EXCHANGE MARK', Math.round(M) + ' CR/T', '#a02010'], ['YOU ARE DOWN', fmtCr(Math.round(loss)), '#a02010'], ['YOUR MARGIN', fmtCr(pr.margin)], ['TOP UP', fmtCr(pr.call.need), '#a02010']], note: (pr.venue === 'fix' ? 'PAY BY THE DAY OR I CLOSE YOU OUT AT MARKET.' : 'PAY BY THE DAY OR THE EXCHANGE CLOSES YOUR POSITION AT THE NEXT SETTLEMENT.') + ' SECTOR > FUTURES: ✕ TOPS UP, □ CLOSES IT YOURSELF.' }, 'sheet'); } }
 }
 function futSettleOne(c, pr, M, how) {   // settle one position at price M: at expiry, closed out by a call, or closed by you
   const raw = prPnl(c, pr, M); let pnl = raw > 0 ? Math.round(raw * 0.9) : raw, forf = 0; if (pr.ins && pnl > 0 && !G.tut) { forf = pnl; pnl = 0; c.heat = Math.min(100, (c.heat || 0) + 5); logLine('MARKET ABUSE: YOU MOVED THAT MARKET YOURSELF. THE GAIN OF ' + fmtCr(forf) + ' IS FORFEIT.'); }   // disgorgement: no profit on news you made
@@ -4395,7 +4397,7 @@ function futSettleOne(c, pr, M, how) {   // settle one position at price M: at e
   const left = pr.n - pr.done, head = how === 'closed' ? 'SETTLEMENT · CLOSED OUT' : how === 'mine' ? 'SETTLEMENT · YOU CLOSED IT' : 'SETTLEMENT';
   mailAdd(c, 'JOBS', futWho(c, pr), head + ' · ' + ECO_N[pr.k] + ' AT ' + placeShort(pr.p),
     (pr.done ? pr.done + ' T DELIVERED IN PERSON. ' : '') + (forf ? 'MARKET ABUSE DESK: YOU TRADED ON A MOVE YOU MADE YOURSELF. THE GAIN OF ' + fmtCr(forf) + ' IS FORFEIT. ' : '') + (left ? left + ' T ' + (how === 'expiry' ? 'CASH-SETTLED' : 'CLOSED') + ' AT ' + Math.round(M) + '/T AGAINST ' + pr.L + '/T: ' + (pnl >= 0 ? '+' : '') + fmtCr(pnl) + (raw > 0 ? ' (AFTER A 10% COMMISSION)' : '') + '. ' : '') + 'YOUR INITIAL MARGIN OF ' + fmtCr(pr.margin) + ' IS ' + (back >= pr.margin ? 'BACK.' : back > 0 ? 'PARTLY BACK.' : 'GONE.') + (unc ? ' ' + fmtCr(unc) + ' YOU COULD NOT COVER: ' + (pr.venue === 'fix' && pr.g >= 0 ? 'A MARKER WITH ' + gangName(pr.g) + '.' : 'ON YOUR DEBT.') : ''));
-  printSheet(c, { head: futWho(c, pr), no: 'NO. ' + String(pr.id).padStart(5, '0'), title: 'SETTLEMENT', stamp: how === 'closed' ? 'CLOSED OUT' : how === 'mine' ? 'CLOSED BY YOU' : 'AT EXPIRY', scol: pnl >= 0 ? '#106a40' : '#a02010', rows: [['POSITION', futVerb(pr.t) + ' ' + pr.n + ' T ' + ECO_N[pr.k] + ' · ' + placeShort(pr.p)], ['CONTRACT PRICE', pr.L + ' CR/T']].concat(pr.done ? [['DELIVERED IN PERSON', pr.done + ' T']] : []).concat(left ? [[how === 'expiry' ? 'CASH-SETTLED AT' : 'CLOSED AT', Math.round(M) + ' CR/T · ' + left + ' T']] : []).concat([['RESULT', (pnl >= 0 ? '+' : '') + fmtCr(pnl) + (raw > 0 ? ' (AFTER 10%)' : ''), pnl >= 0 ? '#106a40' : '#a02010'], ['INITIAL MARGIN', back >= pr.margin ? 'BACK' : back > 0 ? 'PARTLY BACK' : 'GONE', back >= pr.margin ? '#106a40' : '#a02010']]).concat(unc ? [['UNCOVERED', fmtCr(unc) + (pr.venue === 'fix' && pr.g >= 0 ? ' · A MARKER' : ' · ON YOUR DEBT'), '#a02010']] : []) });
+  rcFile(c, 'o', { head: futWho(c, pr), no: 'NO. ' + String(pr.id).padStart(5, '0'), title: 'SETTLEMENT', stamp: how === 'closed' ? 'CLOSED OUT' : how === 'mine' ? 'CLOSED BY YOU' : 'AT EXPIRY', scol: pnl >= 0 ? '#106a40' : '#a02010', rows: [['POSITION', futVerb(pr.t) + ' ' + pr.n + ' T ' + ECO_N[pr.k] + ' · ' + placeShort(pr.p)], ['CONTRACT PRICE', pr.L + ' CR/T']].concat(pr.done ? [['DELIVERED IN PERSON', pr.done + ' T']] : []).concat(left ? [[how === 'expiry' ? 'CASH-SETTLED AT' : 'CLOSED AT', Math.round(M) + ' CR/T · ' + left + ' T']] : []).concat([['RESULT', (pnl >= 0 ? '+' : '') + fmtCr(pnl) + (raw > 0 ? ' (AFTER 10%)' : ''), pnl >= 0 ? '#106a40' : '#a02010'], ['INITIAL MARGIN', back >= pr.margin ? 'BACK' : back > 0 ? 'PARTLY BACK' : 'GONE', back >= pr.margin ? '#106a40' : '#a02010']]).concat(unc ? [['UNCOVERED', fmtCr(unc) + (pr.venue === 'fix' && pr.g >= 0 ? ' · A MARKER' : ' · ON YOUR DEBT'), '#a02010']] : []) }, 'sheet');
   if (how !== 'expiry') logLine((how === 'closed' ? 'CLOSED OUT: ' : 'YOU CLOSED: ') + futVerb(pr.t) + ' ' + ECO_N[pr.k] + ' AT ' + Math.round(M) + ' (' + (pnl >= 0 ? '+' : '') + fmtCr(pnl) + ').');
   if (pnl > 0) achBump('promWon', pnl, c); c.proms = (c.proms || []).filter((q) => q !== pr); Save.save(); return { pnl, unc };
 }
@@ -4405,9 +4407,9 @@ function prSettle(c) {   // expiry: what is left is cash-settled against today's
 }
 function futSheet(c, pr) {   // the printed contract
   const fix = pr.venue === 'fix', short = pr.t === 'sell';
-  printSheet(c, { head: fix ? 'A FORWARD · ' + futWho(c, pr) : 'KEPLER EXCHANGE · FUTURES', no: 'NO. ' + String(pr.id).padStart(5, '0'), title: fix ? 'FORWARD CONTRACT' : 'FUTURES CONTRACT', stamp: short ? '▼ SHORT' : '▲ LONG', scol: short ? '#a04010' : '#106a40',
+  rcFile(c, 'o', { head: fix ? 'A FORWARD · ' + futWho(c, pr) : 'KEPLER EXCHANGE · FUTURES', no: 'NO. ' + String(pr.id).padStart(5, '0'), title: fix ? 'FORWARD CONTRACT' : 'FUTURES CONTRACT', stamp: short ? '▼ SHORT' : '▲ LONG', scol: short ? '#a04010' : '#106a40',
     rows: [['GOOD', ECO_N[pr.k] + ' · ' + pr.n + ' T'], ['DELIVERY AT', placeName(pr.p)], ['CONTRACT PRICE', pr.L + ' CR/T'], ['EXPIRY', 'DAY ' + Math.floor(pr.due)], ['INITIAL MARGIN', fmtCr(pr.margin)], ['COMMISSION', fmtCr(pr.fee)], ['MARGIN CALL AT', futCallPx(pr) + ' CR/T', '#a02010']],
-    note: (short ? 'YOU WIN IF THE PRICE FALLS: BUY CHEAP, DELIVER AT ' + pr.L + '. ' : 'YOU WIN IF THE PRICE RISES: TAKE DELIVERY AT ' + pr.L + ', SELL DEAR. ') + 'DELIVER IN PERSON BEFORE EXPIRY, OR WHAT IS LEFT IS CASH-SETTLED ON THE DAY.' + (fix ? ' A LOSS YOU CANNOT COVER IS A MARKER WITH ' + gangName(pr.g) + '.' : '') });
+    note: (short ? 'YOU WIN IF THE PRICE FALLS: BUY CHEAP, DELIVER AT ' + pr.L + '. ' : 'YOU WIN IF THE PRICE RISES: TAKE DELIVERY AT ' + pr.L + ', SELL DEAR. ') + 'DELIVER IN PERSON BEFORE EXPIRY, OR WHAT IS LEFT IS CASH-SETTLED ON THE DAY.' + (fix ? ' A LOSS YOU CANNOT COVER IS A MARKER WITH ' + gangName(pr.g) + '.' : '') }, 'sheet');
 }
 function futTopUp(c, pr) { if (!pr.call) return { err: 'NO MARGIN CALL ON THIS ONE.' }; const n = pr.call.need; if (c.credits < n) return { err: 'NOT ENOUGH: THE CALL IS ' + fmtCr(n) + ', YOU HAVE ' + fmtCr(Math.max(0, c.credits)) + '. □ CLOSES IT NOW.' };
   c.credits -= n; pr.margin += n; pr.call = null; pacoPrice(c, 'futures', 0, pr.venue === 'fix' ? pr.g : heldBy(pr.p, c)); Save.save(); return { say: 'TOPPED UP ' + fmtCr(n) + '. YOUR MARGIN IS NOW ' + fmtCr(pr.margin) + '.' }; }
@@ -4728,8 +4730,9 @@ const pirateBounty = (i) => i < 8 ? Math.round([6000, 5200, 4600, 4000, 3500, 31
 // pirates roam: who is seen in which sector changes every few stardays
 const piratesAt = (id) => PIRATES.map((_, i) => i).filter((i) => seenAt(i) === id);
 function localPirate(id) { const hg = heldBy(id); if (hg >= 0 && Math.random() < 0.7) return hg; const here = piratesAt(id).filter((i) => i >= 8 || Math.random() < 0.25); return here.length ? here[(Math.random() * here.length) | 0] : 8 + ((Math.random() * (PIRATES.length - 8)) | 0); }
-const VERSION = '0.99.137';
+const VERSION = '0.99.138';
 const CHANGELOG = [
+  ['0.99.138', 'PAPER, AND A FOLDER FOR IT. EVERY COMMITMENT PRINTS: A JOB YOU TAKE, A CASE YOU OPEN, AN ORDER THE MARKET FILLS, A FUTURES CONTRACT, A SHIP, A PART, A WINGMAN, A BILL FROM THE YARD. BIG ONES PRINT A SHEET YOU FILE WITH ✕; SMALL ONES PRINT A SLIP THAT DROPS INTO THE FOLDER BY ITSELF. IT ALL GOES IN PROFILE > RECEIPTS (THE FOLDER IS CALLED "BILLS (DO NOT THROW OUT)"), SORTED INTO CONTRACTS, ORDERS, AND BILLS & WARRANTIES: A SHIP COMES WITH A 180-DAY WARRANTY CARD, A PART 90, A DEVICE 60. LAPTOP MODULES GET NO CARD: UPDATES COME OVER THE AIR, AND THAT IS ALL YOU GET. IN FLIGHT, THE SHIP\'S PRINTER PRINTS ON A TILL ROLL: NARROW, THERMAL, CURLING, WITH SOMETHING ON THE BACK, AND THE INK FADES AFTER A FEW WEEKS. TWO STEPS BEFORE ANYTHING HAPPENS: ✕ ON THE MAP OPENS A TRIP SHEET (ENTER COORDINATES AND FLY IT YOURSELF, LET THE AUTOPILOT FLY NOW, OR WAIT FOR THE WINDOW; ◄ ► PICKS THE BURN), AND □ JUST GOES. ✕ ON A NEW CASE OPENS HIS FILE; ✕ THERE TAKES THE CASE. THE JOURNAL MOVED INTO MY FILE.'],
   ['0.99.137', 'THE TERMINAL, REORGANISED. FIVE SECTIONS: THE DESK (△, ALWAYS): WHAT TO DO NEXT, YOUR SHIP, YOUR MAIL, AND BEFORE YOU GO (WHAT IS NEW SINCE YOUR LAST DOCK, WHAT TO CHECK). SHIPYARD: WHERE YOU SPEND (HANGAR, SHIPS, SHOP, AVIONICS, WINGMEN). THE TAKE / THE CATCH / THE FIND: WHERE YOU EARN. SECTOR: WHAT IS GOING ON OUT THERE (MAP, NEWS, MARKETS, PRICES, SCAN, CHART, FUTURES, CONTROL, WANTED). PROFILE: YOU (YOUR FILE, MEDALS, ACHIEVEMENTS, BOOKS). A PAGE THAT BELONGS IN TWO PLACES LIVES IN ONE AND HAS A > LINK IN THE OTHER. THE PAGES BESIDE THE ONE YOU READ SHOW AS NARROW GLANCES (ON A WIDE ENOUGH SCREEN): THEIR HEADLINE AT A LOOK, A CLICK TO GO. L1 R1 MOVE BETWEEN SECTIONS, L2 R2 BETWEEN PAGES AND STOP AT THE ENDS, ○ CLIMBS ONE LEVEL (THE SECTION\'S FIRST PAGE, THEN THE DESK). EVERY DOCK OPENS EACH SECTION ON ITS FIRST PAGE; DURING A VISIT IT KEEPS YOUR PLACE.'],
   ['0.99.136', 'TWO WINDOWS ON ONE SAVE: THE ONE THAT PLAYED ON WINS, AND THE OLDER ONE STOPS SAVING (IT SAYS SO; RELOAD IT TO CATCH UP). NO MORE PLAYING TEN DAYS AHEAD IN ONE WINDOW TO TRADE ON IT IN THE OTHER.'],
   ['0.99.135', 'CHEATERS, ROUND FIVE. MARKETS: THE FORWARD NO LONGER UNDERPRICES A SHORTAGE (WAREHOUSES NOW REFILL AFTER ONE, PRODUCERS CHASE THEIR STOCKS, AND THE COST OF CARRY IS CAPPED AT 3%), AND IS NO LONGER WRONG ON THE DAY NEWS BREAKS. ANY PLAY THAT MOVES A MARKET (MARKET PLAYS, A SHORTAGE, A FRAME, A DOUBLE SALE, A TAKEOVER, BROKERING A PEACE, SELLING A MARKER, A COP OPENING CASES) MARKS YOU AS AN INSIDER THERE: POSITIONS ARE CAPPED, AND THE MARKET-ABUSE DESK TAKES BACK ANY GAIN ON THEM. THE SETTLEMENT INDEX LEAVES OUT YOUR OWN TRADES, AND IS FIXED ON THE EXPIRY DAY, NOT THE DAY YOU DOCK. RATING NEEDS 5 T HELD 2 DAYS. A SOLD LOAN STAYS A LOAN. POLICE: A CASE MOVES ITS GANG\'S DOCKS ONCE A DAY. LEAVING A FIGHT WHOSE BOSS ALREADY GOT AWAY OR DIED SETTLES IT AS SUCH, AND LEAVING UNDER THE GUNS AT A SCRAP OF HULL COUNTS AS GOING DOWN. NO PAY FOR A DEAD OR BRIBED CREWMATE; A KILLED ALIAS PAYS 40%. A JOB WITH NO DEADLINE PAYS SALARY FOR EIGHT DAYS. DOCK RECORDS ONCE A DAY PER DOCK. A MAN ACQUITTED ONCE PAYS A QUARTER. A ROAD FIGHT ROLLED FOR A JUMP STAYS ROLLED. ARREST EMPS GO BACK IF YOU ABANDON. SALVAGE: A STORY PIECE COMES ABOARD ONCE. BOT DAMAGE STAYS WITH THE BOT. A SMALL SHIP SWAPS TO BOTS THAT FIT. TUNING XP ONLY FOR NEW SETTINGS; A BOT TEACHES SIX PROGRAMS. THE MANUAL NOW TURNS UP ON QUIET SITES TOO, AND A STOP AWAY FROM A STATION NO LONGER WIPES ITS TUNING OFFERS. AND TWO OLD BUGS: THE FRAME\'S STANDING BONUS WAS NEVER PAID, AND PORTS DID NOT SET THEIR OWN SKY.'],
@@ -5638,7 +5641,7 @@ function hagInput(E) {
   if (H.round > 8) H.R = Math.ceil(H.R * 1.02 / 50) * 50;   // talking all day costs too
   if (H.offer >= H.R && missionCount(c) >= MAX_MISSIONS) { H.round--; termMsg('THREE JOBS ON THE GO ALREADY: FINISH ONE FIRST.'); Audio.sfx('empty'); return; }
   if (H.offer >= H.R) {   // deal
-    c.credits -= H.offer; const m = addMission(c, makeMission(Lo.k, Lo.amt)); m.bought = H.ri; rv.wins = Math.max(0, (rv.wins || 0) - 1);
+    c.credits -= H.offer; const m = addMission(c, makeMission(Lo.k, Lo.amt)); rcJob(c, Lo.k, Lo.amt); m.bought = H.ri; rv.wins = Math.max(0, (rv.wins || 0) - 1);
     if (H.low === 0) { const mem = crewMem(c, H.ri); mem.like = Math.min(3, (mem.like | 0) + 1); }
     logLine('BOUGHT FROM ' + nm + ': ' + fmtCr(H.offer)); achBump('buyout'); if (H.round >= 10) achBump('haggle10');
     termMsg(nm + ': DEAL. ' + fmtCr(H.offer) + ' PAID. IT\'S YOURS.'); Audio.sfx('stamp');
@@ -5668,7 +5671,7 @@ function finishAuction() {
   c.board = c.board.filter((k) => k.id !== A.k.id); applyView(c);
   G.term.lost = null; G.term.rsel = 3;   // lost: the cursor waits on LET IT GO, not on a haggle
   if (A.win.me) {
-    achBump('auction'); if (A.my <= A.k.budget * 0.6) achBump('lowball'); const won = addMission(c, makeMission(A.k, A.my)); logLine('CONTRACT WON: ' + fmtCr(A.my)); Audio.sfx('clear');
+    achBump('auction'); if (A.my <= A.k.budget * 0.6) achBump('lowball'); const won = addMission(c, makeMission(A.k, A.my)); rcJob(c, A.k, A.my); logLine('CONTRACT WON: ' + fmtCr(A.my)); Audio.sfx('clear');
     // a rival with a grudge who bid too may come after you
     let foe = null;
     for (const b of A.bids) { if (b.me || !(b.rv.hate > 0)) continue; const close = Math.abs(b.amt - A.my) <= A.k.budget * 0.05;
@@ -6780,6 +6783,7 @@ function crewHire(c, o, kind) {
   c.crew = c.crew || []; const tm = crewTerms(c, o), nm = LN(RIVALS[o.ri]);
   if (c.crew.length >= CREW_MAX) { termMsg('TWO WINGMEN AT MOST: DISMISS ONE'); Audio.sfx('empty'); return; }
   if (kind === 'contract') { if (c.credits < tm.wage) { termMsg('NOT ENOUGH CREDITS'); Audio.sfx('empty'); return; } c.credits -= tm.wage; }
+  rcFile(c, 'c', { head: 'WINGMAN · ' + nm, title: kind === 'contract' ? 'WINGMAN CONTRACT' : 'WINGMAN, ONE MISSION', stamp: 'SIGNED', amt: kind === 'contract' ? -tm.wage : null, rows: [['PILOT', nm], kind === 'contract' ? ['FOR', CREW_DAYS + ' D'] : ['CUT', Math.round((tm.cut || 0) * 100) + '% OF THE FEE']] });
   achBump('hire'); if (c.crew.length >= 1) achMax('fullCrew', 1); c.crew.push({ ri: o.ri, stars: o.stars, kind, cut: kind === 'job' ? tm.cut : 0, wage: o.wage, mood: crewFeud(c, o.ri) ? 40 : crewPal(c, o.ri) ? 62 : 50, until: kind === 'contract' ? +(c.date + CREW_DAYS).toFixed(1) : null });
   logLine(nm + (kind === 'job' ? ' FLIES WITH YOU: ' + tm.cut + '% OF THE NEXT FEE' : ' ON CONTRACT ' + CREW_DAYS + ' DAYS: ' + fmtCr(tm.wage)));
   termMsg(nm + ' IS WITH YOU. IN FLIGHT: ▲ THEN AN ARROW FOR ORDERS'); Audio.sfx('made'); Save.save();
@@ -11918,7 +11922,7 @@ function trkOverlay(t, cx, cy, rot = 0) {   // cx, cy: the centre of the 24×24 
 // ── the Kepler-Net terminal ─────────────────────────────────────────
 const SMUG_TABS = ['contracts', 'mission', 'map', 'shop', 'yard', 'file', 'wanted', 'crew', 'world', 'comms', 'quit'], COP_TABS = ['jobs', 'mission', 'map', 'bounties', 'cases', 'shop', 'yard', 'file', 'crew', 'world', 'comms', 'quit'];
 let TABS = SMUG_TABS;
-const TAB_NAMES = { contracts: 'CONTRACTS', mission: 'MISSION', map: 'MAP', shop: 'SHOP', yard: 'SHIPYARD', file: 'MY FILE', wanted: 'WANTED', quit: 'QUIT', comms: 'COMMS', jobs: 'ASSIGNMENTS', bounties: 'BOUNTIES', crew: 'WINGMEN', world: 'SECTOR', bench: 'WORKSHOP', cases: 'CASES', web: 'THE WEB' };
+const TAB_NAMES = { rcpt: 'RECEIPTS', contracts: 'CONTRACTS', mission: 'MISSION', map: 'MAP', shop: 'SHOP', yard: 'SHIPYARD', file: 'MY FILE', wanted: 'WANTED', quit: 'QUIT', comms: 'COMMS', jobs: 'ASSIGNMENTS', bounties: 'BOUNTIES', crew: 'WINGMEN', world: 'SECTOR', bench: 'WORKSHOP', cases: 'CASES', web: 'THE WEB' };
 const tabName = (tb) => typeof tb === 'string' && tb[0] === '@' ? '> ' + tabName(tb.slice(1)).replace(/ \(\d+\)$/, '') : tb === 'comms' ? 'MAIL' + (mailUnread(car()) ? ' (' + mailUnread(car()) + ')' : '') : isPolice() && tb === 'shop' ? 'ARMOURY' : LN(TAB_NAMES[tb] || [String(tb || ''), String(tb || '')]);
 G.term = { tab: 0, sel: 0, mode: 'list', pct: 100, auction: null, msg: null, msgT: 0, rects: [], confirmNew: false, cat: 0, focus: 'grid', cols: 3 };
 function toTerm(tab) {
@@ -12036,7 +12040,7 @@ function termInput(E) {
       if (k.taken) { termMsg('TOO LATE: ' + takenBy(k) + ' TOOK IT.'); Audio.sfx('empty'); }
       else if (jobOverdue(c, k)) { termMsg('OVERDUE: THE CLIENT HAS MOVED ON.'); Audio.sfx('empty'); }
       else if (lk) { termMsg('YOU NEED THE PASS FROM ' + lordName(lk)); Audio.sfx('empty'); } else if (missionCount(c) >= MAX_MISSIONS) { termMsg('THREE JOBS ON THE GO: THAT IS THE LIMIT.'); Audio.sfx('empty'); } else if (k.kind === 'escape' || k.story || k.side) {
-        c.board = c.board.filter((x) => x.id !== k.id); applyView(c); addMission(c, makeMission(k, k.budget)); T0.tab = tabIx('mission'); T0.mode = 'list'; T0.sel = 0;
+        c.board = c.board.filter((x) => x.id !== k.id); applyView(c); addMission(c, makeMission(k, k.budget)); rcJob(c, k, k.budget); T0.tab = tabIx('mission'); T0.mode = 'list'; T0.sel = 0;
         if (k.story) { logLine('STORY JOB ACCEPTED: ' + LN(k.cargoN)); Audio.sfx('clear'); }
         Save.save();
       } else startAuction(k, T0.pct);
@@ -12044,14 +12048,14 @@ function termInput(E) {
     if (E.back) T0.mode = 'list';
     return;
   }
-  if (T0.mode === 'profile') { if (E.confirm) { if (G.tut) startHunt(T0.psel); else huntCase(T0.psel); } if (E.back) T0.mode = 'list'; return; }
+  if (T0.mode === 'profile') { if (E.confirm) { if (G.tut) startHunt(T0.psel); else if (T0.profOff && TABS[T0.tab] === 'cases') { T0.mode = 'list'; T0.profOff = false; const B = CS(); B.offGo = true; csAct(); } else huntCase(T0.psel); } if (E.back) { T0.mode = 'list'; T0.profOff = false; } return; }
   if (T0.mode === 'detail' && isPolice()) {
     const k = c.board[T0.sel]; if (!k) { T0.mode = 'list'; return; }
     if (E.confirm) { const lk = lockedOf(k);
     if (jobOverdue(c, k)) { termMsg('OVERDUE: DISPATCH GAVE IT TO SOMEONE ELSE.'); Audio.sfx('empty'); return; }
     if (lk) { termMsg('PERMIT NEEDED FOR ' + placeShort(lk)); Audio.sfx('empty'); } else if (missionCount(c) >= MAX_MISSIONS) { termMsg('THREE ASSIGNMENTS ON THE GO: THAT IS THE LIMIT.'); Audio.sfx('empty'); }
       else {
-        c.board = c.board.filter((x) => x.id !== k.id); applyView(c); jurAccept(c, k); addMission(c, policeMission(k));
+        c.board = c.board.filter((x) => x.id !== k.id); applyView(c); jurAccept(c, k); addMission(c, policeMission(k)); rcJob(c, k, k.budget);
         logLine('ASSIGNMENT ACCEPTED.'); Audio.sfx('clear'); Save.save(); T0.tab = tabIx('mission'); T0.mode = 'list'; T0.sel = 0;
       } }
     if (E.back) T0.mode = 'list'; return;
@@ -12131,13 +12135,10 @@ function termInput(E) {
   if (tab === 'bench' && isSalv() && benchInput(E)) return;
   if (tab === 'cases' && isPolice() && casesInput(E)) return;
   if (tab === 'web' && webInput(E)) return;
+  if (tab === 'rcpt' && rcInput(c, E)) return;
+  if (tab === 'map' && T0.mode === 'trip') { tripInput(c, E); return; }   // the trip sheet: how to go
   if (tab === 'map' && (E.nleft || E.nright) && !G.tut) { c.trip = pjMode(c) === 'plaje' ? 'auto' : 'plaje'; Audio.sfx('switch'); Save.save(); if (c.trip === 'plaje') almUnlock('x:plaje'); return; }   // ◄ ► : autopilot or PlaJE
-  if (tab === 'map') {   // □ : a tap cycles eco, standard, fast; held (0.8 s) it waits at the dock for the better window
-    if (E.c1) T0.sqHold = 0.001;
-    if (T0.sqHold > 0) { if (Input.prev.c1 && !E.c1 || E.c1 && Input.prev.c1) { T0.sqHold += G.fdt || 1 / 60; if (T0.sqHold >= 0.8) { T0.sqHold = -1; mapWait(c, false); } }
-      else { if (T0.sqHold < 0.8) { c.burn = ((c.burn != null ? c.burn : 1) + 1) % BURNS.length; Audio.sfx('switch'); Save.save(); } T0.sqHold = 0; } }
-    else if (T0.sqHold < 0 && !Input.prev.c1) T0.sqHold = 0;
-    if (E.c1) return; }
+  if (tab === 'map' && E.c1) { T0.mapGo = true; termAct('map', T0.sel); T0.mapGo = false; return; }   // □ : just go, the way you went last time (✕ plans it first)
   if (tab === 'mission' && (E.left || E.right)) { T0.msub = T0.msub === 1 ? 0 : 1; T0.sel = 0; T0.mopen = false; Audio.sfx('move'); return; }   // ◄ ► : jobs / logbook
   if (tab === 'mission' && T0.msub !== 1 && E.c1 && allMissions(c).length) { T0.mode = 'jobdoc'; T0.mdocY = 0; Audio.sfx('click'); return; }   // □ : the original contract
   if (tab === 'mission' && T0.msub === 1 && E.c1) { T0.msort = ((T0.msort || 0) + 1) % 3; T0.sel = 0; Audio.sfx('switch'); return; }
@@ -12150,6 +12151,33 @@ function termInput(E) {
   if (E.back && mode0 === 'list' && T0.mode === 'list' && !G.tut && !G.tour) { if (termHome()) return; if (G.dash) { dashClose(); return; } Audio.sfx('empty'); return; }   // ○ at the top of a page: up to HOME; ○ again there: back to that page
   if (E.confirm) { termAct(tab, T0.sel); if (T0.mode === 'list' && TABS[T0.tab] && baseTab(TABS[T0.tab]) === tab) { const n = termRows(tab); if (n > 0 && T0.sel >= n) T0.sel = n - 1; } }
 }
+function tripOpts(c, p) {   // the ways to go: fly the jump yourself, let the autopilot do it, or wait at the dock for the better window
+  const o = [{ k: 'plaje', l: 'ENTER COORDINATES', v: 'PLAJE · YOU FLY: LESS PROPELLANT, EARLIER' }, { k: 'auto', l: 'FLY NOW', v: 'AUTOPILOT · LAUNCH, JUMP, DOCK' }];
+  if (!p.hidden && !G.dash) { const W0 = bestWindow(c.loc, p.id); if (W0.best.wait > 0 && W0.save > 0.04 && !c.waited) o.push({ k: 'wait', l: 'WAIT FOR THE WINDOW', v: 'IN ' + W0.best.wait.toFixed(1) + ' D: ' + W0.best.t.toFixed(1) + ' D, ' + fmtT(W0.best.fuel) }); }
+  return o;
+}
+function tripInput(c, E) {
+  const T0 = G.term, ML = mapList(c), p = ML[clamp(T0.sel, 0, ML.length - 1)]; if (!p || p.id === c.loc) { T0.mode = 'list'; return; } const O = tripOpts(c, p);
+  if (E.back) { T0.mode = 'list'; Audio.sfx('click'); return; }
+  if (E.up || E.down) { T0.tsel = ((T0.tsel | 0) + (E.up ? O.length - 1 : 1)) % O.length; Audio.sfx('move'); }
+  if (E.left || E.right || E.nleft || E.nright) { c.burn = ((c.burn != null ? c.burn : 1) + (E.left || E.nleft ? BURNS.length - 1 : 1)) % BURNS.length; Audio.sfx('switch'); Save.save(); }
+  const go = (k) => { T0.mode = 'list'; c.trip = k; if (k === 'plaje') almUnlock('x:plaje'); Save.save(); T0.mapGo = true; termAct('map', T0.sel); };
+  if (E.c1) { go('auto'); return; }
+  if (E.confirm) { const o = O[clamp(T0.tsel | 0, 0, O.length - 1)]; if (o.k === 'wait') { T0.mode = 'list'; mapWait(c, false); return; } go(o.k); }
+}
+function drawTripSheet(c, px, y, pw, bottom) {   // on screen, not on paper: a plan is not a commitment yet
+  const T0 = G.term, ML = mapList(c), p = ML[clamp(T0.sel, 0, ML.length - 1)]; if (!p) return; const O = tripOpts(c, p), W0 = bestWindow(c.loc, p.id), tr = W0.now, b = BURNS[c.burn != null ? c.burn : 1];
+  const bw = Math.min(pw - 20, 330), bh = Math.min(bottom - y - 2, 72 + O.length * 12 + 14), bx = px + Math.round((pw - bw) / 2), by = y + 1;
+  ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(px - 4, y - 2, pw + 8, bottom - y + 2); ctx.fillStyle = TB; ctx.fillRect(bx, by, bw, bh); ctx.strokeStyle = TG; ctx.lineWidth = 1; ctx.strokeRect(bx + 0.5, by + 0.5, bw - 1, bh - 1);
+  let yy = by + 6; text('TRIP SHEET', bx + 8, yy, { color: TD }); text(fitText(LN(place(c.loc).nick) + ' >', 140), bx + bw - 8, yy, { color: TD, align: 'right' }); yy += 11;
+  text(fitText(placeName(p.id), bw - 16), bx + 8, yy, { color: '#e0e05a', size: 2 }); yy += 18;
+  text(fitText(tr.t.toFixed(1) + ' D · ' + fmtT(tr.fuel) + (c.fuel < tr.fuel ? ' (TANK ' + c.fuel.toFixed(1) + ')' : '') + ' · ' + tr.g.toFixed(1) + ' G', bw - 16), bx + 8, yy, { color: c.fuel < tr.fuel ? '#ff6a6a' : TG }); yy += 10;
+  const bl = '◄ BURN ' + LN(b.n) + ' ' + b.g.toFixed(1) + ' G ►'; text(kbHint(bl), bx + 8, yy, { color: TG }); T0.rects.push([bx + 6, yy - 2, bl.length * 6 + 4, 10, 'mburn', 0]); yy += 10;
+  { const ord = c.orders.filter((o) => o.at === p.id).length, ms = allMissions(c).filter((m) => m.steps.some((st) => st.at === p.id)).length, gh = heldBy(p.id, c); text(fitText([ms ? ms + ' JOB' + (ms > 1 ? 'S' : '') + ' THERE' : '', ord ? ord + ' ORDER' + (ord > 1 ? 'S' : '') + ' WAITING' : '', gh >= 0 ? 'HELD BY ' + gangName(gh) : ''].filter(Boolean).join(' · ') || 'NOTHING OF YOURS THERE YET', bw - 16), bx + 8, yy, { color: TD }); } yy += 12;
+  O.forEach((o, i) => { const on = i === (T0.tsel | 0); if (on) { ctx.fillStyle = TK; ctx.fillRect(bx + 4, yy - 2, bw - 8, 11); ctx.fillStyle = TG; ctx.fillRect(bx + 4, yy - 2, 2, 11); } T0.rects.push([bx + 4, yy - 2, bw - 8, 11, 'topt', i]);
+    text(o.l, bx + 10, yy, { color: on ? '#ffffff' : TG }); text(fitText(o.v, bw - 24 - o.l.length * 6), bx + bw - 8, yy, { color: TD, align: 'right' }); yy += 12; });
+  text(fitText(kbHint('✕ CHOOSE · □ FLY NOW · ○ BACK'), bw - 16), bx + 8, by + bh - 11, { color: TD });
+}
 function mapWait(c, arm) {   // wait for the selected trip's better window; a click on the line asks twice, a held □ is already deliberate
   const T0 = G.term, ML = mapList(c), p = ML[clamp(T0.sel, 0, ML.length - 1)]; if (!p || p.id === c.loc) return; const W0 = bestWindow(c.loc, p.id);
   if (!(W0.best.wait > 0 && W0.save > 0.04)) { termMsg('NO BETTER WINDOW: GO NOW.'); Audio.sfx('empty'); return; }
@@ -12160,7 +12188,7 @@ function mapWait(c, arm) {   // wait for the selected trip's better window; a cl
 }
 function termRows(tab) {
   const c = car();
-  return tab === 'ach' ? achRows(c).length : tab === 'wanted' ? wantedRows(c).length : tab === 'home' ? homeLines(c).length : deskOf(tab) ? deskRows(c, deskOf(tab)).length : isLink(tab) ? 1 : tab === 'comms' ? mailIn(c, MAIL_LABS[G.term.mlab | 0] || 'INBOX').length : tab === 'sites' ? (c.sites || []).length : tab === 'hold' ? (c.hold || []).length : tab === 'market' ? marketItems(c).length : tab === 'contracts' || tab === 'jobs' ? (c.boardVis != null ? c.boardVis : c.board.length) : tab === 'bounties' ? PIRATES.length : tab === 'mission' ? (G.term.msub === 1 ? mlogView(c).length : missionCount(c)) : tab === 'map' ? mapList(c).length : tab === 'yard' ? (G.term.ysub === 1 ? c.owned.length : yardItems().length) : tab === 'quit' ? 1 : tab === 'file' ? FILE_BOOKS.length : tab === 'comms' ? ((c.story && c.story.inbox) || []).length : tab === 'crew' ? crewRows(c).length : 0;
+  return tab === 'rcpt' ? (G.term.mode === 'rcview' ? 0 : rcList(c).length) : tab === 'ach' ? achRows(c).length : tab === 'wanted' ? wantedRows(c).length : tab === 'home' ? homeLines(c).length : deskOf(tab) ? deskRows(c, deskOf(tab)).length : isLink(tab) ? 1 : tab === 'comms' ? mailIn(c, MAIL_LABS[G.term.mlab | 0] || 'INBOX').length : tab === 'sites' ? (c.sites || []).length : tab === 'hold' ? (c.hold || []).length : tab === 'market' ? marketItems(c).length : tab === 'contracts' || tab === 'jobs' ? (c.boardVis != null ? c.boardVis : c.board.length) : tab === 'bounties' ? PIRATES.length : tab === 'mission' ? (G.term.msub === 1 ? mlogView(c).length : missionCount(c)) : tab === 'map' ? mapList(c).length : tab === 'yard' ? (G.term.ysub === 1 ? c.owned.length : yardItems().length) : tab === 'quit' ? 1 : tab === 'file' ? FILE_BOOKS.length : tab === 'comms' ? ((c.story && c.story.inbox) || []).length : tab === 'crew' ? crewRows(c).length : 0;
 }
 function termAct(tab, i) {
   const c = car(); Audio.sfx('click');
@@ -12178,12 +12206,15 @@ function termAct(tab, i) {
   else if (tab === 'crew') crewAct(c, i);
   else if (tab === 'file') { const bk = FILE_BOOKS[i] || 'album', bi = TABS.indexOf(bk); if (BOOK_PAGES.includes(bk) && bi >= 0) goPage(bi); else openBook(bk); }   // a book with its own page under ME opens there
   else if (tab === 'comms') mailOpen(i);
+  else if (tab === 'rcpt') { if (rcList(c)[i]) { G.term.mode = 'rcview'; G.term.rcOpen = rcList(c)[i].id; } }
   else if (tab === 'wanted') wantedAct(c, i);
   else if (tab === 'ach') achAct(c, i);
   else if (tab === 'mission' && G.term.msub === 1) { G.term.mopen = !G.term.mopen; Audio.sfx('click'); }
   else if (tab === 'mission' && c.active) { if (selectMission(c, i)) { G.term.sel = 0; runStep(); } }
   else if (tab === 'map') {
     const p = mapList(c)[i]; if (!p) return;
+    if (G.term.mode === 'list' && !G.tut && !G.tour && p.id !== c.loc && !p.hidden && isOpen(p.id) && !(G.dash && !G.port) && !G.term.mapGo) { G.term.mode = 'trip'; G.term.tsel = pjMode(c) === 'plaje' ? 0 : 1; return; }   // ✕ on a place: the trip sheet first
+    G.term.mapGo = false;
     if (p.id === c.loc) { if (G.dash && G.pj && G.port && G.pj.mode === 'depart') { G.pj = null; dashClose(); G.port.auto = true; G.port.usedAuto = true; toast('PLAJE CANCELLED · BACK TO THE DOCK'); return; }
       if (!G.dash && !G.tut && hasPort(c.loc)) portScene(c.loc, 'undock', {}); return; }
     if (p.hidden) { visitHidden(p.hidden); return; }
@@ -12196,7 +12227,7 @@ function termAct(tab, i) {
     if (it.fly) { Audio.sfx('click'); it.act(); return; }
     if (!it.ok) { termMsg(it.why || 'NOTHING TO DO.'); Audio.sfx('empty'); return; }
     if (it.danger && G.term.yardArm !== i) { G.term.yardArm = i; termMsg(it.warn || (permaOn(c) ? '✕ AGAIN: WITH NO RESCUE, YOUR CAREER ENDS HERE' : '✕ AGAIN: THE TOWING COMPANY COLLECTS')); Audio.sfx('alarm'); return; } G.term.yardArm = null;
-    if (c.credits < it.cost) { termMsg('NOT ENOUGH CREDITS.'); Audio.sfx('empty'); return; } c.credits -= it.cost; it.act();
+    if (c.credits < it.cost) { termMsg('NOT ENOUGH CREDITS.'); Audio.sfx('empty'); return; } c.credits -= it.cost; it.act(); if (it.cost > 0) rcBill(c, String(it.label || 'SERVICE').split('(')[0].trim().slice(0, 28), it.cost, [['AT', placeShort(c.loc)]], null, true);
     Audio.sfx('made'); Save.save();
   }
   else if (tab === 'quit') { if (G.dash && !G.port) { termMsg('NOT MID-FLIGHT: SAVE AND QUIT AT A TERMINAL'); Audio.sfx('empty'); return; } Save.save(); toTitle(); }
@@ -12274,7 +12305,8 @@ function termTap(x, y) {
     else if (r[4] === 'apg') termInput(r[5] < 0 ? { left: true } : { right: true });
     else if (r[4] === 'bpage') { T0.bay.page = r[5]; Audio.sfx('move'); }
     else if (r[4] === 'bpart') { if (T0.bay.part === r[5]) bayAct(); else { T0.bay.part = r[5]; Audio.sfx('move'); } }   // money: always select first, even with a finger
-    else if (r[4] === 'mburn') termInput({ c1: true });
+    else if (r[4] === 'mburn') { const c = car(); c.burn = ((c.burn != null ? c.burn : 1) + 1) % BURNS.length; Audio.sfx('switch'); Save.save(); }
+    else if (r[4] === 'topt') { if ((T0.tsel | 0) === r[5] || touch) { T0.tsel = r[5]; tripInput(car(), { confirm: true }); } else { T0.tsel = r[5]; Audio.sfx('move'); } }
     else if (r[4] === 'mtrip') termInput({ right: true });
     else if (r[4] === 'medal') { if (G.term.sel === r[5]) termInput({ confirm: true }); else { G.term.sel = r[5]; Audio.sfx('move'); } }
     else if (r[4] === 'medalgo') { G.term.sel = r[5]; termInput({ confirm: true }); }
@@ -12283,6 +12315,8 @@ function termTap(x, y) {
     else if (r[4] === 'winp') { if (G.term.wsel === r[5]) termInput({ confirm: true }); else { G.term.wsel = r[5]; Audio.sfx('move'); } }
     else if (r[4] === 'sqrow') { G.term.sel = r[5]; Audio.sfx('move'); }
     else if (r[4] === 'mwait') mapWait(car(), true);
+    else if (r[4] === 'rsub') { if ((T0.rsub | 0) !== r[5]) { T0.rsub = r[5]; T0.sel = 0; T0.mode = 'list'; Audio.sfx('move'); } }
+    else if (r[4] === 'rcnav') rcInput(car(), r[5] < 0 ? { left: true } : { right: true });
     else if (r[4] === 'msub') { if ((T0.msub || 0) !== r[5]) termInput({ right: true }); }
     else if (r[4] === 'mtool') termInput({ c1: true });
     else if (r[4] === 'mgo') termInput({ confirm: true });
@@ -12508,14 +12542,14 @@ const fwBest = (c) => Math.max(0, c.fwSeen | 0);   // the newest generation you 
 const modOld = (c, m) => { const o = modOf(c, m.id); return o && fwBest(c) - o.g >= 2; };
 function sysLog(c, t) { c.syslog = (c.syslog || []).concat([{ d: +c.date.toFixed(1), t }]).slice(-40); }
 function modBuy(c, m) { const g = modSoldHere(c, m); if (g == null) return { err: 'NOT SOLD HERE.' }; if (modOf(c, m.id)) return { err: 'ALREADY FITTED. AN UPDATE COMES OVER THE AIR.' }; if (c.credits < m.cr) return { err: 'NOT ENOUGH CREDITS: ' + fmtCr(m.cr) + '.' };
-  c.credits -= m.cr; c.mods = c.mods || {}; c.mods[m.id] = { g, d: +c.date.toFixed(1) }; sysLog(c, m.n + ' ' + m.fw[g] + ' · ' + placeShort(c.loc) + ' · ' + fmtCr(m.cr)); Save.save();
+  c.credits -= m.cr; c.mods = c.mods || {}; c.mods[m.id] = { g, d: +c.date.toFixed(1) }; rcFile(c, 'b', { head: 'BILL · ' + placeShort(c.loc), title: m.n + ' ' + m.fw[g], stamp: 'PAID', amt: -m.cr, rows: [['MODULE', m.n], ['FIRMWARE', m.fw[g]]], note: 'NO WARRANTY CARD: UPDATES COME OVER THE AIR, AND THAT IS ALL YOU GET.' }); sysLog(c, m.n + ' ' + m.fw[g] + ' · ' + placeShort(c.loc) + ' · ' + fmtCr(m.cr)); Save.save();
   return { say: m.n + ' ' + m.fw[g] + ' FITTED.' + (fwBest(c) > g ? ' OLDER THAN THE NEWEST YOU KNOW (' + m.fw[fwBest(c)] + ').' : '') }; }
 function modOta(c, id) {   // over the air, docked somewhere newer
   const g = stGen(c.loc); if (id === 'kn') { if ((c.kn | 0) >= g) return { err: 'NOTHING NEWER HERE.' }; c.kn = g; sysLog(c, 'OTA · KN-OS ' + KN_FW[g] + ' · ' + placeShort(c.loc)); Save.save(); return { say: 'KN-OS ' + KN_FW[g] + ' INSTALLED.' }; }
   const m = MODS.find((q) => q.id === id), o = modOf(c, id); if (!m || !o) return { err: 'NOT FITTED.' }; const sg = modSoldHere(c, m); if (sg == null || sg <= o.g) return { err: 'NOTHING NEWER HERE.' };
   const v0 = m.fw[o.g]; o.g = sg; sysLog(c, 'OTA · ' + m.n + ' ' + v0 + ' > ' + m.fw[sg] + ' · ' + placeShort(c.loc)); Save.save(); return { say: m.n + ' ' + m.fw[sg] + ' INSTALLED.' }; }
 function tubeBuy(c, want) { const t = c.tube || 1, here = stHw(c.loc)[0], nt = clamp(Math.min(want || here, here), t + 1, 6); if (nt > 6) return { err: 'THERE IS NOTHING PRETTIER.' }; if (here < nt) return { err: 'THIS STATION RUNS NOTHING BETTER.' }; const cr = TUBE_CR[nt]; if (c.credits < cr) return { err: 'NOT ENOUGH CREDITS: ' + fmtCr(cr) + '.' };
-  c.credits -= cr; c.tube = nt; sysLog(c, 'LAPTOP REPLACED · ' + ST_TIER[t] + ' > ' + ST_TIER[nt] + ' · ' + placeShort(c.loc) + ' · ' + fmtCr(cr)); Save.save(); return { say: 'NEW LAPTOP: ' + ST_TIER[nt] + '.' }; }
+  c.credits -= cr; c.tube = nt; rcBill(c, 'LAPTOP · ' + ST_TIER[nt], cr, [['WAS', ST_TIER[t]], ['NOW', ST_TIER[nt]]], { k: 'dev', id: 'laptop', n: 'LAPTOP ' + ST_TIER[nt] }, true); sysLog(c, 'LAPTOP REPLACED · ' + ST_TIER[t] + ' > ' + ST_TIER[nt] + ' · ' + placeShort(c.loc) + ' · ' + fmtCr(cr)); Save.save(); return { say: 'NEW LAPTOP: ' + ST_TIER[nt] + '.' }; }
 function modRows(c) {   // the MODULES page, row by row
   const R = [{ k: 'tube' }, { k: 'kn' }]; for (const m of modFor(c)) R.push({ k: 'mod', m }); return R;
 }
@@ -12583,7 +12617,7 @@ function dashGlassDraw() { const c = car(); if (!c || Save.d.noMoods) return; co
 // ── PRINTED SHEETS: the moments that matter come out of the printer, on paper, one at a time (✕ or ○ takes each one). At a station
 //    there is always a printer; in flight, only with the PRINTER module. ──
 function printSheet(c, S) { if (!c || G.tut || G.tour) return; const at = G.state === 'term' && !G.dash ? 'st' : modOf(c, 'printer') ? 'dash' : 'st';   // in flight, the ship's printer if you have one; otherwise it waits for the next station terminal
-  const Q = (G.term.sheets || []).concat([Object.assign({ t0: null, at }, S)]); const cur = sheetsHere()[0]; G.term.sheets = Q.length > 6 ? (cur ? [cur] : []).concat(Q.filter((q) => q !== cur).slice(cur ? -5 : -6)) : Q; }
+  const Q = (G.term.sheets || []).concat([Object.assign({ t0: null, at, th: at === 'dash' }, S)]); const cur = sheetsHere()[0]; G.term.sheets = Q.length > 6 ? (cur ? [cur] : []).concat(Q.filter((q) => q !== cur).slice(cur ? -5 : -6)) : Q; }
 const sheetsHere = () => (G.term.sheets || []).filter((q) => !G.dash || q.at === 'dash');   // the ship's terminal shows what its own printer printed; a station shows everything
 const sheetUp = () => { const T0 = G.term, c = car(); return !!(sheetsHere().length && !T0.boot && !T0.idchk && !T0.arrest && !G.promo && !(G.scard && G.state === 'term') && !(G.state === 'term' && c && (c.mnote || c.summon || (!G.tut && worldHeadOf(c))))); };   // what is drawn over the paper takes the input first
 function sheetTick(dt, E) {   // true when a sheet takes the input
@@ -12592,7 +12626,7 @@ function sheetTick(dt, E) {   // true when a sheet takes the input
   return !(E.pause || E.manual);   // the paper is in the way: nothing reaches the page under it
 }
 function sheetDraw(x0, y0, w0, h0) {   // the paper: it feeds out of the printer from the top
-  if (!sheetUp()) return; const Q = sheetsHere(), S = Q[0], f = S.t0 == null ? 0 : clamp((G.t - S.t0) / 0.5, 0, 1), bw = Math.min(w0 - 30, 380);
+  if (!sheetUp()) return; const Q = sheetsHere(), S = Q[0]; if (S.th) { tillDraw(S, Q, x0, y0, w0, h0); return; } const f = S.t0 == null ? 0 : clamp((G.t - S.t0) / 0.5, 0, 1), bw = Math.min(w0 - 30, 380);
   const body = [], wrapW = Math.floor((bw - 24) / 6); for (const r of S.rows || []) body.push(r); if (S.note) { body.push(null); for (const l of wrapT(S.note, wrapW)) body.push({ w: l }); }
   const bh = Math.min(h0 - 16, 36 + body.reduce((a, r) => a + (r === null ? 4 : 9), 0) + 18), bx = x0 + (w0 - bw) / 2, by = y0 + Math.max(4, (h0 - bh) / 2 - 4), vis = Math.round(bh * f);
   ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(x0, y0, w0, h0); ctx.save(); ctx.beginPath(); ctx.rect(bx - 2, by, bw + 4, vis); ctx.clip();
@@ -12600,8 +12634,105 @@ function sheetDraw(x0, y0, w0, h0) {   // the paper: it feeds out of the printer
   let y = by + 6; text(S.head || 'KEPLER-NET', bx + 12, y, { color: '#7a6a50', nohl: true }); text(S.no || '', bx + bw - 12, y, { color: '#7a6a50', align: 'right', nohl: true }); y += 11;
   text(S.title, bx + 12, y, { color: S.tcol || '#2a2418', size: 2, nohl: true }); if (S.stamp) { const sw0 = S.stamp.length * 6 + 10, sx0 = bx + bw - 12 - sw0; ctx.strokeStyle = S.scol || '#a02010'; ctx.strokeRect(sx0 + 0.5, y + 1.5, sw0, 12); text(S.stamp, sx0 + 5, y + 4, { color: S.scol || '#a02010', nohl: true }); } y += 19;
   for (const r of body) { if (y > by + bh - 20) break; if (r === null) { y += 4; continue; } if (r.w) { text(r.w, bx + 12, y, { color: r.col || '#4a4030', nohl: true }); y += 9; continue; } text(r[0], bx + 12, y, { color: '#7a6a50', nohl: true }); text(String(r[1]), bx + bw - 12, y, { color: r[2] || '#2a2418', align: 'right', nohl: true }); y += 9; }
-  text('✕ OK' + (Q.length > 1 ? ' · ' + (Q.length - 1) + ' MORE' : ''), bx + 12, by + bh - 11, { color: '#4a4030', nohl: true }); ctx.restore();
+  text(kbHint(S.rc ? '✕ FILE IT' : '✕ OK') + (Q.length > 1 ? ' · ' + (Q.length - 1) + ' MORE' : ''), bx + 12, by + bh - 11, { color: '#4a4030', nohl: true }); if (S.rc) text('> PROFILE > RECEIPTS', bx + bw - 12, by + bh - 11, { color: '#9a8a68', align: 'right', nohl: true }); ctx.restore();
   if (f < 1) { ctx.fillStyle = '#d8d8c8'; ctx.fillRect(bx - 4, by + vis - 1, bw + 8, 2); }
+}
+// ── RECEIPTS: every commitment leaves paper, and the paper goes in a folder. A job you took, an order the market filled, a bill from
+//    the yard (with its warranty card). Big ones print a sheet you file with ✕; small ones print a slip that files itself. In flight the
+//    ship's printer has a till roll: narrow, thermal, curling, and the ink fades. Who keeps a folder full of bills in their ship? We do. ──
+const RC_CAT = { c: 'CONTRACTS', o: 'ORDERS', b: 'BILLS & WARRANTIES' }, RC_SUB = ['ALL', 'CONTRACTS', 'ORDERS', 'BILLS & WARRANTIES'], RC_WTY = { ship: 180, part: 90, dev: 60 };
+const RC_COUPON = ['ON THE BACK: 2-FOR-1 HULL PATCHES AT FERRAILLE-7', 'ON THE BACK: A FREE COFFEE AT THE TIDE CANTINA (EXPIRED)', 'ON THE BACK: WIN A TRIP TO KEPLER-90! (YOU LIVE HERE)', 'ON THE BACK: 10% OFF YOUR NEXT PAPER ROLL', 'ON THE BACK: LOST CAT. ANSWERS TO "PROPELLANT"', 'ON THE BACK: SOMEONE\'S GROCERY LIST. MOSTLY PICKLES'];
+function tillDraw(S, Q, x0, y0, w0, h0) {   // the ship's printer: a till roll, narrow, thermal, curling at the end
+  const f = S.t0 == null ? 0 : clamp((G.t - S.t0) / 0.9, 0, 1), bw = Math.min(w0 - 30, 200), wrapW = Math.floor((bw - 16) / 6), body = []; for (const r of S.rows || []) body.push(r); if (S.note) { body.push(null); for (const l of wrapT(S.note, wrapW)) body.push({ w: l }); }
+  const bh = Math.min(h0 - 10, 52 + body.reduce((a, r) => a + (r === null ? 4 : 9), 0) + 40), bx = x0 + (w0 - bw) / 2, by = y0 + 2, vis = Math.round(bh * f), ink = '#4a3f78', dim = '#8a80a8';
+  ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(x0, y0, w0, h0); ctx.fillStyle = '#101010'; ctx.fillRect(bx - 10, by - 3, bw + 20, 5);   // the slot
+  ctx.save(); ctx.beginPath(); ctx.rect(bx - 2, by + 2, bw + 4, vis); ctx.clip(); const sk = (1 - f) * 2;
+  ctx.fillStyle = '#f4f4ee'; ctx.fillRect(bx + sk, by, bw, bh); const g0 = ctx.createLinearGradient(bx, 0, bx + bw, 0); g0.addColorStop(0, 'rgba(0,0,0,0.12)'); g0.addColorStop(0.1, 'rgba(0,0,0,0)'); g0.addColorStop(0.9, 'rgba(0,0,0,0)'); g0.addColorStop(1, 'rgba(0,0,0,0.14)'); ctx.fillStyle = g0; ctx.fillRect(bx, by, bw, bh);
+  ctx.fillStyle = '#d6d6cc'; for (let x = bx; x < bx + bw; x += 6) { ctx.beginPath(); ctx.moveTo(x, by + bh); ctx.lineTo(x + 3, by + bh - 4); ctx.lineTo(x + 6, by + bh); ctx.fill(); }
+  let y = by + 8; text('* * SHIP\'S PRINTER * *', bx + bw / 2, y, { color: dim, align: 'center', nohl: true }); y += 10; text(fitText(S.head || 'KEPLER-NET', bw - 16), bx + bw / 2, y, { color: dim, align: 'center', nohl: true }); y += 12;
+  text(fitText(S.title, bw - 16), bx + bw / 2, y, { color: ink, align: 'center', nohl: true }); y += 10; if (S.stamp) { text(fitText('[ ' + S.stamp + ' ]', bw - 16), bx + bw / 2, y, { color: '#a02010', align: 'center', nohl: true }); y += 10; }
+  ctx.fillStyle = dim; for (let x = bx + 8; x < bx + bw - 8; x += 4) ctx.fillRect(x, y + 2, 2, 1); y += 7;
+  for (const r of body) { if (y > by + bh - 34) break; if (r === null) { y += 4; continue; } if (r.w) { text(r.w, bx + 8, y, { color: dim, nohl: true }); y += 9; continue; } text(fitText(r[0], bw - 20 - String(r[1]).length * 6), bx + 8, y, { color: dim, nohl: true }); text(String(r[1]), bx + bw - 8, y, { color: ink, align: 'right', nohl: true }); y += 9; }
+  text(fitText(S.no || '', bw - 16), bx + bw / 2, by + bh - 30, { color: dim, align: 'center', nohl: true }); text(fitText(RC_COUPON[(S.rc | 0) % RC_COUPON.length], bw - 16), bx + bw / 2, by + bh - 20, { color: dim, align: 'center', nohl: true });
+  ctx.restore();
+  if (f >= 1) text(kbHint(S.rc ? '✕ FILE IT' : '✕ TEAR IT OFF') + (Q.length > 1 ? ' · ' + (Q.length - 1) + ' MORE' : ''), bx + bw / 2, Math.min(y0 + h0 - 10, by + bh + 4), { color: '#d0d0c0', align: 'center', nohl: true });
+}
+function rcJob(c, k, pay) {   // a job you took: a contract, signed (or an assignment, for the police)
+  if (!k) return; try { const pol = c.persona === 'police', hw = k.side ? 'PACOTILLE' : LN((hireOf(k, c) || ['K-NET'])[0]);
+    rcFile(c, 'c', { head: (pol ? 'DISPATCH · ' : 'CONTRACT · ') + hw, title: pol ? 'ASSIGNMENT' : k.story ? 'STORY CONTRACT' : 'CONTRACT', stamp: pol ? 'ON DUTY' : 'SIGNED', amt: pay, rows: [k.cargoN ? ['CARGO', LN(k.cargoN)] : null, k.from ? ['FROM', placeShort(k.from)] : k.at ? ['AT', placeShort(k.at)] : null, k.to ? ['TO', placeShort(k.to)] : null, k.deadline ? ['DUE', 'DAY ' + k.deadline.toFixed(1)] : null, pay ? ['PAYS', fmtCr(pay)] : null], note: pol ? 'DISPATCH COUNTS ON YOU. A DROPPED ASSIGNMENT GOES ON YOUR FILE.' : 'DELIVER BY THE DUE DATE. LATE PAYS LESS. LOST PAYS NOTHING, AND THE CLIENT REMEMBERS.' }, 'sheet'); } catch (e) { /* the paper jammed: the job still stands */ }
+}
+function rcBill(c, title, cost, rows, wty, slip) {   // the yard's bill, with a warranty card when the thing has one
+  rcFile(c, 'b', { head: 'BILL · ' + placeShort(c.loc), title, stamp: 'PAID', amt: -cost, rows: rows || [], wty, note: wty ? null : '' }, slip ? null : 'sheet');
+}
+function rcFile(c, cat, S, how) {   // file a receipt, and print it: 'sheet' (✕ files it) or a slip (it files itself)
+  if (!c || G.tut || G.tour || !G.term || c !== car()) return null;
+  c.rc = c.rc || []; c.rcN = (c.rcN | 0) + 1; const th = !!(G.dash && !G.port && modOf(c, 'printer'));
+  const R = { id: c.rcN, cat, d: +c.date.toFixed(1), at: c.loc, t: String(S.title || ''), h: String(S.head || ''), st: String(S.stamp || ''), amt: S.amt != null ? Math.round(S.amt) : null, rows: (S.rows || []).filter(Boolean).slice(0, 8).map((r) => [String(r[0]), String(r[1])]), note: String(S.note || ''), th: th ? 1 : 0 };
+  if (S.wty && RC_WTY[S.wty.k]) R.w = { k: S.wty.k, id: S.wty.id || null, n: String(S.wty.n || ''), until: +(c.date + RC_WTY[S.wty.k]).toFixed(1) };
+  c.rc.unshift(R); if (c.rc.length > 150) { const live = (q) => q.w && c.date <= q.w.until && !q.w.void; for (let i = c.rc.length - 1; i > 0 && c.rc.length > 150; i--) if (!live(c.rc[i])) c.rc.splice(i, 1); }
+  if (how === 'sheet') printSheet(c, Object.assign({}, S, { rows: (S.rows || []).filter(Boolean), no: S.no || 'KN-' + String(R.id).padStart(5, '0'), rc: R.id }));
+  else if (!(G.dash && !G.port && !th)) G.term.slips = (G.term.slips || []).concat([{ R, t0: null }]).slice(-4);   // in flight without a printer it just goes in the folder
+  return R;
+}
+const rcList = (c) => { const k = [null, 'c', 'o', 'b'][G.term.rsub | 0]; return (c.rc || []).filter((q) => !k || q.cat === k); };
+const rcFaded = (c, R) => R.th ? clamp((c.date - R.d - 45) / 90, 0, 0.85) : 0;   // thermal ink: fine for six weeks, then it goes
+function rcWty(c, R) { if (!R.w) return null; if (R.w.void) return ['VOID', '#ff6a6a']; if (c.date > R.w.until) return ['EXPIRED', TF]; return ['WARRANTY ' + Math.ceil(R.w.until - c.date) + ' D', '#5aff8a']; }
+function rcInput(c, E) {
+  const T0 = G.term;
+  if (T0.mode === 'rcview') { const L = rcList(c), i = L.findIndex((q) => q.id === T0.rcOpen);
+    if (E.back || E.confirm) { T0.mode = 'list'; if (i >= 0) T0.sel = i; Audio.sfx('click'); return true; }
+    if ((E.left || E.right || E.up || E.down) && L.length) { const j = clamp(i + (E.left || E.up ? -1 : 1), 0, L.length - 1); if (j !== i) { T0.rcOpen = L[j].id; T0.sel = j; Audio.sfx('move'); } return true; }
+    return !(E.l1 || E.r1 || E.l2 || E.r2 || E.erase); }
+  if (E.left || E.right) { T0.rsub = ((T0.rsub | 0) + (E.left ? RC_SUB.length - 1 : 1)) % RC_SUB.length; T0.sel = 0; Audio.sfx('move'); return true; }
+  return false;
+}
+function rcPaper(c, R, bx, by, bw, bh) {   // a receipt as it sits in the folder: station paper, or a strip of till roll going pale
+  const th = !!R.th, fd = rcFaded(c, R), ink = th ? '#4a3f78' : '#2a2418', dim = th ? '#8a80a8' : '#7a6a50';
+  ctx.fillStyle = th ? '#f4f4ee' : '#f2ecd8'; ctx.fillRect(bx, by, bw, bh);
+  if (th) { ctx.fillStyle = '#d6d6cc'; for (let x = bx; x < bx + bw; x += 6) { ctx.beginPath(); ctx.moveTo(x, by + bh); ctx.lineTo(x + 3, by + bh - 3); ctx.lineTo(x + 6, by + bh); ctx.fill(); } const g0 = ctx.createLinearGradient(bx, 0, bx + bw, 0); g0.addColorStop(0, 'rgba(0,0,0,0.10)'); g0.addColorStop(0.12, 'rgba(0,0,0,0)'); g0.addColorStop(0.88, 'rgba(0,0,0,0)'); g0.addColorStop(1, 'rgba(0,0,0,0.12)'); ctx.fillStyle = g0; ctx.fillRect(bx, by, bw, bh); }   // the roll wants to curl back up
+  else { ctx.fillStyle = '#d8d0b8'; for (let yy = by + 4; yy < by + bh; yy += 6) { ctx.fillRect(bx + 3, yy, 2, 2); ctx.fillRect(bx + bw - 5, yy, 2, 2); } }
+  ctx.save(); ctx.globalAlpha = 1 - fd; let y = by + 6; const L = bx + (th ? 8 : 12), Rt = bx + bw - (th ? 8 : 12), w0 = Rt - L;
+  text(fitText(th ? 'SHIP\'S PRINTER · TILL ROLL' : R.h || 'KEPLER-NET', w0 - 60), L, y, { color: dim, nohl: true }); text('KN-' + String(R.id).padStart(5, '0'), Rt, y, { color: dim, align: 'right', nohl: true }); y += 10;
+  text(fitText(RC_CAT[R.cat] + ' · DAY ' + R.d.toFixed(1) + ' · ' + placeShort(R.at), w0), L, y, { color: dim, nohl: true }); y += 11;
+  const big = R.t.length * 12 <= w0 - (R.st ? R.st.length * 6 + 16 : 0); text(big ? R.t : fitText(R.t, w0), L, y, { color: ink, size: big ? 2 : 1, nohl: true }); y += big ? 18 : 11;
+  if (R.st) { const sw0 = R.st.length * 6 + 10, sx0 = Rt - sw0, sy0 = big ? y - 18 : y; ctx.save(); ctx.translate(sx0 + sw0 / 2, sy0 + 7); ctx.rotate(-0.06); ctx.strokeStyle = '#a02010'; ctx.strokeRect(-sw0 / 2 + 0.5, -6.5, sw0, 12); text(R.st, -sw0 / 2 + 5, -3, { color: '#a02010', nohl: true }); ctx.restore(); if (!big) y += 14; }
+  for (const r of R.rows) { if (y > by + bh - 34) break; text(fitText(r[0], w0 - Math.min(w0 / 2, r[1].length * 6) - 6), L, y, { color: dim, nohl: true }); text(fitText(r[1], w0 / 2), Rt, y, { color: ink, align: 'right', nohl: true }); y += 9; }
+  if (R.amt != null && y <= by + bh - 30) { ctx.fillStyle = dim; ctx.fillRect(L, y, w0, 1); y += 3; text('TOTAL', L, y, { color: dim, nohl: true }); text((R.amt < 0 ? '-' : '') + fmtCr(Math.abs(R.amt)), Rt, y, { color: ink, align: 'right', nohl: true }); y += 11; }
+  if (R.note) for (const l of wrapT(R.note, Math.floor(w0 / 6)).slice(0, 3)) { if (y > by + bh - 26) break; text(l, L, y, { color: dim, nohl: true }); y += 9; }
+  const W = rcWty(c, R); if (W && y <= by + bh - 24) { y += 2; ctx.strokeStyle = dim; ctx.setLineDash([2, 2]); ctx.strokeRect(L + 0.5, y + 0.5, w0 - 1, 20); ctx.setLineDash([]); text(fitText('WARRANTY CARD · ' + (R.w.n || 'THIS ITEM') + ' · ' + { ship: '180', part: '90', dev: '60' }[R.w.k] + ' D', w0 - 8), L + 4, y + 3, { color: ink, nohl: true }); text(fitText(R.w.void ? 'VOID: YOU TUNED IT PAST THE LIMIT' : c.date > R.w.until ? 'EXPIRED ON DAY ' + R.w.until.toFixed(1) : 'GOOD UNTIL DAY ' + R.w.until.toFixed(1) + ' · KEEP THIS SLIP', w0 - 8), L + 4, y + 12, { color: W[0] === 'VOID' ? '#a02010' : dim, nohl: true }); y += 24; }
+  if (th && y <= by + bh - 20) { text(fitText(RC_COUPON[R.id % RC_COUPON.length], w0), L, by + bh - 20, { color: dim, nohl: true }); }
+  ctx.restore();
+  if (fd > 0.6) text(fitText('THE INK HAS FADED. IT WAS ABOUT ' + (R.amt != null ? fmtCr(Math.abs(R.amt)) : 'SOMETHING') + ', YOU THINK.', bw - 16), bx + bw / 2, by + bh / 2, { color: '#6a6a7a', align: 'center', nohl: true });
+}
+function drawRcpt(px, y, pw, bottom, row) {   // PROFILE > RECEIPTS: the folder
+  const c = car(), T0 = G.term, all = c.rc || [], live = all.filter((q) => q.w && !q.w.void && c.date <= q.w.until).length;
+  if (T0.mode === 'rcview') { const L = rcList(c), i = L.findIndex((q) => q.id === T0.rcOpen), R = L[i]; if (!R) { T0.mode = 'list'; return; }
+    const bw = Math.min(pw - 40, R.th ? 220 : 340), bh = Math.min(bottom - y - 14, 200), bx = px + Math.round((pw - bw) / 2); rcPaper(c, R, bx, y + 2, bw, bh);
+    if (i > 0) { text('◄', bx - 16, y + bh / 2, { color: TG }); T0.rects.push([bx - 22, y, 18, bh, 'rcnav', -1]); } if (i < L.length - 1) { text('►', bx + bw + 8, y + bh / 2, { color: TG }); T0.rects.push([bx + bw + 4, y, 18, bh, 'rcnav', 1]); }
+    text(fitText(kbHint('◄ ► THE NEXT ONE · ○ BACK TO THE FOLDER') + ' · ' + (i + 1) + '/' + L.length, pw), px, bottom - 10, { color: TD }); return; }
+  text(fitText('THE FOLDER: "BILLS (DO NOT THROW OUT)" · ' + all.length + ' RECEIPT' + (all.length === 1 ? '' : 'S') + (live ? ' · ' + live + ' WARRANT' + (live === 1 ? 'Y' : 'IES') + ' RUNNING' : ''), pw), px, y, { color: TD }); y += 12;
+  subStrip(px, y, RC_SUB, T0.rsub | 0, 'rsub'); y += 15;
+  const L = rcList(c); if (!L.length) { for (const l of wrapT(all.length ? 'NOTHING IN THIS PART OF THE FOLDER YET.' : 'EMPTY. A JOB YOU TAKE, AN ORDER THE MARKET FILLS, ANYTHING THE YARD BILLS YOU FOR: THE PAPER ENDS UP HERE. THE SHIP\'S PRINTER PRINTS ON A TILL ROLL, AND THAT INK FADES.', Math.floor(pw / 6))) { text(l, px, y, { color: TF }); y += 10; } return; }
+  const per = Math.max(3, Math.floor((bottom - y - 12) / 11)); T0.per = per; T0.sel = clamp(T0.sel, 0, L.length - 1); const top = clamp(T0.sel - per + 2, 0, Math.max(0, L.length - per));
+  for (let i = top; i < Math.min(L.length, top + per); i++) { const R = L[i], on = row(i, 11, y - 1), fd = rcFaded(c, R), W = rcWty(c, R), am = R.amt != null ? (R.amt < 0 ? '-' : '+') + fmtCr(Math.abs(R.amt)) : '', tag = W ? W[0] : R.st, tcol = W ? W[1] : TD;
+    ctx.save(); if (fd > 0) ctx.globalAlpha = 1 - fd * 0.7;
+    text(R.d.toFixed(1), px + 2, y, { color: TF }); text({ c: 'JOB', o: 'ORDER', b: 'BILL' }[R.cat], px + 50, y, { color: { c: '#7affe0', o: '#ffd27a', b: '#c0a0ff' }[R.cat] }); const rw = am.length * 6 + tag.length * 6 + 18;
+    text(fitText((R.th ? '~ ' : '') + R.t + (R.rows[0] ? ' · ' + R.rows[0][1] : ''), pw - 90 - rw), px + 90, y, { color: on ? '#ffffff' : TG }); text(am, px + pw - tag.length * 6 - 10, y, { color: R.amt < 0 ? TG : '#5aff8a', align: 'right' }); text(tag, px + pw, y, { color: tcol, align: 'right' }); ctx.restore(); y += 11; }
+  scrollMark(top, per, L.length, px + pw + 3, bottom - per * 11 - 12, bottom - 12);
+  text(fitText(kbHint('✕ TAKE IT OUT · ◄ ► PART OF THE FOLDER') + ' · ~ TILL ROLL', pw), px, bottom - 10, { color: TD });
+}
+function slipDraw(x0, y0, w0, h0) {   // a small slip: it prints, it hangs there a moment, it drops into the folder by itself
+  const T0 = G.term, Q = T0.slips; if (!Q || !Q.length || T0.boot || sheetUp()) return; const S = Q[0]; if (S.t0 == null) { S.t0 = G.t; Audio.sfx('locking'); }
+  const a = G.t - S.t0, D = 2.6; if (a > D) { Q.shift(); return; } const c = car(), R = S.R, th = !!R.th, bw = th ? 132 : 158, ink = th ? '#4a3f78' : '#2a2418', dim = th ? '#8a80a8' : '#7a6a50';
+  const ls = [R.t].concat(R.rows.slice(0, 2).map((r) => r[0] + ' ' + r[1])), bh = 24 + ls.length * 9 + 12, feed = clamp(a / 0.5, 0, 1), drop = clamp((a - 1.9) / 0.7, 0, 1);
+  const bx = x0 + w0 - bw - 12, slotY = y0 + Math.min(62, Math.round(h0 * 0.2)), by = slotY + Math.round(drop * drop * (h0 - 30)), vis = Math.round(bh * feed);
+  ctx.fillStyle = '#000000'; ctx.fillRect(bx - 5, slotY - 2, bw + 10, 3); ctx.fillStyle = '#3a3a3a'; ctx.fillRect(bx - 5, slotY - 3, bw + 10, 1);
+  ctx.save(); ctx.beginPath(); ctx.rect(bx - 2, slotY + 1, bw + 4, y0 + h0 - slotY); ctx.clip(); ctx.globalAlpha = 1 - drop * 0.6; const top = by + (drop > 0 ? 0 : vis - bh);
+  ctx.fillStyle = th ? '#f4f4ee' : '#f2ecd8'; ctx.fillRect(bx, top, bw, bh); if (th) { ctx.fillStyle = '#d6d6cc'; for (let x = bx; x < bx + bw; x += 6) { ctx.beginPath(); ctx.moveTo(x, top + bh); ctx.lineTo(x + 3, top + bh - 3); ctx.lineTo(x + 6, top + bh); ctx.fill(); } }
+  let y = top + 5; text(fitText(RC_CAT[R.cat], bw - 50), bx + 6, y, { color: dim, nohl: true }); if (R.st) text(R.st, bx + bw - 6, y, { color: '#a02010', align: 'right', nohl: true }); y += 11;
+  ls.forEach((l, i) => { text(fitText(l, bw - 12), bx + 6, y, { color: i ? dim : ink, nohl: true }); y += 9; });
+  if (R.amt != null) text((R.amt < 0 ? '-' : '+') + fmtCr(Math.abs(R.amt)), bx + bw - 6, y, { color: ink, align: 'right', nohl: true });
+  text(drop > 0 ? 'FILED' : 'KN-' + String(R.id).padStart(5, '0'), bx + 6, y, { color: dim, nohl: true }); ctx.restore();
 }
 function pwShowDraw(dt) {   // your K-NET password, shown once, for two seconds, when the pilot is named: it goes on the post-it on your dash
   const P0 = G.pwShow; P0.t -= dt; if (P0.t <= 0) { G.pwShow = null; return; } const bw = 260, bh = 64, bx = (W - bw) / 2, by = (H - bh) / 2; ctx.globalAlpha = clamp(P0.t * 3, 0, 1);
@@ -12654,7 +12785,7 @@ function scrollMark(s0, per, n, x, y, bottom) {
   ctx.fillRect(x - 1, y + Math.round(h * s0 / n), 3, Math.max(4, Math.round(h * per / n)));
 }
 function drawTerm() { const h0 = HL_ON; HL_ON = !Save.d.noHl; TFONT = cs() >= 2 ? termFont() : null; let clipT = false; try { if (G.dash) { const [ca, cb, cc, cd] = dashRect(); ctx.save(); clipT = true; ctx.beginPath(); ctx.rect(ca, cb, cc, cd); ctx.clip(); } drawTerm0(); if (clipT) { if (dashOffline() && !G.term.post) drawOfflineWash(); if (G.dash && pacoNet() && !G.term.post) drawPacoWash(); ctx.restore(); clipT = false; } if (G.dash) { if (['net', 'paco'].includes(dashBlocked(baseTab(TABS[G.term.tab]))) && !G.term.post) drawCacheBanner(); if (pacoNet() && !G.term.post) drawPacoAd(); if (dashBlocked(baseTab(TABS[G.term.tab])) === 'mod:feed' && !G.term.post) { const [x0, y0, w0, h0] = dashRect(), t0 = ['AS LAST SEEN · NO PRICE FEED · READ ONLY · SHIP > MODULES', 'AS LAST SEEN · READ ONLY · FEED: SHIP > MODULES', 'LAST SEEN · READ ONLY'].find((q) => q.length * 6 + 12 <= w0 - 40) || 'READ ONLY', bw = t0.length * 6 + 12, bx = x0 + w0 - bw - 14, by = y0 + h0 - 33; ctx.fillStyle = 'rgba(40,28,6,0.92)'; ctx.fillRect(bx, by, bw, 11); ctx.strokeStyle = '#c89a40'; ctx.strokeRect(bx + 0.5, by + 0.5, bw - 1, 10); text(fitText(t0, bw - 8), bx + bw / 2, by + 2, { color: '#ffd27a', align: 'center' }); }
-    if (G.term.post) dashPostDraw(); else { const [x0, y0, w0, h0] = dashRect(); sheetDraw(x0 + 6, y0 + 6, w0 - 12, h0 - 14); } dashGlassDraw(); } if (!G.dash) { const B = G.term.boot; if (B && bootSeg(B).k !== 'reveal') termBootDraw(B); else { termFxDraw(); heatDraw(); sheetDraw(...stGlassRect()); if (B) termRevealDraw(B); } termGlassDraw(); } } finally { if (clipT) ctx.restore(); HL_ON = h0; TFONT = null; } }
+    if (G.term.post) dashPostDraw(); else { const [x0, y0, w0, h0] = dashRect(); sheetDraw(x0 + 6, y0 + 6, w0 - 12, h0 - 14); slipDraw(x0 + 6, y0 + 6, w0 - 12, h0 - 14); } dashGlassDraw(); } if (!G.dash) { const B = G.term.boot; if (B && bootSeg(B).k !== 'reveal') termBootDraw(B); else { termFxDraw(); heatDraw(); sheetDraw(...stGlassRect()); slipDraw(...stGlassRect()); if (B) termRevealDraw(B); } termGlassDraw(); } } finally { if (clipT) ctx.restore(); HL_ON = h0; TFONT = null; } }
 function drawTerm0() {
   TABS = tabsFor();
   TK = isSalv() ? '#2a1806' : isPolice() ? '#06122a' : '#062a12';
@@ -12743,6 +12874,7 @@ function drawTerm0() {
   else if (tab === 'home') drawHome(px, y, pw, bottom, row);
   else if (deskOf(tab)) { if (tab === 'dgo') { const R0 = deskRows(c, 'go'), nN = R0.filter((q) => q.isNew).length, nC = R0.filter((q) => q.col === '#ff6a6a' || q.col === '#ffb040').length; text(fitText('BEFORE YOU GO · ' + nN + ' NEW SINCE LAST DOCK' + (nC ? ' · ' + nC + ' TO CHECK' : ''), pw), px, y, { color: '#e0e05a' }); y += 12; } drawHome(px, y, pw, bottom, row, deskOf(tab)); }
   else if (isLink(tab)) drawLinkStub(tab, px, y, pw, bottom, row);
+  else if (tab === 'rcpt') drawRcpt(px, y, pw, bottom, row);
   else if (tab === 'news') drawNews(px, y, pw, bottom);
   else if (tab === 'ach') drawAchPage(px, y, pw, bottom);
   else if (tab === 'comms') drawComms(px, y, pw, bottom);
@@ -12866,9 +12998,9 @@ function drawTerm0() {
       text(fitText('HE RACES NEAR THE STAR AND DAWDLES FAR OUT: THE ROUTE CHANGES DAILY.', pw), px, dy, { color: TD }); dy += 10;
     } else if (go) {
       const W0 = bestWindow(c.loc, sel.id), tr = W0.now;
-      text(fitText('NOW ' + tr.t.toFixed(1) + ' D · ' + fmtT(tr.fuel) + ' · ' + tr.g.toFixed(1) + ' G' + (tr.limited ? ' (SHIP MAX)' : '') + ' · ' + (tr.d).toFixed(2) + ' ' + 'AU' + ' · DV ' + Math.round(tr.dv).toLocaleString('en').replace(/,/g, ' ') + ' KM/S', pw - 36), px, dy, { color: c.fuel < tr.fuel ? '#ff6a6a' : TG }); text('✕ GO', px + pw, dy, { color: TG, align: 'right' }); dy += 10;
+      text(fitText('NOW ' + tr.t.toFixed(1) + ' D · ' + fmtT(tr.fuel) + ' · ' + tr.g.toFixed(1) + ' G' + (tr.limited ? ' (SHIP MAX)' : '') + ' · ' + (tr.d).toFixed(2) + ' ' + 'AU' + ' · DV ' + Math.round(tr.dv).toLocaleString('en').replace(/,/g, ' ') + ' KM/S', pw - 36), px, dy, { color: c.fuel < tr.fuel ? '#ff6a6a' : TG }); text(kbHint('✕ PLAN'), px + pw, dy, { color: TG, align: 'right' }); dy += 10;
       const wb = W0.best, arm = T0.waitArm === sel.id;   // (the line fills while □ is held)
-      if (wb.wait > 0 && W0.save > 0.04) { text(fitText((G.dash ? 'DOCK TO WAIT · WINDOW IN ' : arm ? 'CLICK AGAIN TO WAIT ' : G.term.sqHold > 0.15 ? 'WAITING' + '.'.repeat(1 + (G.term.sqHold * 4 | 0)) + ' WINDOW IN ' : 'HOLD □: WINDOW IN ') + wb.wait.toFixed(1) + ' D: ' + wb.t.toFixed(1) + ' D FLIGHT, ' + fmtT(wb.fuel) + ' (-' + Math.round(W0.save * 100) + ' %)', pw), px, dy, { color: arm ? '#ffffff' : '#ffd27a' }); T0.rects.push([px, dy - 2, pw, 10, 'mwait', 0]); }
+      if (wb.wait > 0 && W0.save > 0.04) { text(fitText((G.dash ? 'DOCK TO WAIT · WINDOW IN ' : arm ? 'CLICK AGAIN TO WAIT ' : 'WINDOW IN ') + wb.wait.toFixed(1) + ' D: ' + wb.t.toFixed(1) + ' D FLIGHT, ' + fmtT(wb.fuel) + ' (-' + Math.round(W0.save * 100) + ' %)', pw), px, dy, { color: arm ? '#ffffff' : '#ffd27a' }); T0.rects.push([px, dy - 2, pw, 10, 'mwait', 0]); }
       else text('THIS IS THE BEST WINDOW FOR THE NEXT 16 DAYS', px, dy, { color: TD });
       dy += 10;
     } else { text(fitText(hasPort(c.loc) && !G.dash && !G.tut ? 'YOU ARE HERE. ✕ UNDOCK AND FLY AROUND ' + placeShort(c.loc) : 'YOU ARE HERE. PICK A DESTINATION.', pw), px, dy, { color: hasPort(c.loc) && !G.dash ? '#7affe0' : TD }); dy += 20; }
@@ -12877,10 +13009,11 @@ function drawTerm0() {
     if (!G.tut && dy <= bottom - 24) { const pjm = pjMode(c) === 'plaje', tl = '◄► ' + 'TRIP: ' + (pjm ? 'PLAJE · YOU FLY: LESS PROPELLANT, EARLIER ARRIVAL' : 'AUTOPILOT · LAUNCH, JUMP, DOCK'), ts = '◄► ' + 'TRIP: ' + (pjm ? 'PLAJE, YOU FLY' : 'AUTOPILOT');
       text(fitText(tl.length * 6 <= pw - (c.trip == null ? 54 : 0) ? tl : ts, pw - (c.trip == null ? 54 : 0)), px, dy, { color: pjm ? '#7affe0' : TD }); if (c.trip == null && blink(1.5)) text('NEW', px + pw, dy, { color: '#ffd27a', align: 'right' }); T0.rects.push([px, dy - 2, pw, 10, 'mtrip', 0]); dy += 10; }
     if (dy > bottom - 11) dy = bottom - 11;   // the burn and the tank always show, last line above the keys
-    const bl = '□ ' + 'BURN ' + LN(BURNS[c.burn != null ? c.burn : 1].n) + ' ' + BURNS[c.burn != null ? c.burn : 1].g.toFixed(1) + ' G';
+    const bl = 'BURN ' + LN(BURNS[c.burn != null ? c.burn : 1].n) + ' ' + BURNS[c.burn != null ? c.burn : 1].g.toFixed(1) + ' G';
     ctx.fillStyle = TK; ctx.fillRect(px, dy - 2, bl.length * 6 + 6, 10); text(bl, px + 3, dy, { color: TG }); T0.rects.push([px, dy - 2, bl.length * 6 + 6, 10, 'mburn', 0]);
     { const tk = 'TANK ' + c.fuel.toFixed(1) + '/' + fuelMax() + ' T · ' + 'MASS ' + (shipMass(c.ship) + cargoMass(c) + c.fuel).toFixed(1) + ' T', room = pw - bl.length * 6 - 14;
       text(tk.length * 6 <= room ? tk : fitText(c.fuel.toFixed(1) + '/' + fuelMax() + ' T · ' + (shipMass(c.ship) + cargoMass(c) + c.fuel).toFixed(1) + ' T', room), px + pw, dy, { color: TD, align: 'right' }); }   // never under the burn chip
+    if (T0.mode === 'trip') drawTripSheet(c, px, y, pw, bottom);
   } else if (tab === 'shop') drawShop(px, y, pw, bottom);
   else if (tab === 'yard') {
     // (SERVICES and SHIPS are their own pages now: HANGAR and SHIPS under PORTSIDE)
@@ -13001,7 +13134,7 @@ function drawPirateFile(px, y, pw, bottom) {
   }
   y += 4;
   if (w.caught) text(w.dead ? 'DEAD. THE FILE IS CLOSED.' : 'ALREADY IN CUSTODY.', px, y, { color: '#5aff8a' });
-  else { ctx.fillStyle = c.rank >= need ? TG : '#0a1a3a'; ctx.fillRect(px, y - 2, 140, 12); text('✕ START THE HUNT', px + 6, y, { color: c.rank >= need ? TB : TF }); T0.rects.push([px, y - 2, 140, 12, 'ok']); }
+  else { const ok0 = c.rank >= need || T0.profOff; ctx.fillStyle = ok0 ? TG : '#0a1a3a'; ctx.fillRect(px, y - 2, 140, 12); text(T0.profOff ? '✕ TAKE THE CASE' : '✕ START THE HUNT', px + 6, y, { color: ok0 ? TB : TF }); T0.rects.push([px, y - 2, 140, 12, 'ok']); }
   text('○ BACK', px + 152, y, { color: TG }); T0.rects.push([px + 148, y - 2, 60, 12, 'back']);
 }
 function drawShop(px, y, pw, bottom) {
@@ -13915,7 +14048,7 @@ function caseOpen(c, pi) {
   k.leave = +Math.max(c.date + 0.5, A + rnd(3, 7)).toFixed(1); k.next = tgtNext(c, k); k.arr = +(k.leave + Math.max(0.8, travelTime(k.pos, k.next) * 0.6)).toFixed(1);
   { const m = linkMate(c, k, ['same', 'crew']); if (m) linkCopy(k, m); }   // the same pilot, or his crew: the same trail
   for (const s of ['rec', 'bar', 'inf']) { const l = leadMake(c, k, s); l.got = +(c.date - rnd(0.5, 3)).toFixed(1); k.leads.push(l); }
-  casesOf(c).push(k); if (!G.tut) mkPolice(c, pi, 'case'); if (!G.tut) { achBump('caseOpen', 1, c); achMax('casesMax', cs.length, c); } c.caseOff = (c.caseOff || []).filter((q) => q !== pi); logLine('CASE OPENED: ' + LN(PIRATES[pi].n)); Audio.sfx('wave'); Save.save(); return k;
+  casesOf(c).push(k); if (!G.tut) mkPolice(c, pi, 'case'); if (!G.tut) { achBump('caseOpen', 1, c); achMax('casesMax', cs.length, c); } c.caseOff = (c.caseOff || []).filter((q) => q !== pi); logLine('CASE OPENED: ' + LN(PIRATES[pi].n)); if (!G.tut) rcFile(c, 'c', { head: 'SPACE POLICE · CASES · ' + placeShort(c.loc), title: 'CASE FILE', stamp: 'OPENED', rows: [['SUSPECT', LN(PIRATES[pi].n)], ['LAST SEEN', placeShort(k.pos)], ['BOUNTY', fmtCr(pirateBounty(pi))], ['GOES COLD', 'DAY ' + k.cold.toFixed(1)]], note: 'EXPENSES ARE YOURS. A CASE THAT GOES COLD GOES BACK IN THE DRAWER.' }, 'sheet'); Audio.sfx('wave'); Save.save(); return k;
 }
 const ASK = [
   { s: 'rec', n: 'DOCK RECORDS', cr: 0, d: 0.2, u: 'OLD BUT TRUE' },
@@ -14201,7 +14334,8 @@ function csAct() {
   if (G.dash && (modOf(c, 'uplink') || { g: 9 }).g < 2) { const k0 = csCase(c), r0 = B.mode === 'file' && k0 ? csFileRows(c, k0)[B.sel2] : null; if (!((B.mode === 'list' && B.sel < cs.length) || B.mode === 'board' || B.mode === 'wall' || (r0 && r0.a === 'board'))) { termMsg('UPLINK 1.0 IS READ-ONLY: UPDATE IT, OR DO THIS AT A TERMINAL'); Audio.sfx('empty'); return; } }
   if (B.mode === 'list') { const n = cs.length; if (B.sel === n + 1) { B.mode = 'wall'; B.selW = 0; B.say = null; Audio.sfx('click'); return; }
     if (B.sel >= n + 2) { const x = csExtra(c)[B.sel - n - 2]; if (!x) return; if (x.a === 'hear') { B.mode = 'hear'; B.hid = x.h.id; B.sel3 = 0; B.res = null; } else if (x.a === 'cold') { const k = coldReopen(c, x.f); if (k) { B.id = k.id; B.mode = 'file'; B.sel2 = 0; B.say = null; } } else { B.mode = 'leak'; B.sel3 = 0; B.arm = null; } Audio.sfx('click'); return; } if (B.sel < n) { B.id = cs[B.sel].id; B.mode = 'file'; B.sel2 = 0; B.say = null; } else if ((c.caseOff || []).length) { B.mode = 'off'; B.sel2 = 0; } else { termMsg(place(c.loc).station ? 'NO NEW CASES AT THIS DESK.' : 'CASES ARE HANDED OUT AT STATIONS.'); Audio.sfx('empty'); return; } Audio.sfx('click'); return; }
-  if (B.mode === 'off') { const pi = (c.caseOff || [])[B.sel2]; if (pi == null) { B.mode = 'list'; return; } const k = caseOpen(c, pi); if (k) { B.id = k.id; B.mode = 'file'; B.sel2 = 0; B.say = null; } return; }
+  if (B.mode === 'off' && !B.offGo) { const pi = (c.caseOff || [])[B.sel2]; if (pi == null) { B.mode = 'list'; return; } G.term.mode = 'profile'; G.term.psel = pi; G.term.profOff = true; Audio.sfx('click'); return; }   // his file first: ✕ there takes the case
+  if (B.mode === 'off') { B.offGo = false; const pi = (c.caseOff || [])[B.sel2]; if (pi == null) { B.mode = 'list'; return; } const k = caseOpen(c, pi); if (k) { B.id = k.id; B.mode = 'file'; B.sel2 = 0; B.say = null; } return; }
   if (B.mode === 'wall') { const q = wallPairs(c)[B.selW | 0]; if (!q) return; const nx = { null: 'same', same: 'crew', crew: 'meet', meet: null }[q.call || 'null']; q.A.links = q.A.links || {}; q.B.links = q.B.links || {}; if (nx) { q.A.links[q.B.id] = nx; q.B.links[q.A.id] = nx; } else { delete q.A.links[q.B.id]; delete q.B.links[q.A.id]; } G.huntC = null; Audio.sfx(nx ? 'confirm' : 'click'); Save.save(); return; }
   if (B.mode === 'hear') { if (B.res) { B.mode = 'list'; B.res = null; return; } const h = (c.hear || []).find((x) => x.id === B.hid); if (!h) { B.mode = 'list'; return; } const i = B.sel3 | 0; B.res = Object.assign(hearDo(c, h, i < h.leads.length ? i : -1), { pi: h.pi, bonus: h.bonus }); Audio.sfx(B.res.win ? 'made' : 'empty'); return; }
   if (B.mode === 'leak') { const ds = crookDesks(c), at = ds[B.sel3 | 0]; if (!at) return; if (B.arm !== at) { B.arm = at; termMsg('✕ AGAIN TO NAME THE DESK AT ' + placeShort(at)); return; } B.arm = null; const r = crookAccuse(c, at); termMsg(r ? 'INTERNAL AFFAIRS MOVES IN.' : 'WRONG DESK. INTERNAL AFFAIRS IS NOT AMUSED.'); Audio.sfx(r ? 'made' : 'empty'); B.mode = 'list'; return; }
@@ -14272,7 +14406,7 @@ function drawCases(px, y, pw, bottom) {
   } else if (B.mode === 'off') {
     text('NEW CASES · ' + placeShort(c.loc), px, yy, { color: Yc }); yy += 12;
     (c.caseOff || []).forEach((pi, i) => { const w = policeWanted()[pi], on = i === B.sel2; const mm0 = mkManipOf(pi); bRow(px, yy, pw, fitText(LN(w.p.n) + (mm0 ? ' · PLAYED THE ' + (mm0.g ? ECO_N[mm0.g] : '') + ' MARKET AT ' + placeShort(mm0.p) : ''), mm0 ? 330 : 200), on, fmtCr(w.bounty) + ' · SEEN AT ' + placeShort(seenAt(pi)), mm0 ? '#ffd27a' : null); tap(i); yy += 9; });
-    hint('✕ TAKE THE CASE  ○ BACK');
+    hint('✕ HIS FILE  ○ BACK');
   } else if (B.mode === 'hear') {   // his alibi against your file
     const h = (c.hear || []).find((x) => x.id === B.hid), R = B.res;
     if (R) { text(R.win ? 'CONVICTED' : 'ACQUITTED', px, yy, { color: R.win ? '#5aff8a' : Rc, size: 2 }); yy += 20; for (const l of wrapT(R.say, Math.floor(pw / 6))) { text(l, px, yy, { color: TG }); yy += 9; } yy += 4;
@@ -14538,7 +14672,7 @@ const shipLog = (id) => { const r = shipRec(id); return r.log || (r.log = { sinc
 function workOrder(id, what, cost) { const g = shipLog(id); g.wo.unshift([+car().date.toFixed(1), what, cost | 0, 0]); g.wo.length = Math.min(g.wo.length, 40); }
 function installUp(id, k, price) {   // the shop's upgrade cards and the bay's workbench both come here
   const c = car(), r = shipRec(id), u = UPS.find((q) => q.k === k);
-  c.credits -= price; r.up[k]++; c.bought++; if (k === 'hull' && id === c.ship) c.hull += 30; if (!G.tut && place(c.loc).station) yardDays(c, HANGAR_T);
+  c.credits -= price; r.up[k]++; c.bought++; rcBill(c, LN(u.n) + ' LV ' + r.up[k], price, [['FITTED TO', LN(SHIPS[id].name)]], { k: 'part', id: id + ':' + k, n: LN(u.n) + ' LV ' + r.up[k] }, true); if (k === 'hull' && id === c.ship) c.hull += 30; if (!G.tut && place(c.loc).station) yardDays(c, HANGAR_T);
   workOrder(id, u.k + ':' + r.up[k], price); rigChanged(id);
   logLine('INSTALLED: ' + LN(u.n) + ' ' + 'LV. ' + r.up[k] + (id !== c.ship ? ' (' + LN(SHIPS[id].name) + ')' : '')); Audio.sfx('made'); Save.save();
 }
@@ -14546,7 +14680,7 @@ function fitInst(id, k) {   // the screen on the right console takes this instru
   const c = car(); if (k) for (const s0 of c.owned || []) if (shipRec(s0).r1 === k) shipRec(s0).r1 = null; shipRec(id).r1 = k || null; workOrder(id, (k ? 'inst:' : 'uninst:') + (k || '-'), 0); Save.save();
 }
 function buyInst(k) {   // bought once, yours for every ship; fitted on the spot if the screen is empty
-  const c = car(), q = instQ(k); c.instOwn = c.instOwn || {}; c.credits -= q.price; c.bought++; c.instOwn[k] = 1; if (!shipRec(c.ship).r1) fitInst(c.ship, k);
+  const c = car(), q = instQ(k); c.instOwn = c.instOwn || {}; c.credits -= q.price; c.bought++; rcBill(c, 'INSTRUMENT', q.price, [['ITEM', String(q.n || k).toUpperCase()]], { k: 'dev', id: 'inst:' + k, n: String(q.n || k).toUpperCase() }, true); c.instOwn[k] = 1; if (!shipRec(c.ship).r1) fitInst(c.ship, k);
   logLine('BOUGHT: ' + LN(q.n) + (shipRec(c.ship).r1 === k ? ' · FITTED' : ' · FIT IT AT SHIP > HANGAR')); Audio.sfx('made'); Save.save();
 }
 const BAY_PAGES = ['SCHEMATIC', 'SPECS', 'ENVELOPE', 'LOGBOOK'];
@@ -16654,6 +16788,8 @@ function orderItem(it) {
   const at = it.kind === 'ship' ? it.s.dealer : it.w.dealer;
   if (!isOpen(at) && at !== c.loc) termMsg('DELIVERED TO ' + placeShort(at) + ': CLOSED SECTOR, PASS NEEDED');
   c.credits -= it.price; if (it.kind === 'weapon') c.bought++;
+  if (it.kind === 'ship') rcBill(c, LN(it.s.name), it.price, [['SHIP', LN(it.s.name) + ' (' + LN(it.s.cat) + ')'], ['PICK UP AT', placeShort(at)]], { k: 'ship', id: it.id, n: LN(it.s.name) });
+  else rcBill(c, wName(it.w), it.price, [['WEAPON', wName(it.w)], ['PICK UP AT', placeShort(at)]], { k: 'part', id: it.id, n: wName(it.w) }, true);
   if (at === c.loc) collectOrder({ kind: it.kind, id: it.id, at }); else {
     c.orders.push({ kind: it.kind, id: it.id, at });
     logLine('ORDERED: ' + (it.kind === 'ship' ? LN(it.s.name) : wName(it.w)) + ' > PICK UP AT ' + placeShort(at));
@@ -16671,6 +16807,7 @@ function orderCell(it) {   // bought and fitted on the spot at a station; owned 
   if (!place(c.loc).station) { termMsg('INSTALLED AT STATIONS ONLY.'); Audio.sfx('empty'); return; }
   if (!it.owned) {
     if (c.credits < it.price) { termMsg('NOT ENOUGH CREDITS.'); Audio.sfx('empty'); return; } c.credits -= it.price;
+    rcBill(c, 'CELL', it.price, [['ITEM', cellName(it.x)]], { k: 'dev', id: 'cell:' + it.id, n: cellName(it.x) }, true);
     c.cells.push(it.id); logLine('CELL BOUGHT: ' + cellName(it.x));
   }
   for (const id in (c.fleet || {})) if (c.fleet[id].cell === it.id) c.fleet[id].cell = null;   // one cell, one ship
@@ -19572,8 +19709,8 @@ const MANUAL = [
     { shot: 'map', t: 'THE MAP', i: 'THE REAL KEPLER-90 SYSTEM, ON A FLOATING DISC. THE PLANETS MOVE: TRIPS CHANGE EVERY DAY.', n: (A) => {
       const rows = A.rects.filter((r) => r[4] === 'row'), burn = A.rects.find((r) => r[4] === 'mburn'), wt = A.rects.find((r) => r[4] === 'mwait'); return [
       N(A.vr ? [A.vr[0] + A.vr[2] * 0.3, A.vr[1] + A.vr[3] * 0.45] : [A.px + 40, A.listY + 40], 'THE ORBIT PLOT', 'THE YELLOW LINE AIMS AT THE TARGET. RIGHT STICK: TURN, LEFT: ZOOM.'),
-      burn && N([burn[0] + 20, burn[1] + 4], '□ BURN', 'ECO 0.2 G, STANDARD 0.4 G, FAST 1 G: FASTER BURNS MORE.'),
-      wt && N([wt[0] + 30, wt[1] + 4], 'HOLD □: WINDOW', 'WAIT FOR THE PLANETS TO LINE UP: LESS FUEL, BUT TIME PASSES.'),
+      burn && N([burn[0] + 20, burn[1] + 4], 'BURN', 'ECO 0.2 G, STANDARD 0.4 G, FAST 1 G: FASTER BURNS MORE. ◄ ► ON THE TRIP SHEET.'),
+      wt && N([wt[0] + 30, wt[1] + 4], 'WINDOW', 'WAIT FOR THE PLANETS TO LINE UP: LESS FUEL, BUT TIME PASSES. ✕ PLANS A TRIP, □ JUST GOES.'),
       (() => { const ML = car() ? mapList(car()) : [], of = (f) => rows.find((r) => ML[r[5]] && f(ML[r[5]])), st = of((p) => p.station && !p.gen), sh = of((p) => !isOpen(p.id)), op = of((p) => isOpen(p.id) && p.id !== car().loc && !p.gen), xg = of((p) => p.gen); return [
         st && N([st[0] + 14, st[1] + 4], '# STATION', 'REPAIRS AND FUEL.'),
         sh && N([sh[0] + 14, sh[1] + 4], 'X CLOSED', 'NEEDS THE LORD\'S PASS: DO THEM FAVOURS.'),
@@ -20764,7 +20901,7 @@ function salvAct(tab, i) {
       let tot = 0, n = 0;
       const allC = c.hold.filter((it) => it.ident).every((it) => !it.rarity); for (const it of c.hold.slice()) if (it.ident) { tot += sell(it); n++; } if (tot >= 5000) achMax('bigSale', 1, c); if (n >= 20 && allC) achMax('trash', 1, c);
       const fee = (c.pacoCut | 0) - (m.cut0 | 0); termMsg(n ? 'SOLD: ' + n + ' · ' + fmtCr(tot) + (fee > 0 ? ' · PACO TOOK ' + fmtCr(fee) : '') : 'IDENTIFY YOUR PARTS FIRST'); if (n && !G.tut) toast('SOLD ' + fmtCr(tot) + ' · ' + payNext(c, 0));
-      if (n) bumpRep(c, c.loc, n >= 3 ? 1 : 0);
+      if (n) { bumpRep(c, c.loc, n >= 3 ? 1 : 0); rcFile(c, 'o', { head: 'SALVAGE DESK · ' + placeShort(c.loc), title: 'SOLD ' + n + ' LOT' + (n > 1 ? 'S' : ''), stamp: 'PAID OUT', amt: tot, rows: [['AT', placeShort(c.loc)], fee > 0 ? ['PACO TOOK', fmtCr(fee)] : null] }); }
     }
     else if (!m.it.ident) { if (!ident(m.it)) termMsg('NOT ENOUGH CREDITS'); }
     else { const p = sell(m.it), fee = (c.pacoCut | 0) - (m.cut0 | 0); termMsg('SOLD: ' + fmtCr(p) + (fee > 0 ? ' · PACO TOOK ' + fmtCr(fee) : '')); }
@@ -21019,7 +21156,7 @@ const ME_PAGES = ['file', 'album', 'almanac', 'journal', 'locker', 'medals', 'ac
 // L1 / R1: SHIPYARD (where you spend) · THE TAKE / CATCH / FIND (where you earn) · SECTOR (what is happening out there) · PROFILE (you, for the record).
 // A page named '@x' is a link: page x lives in another section, ✕ goes there.
 const LOG_PAGES = ['comms', 'news', 'map', 'markets', 'board', 'scan', 'control'].concat(ME_PAGES);
-const DESK_PAGES = ['dnext', 'dship', 'comms', 'dgo'], PROF_PAGES = ['file', 'medals', 'ach', 'album', 'almanac', 'journal', 'locker'];
+const DESK_PAGES = ['dnext', 'dship', 'comms', 'dgo'], PROF_PAGES = ['file', 'medals', 'ach', 'album', 'almanac', 'locker', 'rcpt'];   // the journal lives in MY FILE
 const SECT_PAGES = (cv) => ['map', 'news', 'markets', 'board', 'scan', 'chart', 'deals', 'control'].concat(cv === 'smug' ? ['wanted', '@web'] : cv === 'cop' ? ['bounties'] : []);
 const TERM_GRP = {
   smug: [['desk', DESK_PAGES], ['yard', ['yard', 'ships', 'shop', 'mods', 'crew']], ['take', ['contracts', 'mission', 'web', '@markets']], ['sector', SECT_PAGES('smug')], ['me', PROF_PAGES]],
@@ -22474,7 +22611,7 @@ function homeGo(i) { const q = homeLines(car())[i]; if (!q || !q.to) return; if 
   if (q.rf) { const B = BN(); B.mode = 'list'; B.sel = Math.max(0, benchRows(car()).findIndex((r) => r.a === 'rf')); }
   if (q.ach) { const a = ACH.find((x) => x.id === q.ach); if (a) { const T0 = G.term; T0.aset = ACH_SETS.indexOf(a.set); T0.afilt = 1; T0.sel = Math.max(0, achRows(car()).indexOf(a)); } } }
 // the 09 columns: the open page wide, its neighbours in the section as glances: a big number and a few names
-const GLANCE_FULL = new Set(['mods','shop','markets','board','scan','chart','deals','control','almanac','album','locker','medals','ach','journal','bench','cases','precinct']);   // the dense pages keep the whole width
+const GLANCE_FULL = new Set(['rcpt','mods','shop','markets','board','scan','chart','deals','control','almanac','album','locker','medals','ach','journal','bench','cases','precinct']);   // the dense pages keep the whole width
 const PAGE_GLANCE = {
   dnext: (c) => { const R = deskRows(c, 'next'), d = doNext(c); return { big: R.length, unit: 'TO DO', l: [d ? d.l : (R[0] || {}).l || ''] }; },
   dship: (c) => { const hm = shipStats(c.ship).hull, h = Math.round(c.hull / hm * 100); return { big: h + '%', unit: 'HULL', col: h < 40 ? '#ff6a6a' : h < 90 ? '#ffb040' : null, l: ['FUEL ' + c.fuel.toFixed(1) + '/' + fuelMax(), LN(SHIPS[c.ship].name)] }; },
