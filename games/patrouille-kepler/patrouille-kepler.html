@@ -4787,8 +4787,9 @@ const pirateBounty = (i) => i < 8 ? Math.round([6000, 5200, 4600, 4000, 3500, 31
 // pirates roam: who is seen in which sector changes every few stardays
 const piratesAt = (id) => PIRATES.map((_, i) => i).filter((i) => seenAt(i) === id);
 function localPirate(id) { const hg = heldBy(id); if (hg >= 0 && Math.random() < 0.7) return hg; const here = piratesAt(id).filter((i) => i >= 8 || Math.random() < 0.25); return here.length ? here[(Math.random() * here.length) | 0] : 8 + ((Math.random() * (PIRATES.length - 8)) | 0); }
-const VERSION = '0.99.146';
+const VERSION = '0.99.147';
 const CHANGELOG = [
+  ['0.99.147', 'THE DESK SUGGESTS TWO JOBS NOW, SUGGESTION 1 AND SUGGESTION 2, EACH WITH THE REASON IT WAS PICKED (STORY, BEST PAY, EASIEST), AND A THIRD LINE: BROWSE ALL CONTRACTS (OR ASSIGNMENTS), WITH HOW MANY ARE ON THE BOARD. NO LINE IS WHITE ANY MORE, SO NONE LOOKS SELECTED WHEN IT IS NOT.'],
   ['0.99.146', '△ GOES TO THE DESK, AND △ AGAIN TAKES YOU BACK TO WHERE YOU WERE: THE PAGE, ITS ROW, THE SHEET YOU HAD OPEN (BROWSING THE DESK COLUMNS IN BETWEEN IS FINE). STARTED ON THE DESK, △ STAYS PUT. THE TWO STREAMERS IN THE OPTIONS HAVE THEIR OWN WORDS NOW: PERMADEATH SAYS LIFE WORTH LIVING, SPACE PHYSICS SAYS I KNOW HOW TO FLY. FLIP ONE ON AND THE CORD SNAPS: THE STREAMER TUMBLES AWAY AND A FRAYED STUB STAYS ON THE LEVER. FLIP IT BACK OFF AND A NEW CORD IS TIED ON, THEN THE STREAMER CLIPS BACK, CLICK.'],
   ['0.99.145', 'AFTER AN INTERDICTION, IF YOU JUMP BY HAND, YOU STAY IN THE COCKPIT: SECTOR CLEARED, AND YOU ARE OUT IN THE OPEN SHORT OF WHERE YOU WERE GOING, NO MOVIE, NO COURSE SET, NO DOCKING COMPUTER. FLY IN YOURSELF, OR OPEN THE LAPTOP, PICK ANOTHER PLACE ON THE MAP (FOR REPAIRS, SAY), ENTER THE COORDINATES AND PLAJE THERE. THE FIRST TIME, A LONGER HINT SAYS SO. ON AUTOPILOT, NOTHING CHANGES. AND IN THE OPTIONS: SPACE PHYSICS AND PERMADEATH EACH HAVE THEIR OWN DANGER STREAMER NOW; THEY SHARED ONE, WHICH SET IT FLAILING FOREVER AND MADE THE PERMADEATH SWITCH LOOK FLIPPED WHEN YOU FLIPPED SPACE PHYSICS (IT WAS NOT).'],
   ['0.99.144', 'A PAGE THAT BELONGS IN TWO SECTIONS IS NOW THE SAME PAGE IN BOTH, NOT A SIGNPOST: MARKETS IN THE TAKE IS THE MARKETS, THE WEB IN SECTOR IS THE WEB, THE WORKSHOP IN THE SHIPYARD IS THE WORKSHOP, AND YOU STAY IN THE SECTION YOU CAME THROUGH. AND MARKETS HAS ITS OWN PAGES NOW, IN A ROW UNDER IT: TRADE, PRICES, SCAN, CHART, FUTURES (L2 R2 STEP THROUGH THEM, OR CLICK ONE), IN SECTOR AND IN THE TAKE ALIKE. THE SECTOR ROW IS SHORT AGAIN: MAP, NEWS, MARKETS>, CONTROL, WANTED, THE WEB.'],
@@ -22697,7 +22698,7 @@ function doNext(c) {   // one row that always says what to do next: the job on t
   if (isSalv() && (c.hold || []).length) return { l: 'SELL WHAT IS IN THE HOLD', v: c.hold.length + ' PART' + (c.hold.length > 1 ? 'S' : ''), to: 'market' };
   return { l: ob ? ob : 'TAKE A JOB', v: ob ? 'STORY' : '', to: ob && B && B.k === 'msg' ? 'comms' : board, story: !!ob };
 }
-function homePicks(c) {   // NEXT · THEN · OR: three jobs off the board, each with the rule that picked it (the whole board is still one page away)
+function homePicks(c) {   // SUGGESTION 1 · 2 (the desk shows two), then BROWSE ALL: jobs off the board, each with the rule that picked it (the whole board is still one page away)
   if (!c || G.tut || isSalv() || G.dash || !Array.isArray(c.board)) return []; const n = c.boardVis != null ? c.boardVis : c.board.length, B = c.board.slice(0, n).map((k, i) => ({ k, i })).filter((q) => q.k && q.k.budget > 0); if (!B.length) return [];
   const tt = (k) => { try { return k.from && k.to ? travelTime(k.from, k.to) : k.at ? travelTime(c.loc, k.at) : 1; } catch (e) { return 1; } }, used = new Set(), out = [], take = (q, rule) => { if (q && !used.has(q.i)) { used.add(q.i); out.push({ k: q.k, i: q.i, rule }); } };
   const S = doNext(c), bd0 = isPolice() ? 'jobs' : 'contracts', story = !!(S && S.story && S.v === 'STORY' && S.to === bd0), best = B.slice().sort((a, b) => b.k.budget / Math.max(0.5, tt(b.k)) - a.k.budget / Math.max(0.5, tt(a.k))), here = best.filter((q) => (q.k.from || q.k.at) === c.loc);
@@ -22707,7 +22708,8 @@ function homePicks(c) {   // NEXT · THEN · OR: three jobs off the board, each 
 function homeRows(c) {
   const R = [], sec = (t) => R.push({ sec: t }), add = (l, v, to, col) => R.push({ l, v, to, col });
   const dn = doNext(c); if (dn) R.push({ l: dn.l, v: dn.v, to: dn.to, col: dn.fut != null ? '#ff6a6a' : '#ffd27a', pin: 1, fut: dn.fut });   // pinned: ✕ on arrival always does the same kind of thing
-  { const PK = homePicks(c), bd = isPolice() ? 'jobs' : 'contracts'; if (PK.length) { sec('PICKS · THEN THE BOARD (' + (c.boardVis != null ? c.boardVis : c.board.length) + ')'); PK.forEach((q, j) => R.push({ l: ['NEXT', 'THEN', 'OR'][j] + ' · ' + missionTitle(q.k), v: q.rule + ' · ' + fmtCr(q.k.budget), to: bd, pick: q.i, pk: q, col: j === 0 ? '#ffffff' : null })); } }
+  { const PK = homePicks(c), bd = isPolice() ? 'jobs' : 'contracts'; if (PK.length) { sec('PICKS · THEN THE BOARD (' + (c.boardVis != null ? c.boardVis : c.board.length) + ')'); PK.slice(0, 2).forEach((q, j) => R.push({ l: 'SUGGESTION ' + (j + 1) + ' · ' + missionTitle(q.k), v: q.rule + ' · ' + fmtCr(q.k.budget), to: bd, pick: q.i, pk: q }));
+    R.push({ l: 'BROWSE ALL ' + tabName(bd), v: (c.boardVis != null ? c.boardVis : c.board.length) + ' ON THE BOARD', to: bd }); } }   // two picks, then the whole board
   sec('NEEDS ATTENTION');
   const green = careerRank(c) < 1 && !G.tut, jobs = [c.active].concat(c.missions || []).filter(Boolean);
   if ((c.debt || 0) > 0) { add('DEBT', fmtCr(c.debt) + (c.workOff ? ' · YOUR NEXT JOB PAYS IT' : ' · PAY IT AT THE HANGAR'), 'yard', '#ff6a6a'); R[R.length - 1].debt = 1; }
