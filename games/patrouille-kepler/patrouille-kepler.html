@@ -4787,8 +4787,9 @@ const pirateBounty = (i) => i < 8 ? Math.round([6000, 5200, 4600, 4000, 3500, 31
 // pirates roam: who is seen in which sector changes every few stardays
 const piratesAt = (id) => PIRATES.map((_, i) => i).filter((i) => seenAt(i) === id);
 function localPirate(id) { const hg = heldBy(id); if (hg >= 0 && Math.random() < 0.7) return hg; const here = piratesAt(id).filter((i) => i >= 8 || Math.random() < 0.25); return here.length ? here[(Math.random() * here.length) | 0] : 8 + ((Math.random() * (PIRATES.length - 8)) | 0); }
-const VERSION = '0.99.147';
+const VERSION = '0.99.148';
 const CHANGELOG = [
+  ['0.99.148', 'THE DESK\'S NEXT COLUMN, RESHAPED. ON TOP, THE STORY: WHERE YOU ARE IN IT, AND ✕ OPENS ITS LATEST LETTER. THEN SUGGESTED NEXT (A TITLE, THE CURSOR SKIPS IT): THE STORY\'S JOB, TWO MORE PICKS FROM THE BOARD, AND > BROWSE ALL CONTRACTS. THEN WHAT NEEDS ATTENTION. EACH LINE WEARS A LETTER FOR WHAT KIND OF THING IT IS: S STORY, C CONTRACT, A ASSIGNMENT, X SALVAGE, M MISSION, H HANGAR (REPAIRS, SERVICE, FUEL), U UPDATE, $ MARKET, W THE WEB, K CASE, @ MAIL, R YOUR RECORD.'],
   ['0.99.147', 'THE DESK SUGGESTS TWO JOBS NOW, SUGGESTION 1 AND SUGGESTION 2, EACH WITH THE REASON IT WAS PICKED (STORY, BEST PAY, EASIEST), AND A THIRD LINE: BROWSE ALL CONTRACTS (OR ASSIGNMENTS), WITH HOW MANY ARE ON THE BOARD. NO LINE IS WHITE ANY MORE, SO NONE LOOKS SELECTED WHEN IT IS NOT.'],
   ['0.99.146', '△ GOES TO THE DESK, AND △ AGAIN TAKES YOU BACK TO WHERE YOU WERE: THE PAGE, ITS ROW, THE SHEET YOU HAD OPEN (BROWSING THE DESK COLUMNS IN BETWEEN IS FINE). STARTED ON THE DESK, △ STAYS PUT. THE TWO STREAMERS IN THE OPTIONS HAVE THEIR OWN WORDS NOW: PERMADEATH SAYS LIFE WORTH LIVING, SPACE PHYSICS SAYS I KNOW HOW TO FLY. FLIP ONE ON AND THE CORD SNAPS: THE STREAMER TUMBLES AWAY AND A FRAYED STUB STAYS ON THE LEVER. FLIP IT BACK OFF AND A NEW CORD IS TIED ON, THEN THE STREAMER CLIPS BACK, CLICK.'],
   ['0.99.145', 'AFTER AN INTERDICTION, IF YOU JUMP BY HAND, YOU STAY IN THE COCKPIT: SECTOR CLEARED, AND YOU ARE OUT IN THE OPEN SHORT OF WHERE YOU WERE GOING, NO MOVIE, NO COURSE SET, NO DOCKING COMPUTER. FLY IN YOURSELF, OR OPEN THE LAPTOP, PICK ANOTHER PLACE ON THE MAP (FOR REPAIRS, SAY), ENTER THE COORDINATES AND PLAJE THERE. THE FIRST TIME, A LONGER HINT SAYS SO. ON AUTOPILOT, NOTHING CHANGES. AND IN THE OPTIONS: SPACE PHYSICS AND PERMADEATH EACH HAVE THEIR OWN DANGER STREAMER NOW; THEY SHARED ONE, WHICH SET IT FLAILING FOREVER AND MADE THE PERMADEATH SWITCH LOOK FLIPPED WHEN YOU FLIPPED SPACE PHYSICS (IT WAS NOT).'],
@@ -22707,9 +22708,13 @@ function homePicks(c) {   // SUGGESTION 1 · 2 (the desk shows two), then BROWSE
 }
 function homeRows(c) {
   const R = [], sec = (t) => R.push({ sec: t }), add = (l, v, to, col) => R.push({ l, v, to, col });
-  const dn = doNext(c); if (dn) R.push({ l: dn.l, v: dn.v, to: dn.to, col: dn.fut != null ? '#ff6a6a' : '#ffd27a', pin: 1, fut: dn.fut });   // pinned: ✕ on arrival always does the same kind of thing
-  { const PK = homePicks(c), bd = isPolice() ? 'jobs' : 'contracts'; if (PK.length) { sec('PICKS · THEN THE BOARD (' + (c.boardVis != null ? c.boardVis : c.board.length) + ')'); PK.slice(0, 2).forEach((q, j) => R.push({ l: 'SUGGESTION ' + (j + 1) + ' · ' + missionTitle(q.k), v: q.rule + ' · ' + fmtCr(q.k.budget), to: bd, pick: q.i, pk: q }));
-    R.push({ l: 'BROWSE ALL ' + tabName(bd), v: (c.boardVis != null ? c.boardVis : c.board.length) + ' ON THE BOARD', to: bd }); } }   // two picks, then the whole board
+  const dn = doNext(c), ob0 = !G.tut && c.story && !c.story.over ? storyObjective(c) : null;
+  if (ob0) R.push({ l: 'STORY: ' + ob0, v: '', to: 'comms', col: '#ffd27a', pin: 1, storyMsg: 1 });   // pinned: the story, and ✕ opens its latest letter
+  else if (dn) R.push({ l: dn.l, v: dn.v, to: dn.to, col: dn.fut != null ? '#ff6a6a' : '#ffd27a', pin: 1, fut: dn.fut });   // no story: what to do next is pinned (✕ on arrival always does the same kind of thing)
+  { sec('SUGGESTED NEXT'); const PK = homePicks(c), bd = isPolice() ? 'jobs' : 'contracts', jt = isPolice() ? 'a' : isSalv() ? 'x' : 'c', storyPick = PK.some((q) => q.rule === 'STORY');
+    if (ob0 && dn && dn.to !== 'comms' && !(dn.story && storyPick)) R.push({ l: dn.l, v: dn.v, to: dn.to, col: dn.fut != null ? '#ff6a6a' : null, fut: dn.fut, tag: dn.story ? 's' : null });   // the story's task (or the job in hand, a margin call)
+    PK.filter((q) => q.rule === 'STORY').slice(0, 1).concat(PK.filter((q) => q.rule !== 'STORY').slice(0, 2)).forEach((q) => R.push({ l: missionTitle(q.k), v: q.rule + ' · ' + fmtCr(q.k.budget), to: bd, pick: q.i, pk: q, tag: q.rule === 'STORY' ? 's' : jt }));
+    if (PK.length) R.push({ l: '> BROWSE ALL ' + tabName(bd), v: (c.boardVis != null ? c.boardVis : c.board.length) + ' ON THE BOARD', to: bd, tag: ' ', col: TD }); }   // two picks, then the whole board
   sec('NEEDS ATTENTION');
   const green = careerRank(c) < 1 && !G.tut, jobs = [c.active].concat(c.missions || []).filter(Boolean);
   if ((c.debt || 0) > 0) { add('DEBT', fmtCr(c.debt) + (c.workOff ? ' · YOUR NEXT JOB PAYS IT' : ' · PAY IT AT THE HANGAR'), 'yard', '#ff6a6a'); R[R.length - 1].debt = 1; }
@@ -22726,7 +22731,7 @@ function homeRows(c) {
   for (const M of c.markers || []) add('MARKER · ' + gangName(M.g), fmtCr(M.owe) + ' · ' + MK_STG[M.stage], 'web', M.stage >= 2 ? '#ff6a6a' : '#ffb040');
   for (const pr of c.proms || []) { if (pr.call) add('MARGIN CALL · ' + futVerb(pr.t) + ' ' + ECO_N[pr.k], 'TOP UP ' + fmtCr(pr.call.need) + ' BY DAY ' + pr.call.due.toFixed(1), 'deals', '#ff6a6a'); else add(futSide(pr) + ' ' + (pr.n - pr.done) + ' T ' + ECO_N[pr.k] + ' · ' + placeShort(pr.p), (pr.p === c.loc && pr.t === 'sell' ? 'DELIVER HERE · ' : 'EXPIRY IN ') + Math.max(0, pr.due - c.date).toFixed(1) + ' D', 'deals', pr.due - c.date < 2 ? '#ff6a6a' : '#ffd27a'); }
   if (c.goods && goodsT(c)) add('HOLD · TRADE GOODS', ECO.filter((k) => c.goods[k]).map((k) => c.goods[k] + ' T ' + ECO_N[k]).join(' · '), 'markets', (c.goods.arms | 0) && !trBlack(c, c.loc) ? '#ffb040' : null);
-  { const ob = storyObjective(c), S0 = c.story && !c.story.over ? sBeat(c, c.story) : null, job = S0 && (S0.k === 'job' || (S0.k === 'gate' && S0.g && (S0.g.jobs != null || S0.g.rank != null))); if (ob && !(dn && dn.story)) add('* ' + ob, job ? 'STORY JOB' : 'STORY', job ? (isSalv() ? 'sites' : isPolice() ? 'jobs' : 'contracts') : 'comms', '#ffd27a'); }   // a story job: straight to the board, where it waits in gold
+  { const ob = storyObjective(c), S0 = c.story && !c.story.over ? sBeat(c, c.story) : null, job = S0 && (S0.k === 'job' || (S0.k === 'gate' && S0.g && (S0.g.jobs != null || S0.g.rank != null))); if (ob && !(dn && dn.story) && !ob0) add('* ' + ob, job ? 'STORY JOB' : 'STORY', job ? (isSalv() ? 'sites' : isPolice() ? 'jobs' : 'contracts') : 'comms', '#ffd27a'); }   // a story job: straight to the board, where it waits in gold
   for (const pc of c.parcels || []) { const t = SPAM_T.find((q) => q.id === pc.id); if (t) add('PARCEL · ' + LN(t.n), 'AT ' + placeShort(pc.p), 'map'); }
   if (R.length === 1) add('NOTHING URGENT', 'FIND WORK', isSalv() ? 'sites' : isPolice() ? 'jobs' : 'contracts', TD);
   { const r = careerRank(c), top = 5; if (r < top) add('NEXT RANK · ' + rankLabel(r + 1, c), rankNeed(c), 'file'); }   // always in sight
@@ -22755,7 +22760,7 @@ const homeLines = (c) => homeRows(c).filter((q) => !q.sec);
 // THE DESK: HOME's rows, split into its columns. NEXT = what to do; SHIP = the ship; BEFORE YOU GO = what changed since your last dock, and what to check
 function deskRows(c, which) {
   const R = homeRows(c), out = []; let sec = '';
-  for (const q of R) { if (q.sec) { sec = q.sec; continue; }
+  for (const q of R) { if (q.sec) { sec = q.sec; if (which === 'next' && (sec === 'SUGGESTED NEXT' || sec === 'NEEDS ATTENTION')) out.push({ sec }); continue; }
     const net = sec === 'NETWORK', ship = sec === 'SHIP', goish = q.tour || /^NEXT RANK|^NEXT ACHIEVEMENT|^CAREER GOALS|^RANK$|^HEAT$/.test(q.l || '') || (q.to === 'mods' && /UPDATES/.test(q.l || ''));
     const col = q.l === 'INBOX' ? 'mail' : ship ? 'ship' : net || goish ? 'go' : 'next';
     if (col === which) out.push(q); }
@@ -22769,8 +22774,11 @@ function deskRows(c, which) {
   return out;
 }
 const DESK_COL = { dnext: 'next', dship: 'ship', dgo: 'go' }, deskOf = (tab) => DESK_COL[tab];
+const DESK_TAG_OF = { contracts: 'c', jobs: 'a', sites: 'x', market: 'x', bench: 'x', mission: 'm', yard: 'h', ships: 'h', shop: 'h', crew: 'h', mods: 'u', markets: '$', deals: '$', board: '$', scan: '$', chart: '$', web: 'w', cases: 'k', precinct: 'k', bounties: 'k', wanted: 'k', comms: '@', map: '·', news: '·', control: '·', file: 'r', medals: 'r', ach: 'r', rcpt: 'r', home: '·' };
+const DESK_TAG_COL = { s: '#ffd27a', c: '#5aff8a', a: '#6ab8ff', x: '#ffb050', m: '#7affe0', h: '#c0a0ff', u: '#9ad0ff', $: '#e0e05a', w: '#ff78ff', k: '#6ab8ff', '@': '#e0e05a', r: '#a0a0a0', '·': '#606060' };
+const deskTag = (q) => q.tag != null ? q.tag : q.story ? 's' : DESK_TAG_OF[q.to] || '·';   // s story · c contract · a assignment · x salvage · m mission · h hangar · u update · $ market · w the web · k case · @ mail · r your record
 function deskGo(tab, i) { const q = deskRows(car(), deskOf(tab))[i]; if (!q) return; const L = homeLines(car()), k = L.findIndex((x) => x.l === q.l && x.to === q.to && x.v === q.v); if (k >= 0) { homeGo(k); return; } if (q.to) { const ix = TABS.indexOf(q.to); if (ix >= 0) goPage(ix); } }
-function homeGo(i) { const q = homeLines(car())[i]; if (!q || !q.to) return; if (q.tour && G.dash && !G.port) { termMsg('NOT FROM THE COCKPIT: TOURS START AT A TERMINAL'); Audio.sfx('empty'); return; } if (q.tour) { startTour(car(), q.tour === 'con' ? 'con' : null); return; } if (q.wins) { winsOpen(); return; } if (q.pit) { pitAsk(car()); return; } const ix = TABS.indexOf(q.to); if (ix >= 0) goPage(ix);
+function homeGo(i) { const q = homeLines(car())[i]; if (!q || !q.to) return; if (q.tour && G.dash && !G.port) { termMsg('NOT FROM THE COCKPIT: TOURS START AT A TERMINAL'); Audio.sfx('empty'); return; } if (q.tour) { startTour(car(), q.tour === 'con' ? 'con' : null); return; } if (q.wins) { winsOpen(); return; } if (q.pit) { pitAsk(car()); return; } if (q.storyMsg) { const ci = TABS.indexOf('comms'); if (ci >= 0) { goPage(ci); const S = storyOf(car()); if (S && S.inbox && S.inbox.length) Object.assign(G.term, { mode: 'msg', msgI: 0, opt: 0, optArm: null }); } return; } const ix = TABS.indexOf(q.to); if (ix >= 0) goPage(ix);
   if (q.pick != null && car().board[q.pick]) { G.term.sel = q.pick; termAct(q.to, q.pick); return; }
   if (q.fut != null) { const F = PS(), P0 = car().proms || []; F.view = 'pos'; F.pos = Math.max(0, P0.findIndex((p0) => p0.id === q.fut)); F.say = null; F.arm = null; return; }
   if (q.debt) { const k = yardItems().findIndex((it) => /^PAY OFF THE DEBT/.test(it.label)); if (k >= 0) G.term.sel = k; }
@@ -22834,9 +22842,10 @@ function drawHome(px, y, pw, bottom, row, which) {
     if (q.sec && yy + 14 > bottom - 34) { text('▼ MORE', px + pw, bottom - 22, { color: TD, align: 'right' }); break; }   // no section title alone at the bottom
     if (q.sec) { if (yy > y) yy += 3; text(q.sec, px, yy, { color: '#e0e05a' }); ctx.fillStyle = TK; ctx.fillRect(px + q.sec.length * 6 + 6, yy + 3, pw - q.sec.length * 6 - 6, 1); yy += 11; continue; }
     if (q.pin) { const on = i === (G.term.sel | 0), dest = tabName(q.to); ctx.fillStyle = on ? '#ffd27a' : '#2a2006'; ctx.fillRect(px - 2, yy - 2, pw + 4, 11); ctx.fillStyle = on ? '#fff0c0' : '#ffd27a'; ctx.fillRect(px - 2, yy - 2, 3, 11); G.term.rects.push([px - 2, yy - 2, pw + 4, 11, 'row', i]);   // selected: lit up like a key, so nothing below looks picked instead
-      text((on ? '> ' : '') + 'DO NEXT ' + fitText(q.l, pw - 66 - dest.length * 6 - (on ? 12 : 0)), px + 3, yy, { color: on ? '#1a1204' : '#ffd27a', nohl: on }); text('> ' + dest, px + pw, yy, { color: on ? '#1a1204' : '#ffd27a', align: 'right', nohl: on }); yy += 13; i++; continue; }
-    const open = rows.indexOf(q) === openK, on = row(i, open ? 30 : 10, yy), dest = tabName(q.to);
-    text((on ? '> ' : '  ') + fitText(q.l, pw - q.v.length * 6 - dest.length * 6 - 40), px, yy, { color: q.col || TG }); text(q.v, px + pw - dest.length * 6 - 22, yy, { color: q.col || TD, align: 'right' }); text('> ' + dest, px + pw, yy, { color: on ? TG : TF, align: 'right' });
+      text((on ? '> ' : '') + (q.storyMsg ? '' : 'DO NEXT ') + fitText(q.l, pw - 66 - dest.length * 6 - (on ? 12 : 0)), px + 3, yy, { color: on ? '#1a1204' : '#ffd27a', nohl: on }); text('> ' + dest, px + pw, yy, { color: on ? '#1a1204' : '#ffd27a', align: 'right', nohl: on }); yy += 13; i++; continue; }
+    const open = rows.indexOf(q) === openK, on = row(i, open ? 30 : 10, yy), dest = tabName(q.to), tg = which === 'next' ? deskTag(q) : null;
+    if (tg != null) { text(on ? '>' : ' ', px, yy, { color: q.col || TG }); if (tg.trim()) text(tg, px + 9, yy, { color: DESK_TAG_COL[tg] || TF }); text(fitText(q.l, pw - q.v.length * 6 - dest.length * 6 - 52), px + 21, yy, { color: q.col || TG }); }   // a letter says what kind of thing it is
+    else text((on ? '> ' : '  ') + fitText(q.l, pw - q.v.length * 6 - dest.length * 6 - 40), px, yy, { color: q.col || TG }); text(q.v, px + pw - dest.length * 6 - 22, yy, { color: q.col || TD, align: 'right' }); text('> ' + dest, px + pw, yy, { color: on ? TG : TF, align: 'right' });
     if (open) { const k = q.pk.k, rt = k.from && k.to ? placeShort(k.from) + ' > ' + placeShort(k.to) : k.at ? 'AT ' + placeShort(k.at) : '', due = k.deadline != null ? Math.max(0, k.deadline - c.date).toFixed(1) + ' D' : '-', law = k.law >= 3 ? 'ILLEGAL' : k.law >= 2 ? 'SHADY' : 'LEGAL', fair = isPolice() ? 90 : bidFair(k);
       text(fitText(rt + ' · TRIP ' + q.pk.tt.toFixed(1) + ' D · DUE IN ' + due + (k.mass ? ' · ' + k.mass.toFixed(1) + ' T' : ''), pw - 24), px + 14, yy + 10, { color: TG }); text(law, px + pw, yy + 10, { color: k.law >= 3 ? '#ff6a6a' : k.law >= 2 ? '#ffd27a' : TD, align: 'right' });
       text(fitText((isPolice() ? 'PAYS ' + fmtCr(k.budget) : 'FAIR BID ' + fmtCr(Math.round(k.budget * fair / 100)) + ' · WINS ABOUT ' + Math.round(bidOdds(k, fair) * 10) + ' IN 10') + ' · ✕ OPENS THE CONTRACT', pw - 24), px + 14, yy + 19, { color: TD }); }
