@@ -298,4 +298,4 @@ const _drawActorF = drawActor; drawActor = function (x, a, camx, world) { if (a.
 // ── the old man keeps out of boss fights: he waits outside the arena, and comes back there after a mercy respawn ──
 const _followB = BRAINS.follow; BRAINS.follow = (a, dt) => { if (G.boss && G.bounds && a.name === 'mentor') { const spot = G.bounds[0] - 46; if (Math.abs(a.x - spot) > 3) walkTo(a, spot, 90, dt); else { standStill(a); a.face = 1; } return; } return _followB(a, dt); };
 const _heroDownM = heroDown; heroDown = function () { _heroDownM(); if (G.boss && G.bounds) later(1.25, () => { const m = byName('mentor'); if (m && G.bounds) m.x = G.bounds[0] - 46; }); };
-const VERSION = '1.3', BUILD = VERSION; // VERSION is read by the launcher's stamp script
+const VERSION = '1.3.1', BUILD = VERSION; // VERSION is read by the launcher's stamp script

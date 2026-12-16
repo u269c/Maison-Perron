@@ -17,7 +17,7 @@ const BEXPR = {
 };
 function bustCols(id, god) {
   const c = CAST[id], C = palOf(id, god ? 'g' : 'm'), o = Object.assign({}, c.o, god ? c.god.o : {});
-  if (god) { const wht = !!c.god.white; return { vase: true, o, skin: wht ? WHITE_V : BLACK_V, skinS: wht ? WHITE_V : BLACK_V, hair: BLACK_V, hairL: BLACK_V, cloth: BLACK_V, cloth2: BLACK_V, trim: RED_V, metal: BLACK_V, beard: BLACK_V, cloak: BLACK_V, line: wht ? BLACK_V : CLAY_V, ink: wht ? BLACK_V : CLAY_V, lip: wht ? RED_V : CLAY_V, bg: CLAY_V, wht }; }
+  if (god) { const wht = !!c.god.white; return { vase: true, o, skin: wht ? WHITE_V : BLACK_V, skinS: wht ? WHITE_V : BLACK_V, hair: BLACK_V, hairL: BLACK_V, cloth: BLACK_V, cloth2: BLACK_V, trim: RED_V, metal: BLACK_V, beard: BLACK_V, cloak: BLACK_V, line: wht ? BLACK_V : CLAY_V, ink: wht ? BLACK_V : CLAY_V, lip: wht ? RED_V : CLAY_V, lipD: wht ? RED_V : CLAY_V, lid: wht ? BLACK_V : CLAY_V, shine: wht ? WHITE_V : CLAY_V, blush: RED_V, bg: CLAY_V, wht }; } // every colour the face pass reads, so a tender or surprised line in the God's view can't crash the portrait
   const skin = C.skin, skinS = mix(darken(skin, 0.2), '#8a3a2a', 0.18);
   return { o, old: CAST[id].pr === 'elder', skin, skinS, hair: o.bald ? (C.hair || '#cfc6b6') : C.hair, hairL: lighten(C.hair, 0.2), cloth: C.cloth, cloth2: (c.pal && c.pal.cloth2) || darken(C.cloth, 0.22), trim: c.pal && c.pal.trim, metal: C.metal, beard: o.beardCol || C.horn, cloak: o.cloak,
     ink: '#2a1610', lid: mix(skinS, '#3a1a10', 0.45), lip: mix(skin, '#9a3a30', 0.5), lipD: '#5a2018', bg: (c.portrait && c.portrait.bg) || '#8a6a4a', shine: '#f8ecd8', blush: '#e07a70' };
