@@ -12,6 +12,8 @@
     mash: { react: [0.2, 0.3], rate: 9, reach: 46, wrongFace: 0, dodge: 0, respect: 0, wander: 0, wrestle: [9, 11], jumpy: 0, backoffLow: 0 } };
   const P = PROF[ARGS.prof];
   const M = window.SIM = { done: false, prof: ARGS.prof, seed: ARGS.seed, deaths: {}, landT: {}, lion: {}, stuck: [], fights: [], t: 0, err: [], hpLow: 99 };
+  // a scene that makes the player watch someone walk a long way off-screen looks frozen: record any scripted walk by another actor over 8 s
+  M.longWalks = []; const _walkTo$ = window.walkTo$; window.walkTo$ = function (a, x, sp, anim) { if (a !== G.hero && G.script) { const secs = Math.abs(x - a.x) / (sp || WALK_NPC || 40); if (secs > 8 && M.longWalks.length < 30) M.longWalks.push([G.land, G.script.name, a.name || a.id, Math.round(a.x), Math.round(x), Math.round(secs)]); } return _walkTo$(a, x, sp, anim); };
   const _hd = heroDown; heroDown = function () { (M.dx = M.dx || []).push([G.land, Math.round(G.hero.x)]); M.deaths[G.land] = (M.deaths[G.land] || 0) + 1; if (G.boss || G.actors.some((a) => a.boss && a.alive)) M.lion.deaths = (M.lion.deaths || 0) + 1; return _hd.apply(this, arguments); };
   const _rs = runScene; runScene = function (n, f) { if (n === 'lionIn') M.lion.in = NOW.t; if (n === 'lionDown') { M.lion.down = NOW.t; M.lion.hpEnd = G.hero.hp; } return _rs.apply(this, arguments); };
   const _rs2 = runScene; runScene = function (n, f) { if (n === 'hydraIn') M.lion.in = NOW.t; if (n === 'hydraDown') { M.lion.down = NOW.t; M.lion.hpEnd = G.hero.hp; } return _rs2.apply(this, arguments); };

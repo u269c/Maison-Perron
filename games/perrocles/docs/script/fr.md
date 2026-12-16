@@ -688,14 +688,19 @@ Tout ce qui se dit dans le jeu, dans l’ordre où on le joue. Fichier généré
 
 ### mentor Elis (talk)
 
-*Respire par la bouche. C’est un conseil de déesse. De vieux. De vieil homme.*  
-*Les barrages d’abord, la vanne ensuite. L’eau fera le reste.*  
+**Mentor** — Respire par la bouche. C’est un conseil de déesse. De vieux. De vieil homme.  
+**Mentor** — Le roi, d’abord. Le vieux monsieur en jaune, avec la couronne. Oui, il a l’air d’un fermier. C’est un roi de bouses.  
+**Mentor** — Deux barrages retiennent les fleuves : un tout au début de la cour, derrière nous, l’autre tout au bout. Casse-les tous les deux, puis tire la vanne, au fond à droite.  
+*L’Alphée est libre. Reste le Pénée, tout au bout de la cour, à droite.*  
+*Le Pénée est libre. Reste l’Alphée, au tout début de la cour, à gauche.*  
+**Mentor** — Les deux fleuves n’attendent plus que toi. La vanne, au fond de la cour, à droite. Le levier.  
 
 ### Elis
 
 *Les fleuves ont été payés. En compliments.*  
 *Le dixième de mes bœufs ! Vous allez voir, ça va être généreux.*  
-~ **Mentor** — Les deux barrages d’abord. Il en reste un.  
+*La vanne ne servira à rien tant qu’un barrage tient. Il en reste un, de l’autre côté.*  
+*Les deux barrages d’abord : un à chaque bout de la cour.*  
 
 ## Acte II : Argos, le navire, le Cyclope
 

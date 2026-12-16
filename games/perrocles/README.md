@@ -14,7 +14,7 @@ Perroclès is a side-scrolling action adventure in Greek mythology, from the fir
 the village to the end of the story. It's a single HTML file, like every Maison Perron game:
 open it in a browser and play.
 
-**▶ [`perrocles.html`](perrocles.html)** · version 1.3 · French by default, Greek and English one tap away
+**▶ [`perrocles.html`](perrocles.html)** · version 1.3.1 · French by default, Greek and English one tap away
 
 > **En bref :** un jeune demi-dieu suit les traces d'Héraclès et d'Ulysse pour découvrir
 > lequel des dieux est son père. Deux mondes l'un sur l'autre : celui des mortels, en pixel

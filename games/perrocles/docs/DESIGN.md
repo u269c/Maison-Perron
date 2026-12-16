@@ -324,6 +324,12 @@ were about seeing, reading and feeling, which is what the robots are worst at:
 The lesson we took: bots are good at "can you get stuck?", and people are good at "does this
 make sense, and is it fun?". Both are needed.
 
+The stables in 1.3 were a second lesson. The bots play at forty times speed, so a scene that
+makes a person stare at black bars for forty seconds while someone walks across the map
+off-screen is over in one second for them, and they never call it stuck. The simulator now
+flags any scripted walk longer than eight seconds and lists page errors, which is how two more
+long walks and a crash that hid dialogue boxes were found the same day.
+
 ## Still open
 
 - **Heroic Aeolus, Circe and Talos** may be too hard: the hardcore bot finished 5 of 10 full
@@ -352,3 +358,4 @@ make sense, and is it fun?". Both are needed.
 | 1.2 | Hardening: 385 full robot playthroughs, six softlocks fixed, game-time timers, the new Hydra |
 | 1.2.1 | Francis's playtest notes: bridges, snow, the boar, the HUD, scenes that wait their turn |
 | 1.3 | The telling: the whole script reread as an 8-year-old would hear it; context, continuity and a few jokes about how odd myths are |
+| 1.3.1 | The stables no longer look stuck: no more long off-screen walks in scenes, the sluice can't dead-end, a portrait crash in the God's view fixed |
