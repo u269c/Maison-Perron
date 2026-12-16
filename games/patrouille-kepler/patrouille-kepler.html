@@ -324,6 +324,23 @@ function hlCol(k, base) {   // a name in a dimmed line is dimmed too: the line's
   if (HL_DIM.size > 200) HL_DIM.clear(); HL_DIM.set(key, c); return c;
 }
 const hlGlue = (t) => { t = String(t); const sg = hlSegs(t); return sg.length < 2 && !(sg[0] && sg[0][1]) ? t : sg.map(([p, k]) => k ? p.replace(/ /g, HL_GLUE) : p).join(''); };   // a name is never cut across two lines
+// ── a script nobody here reads: each letter a few blades, hooked and barbed, always the same blades for the same letter.
+//    Names you have no chart for are written in it. ──
+const ALIEN_SP = [[[1, 6], [4.2, 0], 2], [[4, 6], [0.8, 0], 2], [[2.5, 6.3], [2.5, -0.3], 1.8]];   // the spine: a blade from the foot up
+const ALIEN_FT = [[[[2.6, 0.2], [0, 1.4], 1.3], [[0, 1.4], [0.6, 3.2], 1.1]], [[[2.4, 0.2], [5, 1.4], 1.3], [[5, 1.4], [4.4, 3.2], 1.1]], [[[0.2, 3.2], [5, 2.4], 1.3]],
+  [[[0, 0.4], [5, 0], 1.2]], [[[2.5, 3.8], [0.3, 6.4], 1.2], [[2.5, 3.8], [4.7, 6.4], 1.2]], [[[4.2, 5], [5, 5.8], 1.6], [[5, 5.8], [4.2, 6.6], 1.6]], [[[2.5, 2.8], [5.2, 4.6], 1.2]]];   // hooks, bars, a fork, a nick, a spur
+const ALIEN = {}, ALIEN_K = (() => { const o = []; for (let s0 = 0; s0 < 3; s0++) for (let a = 0; a < 7; a++) for (let b = a + 1; b < 7; b++) o.push([s0, a, b]); const R = mulberry(2187); for (let i = o.length - 1; i > 0; i--) { const j = (R() * (i + 1)) | 0; [o[i], o[j]] = [o[j], o[i]]; } return o; })();
+function alienGlyph(ch) {   // the same blades for the same letter, every time; no two letters alike
+  if (ALIEN[ch]) return ALIEN[ch]; const k = ALIEN_K[(ch.charCodeAt(0) * 7) % ALIEN_K.length], g = [ALIEN_SP[k[0]]].concat(ALIEN_FT[k[1]], ALIEN_FT[k[2]]);
+  return (ALIEN[ch] = g);
+}
+function alienText(t, x, y, col, a = 1) {   // drawn in the same cell as the font: 6 wide, 7 high
+  ctx.save(); ctx.fillStyle = col; ctx.globalAlpha *= a;
+  for (let i = 0; i < t.length; i++) { const ch = t[i]; if (ch === ' ') continue; const ox = x + i * 6 - 0.5, oy = y - 0.5;
+    for (const [p0, p1, w] of alienGlyph(ch)) { const dx = p1[0] - p0[0], dy = p1[1] - p0[1], L = Math.hypot(dx, dy) || 1, nx = -dy / L * w * 0.5, ny = dx / L * w * 0.5;
+      ctx.beginPath(); ctx.moveTo(ox + p0[0] + nx, oy + p0[1] * 0.85 + ny); ctx.lineTo(ox + p0[0] - nx, oy + p0[1] * 0.85 - ny); ctx.lineTo(ox + p1[0], oy + p1[1] * 0.85); ctx.closePath(); ctx.fill(); } }   // each stroke a blade: wide at the root, a point at the end
+  ctx.restore(); }
+function blurText(t, x, y, col) { alienText(t, x, y, TD); }   // a name you have no chart for
 function text(str, x, y, o = {}) {
   str = String(str); if (str.includes(HL_GLUE)) str = str.replace(/\u00a0/g, ' ');
   if (HL_ON && !o.grad && !o.nohl && /[A-Z]{3}/i.test(str)) { const sg = hlSegs(str); if (sg.length > 1 || (sg[0] && sg[0][1])) {   // names in their colours, laid out left to right
@@ -2337,7 +2354,7 @@ function payNext(c, step) {   // what the next job brings closer: the next rank,
   const W0 = c.wins || {}; return W0.money ? 'A LEGEND, STILL FLYING' : 'FORTUNE ' + Math.round(clamp(winNet(c) / WIN_CR[c.persona], 0, 1) * 100) + '%';
 }
 function beat(t) { logLine(t); if (!G.tut) toast(t); }   // a small good thing: in the log, and on screen for a moment
-function toastTick(dt) { if (!G.toast) { if (G.toastQ && G.toastQ.length) G.toast = { t: G.toastQ.shift(), life: 2.4 }; return; } G.toast.life -= dt; if (G.toast.life <= 0) G.toast = G.toastQ && G.toastQ.length ? { t: G.toastQ.shift(), life: 2.4 } : null; }
+function toastTick(dt) { if (G.toast && G.toast.adr && (G.dash || G.jump || G.state === 'term')) G.toast = null;   /* the adrift tip goes once you act on it */ if (!G.toast) { if (G.toastQ && G.toastQ.length) G.toast = { t: G.toastQ.shift(), life: 2.4 }; return; } G.toast.life -= dt; if (G.toast.life <= 0) G.toast = G.toastQ && G.toastQ.length ? { t: G.toastQ.shift(), life: 2.4 } : null; }
 function drawToastTerm() {   // full-screen views have no message bar: there the note is a gold slip over the footer line
   if (!G.toast || G.toastBar === G.t) return; const t = fitText(String(G.toast.t), W - 24), w = txtW(t) + 14, x = Math.round(CX - w / 2), y = H - 25, a = clamp(G.toast.life / 0.3, 0, 1);
   ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = a; ctx.fillStyle = '#0a0806'; ctx.fillRect(x, y, w, 15); ctx.strokeStyle = '#ffd27a'; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, w - 1, 14);
@@ -3489,7 +3506,7 @@ function drawSysLocal(x, y, w, h, o, S) {
       if (big) { g.strokeStyle = rgba(PLANET_COL[host], 0.55); g.lineWidth = q; g.beginPath(); for (let i = 0; i <= 64; i++) { const a = i / 64 * PI2, p = Pe(Math.cos(a) * pr * 1.8, Math.sin(a) * pr * 1.8); if (i) g.lineTo(p[0], p[1]); else g.moveTo(p[0], p[1]); } g.stroke(); }
       labels.push({ it, t: LN(place(host).nick), col: here === host ? pal.hi : dest === host ? pal.path : pal.dim, pri: 2, id: host }); continue; }
     if (it.k === 'moon') { const rr = q * 2.6 * s0 * Math.sqrt(S.zoom / 3.3); const gp = g.createRadialGradient(px0 + su * rr * 0.4, py0, rr * 0.1, px0, py0, rr); gp.addColorStop(0, '#ffffff'); gp.addColorStop(0.4, '#a8a098'); gp.addColorStop(1, 'rgba(60,56,52,0.4)'); g.fillStyle = gp; g.beginPath(); g.arc(px0, py0, rr, 0, PI2); g.fill();
-      labels.push({ it, t: it.m.nm, col: TF, pri: 0.3 }); continue; }
+      labels.push({ it, t: it.m.nm, col: TF, pri: 0.3, blur: !xKnownList(c).some((x0) => x0.gen.host === host && x0.gen.moon === it.m.nm) }); continue; }   // a moon you have no chart for: its name is a smudge
     const xc = it.id === dest ? pal.path : it.id === here ? pal.hi : !isOpen(it.id) ? pal.faint : XCOL[xKind(it.x)], r2 = q * (it.x.gen.big || it.x.gen.t === 'capital' ? 1.8 : 1.3) * s0;
     g.fillStyle = xc; g.fillRect(px0 - r2, py0 - r2, r2 * 2, r2 * 2);
     if (it.id === dest) { const pr2 = q * (5 + 1.5 * Math.sin(G.t * 5)) * s0; g.strokeStyle = rgba(pal.path, 0.9); g.lineWidth = q; g.beginPath(); g.arc(px0, py0, pr2, 0, PI2); g.stroke(); }
@@ -3511,7 +3528,7 @@ function drawSysLocal(x, y, w, h, o, S) {
     const i = lb.id ? ML.findIndex((p) => p.id === lb.id) : -1; if (i >= 0) T0.rects.push([X0 - 6, Y0 - 6, 12, 12, 'mappl', i]);
     if (r0[0] + r0[2] > x + w) r0[0] = X0 - 5 - tw; if (r0[1] < y) r0[1] = Y0 + 3;
     if (taken.some((t) => r0[0] < t[0] + t[2] + 2 && r0[0] + r0[2] + 2 > t[0] && r0[1] < t[1] + t[3] && r0[1] + r0[3] > t[1])) continue;
-    taken.push(r0); text(lb.t, r0[0], r0[1], { color: lb.col, shadow: '#000' }); }
+    taken.push(r0); if (lb.blur) blurText(lb.t, r0[0], r0[1], lb.col); else text(lb.t, r0[0], r0[1], { color: lb.col, shadow: '#000' }); }
   T0.vr = [x, y, w, h]; T0.vo = S.V;
 }
 // ── PRECINCTS (police): the planets fall into four or five precincts, the capital's is CENTRAL. You belong to one. Arrests at home pay
@@ -4825,8 +4842,9 @@ const pirateBounty = (i) => i < 8 ? Math.round([6000, 5200, 4600, 4000, 3500, 31
 // pirates roam: who is seen in which sector changes every few stardays
 const piratesAt = (id) => PIRATES.map((_, i) => i).filter((i) => seenAt(i) === id);
 function localPirate(id) { const hg = heldBy(id); if (hg >= 0 && Math.random() < 0.7) return hg; const here = piratesAt(id).filter((i) => i >= 8 || Math.random() < 0.25); return here.length ? here[(Math.random() * here.length) | 0] : 8 + ((Math.random() * (PIRATES.length - 8)) | 0); }
-const VERSION = '0.99.154';
+const VERSION = '0.99.155';
 const CHANGELOG = [
+  ['0.99.155', 'EVERY PLACE HAS A PORT NOW. THE FIFTY-ODD PLACES A WORLD GROWS USED TO DROP YOU STRAIGHT AT THE TERMINAL; NOW YOU FLY IN AND DOCK, AS AT THE TEN OLD PORTS. EACH IS BUILT FROM WHAT IT IS: A TRANSIT PORT ON ITS SPINDLE AND WHEEL, A MARKET HALL WITH CONTAINERS STUCK WHEREVER THEY HOLD, A RESORT PEARL WITH A TURNING RESTAURANT, THE CAPITAL\'S GOLD SPIRE AND TWO WHEELS, A DRYDOCK WITH A HULL HALF BUILT AND WELDERS AT IT, A MINE ON ITS ROCK, COLONY CANS AND GREENHOUSES (A TOWN IN ROWS), A SLUM NOBODY PLANNED, A PRISON WITH ITS SEARCHLIGHT; AND THE ODD ONES: THE ABBEY AND THE MONASTERY, THE OBSERVATORY, THE ZOO, THE BIG TOP, THE MUSEUM, THE BROKEN LINER, THE LIGHTHOUSE, THE LAB, THE SHIP GRAVEYARD, THE CASINO, THE RACETRACK, THE SUGAR SHACK, THE GREENHOUSES. WHERE IT SITS SHOWS: A BASE ON A MOON SITS ON THE MOON\'S CURVE, A TOWN ON THE GROUND STANDS ON A PLATEAU WITH ITS WORLD BELOW, A LAGRANGE PORT SEES ITS WORLD SMALL AND FAR. EACH HAS ITS OWN TOWER ON THE RADIO, ITS OWN TRAFFIC AND ITS DOCKING MACHINE, AND STAYS THE SAME EVERY VISIT IN A WORLD. (THE RACE CLOCKS STAY AT THE TEN OLD PORTS.) ALSO: THE NAME OF A MOON YOU HAVE NO CHART FOR IS WRITTEN ON THE MAP IN A SCRIPT NOBODY HERE READS, ALL BLADES AND HOOKS, UNTIL YOU CHART SOMETHING THERE; □ GO NOW PEEKING OUT UNDER THE CONTRACT PAPER WORKS ON THE FIRST CLICK; THE ADRIFT TIP GOES ONCE YOU OPEN THE LAPTOP OR JUMP; MY FILE NEVER WRITES UNDER ITS BOOKS ON A SHORT SCREEN; A SHIP OR WEAPON ORDERED HAS ITS CARD START THE DAY YOU COLLECT IT.'],
   ['0.99.154', 'THE MAKERS, FIXED AFTER A CHEATERS\' ROUND. A SHIP\'S STOCK PARTS ARE ITS FACTORY\'S MAKE NOW (THEY ALL READ BRICOLO BEFORE, SO A NEW ZÉNITH SHIP\'S CARD NEVER PAID). A SYSTEM IS THE MAKE MOST OF ITS LEVELS CAME FROM: ONE ZÉNITH LEVEL ON TOP OF FOUR BRICOLO DOES NOT MAKE IT ZÉNITH. A PART TAKEN OFF KEEPS ITS MAKE IN STORAGE, AND SELLS AT LIST PRICE, NEVER MORE THAN HALF WHAT IT COST. THE BAY CHARGES THE YARD\'S MAKER LIKE THE SHOP. EACH THING\'S CHANCE OF FAILING NOW FOLLOWS ITS OWN MAKE EXACTLY; A STOCK SHIP FAILS AS OFTEN AS BEFORE THE MAKERS. A DEAD PART NO LONGER KEEPS THE OTHERS FROM FAILING. A DECLINE MOVES ONE STAGE PER LANDING AT MOST, SO YOU SEE EVERY STAGE. A CARD BOUGHT AFTER SOMETHING STARTED TO GO DOES NOT PAY FOR IT, AND A ZÉNITH CARD LOOKS AT THE SHIP AS IT WAS WHEN IT STARTED (RECEIPTS SAY NEEDS 3 ZÉNITH). PACOTILLE\'S GEAR HAS NO MAKER. A SEIZED SHIP\'S CARDS ARE VOID. THE ARMOUR COUNTS TOWARD A SET. ALSO: PERMADEATH BELONGS TO THE CAREER YOU SWITCHED IT ON IN; THE CHART FROM THE TAKE\'S MARKETS STAYS IN THE TAKE; △\'S WAY BACK IS FOR THIS VISIT ONLY; L2 R2 ON AN OPEN CONTRACT WORKS AGAIN; THE OPEN AISLE ALWAYS SHOWS ON A NARROW SCREEN; THE RECEIPT\'S CARD SAYS ITS REAL LENGTH; THE ORDER CARD NAMES THE MAKER; MAKERS SITS UNDER THE SHIP ALERTS.'],
   ['0.99.153', 'THE MAKERS. FIVE OF THEM BUILD YOUR PARTS, INSTRUMENTS, CELLS AND SHIPS: BRICOLO (CHEAP, FAILS OFTEN BUT SLOWLY, SO YOU SEE IT COMING), KEPLA INDUSTRIES (THE STANDARD), NOVATEK (RARELY FAILS, BUT FAST WHEN IT DOES), ORION-X GROUP (MILITARY SURPLUS, A LONG WARRANTY) AND ZÉNITH & CO (LUXURY; ITS CARD ONLY PAYS ON A SHIP WITH 3 ZÉNITH PIECES). EACH YARD SELLS ONE MAKER, AT ITS PRICE: THE SHOP SAYS WHICH, AND THE CARD SAYS HOW LONG ITS WARRANTY RUNS. A SHIP COMES WITH ITS FACTORY\'S PARTS, AND THE WEAPONS KEEP THE NAMES THEY ALWAYS HAD. THINGS OF ONE MAKE GET ALONG: 2 OF A MAKER ON A SHIP FAIL 15% LESS, 3 OR MORE 30% LESS, AND A CELL FROM THE GUN\'S MAKER BROWNS OUT HALF AS OFTEN. DESK > SHIP SHOWS WHAT YOUR SHIP IS MADE OF; RECEIPTS NAME THE MAKER. A STOCK STARTER FAILS AS OFTEN AS BEFORE.'],
   ['0.99.152', 'L1 AND R1 GO ROUND ALL FIVE SECTIONS NOW, THE DESK INCLUDED: L1 FROM THE SHIPYARD, OR R1 FROM YOUR PROFILE, LANDS ON THE DESK.'],
@@ -9271,6 +9289,381 @@ function buildGlacier() {
   return D;
 }
 const PORT_BUILD = { halte: buildHalte, ferraille: buildFerraille, b: buildFournaise, c: buildCendre, i: buildRouille, d: buildBrume, e: buildMaree, f: buildVerger, g: buildAmbre, h: buildGlacier };
+// ── THE NEW PLACES' PORTS. The fifty-odd places a world grows get ports of their own, built from what the place is (a transit port,
+//    a market, a mine, a slum, a prison, an abbey...), how well off it is and where it sits: a free station in orbit or at a Lagrange
+//    point, a base dug into a moon, or a town on the ground with its world filling the sky below. The same port every visit in a world;
+//    another world, another port. Each one also gets its own tower voice on the radio and a docking machine from the ten. ──
+const GPAL = {
+  transit: { hull: '#c8d0dc', trim: '#4a7ab0', dark: '#2a3040', win: '#bfe4ff', glow: '#7ad8ff', sign: '#9ac8ff' },
+  hub: { hull: '#a89a80', trim: '#d07a2a', dark: '#3a3028', win: '#ffd890', glow: '#ffc070', sign: '#ffd27a' },
+  resort: { hull: '#f0e8f0', trim: '#e080b0', dark: '#4a3a4a', win: '#ffd0f0', glow: '#ff9ae0', sign: '#ffb0d0' },
+  capital: { hull: '#e8e4d8', trim: '#c8a048', dark: '#2a2a34', win: '#fff0c0', glow: '#ffe08a', sign: '#ffffff' },
+  yard: { hull: '#8a9098', trim: '#e8b820', dark: '#2a2e34', win: '#c8f0ff', glow: '#7affe0', sign: '#7affe0' },
+  mining: { hull: '#8a7a60', trim: '#c8a060', dark: '#3a3026', win: '#ffd8a0', glow: '#ffb040', sign: '#c8a060' },
+  colony: { hull: '#c8c8b8', trim: '#6a9a5a', dark: '#3a3a30', win: '#f0ffd0', glow: '#b0ff90', sign: '#b0d890' },
+  slum: { hull: '#7a6a5a', trim: '#a0582a', dark: '#2a221c', win: '#ffc880', glow: '#ff9a40', sign: '#c08060' },
+  prison: { hull: '#5a6070', trim: '#ff4a2a', dark: '#1a1c22', win: '#c8d8ff', glow: '#7ab0ff', sign: '#7ab0ff' },
+  ABBEY: { hull: '#d8ccb0', trim: '#8a3a2a', dark: '#3a3028', win: '#ffd890', glow: '#ffb050', sign: '#ffe0a0' },
+  MONASTERY: { hull: '#c8b898', trim: '#6a4a8a', dark: '#2a2430', win: '#ffd8a0', glow: '#c09aff', sign: '#d8c0ff' },
+  OBSERVATORY: { hull: '#d0d4dc', trim: '#3a4a7a', dark: '#1a1c28', win: '#ff6a5a', glow: '#ff5a4a', sign: '#9ab0ff' },
+  ZOO: { hull: '#c8d8c0', trim: '#e8a020', dark: '#2a3a28', win: '#d0ffb0', glow: '#7aff9a', sign: '#ffd040' },
+  CIRCUS: { hull: '#f0e8e0', trim: '#e03a3a', dark: '#3a1a2a', win: '#fff0a0', glow: '#ffe070', sign: '#ff5a5a' },
+  MUSEUM: { hull: '#e0dccc', trim: '#a08048', dark: '#2a2824', win: '#fff0c8', glow: '#ffe0a0', sign: '#ffe8b0' },
+  WRECK: { hull: '#5a5a62', trim: '#8a3a2a', dark: '#1a1a20', win: '#ffb070', glow: '#ff8a3a', sign: '#ff8a5a' },
+  LIGHTHOUSE: { hull: '#e8e8e8', trim: '#d03030', dark: '#2a2a30', win: '#fff8c0', glow: '#fff0a0', sign: '#fff0a0' },
+  LAB: { hull: '#e8ecf0', trim: '#e8b820', dark: '#2a3038', win: '#c0f8ff', glow: '#5affd0', sign: '#5affd0' },
+  GRAVEYARD: { hull: '#8a8a94', trim: '#5a5a6a', dark: '#141418', win: '#a8b8ff', glow: '#8a9aff', sign: '#a8b8ff' },
+  CASINO: { hull: '#2a1a3a', trim: '#ffd040', dark: '#140a1c', win: '#ff5ad0', glow: '#ff3ab0', sign: '#ffd040' },
+  RACETRACK: { hull: '#c8ccd0', trim: '#e83a3a', dark: '#2a2a30', win: '#ffffff', glow: '#ffe040', sign: '#ffffff' },
+  'SUGAR SHACK': { hull: '#8a5a32', trim: '#c83a2a', dark: '#3a2418', win: '#ffd890', glow: '#ffb050', sign: '#ffc070' },
+  GREENHOUSE: { hull: '#c8e0d0', trim: '#3a9a5a', dark: '#1a2a20', win: '#c0ffb0', glow: '#5aff7a', sign: '#9aff9a' },
+};
+const gKey = (x) => x.gen.t === 'fun' ? x.nick : xKind(x);
+// the bits every port is made of
+function gWin(M, r, z0, z1, n, col, step = 2) { for (let k = 0; k < n; k += step) { const a = k / n * PI2 + 0.02, b = (k + 1) / n * PI2 - 0.02; M.quad(pp(r + 0.6, a, z0), pp(r + 0.6, b, z0), pp(r + 0.6, b, z1), pp(r + 0.6, a, z1), col, 'de'); } }
+function gTruss(M, a, b, w, col) {   // a square lattice beam
+  const ax = norm(sub(b, a)), t = Math.abs(ax[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0], e1 = mul(norm(cross(ax, t)), w / 2), e2 = mul(norm(cross(ax, e1)), w / 2), L = len(sub(b, a)), n = Math.max(1, Math.round(L / (w * 1.6)));
+  const cs = [add(e1, e2), sub(e1, e2), mul(add(e1, e2), -1), sub(e2, e1)];
+  for (const cc of cs) M.cyl(add(a, cc), add(b, cc), Math.max(1.2, w * 0.05), 4, col);
+  for (let i = 0; i < n; i++) { const p0 = add(a, mul(ax, L * i / n)), p1 = add(a, mul(ax, L * (i + 1) / n)); for (let k = 0; k < 4; k++) M.cyl(add(p0, cs[k]), add(p1, cs[(k + 1) % 4]), Math.max(0.8, w * 0.03), 3, col); }
+}
+function gPanel(M, c, ax, L, w, col) { const T = TMB(M, placeT(c, bOf(ax))); T.box([-w / 2, -1, 0], [w / 2, 1, L], col); for (let z = 8; z < L; z += 22) T.box([-w / 2 - 1, -1.5, z], [w / 2 + 1, 1.5, z + 2], '#c8c8d0'); }
+function gMast(M, D, base, h, col, lc = '#ff3a2a', ph = 0) { M.cyl(base, add(base, [0, h, 0]), 2.2, 4, col); LT(D, add(base, [0, h + 3, 0]), lc, 0.8, 6, -1, ph); }
+function gDome(M, D, C, r, rib, glass, glow) {
+  sphereM(M, C, r, 6, 12, (a, b) => b % 3 === 0 ? rib : glass, 'd', [1, 1, 1], 1);
+  M.poly(Array.from({ length: 12 }, (_, k) => [C[0] + Math.cos(k / 12 * PI2) * r, C[1], C[2] + Math.sin(k / 12 * PI2) * r]), rib);
+  if (glow) for (let k = 0; k < 3; k++) LT(D, [C[0] + Math.cos(k * 2.1) * r * 0.5, C[1] + r * 0.35, C[2] + Math.sin(k * 2.1) * r * 0.5], glow, 0, 8);
+}
+// the front: a block with the docking tubes sticking out of it, along +Z. Everything else stays behind it, so the way in is clear.
+function gDock(D, M, P, o) {
+  const n = o.n || 3, sp = o.sp || 58, W = Math.max(70, (n - 1) * sp / 2 + 50), y0 = o.y || 0, zf = o.z || 0, hb = o.heavy !== false;
+  M.box([-W, y0 - 50, zf - (o.d || 110)], [W, y0 + (hb ? 100 : 50), zf], o.col || P.hull);
+  M.box([-W - 1, y0 + 34, zf - 0.6], [W + 1, y0 + 40, zf + 0.6], P.trim);
+  for (let i = 0; i < n; i++) addBay(D, M, { p: [(i - (n - 1) / 2) * sp, y0 - 15, zf + 45], d: [0, 0, 1], w: 38, h: 24, depth: 45, wall: o.col || P.hull, glow: P.glow });
+  if (hb) addBay(D, M, { p: [0, y0 + 66, zf + 70], d: [0, 0, 1], w: 70, h: 40, depth: 70, kind: 'heavy', wall: o.col || P.hull, glow: P.sign });
+  for (const s of [-1, 1]) LT(D, [s * (W + 4), y0 + 37, zf], s < 0 ? '#ff3030' : '#30ff60', 1, 6, -1, s * 0.3);
+  D.solids.push(SOLID.box([0, y0 + (hb ? 25 : 0), zf - (o.d || 110) / 2], [W, hb ? 75 : 50, (o.d || 110) / 2]));
+  return { W, top: y0 + (hb ? 100 : 50), zf };
+}
+const gHeavy = (D, kinds, every, side, y, zf, cols) => { D.heavy = { slots: [0, 1, 2, 3, 4].map((i) => [side * 640, y, zf + 900 + i * 340]), kinds, every }; if (cols) D.heavy.cols = cols; };
+// ── the kinds ──
+const GEN_ARCH = {
+  transit(D, M, P, R, x) {   // a spindle and its wheel: the stopover, built for throughput
+    const zb = -700; M.cyl([0, 0, zb], [0, 0, -110], 70, 12, P.hull, 'd', true); for (let z = zb + 60; z < -120; z += 90) M.cyl([0, 0, z], [0, 0, z + 10], 74, 12, P.trim);
+    gWin(M, 70, -260, -240, 16, P.win); gWin(M, 70, -480, -460, 16, P.win);
+    const k = gDock(D, M, P, { n: 3, y: 0, z: 0 }), Wm = MeshBuilder(), RR = 360 + R() * 120;
+    ringM(Wm, RR, 70, 54, 28, (q) => q % 7 === 0 ? [P.trim, P.trim, P.trim] : [P.hull, P.dark, P.hull]); for (let q = 0; q < 4; q++) { const a = q / 4 * PI2 + 0.4; Wm.cyl(pp(74, a, 0), pp(RR - 26, a, 0), 9, 6, P.hull); }
+    for (let q = 0; q < 28; q++) if (q % 7) { const a = q / 28 * PI2 + 0.02, b = (q + 1) / 28 * PI2 - 0.02; Wm.quad(pp(RR + 27.6, a, -10), pp(RR + 27.6, b, -10), pp(RR + 27.6, b, 10), pp(RR + 27.6, a, 10), P.win, 'de'); }
+    D.parts.push({ mesh: Wm.mesh(), at: [0, 0, -380], spin: [[0, 0, 1], 0.07 + R() * 0.05] });
+    for (let q = 0; q < 8; q++) LT(D, pp(RR + 30, q / 8 * PI2, 0), q % 2 ? '#30ff60' : '#ff3030', 1, 6, D.parts.length - 1, q * 0.4);
+    for (const s of [-1, 1]) gPanel(M, [s * 74, 0, zb + 40], [s, 0, 0], 300, 70, '#2a3a6a');
+    gMast(M, D, [0, 70, zb + 30], 120, P.hull); coneM(M, [0, 0, zb], [0, 0, zb - 70], 60, 10, '#c8c8d0', '#8a8a92');
+    D.solids.push(SOLID.cyl([0, 0, zb], [0, 0, -110], 76), SOLID.tor([0, 0, -380], [0, 0, 1], RR, 50));
+    if (/^L[45]$/.test(x.gen.at)) for (let q = 0; q < 6; q++) { const a = q / 6 * PI2; LT(D, add([0, 0, 1400], pp(240, a, 0)), '#ffd27a', 0.5, 9, -1, q / 6); }   // the buoys of the Lagrange lane
+    gHeavy(D, ['liner', 'hauler', 'tanker'], 24, R() < 0.5 ? -1 : 1, -160, 0); D.patrol = [{ c: [0, 0, -300], ax: [0, 0, 1], r: RR + 260, w: 0.05, n: 1, kind: 'police' }]; D.hops = 2;
+    return k;
+  },
+  hub(D, M, P, R, x) {   // a market: a hexagonal hall, its arms, and containers stuck wherever they'd hold
+    const q = x.gen.q | 0, tidy = q >= 3; M.cyl([0, 0, -420], [0, 0, -110], 160, 6, P.hull, 'd', true); M.cyl([0, 0, -300], [0, 0, -280], 166, 6, P.trim);
+    for (let k = 0; k < 6; k++) { const a = k / 6 * PI2, b = (k + 1) / 6 * PI2, w = (z0, z1, col) => M.quad(pp(166, a + 0.1, z0), pp(166, b - 0.1, z0), pp(166, b - 0.1, z1), pp(166, a + 0.1, z1), col, 'de'); w(-200, -186, P.win); w(-380, -366, pick(['#ff5ad0', '#5affd0', '#ffd040', '#ff7a3a'], R)); }
+    const k = gDock(D, M, P, { n: 3, y: 0, z: 0 });
+    for (let a = 0; a < 4; a++) { const an = a / 4 * PI2 + 0.4, e = pp(420 + R() * 90, an, -260); M.cyl(pp(150, an, -260), e, 16, 6, P.dark); const T = TMB(M, placeT(e, bOf(norm([Math.cos(an), Math.sin(an), 0]), [0, 0, 1])));
+      T.box([-50, -40, -30], [50, 40, 40], P.hull); T.box([-51, -6, -31], [51, 6, 41], P.trim); LT(D, add(e, pp(56, an, 0)), P.glow, 0, 7); }
+    for (let i = 0; i < (tidy ? 18 : 34); i++) { const a = tidy ? i / 18 * PI2 : R() * PI2, z = -400 + (tidy ? (i % 3) * 100 : R() * 270), r0 = 166, B = bOf(norm([Math.cos(a), Math.sin(a), 0]), [0, 0, 1]);
+      if (!tidy) { const tw = (R() - 0.5) * 0.5; B.u = rot(B.u, B.f, tw); B.r = rot(B.r, B.f, tw); }
+      TMB(M, placeT(pp(r0, a, z), B)).box([-14, -9, 0], [14, 9, 18 + (tidy ? 0 : R() * 24)], pick(BOXCOLS, R)); }
+    for (let i = 0; i < 6; i++) LT(D, pp(180, i / 6 * PI2, -300), pick(['#ff5ad0', '#5affd0', '#ffd040'], R), 0.3 + R() * 0.6, 8, -1, R());
+    gMast(M, D, [0, 160, -330], 90, P.hull); D.solids.push(SOLID.cyl([0, 0, -420], [0, 0, -110], 172));
+    gHeavy(D, ['hauler', 'barge', 'hauler'], 26, R() < 0.5 ? -1 : 1, -180, 0, ['#c02a2a,#3a9a3a,#d0a020,#e06a2a']); D.patrol = q >= 2 ? [{ c: [0, 0, -250], ax: [0, 0, 1], r: 640, w: 0.045, n: 1, kind: 'police' }] : [];
+    return k;
+  },
+  resort(D, M, P, R) {   // a pearl with a turning restaurant round its waist, and a glass top
+    const C = [0, 40, -300]; sphereM(M, C, 190, 8, 16, (a, b) => a % 2 ? P.hull : (b % 2 ? P.win : P.hull), 'd', [1, 0.85, 1]);
+    gDome(M, D, add(C, [0, 150, 0]), 90, P.hull, '#9ad8ff', '#ff9ae0'); M.cyl(add(C, [0, 240, 0]), add(C, [0, 340, 0]), 4, 6, P.trim); LT(D, add(C, [0, 344, 0]), '#ff9ae0', 0.5, 10);
+    const Rm = MeshBuilder(); ringM(TMB(Rm, (p) => [p[0], p[2], p[1]]), 250, 22, 30, 24, (k) => [k % 2 ? P.win : P.trim, P.hull, P.hull]); D.parts.push({ mesh: Rm.mesh(), at: C, spin: [[0, 1, 0], 0.04] });
+    for (let k = 0; k < 12; k++) LT(D, add(C, [Math.cos(k / 12 * PI2) * 268, 0, Math.sin(k / 12 * PI2) * 268]), k % 3 ? '#ffd0f0' : '#ff5ad0', 0, 6);
+    M.cyl([0, 0, -140], [0, 0, -100], 30, 8, P.hull);
+    const k = gDock(D, M, P, { n: 2, y: 0, z: 0, d: 100 }); D.solids.push(SOLID.sph(C, 196), SOLID.tor(C, [0, 1, 0], 250, 20));
+    gHeavy(D, ['liner'], 30, R() < 0.5 ? -1 : 1, -160, 0); D.patrol = [{ c: C, ax: [0, 1, 0], r: 620, w: 0.04, n: 1, kind: 'police' }];
+    return k;
+  },
+  capital(D, M, P, R) {   // the seat of it all: a tiered spire, two wheels, gold everywhere it shows
+    const zb = -1100; for (let i = 0; i < 4; i++) { const z0 = zb + i * 230, r0 = 150 - i * 22; M.cyl([0, 0, z0], [0, 0, z0 + 220], r0, 16, P.hull, 'd', true); M.cyl([0, 0, z0 + 220], [0, 0, z0 + 230], r0 + 6, 16, P.trim); gWin(M, r0, z0 + 40, z0 + 60, 24, P.win, 1); gWin(M, r0, z0 + 120, z0 + 140, 24, P.win, 1); }
+    M.cyl([0, 0, -180], [0, 0, -110], 80, 12, P.hull);
+    const k = gDock(D, M, P, { n: 4, y: 0, z: 0, sp: 56, d: 120 });
+    for (const [zc, RR, w] of [[-500, 560, 0.05], [-850, 470, -0.06]]) { const Wm = MeshBuilder(); ringM(Wm, RR, 80, 56, 36, (q) => q % 6 === 0 ? [P.trim, P.trim, P.trim] : [P.hull, '#9ac8b8', P.hull]);
+      for (let q = 0; q < 36; q++) if (q % 6) { const a = q / 36 * PI2 + 0.015, b = (q + 1) / 36 * PI2 - 0.015; Wm.quad(pp(RR + 28.6, a, -14), pp(RR + 28.6, b, -14), pp(RR + 28.6, b, 14), pp(RR + 28.6, a, 14), P.win, 'de'); }
+      for (let q = 0; q < 6; q++) Wm.cyl(pp(100, q / 6 * PI2, 0), pp(RR - 28, q / 6 * PI2, 0), 10, 6, P.hull);
+      D.parts.push({ mesh: Wm.mesh(), at: [0, 0, zc], spin: [[0, 0, 1], w] }); D.solids.push(SOLID.tor([0, 0, zc], [0, 0, 1], RR, 52)); }
+    for (let q = 0; q < 4; q++) { const a = q / 4 * PI2 + PI2 / 8, c = pp(300, a, -260); M.cyl(pp(150, a, -260), c, 12, 6, P.trim); sphereM(M, c, 60, 6, 10, (i, j) => j % 2 ? P.hull : P.win); }
+    M.cyl([0, 0, zb], [0, 0, zb - 260], 6, 6, P.trim); LT(D, [0, 0, zb - 266], '#ffffff', 0.6, 16);
+    D.solids.push(SOLID.cyl([0, 0, zb], [0, 0, -110], 156));
+    gHeavy(D, ['liner', 'hauler', 'tanker', 'liner'], 20, R() < 0.5 ? -1 : 1, -200, 0); D.patrol = [{ c: [0, 0, -500], ax: [0, 0, 1], r: 760, w: 0.05, n: 2, kind: 'navy' }, { c: [0, 0, -300], ax: [0, 1, 0], r: 900, w: 0.04, n: 1, kind: 'police' }]; D.hops = 3;
+    return k;
+  },
+  yard(D, M, P, R) {   // a drydock: an open frame with a hull in it, half built, and the welders at it
+    const k = gDock(D, M, P, { n: 2, y: 0, z: 0, d: 130 }), X0 = 180, X1 = 980, Y0 = -160, Y1 = 160, Z0 = -260, Z1 = 60;
+    for (const y of [Y0, Y1]) for (const z of [Z0, Z1]) gTruss(M, [X0, y, z], [X1, y, z], 22, P.trim);
+    for (let xq = X0; xq <= X1; xq += 200) { gTruss(M, [xq, Y0, Z0], [xq, Y1, Z0], 18, P.hull); gTruss(M, [xq, Y0, Z0], [xq, Y0, Z1], 18, P.hull); gTruss(M, [xq, Y1, Z0], [xq, Y1, Z1], 18, P.hull); }
+    const hx0 = X0 + 90, hx1 = X1 - 120, hz = (Z0 + Z1) / 2; M.box([hx0, -70, hz - 60], [hx0 + (hx1 - hx0) * 0.55, 70, hz + 60], '#9aa0a8');   // the hull: plated at the back, ribs at the front
+    for (let xq = hx0 + (hx1 - hx0) * 0.55; xq < hx1; xq += 34) { M.cyl([xq, -70, hz - 60], [xq, 70, hz - 60], 3, 4, '#6a7078'); M.cyl([xq, -70, hz + 60], [xq, 70, hz + 60], 3, 4, '#6a7078'); M.cyl([xq, 70, hz - 60], [xq, 70, hz + 60], 3, 4, '#6a7078'); M.cyl([xq, -70, hz - 60], [xq, -70, hz + 60], 3, 4, '#6a7078'); }
+    coneM(M, [hx0, 0, hz], [hx0 - 70, 0, hz], 60, 8, '#7a8088');
+    for (const xc of [X0 + 260, X0 + 600]) { gTruss(M, [xc, Y1, Z1], [xc, Y1 + 160, Z1], 16, P.trim); gTruss(M, [xc - 120, Y1 + 160, Z1], [xc + 120, Y1 + 160, Z1], 14, P.trim); M.cyl([xc + 80, Y1 + 160, Z1], [xc + 80, 80, Z1 - 40], 1, 3, '#2a2a2a'); LT(D, [xc, Y1 + 168, Z1], '#ff3a2a', 0.7, 6, -1, xc * 0.01); }
+    M.box([-160, -70, -400], [160, 120, -130], P.hull);
+    D.welds = [[hx1 - 40, 40, hz + 60], [hx1 - 140, -60, hz - 60], [hx0 + 200, 70, hz]]; D.tows = 2;
+    D.solids.push(SOLID.box([(X0 + X1) / 2, 0, (Z0 + Z1) / 2], [(X1 - X0) / 2 + 10, 170, (Z1 - Z0) / 2 + 10]), SOLID.box([0, 25, -265], [160, 95, 135]));
+    gHeavy(D, ['barge', 'hauler'], 34, -1, -200, 0); D.patrol = [];
+    return k;
+  },
+  mining(D, M, P, R, x) {   // a rock, a drill on it, a conveyor down to the dock
+    const RK = ['#6a5a4a', '#5a4a3a', '#7a6a52', '#4a4038'], C = [0, 60, -420]; lumpM(M, C, 280, (R() * 1e6) | 0, RK, 2, [1.3, 0.9, 1.1]);
+    gTruss(M, add(C, [0, 230, 0]), add(C, [0, 470, 0]), 40, P.trim); coneM(M, add(C, [0, 230, 0]), add(C, [0, 150, 0]), 26, 8, '#c8c8d0');
+    M.box(add(C, [-40, 470, -40]), add(C, [40, 520, 40]), P.hull); LT(D, add(C, [0, 528, 0]), '#ffb040', 0.6, 9);
+    M.cyl(add(C, [120, 120, 220]), [90, 40, -110], 14, 6, P.dark); for (let i = 0; i < 5; i++) M.cyl(lerp3(add(C, [120, 120, 220]), [90, 40, -110], i / 5), lerp3(add(C, [120, 120, 220]), [90, 40, -110], i / 5 + 0.04), 17, 6, P.trim);
+    for (const s of [-1, 1]) { const h0 = [s * 170, -40, -170]; coneM(M, add(h0, [0, -40, 0]), add(h0, [0, 60, 0]), 50, 8, P.hull); M.cyl(add(h0, [0, 60, 0]), add(h0, [0, 100, 0]), 50, 8, P.trim); }
+    const k = gDock(D, M, P, { n: 2, y: 0, z: 0 }); D.vent = add(C, [0, 470, 0]);
+    D.solids.push(SOLID.sph(C, 290));
+    gHeavy(D, ['barge'], 30, R() < 0.5 ? -1 : 1, -170, 0, ['#8a5a3a,#6a4a3a']); D.patrol = [];
+    return k;
+  },
+  colony(D, M, P, R, x) {   // habitat cans linked by tubes, a few greenhouses, wings of panels; a town keeps them in rows
+    const q = x.gen.q | 0, neat = q >= 3, n = 5 + q * 2, pts = [];
+    for (let i = 0; i < n; i++) { const p = neat ? [((i % 4) - 1.5) * 150, Math.floor(i / 4) * 130 - 40, -280 - (i % 2) * 40] : [(R() - 0.5) * 520, (R() - 0.3) * 300, -220 - R() * 300]; pts.push(p);
+      const ax = neat ? [0, 0, 1] : norm([R() - 0.5, R() - 0.5, 1]), L = 90 + R() * 60; M.cyl(sub(p, mul(ax, L / 2)), add(p, mul(ax, L / 2)), 34, 8, i % 3 ? P.hull : '#b0b0a0', 'd', true); M.cyl(sub(p, mul(ax, 10)), add(p, mul(ax, 10)), 36, 8, P.trim);
+      LT(D, add(p, [0, 36, 0]), P.win, 0, 5); D.solids.push(SOLID.cyl(sub(p, mul(ax, L / 2)), add(p, mul(ax, L / 2)), 36)); }
+    for (let i = 1; i < n; i++) { let best = 0; for (let j = 1; j < i; j++) if (len(sub(pts[j], pts[i])) < len(sub(pts[best], pts[i]))) best = j; M.cyl(pts[i], pts[best], 8, 5, P.dark); }
+    M.cyl(pts[0], [0, 0, -110], 10, 5, P.dark);
+    for (let i = 0; i < 2 + q; i++) gDome(M, D, add(pts[(i * 3 + 1) % n], [0, 34, 0]), 30, P.hull, '#5aba5a', '#aaff5a');
+    for (const s of [-1, 1]) gPanel(M, [s * 340, 220, -300], [s, 0.2, 0], 220, 60, '#2a3a6a');
+    const k = gDock(D, M, P, { n: 2, y: 0, z: 0, heavy: q >= 2 });
+    if (q >= 2) gHeavy(D, ['hauler'], 34, R() < 0.5 ? -1 : 1, -170, 0); D.patrol = neat ? [{ c: [0, 0, -250], ax: [0, 0, 1], r: 600, w: 0.04, n: 1, kind: 'police' }] : [];
+    return k;
+  },
+  slum(D, M, P, R) {   // nobody planned it: boxes welded on at any angle, patches, cables, lamps that buzz, rubbish drifting round
+    const cols = ['#7a6a5a', '#6a5a4a', '#8a5a3a', '#5a6a6a', '#7a4a3a', '#6a6a50', '#4a5a7a'];
+    M.cyl([0, 0, -360], [0, 0, -110], 90, 7, '#6a5a4a', 'd', true);
+    for (let i = 0; i < 40; i++) { const a = R() * PI2, z = -380 + R() * 260, r0 = 80 + R() * 60, B = bOf(norm([Math.cos(a) + (R() - 0.5), Math.sin(a) + (R() - 0.5), (R() - 0.5) * 0.6]), randDir(R)), s0 = 14 + R() * 30;
+      TMB(M, placeT(pp(r0, a, z), B)).box([-s0, -s0 * 0.7, -6], [s0, s0 * 0.7, s0 * (1 + R())], pick(cols, R)); if (R() < 0.3) LT(D, pp(r0 + s0 * 2, a, z), '#ffc880', R() < 0.4 ? 3 + R() * 6 : 0, 4, -1, R()); }
+    for (let i = 0; i < 8; i++) { const a = R() * PI2, b = a + 0.6 + R(), z = -300 + R() * 160, m0 = pp(180, (a + b) / 2, z - 40); M.cable([pp(140, a, z), m0, pp(140, b, z)], 1, '#2a2a2a'); LT(D, m0, '#ffd890', 0, 3); }
+    const k = gDock(D, M, P, { n: 2, y: 0, z: 0, col: '#6a5a4a', heavy: false });
+    for (let i = 0; i < 12; i++) { let p; do p = mul(randDir(R), 320 + R() * 420); while (p[2] > -60 && Math.abs(p[0]) < 220); D.parts.push({ mesh: DEBRIS[i % 4], at: p, s: 6 + R() * 18, spin: [randDir(R), 0.05 + R() * 0.15], junk: true }); }
+    D.solids.push(SOLID.cyl([0, 0, -400], [0, 0, -110], 150)); D.tows = 1; D.heavy = null; D.patrol = [];
+    return k;
+  },
+  prison(D, M, P, R) {   // a black block, slit windows, towers at the corners, a searchlight that never stops
+    const B0 = [-260, -200, -620], B1 = [260, 200, -140]; M.box(B0, B1, P.hull);
+    for (let y = -170; y < 190; y += 40) for (const zq of [-600, -500, -400, -300, -200]) { M.quad([260.6, y, zq], [260.6, y, zq + 60], [260.6, y + 6, zq + 60], [260.6, y + 6, zq], P.win, 'de'); M.quad([-260.6, y, zq], [-260.6, y + 6, zq], [-260.6, y + 6, zq + 60], [-260.6, y, zq + 60], P.win, 'de'); }
+    for (const sx of [-1, 1]) for (const sy of [-1, 1]) { const c0 = [sx * 260, sy * 200, -140]; M.cyl(c0, add(c0, [0, sy * 80, 0]), 26, 8, P.dark); coneM(M, add(c0, [0, sy * 80, 0]), add(c0, [0, sy * 130, 0]), 34, 8, P.trim); LT(D, add(c0, [0, sy * 90, 0]), '#ff3a2a', 1.2, 7, -1, sx * 0.2 + sy * 0.1); }
+    const Fm = MeshBuilder(); ringM(Fm, 520, 6, 8, 40, () => ['#8a8a92', '#5a5a62', '#6a6a72'], (q) => q % 5 === 0); D.parts.push({ mesh: Fm.mesh(), at: [0, 0, -380] });
+    const k = gDock(D, M, P, { n: 2, y: 0, z: 0, col: P.dark }); D.beam = [260, 300, -140];
+    D.solids.push(SOLID.box([0, 0, -380], [262, 202, 242]), SOLID.tor([0, 0, -380], [0, 0, 1], 520, 10));
+    gHeavy(D, ['liner'], 40, R() < 0.5 ? -1 : 1, -170, 0, ['#3a4a6a,#2a3a5a']); D.patrol = [{ c: [0, 0, -380], ax: [0, 0, 1], r: 700, w: 0.06, n: 2, kind: 'police' }];
+    return k;
+  },
+  // ── the odd ones ──
+  ABBEY(D, M, P, R) { return GEN_ARCH.MONASTERY(D, M, P, R, null, true); },
+  MONASTERY(D, M, P, R, x, abbey) {   // a nave with a pitched roof, a bell tower, a rose window over the door; the monks keep a cloister and a garden
+    const z0 = -900, z1 = -140, w = 120, hh = 110; M.box([-w, -hh, z0], [w, hh, z1], P.hull); M.quad([-w, hh, z0], [-w, hh, z1], [0, hh + 120, z1], [0, hh + 120, z0], P.trim); M.quad([w, hh, z0], [0, hh + 120, z0], [0, hh + 120, z1], [w, hh, z1], P.trim);
+    M.tri([-w, hh, z1], [w, hh, z1], [0, hh + 120, z1], P.hull); M.tri([-w, hh, z0], [0, hh + 120, z0], [w, hh, z0], P.hull);
+    for (let k = 0; k < 12; k++) { const a = k / 12 * PI2, b = (k + 1) / 12 * PI2; M.tri([0, hh + 30, z1 + 0.8], [Math.cos(a) * 48, hh + 30 + Math.sin(a) * 48, z1 + 0.8], [Math.cos(b) * 48, hh + 30 + Math.sin(b) * 48, z1 + 0.8], ['#ff5a4a', '#5a7aff', '#ffd040', '#5aff8a'][k % 4], 'de'); }
+    for (let zq = z0 + 80; zq < z1; zq += 110) for (const s of [-1, 1]) { M.quad([s * (w + 0.6), -40, zq], [s * (w + 0.6), 60, zq], [s * (w + 0.6), 60, zq + 30], [s * (w + 0.6), -40, zq + 30], P.win, 'de'); M.box([s * w - 14, -hh, zq + 40], [s * w + 14, hh - 10, zq + 60], P.hull); }
+    const tz = z0 + 80; M.box([-50, hh, tz - 50], [50, hh + 260, tz + 50], P.hull); coneM(M, [0, hh + 260, tz], [0, hh + 460, tz], 70, 4, P.trim); M.box([-51, hh + 190, tz - 51], [51, hh + 230, tz + 51], P.dark); LT(D, [0, hh + 210, tz], '#ffd040', 0.25, 12); LT(D, [0, hh + 466, tz], '#ffd040', 0, 6);
+    if (!abbey) { for (let k = 0; k < 4; k++) { const a = k / 4 * PI2; M.box(add([Math.cos(a) * 300, -hh, Math.sin(a) * 300 - 520], [-120, 0, -120]), add([Math.cos(a) * 300, -hh + 40, Math.sin(a) * 300 - 520], [120, 0, 120]), P.hull); } gDome(M, D, [0, -hh, -520], 110, P.hull, '#5aba5a', '#aaff5a'); }
+    const k = gDock(D, M, P, { n: 2, y: -60, z: 0, heavy: false }); D.solids.push(SOLID.box([0, 40, (z0 + z1) / 2], [w + 10, hh + 120, (z1 - z0) / 2]), SOLID.box([0, hh + 200, tz], [60, 260, 60]));
+    D.patrol = []; return k;
+  },
+  OBSERVATORY(D, M, P, R) {   // a white dome with its slit open, the telescope looking out of it; dishes all round; red lamps only (dark adaptation)
+    M.box([-200, -90, -560], [200, 40, -150], P.hull); const C = [0, 40, -360]; sphereM(M, C, 170, 6, 14, P.hull, 'd', [1, 1, 1], 1);
+    M.quad(add(C, [-24, 60, 140]), add(C, [24, 60, 140]), add(C, [24, 168, 20]), add(C, [-24, 168, 20]), '#0a0a12');
+    M.cyl(add(C, [0, 60, 40]), add(C, [0, 230, 170]), 30, 12, P.trim); M.cyl(add(C, [0, 222, 164]), add(C, [0, 236, 176]), 34, 12, P.dark);
+    for (let q = 0; q < 3; q++) { const b0 = [-320 + q * 320, 40, -680]; M.cyl(b0, add(b0, [0, 80, 0]), 6, 6, P.hull); coneM(M, add(b0, [0, 150, 30]), add(b0, [0, 90, 0]), 70, 12, (k) => k % 2 ? '#e8e8f0' : '#d0d0d8'); LT(D, add(b0, [0, 84, 0]), '#ff3a2a', 0.4, 5, -1, q); }
+    for (let q = 0; q < 8; q++) LT(D, add(C, [Math.cos(q / 8 * PI2) * 175, 0, Math.sin(q / 8 * PI2) * 175]), '#ff3a2a', 0, 4);
+    const k = gDock(D, M, P, { n: 2, y: -60, z: 0, heavy: false }); D.solids.push(SOLID.box([0, -25, -355], [200, 65, 205]), SOLID.sph(C, 172));
+    D.patrol = []; return k;
+  },
+  ZOO(D, M, P, R) {   // glass worlds on stalks round a hub: each one its own weather
+    M.cyl([0, 0, -500], [0, 0, -110], 70, 10, P.hull, 'd', true); const domes = [];
+    for (let q = 0; q < 5; q++) { const a = q / 5 * PI2 + 0.3, r0 = 110 + R() * 50, c = pp(330, a, -300 - (q % 2) * 120), tint = ['#5aba7a', '#5a9aff', '#e0b050', '#7affd0', '#c07aff'][q];
+      M.cyl(pp(70, a, c[2]), c, 12, 6, P.trim); sphereM(M, c, r0, 6, 12, (i, j) => j % 4 === 0 ? P.hull : tint); domes.push([c[0], c[1], c[2], r0]); D.solids.push(SOLID.sph(c, r0)); LT(D, c, tint, 0.15, 14, -1, q); }
+    const k = gDock(D, M, P, { n: 2, y: 0, z: 0 }); D.bees = domes; D.solids.push(SOLID.cyl([0, 0, -500], [0, 0, -110], 74));
+    gHeavy(D, ['hauler'], 40, -1, -170, 0); D.patrol = []; return k;
+  },
+  CIRCUS(D, M, P, R) {   // the big top: a striped tent in space, bulbs all round, flags on the poles
+    const C = [0, -40, -420]; for (let q = 0; q < 16; q++) { const a = q / 16 * PI2, b = (q + 1) / 16 * PI2; M.quad(add(C, [Math.cos(a) * 261, 0, Math.sin(a) * 261]), add(C, [Math.cos(b) * 261, 0, Math.sin(b) * 261]), add(C, [Math.cos(b) * 261, 120, Math.sin(b) * 261]), add(C, [Math.cos(a) * 261, 120, Math.sin(a) * 261]), q % 2 ? P.trim : P.hull); }
+    coneM(M, add(C, [0, 120, 0]), add(C, [0, 360, 0]), 270, 16, (q) => q % 2 ? P.trim : P.hull); M.poly(Array.from({ length: 16 }, (_, q) => add(C, [Math.cos(q / 16 * PI2) * 260, 0, Math.sin(q / 16 * PI2) * 260])), P.dark);
+    for (const dx of [-140, 140]) { M.cyl(add(C, [dx, 200, 0]), add(C, [dx, 420, 0]), 3, 4, '#c8c8d0'); M.tri(add(C, [dx, 420, 0]), add(C, [dx + 50, 405, 0]), add(C, [dx, 390, 0]), P.trim); }
+    for (let q = 0; q < 24; q++) LT(D, add(C, [Math.cos(q / 24 * PI2) * 274, 122, Math.sin(q / 24 * PI2) * 274]), q % 2 ? '#ffe070' : '#ff5a5a', 2, 4, -1, q / 24);
+    M.box([-90, -60, -180], [90, 40, -110], P.trim);
+    const k = gDock(D, M, P, { n: 2, y: 0, z: 0 }); D.solids.push(SOLID.cyl(C, add(C, [0, 360, 0]), 270));
+    gHeavy(D, ['liner'], 34, R() < 0.5 ? -1 : 1, -170, 0, ['#e03a3a,#f0e8e0']); D.patrol = []; return k;
+  },
+  MUSEUM(D, M, P, R) {   // columns and a pediment, a dome, and an old rocket on show outside
+    M.box([-260, -120, -620], [260, 80, -200], P.hull); M.box([-280, -140, -200], [280, -120, -140], P.hull);
+    for (let q = 0; q < 8; q++) M.cyl([-245 + q * 70, -120, -170], [-245 + q * 70, 80, -170], 13, 8, P.hull); M.box([-270, 80, -200], [270, 100, -150], P.trim);
+    M.tri([-270, 100, -150], [270, 100, -150], [0, 180, -150], P.hull); M.tri([-270, 100, -620], [0, 180, -620], [270, 100, -620], P.hull);
+    M.quad([-270, 100, -620], [-270, 100, -150], [0, 180, -150], [0, 180, -620], P.trim); M.quad([270, 100, -620], [0, 180, -620], [0, 180, -150], [270, 100, -150], P.trim);
+    sphereM(M, [0, 170, -420], 110, 6, 12, (i, j) => j % 3 ? '#8ab0a8' : P.trim, 'd', [1, 1, 1], 1);
+    const rk = [420, -120, -400]; M.cyl(rk, add(rk, [0, 300, 0]), 30, 10, '#e8e8f0'); coneM(M, add(rk, [0, 300, 0]), add(rk, [0, 380, 0]), 30, 10, '#d03030'); for (let q = 0; q < 3; q++) { const a = q / 3 * PI2; M.tri(add(rk, [Math.cos(a) * 30, 60, Math.sin(a) * 30]), add(rk, [Math.cos(a) * 70, 0, Math.sin(a) * 70]), add(rk, [Math.cos(a) * 30, 0, Math.sin(a) * 30]), '#d03030'); }
+    for (let q = 0; q < 4; q++) LT(D, [-200 + q * 133, 90, -140], '#ffe0a0', 0, 6);
+    const k = gDock(D, M, P, { n: 2, y: -60, z: 0, heavy: false }); D.solids.push(SOLID.box([0, 0, -400], [282, 182, 260]), SOLID.cyl(rk, add(rk, [0, 380, 0]), 70));
+    D.patrol = []; return k;
+  },
+  WRECK(D, M, P, R) {   // a dead liner broken in two, the halves drifting apart; somebody lives in the bow
+    const hull = (x0, x1, y, tilt) => { const T = TMB(M, placeT([0, y, -360], { r: [Math.cos(tilt), Math.sin(tilt), 0], u: [-Math.sin(tilt), Math.cos(tilt), 0], f: [0, 0, 1] }));
+      T.cyl([x0, 0, 0], [x1, 0, 0], 110, 10, P.hull); for (let xq = x0 + 40; xq < x1; xq += 60) T.cyl([xq, 0, 0], [xq + 8, 0, 0], 114, 10, P.dark); };
+    hull(-900, -140, 40, 0.08); hull(-60, 520, -30, -0.12); coneM(M, [520, -100, -360], [700, -120, -360], 100, 10, P.hull);
+    for (let q = 0; q < 10; q++) { const xq = -140 + q * 9; M.cyl([xq, 40 + R() * 60, -360 + (R() - 0.5) * 160], [xq + 40 + R() * 40, -30 + R() * 80, -360 + (R() - 0.5) * 200], 3, 4, '#3a3a40'); }
+    for (let q = 0; q < 5; q++) LT(D, [-700 + q * 120, 155, -360], '#ff8a3a', R() < 0.5 ? 4 + R() * 5 : 0, 5, -1, R());
+    for (let i = 0; i < 16; i++) { let p; do p = add([-200, 0, -360], mul(randDir(R), 300 + R() * 600)); while (p[2] > -80 && Math.abs(p[0]) < 220); D.parts.push({ mesh: DEBRIS[i % 4], at: p, s: 8 + R() * 26, spin: [randDir(R), 0.03 + R() * 0.1], junk: true }); }
+    const k = gDock(D, M, P, { n: 2, y: 0, z: 0, col: P.dark, heavy: false }); M.cyl([0, 0, -110], [0, 0, -250], 20, 6, P.dark);
+    D.solids.push(SOLID.cyl([-900, 40, -360], [-140, 100, -360], 116), SOLID.cyl([-60, -30, -360], [700, -110, -360], 116)); D.tows = 1; D.heavy = null; D.patrol = [];
+    return k;
+  },
+  LIGHTHOUSE(D, M, P, R) {   // a tall striped tower, a gallery, the lamp room, and the keeper's house at its foot
+    for (let q = 0; q < 6; q++) M.cyl([0, -200 + q * 110, -320], [0, -90 + q * 110, -320], 70 - q * 6, 12, q % 2 ? P.trim : P.hull);
+    M.cyl([0, 460, -320], [0, 470, -320], 60, 12, P.dark); M.cyl([0, 470, -320], [0, 530, -320], 30, 12, '#fff8c0', 'de'); coneM(M, [0, 530, -320], [0, 580, -320], 40, 12, P.trim);
+    M.box([-160, -200, -460], [-60, -120, -260], P.hull); M.quad([-160, -120, -460], [-160, -120, -260], [-110, -80, -260], [-110, -80, -460], P.trim); M.quad([-60, -120, -460], [-110, -80, -460], [-110, -80, -260], [-60, -120, -260], P.trim);
+    M.box([-200, -230, -520], [200, -200, -120], '#6a6a72');
+    const k = gDock(D, M, P, { n: 2, y: -140, z: 0, heavy: false, d: 100 }); D.beam = [0, 500, -320];
+    D.solids.push(SOLID.cyl([0, -200, -320], [0, 580, -320], 72), SOLID.box([0, -180, -320], [200, 50, 200])); D.patrol = []; return k;
+  },
+  LAB(D, M, P, R) {   // clean white modules, tanks with warning stripes, a dish, and a lamp that means keep out
+    for (let q = 0; q < 6; q++) { const c = [((q % 3) - 1) * 180, Math.floor(q / 3) * 140 - 40, -320 - (q % 2) * 60]; M.box(sub(c, [70, 50, 70]), add(c, [70, 50, 70]), P.hull); M.box(sub(c, [71, 6, 71]), add(c, [71, 0, 71]), P.trim); D.solids.push(SOLID.box(c, [72, 52, 72])); }
+    for (const s of [-1, 1]) { const c = [s * 380, -20, -300]; M.cyl(add(c, [0, -90, 0]), add(c, [0, 90, 0]), 60, 12, '#c8ccd4', 'd', true); M.hazard(add(c, [-61, 70, 0]), add(c, [-61, -70, 0]), 10, [-1, 0, 0], 10); D.solids.push(SOLID.cyl(add(c, [0, -90, 0]), add(c, [0, 90, 0]), 62)); }
+    coneM(M, [0, 300, -420], [0, 220, -360], 90, 12, '#e8e8f0'); M.cyl([0, 170, -380], [0, 230, -380], 6, 6, P.hull); LT(D, [0, 240, -300], '#5affd0', 0.8, 9); LT(D, [380, 110, -300], '#ff3a2a', 2.5, 6);
+    const k = gDock(D, M, P, { n: 2, y: 0, z: 0, heavy: false }); D.patrol = []; return k;
+  },
+  GRAVEYARD(D, M, P, R) {   // the ships come here to stop: a chapel of rest with the hulls laid out around it
+    M.box([-100, -60, -420], [100, 80, -140], P.hull); M.quad([-100, 80, -420], [-100, 80, -140], [0, 150, -140], [0, 150, -420], P.trim); M.quad([100, 80, -420], [0, 150, -420], [0, 150, -140], [100, 80, -140], P.trim);
+    LT(D, [0, 100, -139], '#8a9aff', 0.2, 10); for (let q = 0; q < 10; q++) LT(D, [-90 + q * 20, -58, -138], '#ffd890', 0.15 + q * 0.03, 3, -1, q * 0.37);   // the candles at the door
+    for (let i = 0; i < 22; i++) { let p; do p = add([0, 0, -500], mul(randDir(R), 360 + R() * 700)); while (p[2] > -100 && Math.abs(p[0]) < 240); const B = bOf(randDir(R), randDir(R)), T = TMB(M, placeT(p, B)), L = 50 + R() * 90, w0 = 10 + R() * 16;
+      T.box([-w0, -w0 * 0.6, -L], [w0, w0 * 0.6, L], pick(['#6a6a74', '#5a5a64', '#7a6a60', '#5a6270'], R)); coneM(T, [0, 0, L], [0, 0, L + w0 * 2], w0, 4, '#5a5a62'); if (R() < 0.35) LT(D, p, '#8a9aff', 0.1, 4, -1, R()); D.solids.push(SOLID.sph(p, L * 0.8)); }
+    const k = gDock(D, M, P, { n: 2, y: -20, z: 0, heavy: false, d: 100 }); D.tows = 1; D.heavy = null; D.patrol = []; return k;
+  },
+  CASINO(D, M, P, R) {   // stacked drums ringed in neon, a gold crown, two dice the size of a freighter
+    for (let q = 0; q < 4; q++) { const y0 = -150 + q * 90, r0 = 240 - q * 40; M.cyl([0, y0, -380], [0, y0 + 80, -380], r0, 16, P.hull, 'd', true); M.cyl([0, y0 + 78, -380], [0, y0 + 90, -380], r0 + 4, 16, P.trim);
+      const T = TMB(M, (p) => add([0, y0 + 40, -380], [p[0], p[2], p[1]])); gWin(T, r0, -8, 8, 24, ['#ff3ab0', '#3affd0', '#ffd040', '#7a5aff'][q], 1); }
+    coneM(M, [0, 210, -380], [0, 330, -380], 80, 8, P.trim); LT(D, [0, 336, -380], '#ffd040', 1.5, 10);
+    for (const s of [-1, 1]) { const c = [s * 380, 40 + s * 30, -320], B = bOf(norm([s, 0.4, 0.3]), [0, 1, 0.3]), T = TMB(M, placeT(c, B)); T.box([-50, -50, -50], [50, 50, 50], '#f0f0f0'); for (let d0 = 0; d0 < 3; d0++) T.box([-10 + (d0 - 1) * 26, -10 + (d0 - 1) * 26, 50], [10 + (d0 - 1) * 26, 10 + (d0 - 1) * 26, 51], '#1a1a1a'); D.solids.push(SOLID.sph(c, 80)); }
+    for (let q = 0; q < 20; q++) LT(D, [Math.cos(q / 20 * PI2) * 246, -110, -380 + Math.sin(q / 20 * PI2) * 246], ['#ff3ab0', '#3affd0', '#ffd040'][q % 3], 3, 4, -1, q / 20);
+    const k = gDock(D, M, P, { n: 3, y: -60, z: 0, col: P.dark }); D.solids.push(SOLID.cyl([0, -150, -380], [0, 330, -380], 244));
+    gHeavy(D, ['liner'], 26, R() < 0.5 ? -1 : 1, -200, 0, ['#2a1a3a,#ffd040']); D.patrol = [{ c: [0, 0, -380], ax: [0, 1, 0], r: 640, w: 0.05, n: 1, kind: 'police' }]; return k;
+  },
+  RACETRACK(D, M, P, R) {   // an oval of gates you can fly, the grandstand, the pits
+    M.box([-260, -80, -360], [260, 60, -140], P.hull); for (let q = 0; q < 10; q++) M.quad([-240 + q * 50, 0, -139.4], [-210 + q * 50, 0, -139.4], [-210 + q * 50, 40, -139.4], [-240 + q * 50, 40, -139.4], P.win, 'de');
+    M.quad([-260, 60, -360], [260, 60, -360], [260, 140, -440], [-260, 140, -440], P.trim);
+    for (let q = 0; q < 10; q++) { const a = q / 10 * PI2, c = [Math.cos(a) * 900, 80, -900 + Math.sin(a) * 520], T = TMB(M, placeT(c, bOf([-Math.sin(a) * 900, 0, Math.cos(a) * 520])));
+      ringM(T, 70, 6, 8, 12, () => [q % 2 ? P.trim : P.hull, P.dark, P.hull]); LT(D, c, q % 2 ? '#ffe040' : '#ffffff', 1.2, 7, -1, q / 10); D.solids.push(SOLID.tor(c, norm([-Math.sin(a) * 900, 0, Math.cos(a) * 520]), 70, 7)); }
+    const k = gDock(D, M, P, { n: 3, y: -40, z: 0 }); D.solids.push(SOLID.box([0, -10, -250], [262, 72, 112]));
+    gHeavy(D, ['liner', 'hauler'], 30, R() < 0.5 ? -1 : 1, -200, 0); D.patrol = []; return k;
+  },
+  'SUGAR SHACK'(D, M, P, R) {   // a log cabin on a lump of ground, steam from the chimney, maples in a ring of glass
+    const RK = ['#4a5a3a', '#5a4a32', '#3a4a2a', '#6a5a3a']; lumpM(M, [0, -260, -420], 300, (R() * 1e6) | 0, RK, 2, [1.4, 0.5, 1.2]);
+    M.box([-150, -130, -520], [150, 20, -300], P.hull); for (let y = -120; y < 20; y += 22) M.box([-152, y, -522], [152, y + 4, -298], '#6a4224');
+    M.quad([-160, 20, -530], [-160, 20, -290], [0, 110, -290], [0, 110, -530], P.trim); M.quad([160, 20, -530], [0, 110, -530], [0, 110, -290], [160, 20, -290], P.trim); M.tri([-150, 20, -300], [150, 20, -300], [0, 110, -300], P.hull); M.tri([-150, 20, -520], [0, 110, -520], [150, 20, -520], P.hull);
+    M.box([80, 40, -470], [120, 170, -430], '#7a6a5a'); D.vent = [100, 175, -450]; M.quad([-60, -60, -299.4], [60, -60, -299.4], [60, 0, -299.4], [-60, 0, -299.4], P.win, 'de');
+    for (let q = 0; q < 7; q++) { const a = q / 7 * PI2 + R(), tx = Math.cos(a) * 280, tz = -420 + Math.sin(a) * 200, th = 120 + R() * 60; M.cyl([tx, -150, tz], [tx, -150 + th * 0.4, tz], 6, 4, '#5a3a20'); coneM(M, [tx, -150 + th * 0.3, tz], [tx, -150 + th, tz], th * 0.35, 6, (k) => k % 2 ? '#e05a2a' : '#c83a2a'); }
+    for (let q = 0; q < 5; q++) LT(D, [-140 + q * 70, 30, -295], '#ffb050', 0.3, 4, -1, q * 0.2);
+    const k = gDock(D, M, P, { n: 2, y: -60, z: 0, heavy: false, col: '#7a5a3a' }); D.solids.push(SOLID.sph([0, -260, -420], 320), SOLID.box([0, -30, -410], [160, 140, 120])); D.patrol = []; return k;
+  },
+  GREENHOUSE(D, M, P, R) {   // long glass tunnels full of green, a dome at each end, bees (well, lights) at work
+    const domes = [];
+    for (let q = 0; q < 3; q++) { const y = -100 + q * 110, z0 = -900, z1 = -160; const T = TMB(M, (p) => [p[0], p[1] + y, p[2]]);
+      for (let zq = z0; zq < z1; zq += 50) T.cyl([0, 0, zq], [0, 0, zq + 6], 52, 10, P.hull); M.cyl([0, y, z0 + 4], [0, y, z1 - 4], 49, 10, '#3a9a5a', 'de'); LT(D, [0, y, (z0 + z1) / 2], '#5aff7a', 0.1, 12, -1, q); }
+    for (const zc of [-950]) { const c = [0, 10, zc]; gDome(M, D, c, 160, P.hull, '#5aba5a', '#aaff5a'); domes.push([c[0], c[1] + 60, c[2], 160]); D.solids.push(SOLID.sph(c, 165)); }
+    D.bees = domes; const k = gDock(D, M, P, { n: 2, y: 0, z: 0 }); D.solids.push(SOLID.box([0, 10, -530], [56, 166, 380]));
+    gHeavy(D, ['hauler'], 36, -1, -170, 0, ['#3a9a3a,#d0a020']); D.patrol = []; return k;
+  },
+};
+const lerp3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+// where it sits: the ground under a town, the moon under a base, its world (big or small) in the sky
+function gBounds(D) { const B = [[1e9, 1e9, 1e9], [-1e9, -1e9, -1e9]]; for (const pt of D.parts) { if (pt.junk) continue; const at = pt.at || [0, 0, 0]; for (const v of pt.mesh.v) for (let i = 0; i < 3; i++) { B[0][i] = Math.min(B[0][i], v[i] + at[i]); B[1][i] = Math.max(B[1][i], v[i] + at[i]); } } return B; }
+function gSite(D, x, R, P) {
+  const g = x.gen, at = g.at, M = MeshBuilder(), Bx = gBounds(D), sun = norm([0.6 + R() * 0.3, 0.3 + R() * 0.3, 0.35 + R() * 0.3]);
+  if (at === 'surface') {   // the ground: a slab of the world itself, flat enough to build on; the sky is the world's own
+    const y0 = Bx[0][1] - 30, rr = Math.max(1600, Math.hypot(Bx[1][0] - Bx[0][0], Bx[1][2] - Bx[0][2]) * 1.6), cz = (Bx[0][2] + Bx[1][2]) / 2 - 150, n = 18, RK = GROUND[g.host] || ['#6a5a4a', '#5a4a3a', '#7a6a52'];
+    const rim = Array.from({ length: n }, (_, k) => { const a = k / n * PI2, r1 = rr * (0.88 + R() * 0.24); return [Math.cos(a) * r1, y0 - R() * 12, cz + Math.sin(a) * r1]; });
+    M.maxLen = 420; for (let k = 0; k < n; k++) { const a = rim[k], b = rim[(k + 1) % n]; M.tri([0, y0, cz], b, a, RK[k % RK.length]); M.quad(a, b, add(b, [0, -90, 0]), add(a, [0, -90, 0]), RK[(k + 1) % RK.length]); M.tri(add(a, [0, -90, 0]), add(b, [0, -90, 0]), [0, y0 - 400, cz], '#3a3430'); }
+    for (let q = 0; q < 6; q++) { const a = R() * PI2, r1 = rr * (0.5 + R() * 0.35), c = [Math.cos(a) * r1, y0, cz + Math.sin(a) * r1]; if (c[2] > -80 && Math.abs(c[0]) < 260) continue; lumpM(M, c, 30 + R() * 60, (R() * 1e6) | 0, RK, 1, [1, 0.5, 1]); }
+    for (let q = 0; q < 8; q++) LT(D, [Math.cos(q / 8 * PI2) * rr * 0.92, y0 + 4, cz + Math.sin(q / 8 * PI2) * rr * 0.92], '#ffd27a', 0.4, 5, -1, q / 8);
+    D.parts.push({ mesh: M.mesh(), plain: 1 }); D.solids.push(SOLID.cyl([0, y0 - 90, cz], [0, y0 + 2, cz], rr * 0.95));
+    D.planet = { host: g.host, dir: norm([R() * 0.2 - 0.1, -1, -0.25]), ang: 1.42, sun };   // the world fills the sky below, past the plateau's edge
+    D.arrive = norm([(R() - 0.5) * 0.5, 0.28 + R() * 0.15, 0.92]); if (D.heavy) D.heavy.slots = D.heavy.slots.map((s) => [s[0], Math.max(s[1], y0 + 160), s[2]]);
+    D.patrol.forEach((pr) => { pr.ax = [0, 1, 0]; pr.c = [pr.c[0], Math.max(y0 + 200, pr.c[1] + 200), pr.c[2]]; });
+    return; }
+  if (at === 'moon') {   // dug into a moon: grey ground behind and below, the world hanging over it
+    const RK = ['#7a7670', '#6a6660', '#8a847a', '#5a5650', '#74706a'], r0 = 2600 + R() * 1400, c = [0, Bx[0][1] + 40 - r0, (Bx[0][2] + Bx[1][2]) / 2 - 300];   // a small world of its own: its curve shows
+    sphereM(M, c, r0, 10, 22, (a, b) => (a * 7 + b * 13) % 11 === 0 ? '#4a4844' : RK[(a * 3 + b * 5) % RK.length]); D.parts.push({ mesh: M.mesh(), plain: 1 }); D.solids.push(SOLID.sph(c, r0 * 0.995));
+    D.planet = { host: g.host, dir: norm([(R() - 0.5) * 0.8, 0.35 + R() * 0.3, -0.8]), ang: 0.16 + R() * 0.12, sun };
+    D.arrive = norm([(R() - 0.5) * 0.5, 0.15 + R() * 0.15, 0.95]); if (D.heavy) D.heavy.slots = D.heavy.slots.map((s0) => [s0[0], Math.max(s0[1], Bx[0][1] + 120), s0[2]]);
+    D.patrol.forEach((pr) => { pr.ax = [0, 1, 0]; pr.c = [pr.c[0], Bx[1][1] + 120, pr.c[2]]; }); return; }
+  const far = at === 'L4' || at === 'L5', lagr = at === 'L1' || at === 'L2', dir = norm([(R() - 0.5) * 1.4, (R() - 0.6) * 1.2, -0.7 - R() * 0.3]);
+  D.planet = { host: g.host, dir, ang: far ? 0.025 + R() * 0.015 : lagr ? 0.06 + R() * 0.04 : 0.45 + R() * 0.3, sun: at === 'L1' ? norm(add(mul(dir, -1), [0.2, 0.3, 0.1])) : at === 'L2' ? norm(add(dir, [0.15, 0.25, 0.1])) : sun };   // L1 sits between the world and its star, L2 in the world's shadow
+  D.arrive = norm([(R() - 0.5) * 0.6, (R() - 0.5) * 0.4, 0.92]);
+}
+const GROUND = { b: ['#6a3a2a', '#5a2a1a', '#7a4a32', '#4a2418'], c: ['#5a5652', '#4a4642', '#6a6660', '#3a3632'], i: ['#7a4a2a', '#6a3a22', '#8a5a3a', '#5a3a2a'], d: ['#7a8a8a', '#6a7a7a', '#8a9a9a', '#5a6a6a'], e: ['#c8d8e8', '#a8b8c8', '#d8e8f0', '#98a8b8'], f: ['#4a6a3a', '#5a7a42', '#3a5a2a', '#6a7a4a'] };
+// the radio: who answers, in what voice
+const GATC = {
+  transit: [['APPROACH', 'TRAFFIC CONTROL'], 'THE CROSSROADS', ['{S}, {P} APPROACH. BAY {B}. {N} AHEAD OF YOU. KEEP IT MOVING.'], ['{S}, {P} APPROACH. BAY {B} IS YOURS. NO LOITERING IN THE LANE.'], ['WELCOME TO {P}. CONNECTIONS ON THE LEFT, LOCKERS ON THE RIGHT.'],
+    ['DEPARTURES BOARD: TWO LINERS DELAYED, ONE CANCELLED, NOBODY KNOWS WHY.', 'LOST PROPERTY HAS A CRATE OF LIVE CHICKENS. CLAIM IT OR WE EAT IT.', 'THE COFFEE ON CONCOURSE B IS STILL OFF. SORRY.']],
+  hub: [['MARKET CONTROL', 'THE HARBOURMASTER'], 'EVERYTHING HAS A PRICE', ['{S}, MARKET CONTROL. BAY {B}, {N} IN THE QUEUE. NO SELLING FROM THE QUEUE.'], ['{S}, BAY {B} FREE. MIND THE STALLS.'], ['YOU\'RE IN. PRICES ARE ON THE BOARD, HAGGLING IS ON YOU.'],
+    ['TWO FOR ONE ON HULL PATCHES AT STALL NINE. TODAY ONLY. AGAIN.', 'WHOEVER PARKED ON THE FISH STALL: MOVE IT.', 'THE SCALES AT THE NORTH GATE HAVE BEEN CHECKED. MOSTLY.']],
+  resort: [['GUEST SERVICES', 'THE CONCIERGE'], 'A LITTLE LUXURY', ['GOOD EVENING {S}. GUEST SERVICES. BAY {B}, {N} GUESTS BEFORE YOU. A DRINK WHILE YOU WAIT?'], ['{S}, YOUR BAY {B} IS READY, AND SO IS YOUR TOWEL.'], ['WELCOME. THE POOL IS WARM, THE BAR IS OPEN, THE BILL CAN WAIT.'],
+    ['THE SUNSET DECK IS FULLY BOOKED. THE SUN DOES NOT CARE.', 'A REMINDER: NO WEAPONS AT THE BUFFET.', 'SPA SPECIAL: ZERO-G MUD. DON\'T ASK.']],
+  capital: [['CAPITAL CONTROL', 'THE PORT AUTHORITY'], 'THE SEAT OF IT ALL', ['{S}, CAPITAL CONTROL. YOU ARE NUMBER {N} IN THE QUEUE FOR BAY {B}. HOLD YOUR POSITION.'], ['{S}, CLEARED FOR BAY {B}. THE CAPITAL WELCOMES YOU.'], ['WELCOME TO THE CAPITAL. PAPERS READY, PLEASE. ALWAYS.'],
+    ['THE GOVERNOR\'S CONVOY HAS PRIORITY. EVERYONE ELSE, WAIT.', 'PARLIAMENT SITS TODAY. EXPECT DELAYS AND SPEECHES.', 'THE NAVY THANKS YOU FOR YOUR PATIENCE.']],
+  yard: [['YARD CONTROL', 'THE DOCKMASTER'], 'WHERE SHIPS ARE BORN', ['{S}, YARD CONTROL. BAY {B}. {N} AHEAD. STAY CLEAR OF THE GANTRIES.'], ['{S}, BAY {B} FREE. NO HOT WORK NEAR YOUR TANKS, I PROMISE.'], ['YOU\'RE IN. DON\'T TOUCH ANYTHING THAT\'S STILL WARM.'],
+    ['HULL 41 LAUNCHES AT SIX. BRING EARPLUGS.', 'THE WELDERS ARE ON STRIKE AGAIN. THE SPARKS ARE ROBOTS.', 'SOMEONE LEFT A SPANNER IN DRYDOCK TWO. IT IS NOW ORBITING.']],
+  mining: [['PIT BOSS', 'THE SHIFT FOREMAN'], 'DIG, LOAD, REPEAT', ['{S}, PIT BOSS. BAY {B}. {N} ORE BARGES AHEAD. YOU WAIT LIKE THE REST.'], ['{S}, BAY {B}. SHAKE THE DUST OFF FIRST.'], ['YOU\'RE IN. HARD HATS ON. YES, IN THE SHIP.'],
+    ['BLASTING ON LEVEL NINE AT THE TOP OF THE HOUR.', 'THE CONVEYOR IS JAMMED. AGAIN. KICK IT.', 'SHIFT CHANGE. EVERYBODY LOOKS THE SAME UNDER THE DUST.']],
+  colony: [['COLONY CONTROL', 'THE RADIO SHACK'], 'A PLACE TO LIVE', ['{S}, COLONY CONTROL. BAY {B}, {N} AHEAD. WE\'LL GET YOU IN.'], ['{S}, BAY {B} OPEN. WELCOME, NEIGHBOUR.'], ['WELCOME. THE GREENHOUSES NEED HANDS, IF YOU HAVE ANY.'],
+    ['TOWN MEETING TONIGHT ABOUT THE WATER RATIONS.', 'LOST: ONE GOAT. ANSWERS TO NOTHING.', 'THE SCHOOL BUS IS LATE. IT IS ALSO A SHIP.']],
+  slum: [['SOMEBODY ON CHANNEL 9', 'THE KID WITH THE RADIO'], 'NOBODY PLANNED IT', ['YEAH {S}, BAY {B} I GUESS. {N} AHEAD. OR MAYBE NOT. JUST COME IN.'], ['{S}, BAY {B}. LOCK YOUR HOLD.'], ['YOU\'RE IN. NOBODY SAW YOU. THAT\'LL BE TWENTY.'],
+    ['POWER\'S OFF IN THE EAST END. AGAIN.', 'WHO TOOK THE GOOD AIR FILTER?', 'THE GANG SAYS HI. SAY HI BACK.']],
+  prison: [['WARDEN\'S TOWER', 'GATE CONTROL'], 'NOBODY LEAVES', ['{S}, GATE CONTROL. BAY {B}. {N} AHEAD. SLOW, STRAIGHT, HANDS WHERE WE CAN SEE THEM.'], ['{S}, BAY {B}. YOU ARE BEING WATCHED. THAT IS THE POINT.'], ['YOU\'RE IN. VISITORS SIGN THE BOOK. EVERYONE ELSE, WELCOME HOME.'],
+    ['COUNT AT SIX. NOBODY MOVES.', 'THE SEARCHLIGHT IS NOT FOR YOU. PROBABLY.', 'LOCKDOWN ON BLOCK C. RESUME NORMAL ACTIVITIES.']],
+  fun: [['THE TOWER', 'THE OFFICE'], '', ['{S}, BAY {B}. {N} AHEAD OF YOU. ENJOY THE VIEW.'], ['{S}, BAY {B} IS FREE. COME ON IN.'], ['WELCOME TO {P}.'], ['IT\'S A QUIET DAY.', 'COME BACK ANY TIME.']],
+};
+const GATC_FUN = {
+  ABBEY: [['SISTER PORTRESS', 'THE GATE'], 'PEACE BE WITH YOU', 'WELCOME, CHILD. THE BELLS RING AT SIX. THE LIQUEUR IS IN THE CELLAR.', ['VESPERS IN AN HOUR. YOU MAY STAY.', 'THE BEES ARE BUSY. SO ARE WE.']],
+  MONASTERY: [['BROTHER PORTER', 'THE CLOISTER'], 'SILENCE, PLEASE', 'WELCOME. WE SPEAK LITTLE HERE. YOU MAY TOO.', ['THE GARDEN IS OPEN TO THE QUIET.', 'BROTHER JEAN BREWED AGAIN. BEWARE.']],
+  OBSERVATORY: [['THE NIGHT ASSISTANT', 'DOME CONTROL'], 'EYES ON THE DARK', 'WELCOME. NO BRIGHT LIGHTS, PLEASE. WE ARE COUNTING PHOTONS.', ['SEEING IS GOOD TONIGHT. IT IS ALWAYS NIGHT.', 'THE TELESCOPE FOUND A NEW SMUDGE. WE ARE THRILLED.']],
+  ZOO: [['THE KEEPER', 'FRONT GATE'], 'DO NOT FEED THE ANIMALS', 'WELCOME TO THE ZOO. KEEP YOUR HATCHES SHUT. THE MONKEYS ARE CLEVER.', ['FEEDING TIME AT DOME THREE.', 'THE SPACE PENGUIN IS SULKING.']],
+  CIRCUS: [['THE RINGMASTER', 'BOX OFFICE'], 'LADIES, GENTLEMEN, PILOTS', 'WELCOME TO THE GREATEST SHOW IN THE SECTOR! TICKETS AT THE DOOR.', ['THE ZERO-G TRAPEZE STARTS AT EIGHT.', 'THE CLOWNS ARE IN THEIR SHIP. ALL FORTY OF THEM.']],
+  MUSEUM: [['THE CURATOR', 'FRONT DESK'], 'TOUCH NOTHING', 'WELCOME TO THE MUSEUM. FLASH PHOTOGRAPHY IS FORBIDDEN. SO IS DOCKING BADLY.', ['NEW EXHIBIT: THE FIRST TOASTER IN ORBIT.', 'THE ROCKET OUTSIDE IS NOT FOR SALE. STOP ASKING.']],
+  WRECK: [['SQUATTER ON CHANNEL 9', 'NOBODY'], 'WHAT\'S LEFT OF HER', 'YOU\'RE IN. THE OLD LADY CREAKS. DON\'T MIND HER.', ['STILL FINDING FORKS FROM THE DINING ROOM.', 'THE STERN DRIFTED ANOTHER METRE. WE MEASURE.']],
+  LIGHTHOUSE: [['THE KEEPER', 'THE LAMP'], 'A LIGHT FOR THE LOST', 'YOU\'RE IN. TEA\'S ON. MIND THE BEAM.', ['THE LAMP HAS NOT GONE OUT IN NINETY YEARS.', 'SAW A SHIP OUT PAST THE ROCKS. GONE NOW.']],
+  LAB: [['SECURITY DESK', 'THE LAB'], 'AUTHORISED PERSONNEL ONLY', 'YOU\'RE IN. DO NOT LICK ANYTHING. THAT IS AN ACTUAL RULE.', ['EXPERIMENT 7 IS FINE. NO NEED TO ASK.', 'THE RED LAMP IS ON. THAT IS NORMAL. MOSTLY.']],
+  GRAVEYARD: [['THE UNDERTAKER', 'CHAPEL OF REST'], 'WHERE SHIPS COME TO STOP', 'WELCOME. SPEAK SOFTLY. THEY WERE GOOD SHIPS.', ['ANOTHER HULL CAME IN LAST NIGHT. NO NAME ON IT.', 'VISITING HOURS NEVER END HERE.']],
+  CASINO: [['VELVET', 'THE PIT BOSS'], 'THE HOUSE ALWAYS WINS', 'WELCOME, HIGH ROLLER. OR LOW ROLLER. WE TAKE BOTH.', ['TABLE NINE JUST LOST A SHIP. ON A BET.', 'FREE DRINKS FOR PILOTS. THE CHIPS ARE NOT FREE.']],
+  RACETRACK: [['RACE CONTROL', 'THE PITS'], 'FLY THE GATES', 'YOU\'RE IN THE PITS. THE GATES ARE LIT. THE CLOCK IS YOURS.', ['NEW LAP RECORD THIS MORNING. NOT YOURS.', 'THE BOOKIES ARE OPEN.']],
+  'SUGAR SHACK': [['MÉMÉ', 'THE CABANE'], 'TIRE ON THE SNOW', 'ENTRE, ENTRE! THE SYRUP\'S BOILING. TAKE YOUR BOOTS OFF.', ['PEA SOUP AND BEANS. THE FIDDLER COMES AT EIGHT.', 'THE TAFFY IS COOLING. HANDS OFF TILL IT SETS.']],
+  GREENHOUSE: [['THE GARDENER', 'THE SERRES'], 'GREEN, IN THE BLACK', 'COME IN. CLOSE THE HATCH, THE TOMATOES CATCH COLD.', ['THE ORCHIDS BLOOMED. TELL NOBODY.', 'BEES ARE ROBOTS. FLOWERS ARE REAL.']],
+};
+function genAtc(x, R) {
+  const k = gKey(x), base = GATC[x.gen.t === 'fun' ? 'fun' : xKind(x)] || GATC.transit, F = GATC_FUN[k], P = GPAL[k] || GPAL.transit, who = pick(F ? F[0] : base[0], R);
+  return { who, col: P.sign, tag: F ? F[1] : base[1], hail: base[2], hail0: base[3], next: ['{S}, ONE MORE AHEAD OF YOU.'], clear: ['{S}, BAY {B} IS CLEAR. IN YOU GO.'], welcome: F ? [F[2]] : base[4],
+    nice: ['NICE DOCKING, {S}. THAT\'S HOW IT\'S DONE.'], bye: ['SAFE TRIP, {S}.'], free: ['{S}, FREE FLIGHT AROUND {P}. STAY OUT OF THE LANES.'], fast: ['{S}, SLOW DOWN!'], bump: ['HEY! WATCH THE PAINT.'],
+    wrongbay: ['THAT\'S NOT YOUR BAY, BUT FINE.'], heavybay: ['HEAVY BAY, {S}. YOURS IS {B}.'], scan: ['ROUTINE SCAN, {S}.'], clean: ['YOU\'RE CLEAN.'], flag: ['THAT CARGO DOESN\'T LOOK RIGHT. CALLING IT IN.'], cop: ['OFFICER. WELCOME.'],
+    chat: F ? F[3] : base[5] };
+}
+const GDOCK = { transit: ['collar', 'deco'], hub: ['turn', 'patch'], resort: ['collar', 'deco'], capital: ['collar', 'deco'], yard: ['arms', null], mining: ['lift', 'rails'], colony: ['moor', 'pier'], slum: ['magnet', 'junk'], prison: ['beam', null],
+  ABBEY: ['collar', 'deco'], MONASTERY: ['arms', 'garden'], OBSERVATORY: ['lift', 'rails'], ZOO: ['arms', 'garden'], CIRCUS: ['turn', 'deco'], MUSEUM: ['collar', 'deco'], WRECK: ['magnet', 'junk'], LIGHTHOUSE: ['moor', 'pier'], LAB: ['lift', 'rails'],
+  GRAVEYARD: ['magnet', 'junk'], CASINO: ['turn', 'deco'], RACETRACK: ['turn', null], 'SUGAR SHACK': ['arms', 'garden'], GREENHOUSE: ['arms', 'garden'] };
+const GDOCK_N = { collar: 'THE COLLAR', turn: 'THE TURNTABLE', arms: 'THE ARMS', lift: 'THE LIFT', moor: 'MOORING LINES', magnet: 'THE MAGNET', beam: 'THE GRIP' };
+function genDprof(x) { const k = gKey(x), P = GPAL[k] || GPAL.transit, [mech, fl] = GDOCK[k] || GDOCK.transit, o = { mech, name: GDOCK_N[mech] || 'THE CLAMP', pal: { rib: P.hull, acc: P.trim, dark: P.dark, floor: P.dark, lamp: P.win, beacon: P.glow, ok: '#5aff8a' } }; if (fl) o[fl] = 1; return o; }
+function buildGen(id) {
+  const x = genP(id), k = gKey(x), R = mulberry(hashStr('port:' + XGEN.key + ':' + id)), P = GPAL[k] || GPAL[x.gen.t] || GPAL.transit, D = newPort(id), M = MeshBuilder();
+  const A = GEN_ARCH[k] || GEN_ARCH[x.gen.t] || GEN_ARCH.transit, f = A(D, M, P, R, x) || { top: 100, zf: 0 };
+  D.parts.unshift({ mesh: M.mesh() });   // the main body first: some effects follow part 0
+  for (const L of D.lights) if (L.part >= 0) L.part += 1;
+  const Bx = gBounds(D); D.R = Math.max(420, ...[0, 1, 2].map((i) => Math.max(Math.abs(Bx[0][i]), Math.abs(Bx[1][i])))) * 0.85;
+  D.signs.push({ p: [0, f.top + 60, f.zf - 20], t: x.name, col: P.sign, flick: k === 'slum' || k === 'WRECK' ? 0.25 : 0.03 });
+  D.drift = 5 + R() * 3; D.dist = 2400;
+  gSite(D, x, R, P);
+  if (!D.heavy && D.bays.some((b) => b.kind === 'heavy')) D.heavy = null;
+  return D;
+}
 // every port is drawn at a comfortable size, then blown up: the bays grow with it, the ships don't
 const PORT_SCALE = { halte: 1.5, ferraille: 1.55, b: 1.45, c: 1.5, i: 1.55, d: 1.6, e: 1.45, f: 1.55, g: 1.45, h: 1.6 };
 function scalePort(D, k) {
@@ -9290,12 +9683,14 @@ function scalePort(D, k) {
 const PORTDEF = {};
 const PORT_CELL = { halte: 40, ferraille: 25, b: 15, c: 27, i: 42, d: 19, e: 16, f: 19, g: 21, h: 48 };
 function portDef(id) {
-  if (PORTDEF[id] || !PORT_BUILD[id]) return PORTDEF[id] || null;
-  let D; PORT_HI = true; try { D = PORT_BUILD[id](); } finally { PORT_HI = false; }
-  D.parts.forEach((pt, i) => { if (!pt.junk && !pt.climber) pt.hi = greebleMesh(pt.mesh, hashStr(id) + i * 97, PORT_CELL[id] || 26, D.bays); });
-  return (PORTDEF[id] = scalePort(D, PORT_SCALE[id] || 1));
+  const gen = !PORT_BUILD[id] && isGen(id); if (!PORT_BUILD[id] && !gen) return null;
+  if (PORTDEF[id] && (!gen || PORTDEF[id].wk === XGEN.key)) return PORTDEF[id];
+  if (gen) { const x = genP(id); PORT_ATC[id] = genAtc(x, mulberry(hashStr('atc:' + XGEN.key + ':' + id))); DPROF[id] = genDprof(x); delete COURSE[id]; for (const k0 of Object.keys(DK.cache)) if (k0.startsWith(id)) delete DK.cache[k0]; }   // a new world, a new port under the same number
+  let D; PORT_HI = true; try { D = gen ? buildGen(id) : PORT_BUILD[id](); } finally { PORT_HI = false; }
+  D.parts.forEach((pt, i) => { if (!pt.junk && !pt.climber && !pt.plain) pt.hi = greebleMesh(pt.mesh, hashStr(id) + i * 97, PORT_CELL[id] || (gen ? 34 : 26), D.bays); });   // the ground and the moon rock stay plain
+  D.wk = gen ? XGEN.key : ''; return (PORTDEF[id] = scalePort(D, PORT_SCALE[id] || (gen ? (genP(id).gen.big ? 1.7 : 1.5) : 1)));
 }
-const hasPort = (id) => !!PORT_BUILD[id];
+const hasPort = (id) => !!PORT_BUILD[id] || isGen(id);
 
 // ── a visit to a port: the scene, the traffic, your bay ──
 const O_PORT = { amb: 0.2 }, O_JUNK = { amb: 0.14 }, IDB = basis(), PORT_GATES = [1000, 760, 560, 400, 270, 160, 80];
@@ -9355,7 +9750,7 @@ function portScene(id, mode, o = {}) {   // mode: 'arrive' (in from a jump), 'la
     if (o.adrift) { const ad0 = norm(D.arrive), sd0 = norm(cross(ad0, [0, 1, 0])), sg0 = Math.random() < 0.5 ? -1 : 1, far = pjWell(D) + 1600;   // pulled out of the jump: out in the open, the station a light in the distance, no course set
       P.pos = add(Q.S.pos, add(mul(ad0, far), mul(sd0, sg0 * far * 0.35))); P.B = bOf(add(norm(sub(Q.S.pos, P.pos)), mul(sd0, sg0 * 0.5)), [0, 1, 0]); P.vel = add(Q.S.vel, mul(P.B.f, 12)); P.speed = 12; P.lat = [0, 0]; Q.adrift = true;
       const first = !c.adriftTip; c.adriftTip = 1;
-      G.toast = { t: first ? 'SECTOR CLEARED · YOU ARE ON YOUR OWN OUT HERE: FLY IN, OR OPEN THE LAPTOP, PICK A PLACE ON THE MAP, ENTER THE COORDINATES AND PLAJE' : 'SECTOR CLEARED · OPEN SPACE NEAR ' + placeShort(id) + ' · WHERE TO?', life: first ? 9 : 4.5 };
+      G.toast = { adr: 1, t: first ? 'SECTOR CLEARED · YOU ARE ON YOUR OWN OUT HERE: FLY IN, OR OPEN THE LAPTOP, PICK A PLACE ON THE MAP, ENTER THE COORDINATES AND PLAJE' : 'SECTOR CLEARED · OPEN SPACE NEAR ' + placeShort(id) + ' · WHERE TO?', life: first ? 9 : 4.5 };
       logLine('PULLED OUT SHORT OF ' + placeName(id) + '. THE NEXT MOVE IS YOURS.'); }
     else if (o.pjq != null && o.pjq >= PJ_TIERS[0].q) Q.say.push([6.5, 'pjnice']);   // a perfect one: the tower noticed
   } else {
@@ -9825,7 +10220,7 @@ function bakeRows(sp, budget) {
   sp.y = yEnd; if (sp.y >= N) { sp.g.putImageData(im, 0, 0); sp.done = true; sp.im = null; }
 }
 function portPlanet(id) {   // which globe a port sees, where, and how it is lit (all fixed for that port)
-  const D = portDef(id); if (!D) return null; const pl = D.planet ? { id, dir: D.planet.dir, ang: D.planet.ang } : PORT_FAR[id]; if (!pl) return null;
+  const D = portDef(id); if (!D) return null; const pl = D.planet ? { id: D.planet.host || id, dir: D.planet.dir, ang: D.planet.ang } : PORT_FAR[id]; if (!pl) return null;
   const S = norm(D.planet ? D.planet.sun : [0.75, 0.3, 0.45]), Dn = norm(pl.dir), sp = sub(S, mul(Dn, dot(S, Dn))), spn = len(sp) > 1e-3 ? norm(sp) : [0, 1, 0];
   const q = Math.round(Math.acos(clamp(-dot(S, Dn), -1, 1)) * 20) / 20;
   let rnL = null; if (PLANET_LOOK[pl.id].rings) { const Z = mul(Dn, -1), Y = spn, X = cross(Y, Z), Nw = norm([0.12, 1, 0.42]); rnL = [dot(Nw, X), dot(Nw, Y), dot(Nw, Z)]; if (rnL[2] < 0) rnL = mul(rnL, -1); }
@@ -11208,7 +11603,7 @@ function funTick(Q, dt) {
   if (!Q.race && !G.dash && (Q.hailT = (Q.hailT == null ? 40 + Math.random() * 40 : Q.hailT) - dt) <= 0) {   // now and then somebody flashes you first
     Q.hailT = 50 + Math.random() * 60; const lp0 = sub(P.pos, Q.S.pos), t = Q.traffic.find((x) => x.pos[2] > -9000 && !x.big && !x.cop && x.rival == null && x.call && len(sub(x.pos, lp0)) < 450 && dot(norm(sub(x.pos, lp0)), P.B.f) > 0.5);
     if (t) { t.flashT = 0.9; Q.hailBy = { id: t.id, at: Q.t }; radio(Q, t.call, '#c8d0e8', fillLine(LN(pick(HAIL_FIRST)), Q)); } }
-  const C = portCourse(Q.id), lp = sub(P.pos, Q.S.pos), prev = Q.racePrev || lp; Q.racePrev = lp; if (!C) return;
+  const C = portCourse(Q.id), lp = sub(P.pos, Q.S.pos), prev = Q.racePrev || lp; Q.racePrev = lp; if (!C || isGen(Q.id)) return;   /* the race clocks run at the ten old ports */
   const Rq = Q.race;
   if (!Rq) {
     if (!G.dash && !Q.auto && !G.pj && ringCross(C, 0, prev, lp)) { Q.race = { k: 1, t: 0, split: [] }; Audio.sfx('pjgo'); radio(Q, LN(PORT_ATC[Q.id].who), PORT_ATC[Q.id].col, fillLine(LN(pick(RACE_LINES.go)), Q)); almUnlock('x:rings'); }
@@ -11266,7 +11661,7 @@ function shipLights(pos, B, k, half, mine) {
 }
 // the rings in the sky: the next one bright with an arrow through it, the one after dim; the start ring when idle
 function funFX(Q, lightAt, on) {
-  drawSparks(Q, on); if (Q.phase !== 'fly') return; const C = portCourse(Q.id); if (!C) return;
+  drawSparks(Q, on); if (Q.phase !== 'fly' || isGen(Q.id)) return; const C = portCourse(Q.id); if (!C) return;
   for (const t of Q.traffic) if (t.flashT > 0 && (t.flashT * 8) % 2 < 1) shipLights(add(portW(Q, t.pos), mul(t.B.f, t.r * 0.5)), t.B, 0.9, Math.max(1.2, t.r * 0.18), false);   // someone flashing theirs
   const ring = (k, col, a, n) => { const c = C.pts[k], nn = C.nrm[k], B = bOf(nn, Math.abs(nn[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0]), ps = [];
     for (let i = 0; i < n; i++) { const an = i / n * PI2, wp = portW(Q, add(c, add(mul(B.r, Math.cos(an) * RING_R), mul(B.u, Math.sin(an) * RING_R)))); ps.push(proj(wp)); lightAt(wp, col, 3.4, a, 2); }
@@ -11283,7 +11678,7 @@ function funFX(Q, lightAt, on) {
 }
 // the race on the HUD, in place of the docking line under the gunsight
 function drawRaceHUD(Q, hy) {   // hy: a centred line (the outside camera); none: the status corner
-  const C = portCourse(Q.id), Rq = Q.race; if (!C) return false;
+  const C = portCourse(Q.id), Rq = Q.race; if (!C || isGen(Q.id)) return false;
   const lp = sub(P.pos, Q.S.pos);
   if (!Rq) {   // near the start ring: its name and your record
     const c = C.pts[0], d = len(sub(lp, c)); if (d > 1800) return false; const p = proj(portW(Q, c));
@@ -12381,7 +12776,7 @@ function termAct(tab, i) {
 function termTap(x, y) {
   if (G.dash && G.lap) { if (G.lap.k === 'open') G.lap = null; G.term.rects = []; return; }
   if (G.dash && G.term.ad && !G.term.post && !G.term.boot) { G.term.ad = null; Audio.sfx('click'); return; }   // a click on his pop-up shuts it (logging in takes ✕ on purpose)   // the laptop still coming in: a tap puts it in front of you, and nothing behind the lid takes it
-  { const T0 = G.term; if (T0.post) { T0.post = null; return; } if (T0.boot) { termBootStep(0, { confirm: true }); return; } if (sheetUp()) { sheetTick(0, { confirm: true }); return; } }
+  { const T0 = G.term; if (T0.post) { T0.post = null; return; } if (T0.boot) { termBootStep(0, { confirm: true }); return; } if (sheetUp()) { if ((T0.rects || []).some((q) => q[4] === 'wongo' && x >= q[0] && x <= q[0] + q[2] && y >= q[1] && y <= q[1] + q[3])) { termInput({ c1: true }); return; } sheetTick(0, { confirm: true }); return; } }   // □ GO NOW showing under the paper: file it and go
   if (G.promo) { promoInput({ confirm: true }); return; }
   if (G.scard) { storyCardInput({ confirm: true }); return; }
   { const T0 = G.term; if (T0.arrest) { T0.arrest = null; Audio.sfx('click'); return; }
@@ -12860,7 +13255,7 @@ function rcPaper(c, R, bx, by, bw, bh) {   // a receipt as it sits in the folder
   for (const r of R.rows) { if (y > by + bh - 34) break; text(fitText(r[0], w0 - Math.min(w0 / 2, r[1].length * 6) - 6), L, y, { color: dim, nohl: true }); text(fitText(r[1], w0 / 2), Rt, y, { color: ink, align: 'right', nohl: true }); y += 9; }
   if (R.amt != null && y <= by + bh - 30) { ctx.fillStyle = dim; ctx.fillRect(L, y, w0, 1); y += 3; text('TOTAL', L, y, { color: dim, nohl: true }); text((R.amt < 0 ? '-' : '') + fmtCr(Math.abs(R.amt)), Rt, y, { color: ink, align: 'right', nohl: true }); y += 11; }
   if (R.note) for (const l of wrapT(R.note, Math.floor(w0 / 6)).slice(0, 3)) { if (y > by + bh - 26) break; text(l, L, y, { color: dim, nohl: true }); y += 9; }
-  const W = rcWty(c, R); if (W && y <= by + bh - 24) { y += 2; ctx.strokeStyle = dim; ctx.setLineDash([2, 2]); ctx.strokeRect(L + 0.5, y + 0.5, w0 - 1, 20); ctx.setLineDash([]); text(fitText('WARRANTY CARD · ' + (R.w.n || 'THIS ITEM') + ' · ' + Math.round(R.w.until - R.d) + ' D', w0 - 8), L + 4, y + 3, { color: ink, nohl: true }); text(fitText(R.w.void ? (R.w.why === 'REMOVED' ? 'VOID: THE PART CAME OFF' : R.w.why === 'SEIZED' ? 'VOID: THEY TOOK THE SHIP' : 'VOID: YOU TUNED IT PAST THE LIMIT') : c.date > R.w.until ? 'EXPIRED ON DAY ' + R.w.until.toFixed(1) : 'GOOD UNTIL DAY ' + R.w.until.toFixed(1) + ((R.w.ex || []).length ? ' · NOT ' + R.w.ex.map((k) => (SUBSYS.find((x) => x.k === k) || { code: k }).code).join(' ') : ' · KEEP THIS SLIP'), w0 - 8), L + 4, y + 12, { color: W[0] === 'VOID' ? '#a02010' : dim, nohl: true }); y += 24; }
+  const W = rcWty(c, R); if (W && y <= by + bh - 24) { y += 2; ctx.strokeStyle = dim; ctx.setLineDash([2, 2]); ctx.strokeRect(L + 0.5, y + 0.5, w0 - 1, 20); ctx.setLineDash([]); text(fitText('WARRANTY CARD · ' + (R.w.n || 'THIS ITEM') + ' · ' + (R.w.len || Math.round(R.w.until - R.d)) + ' D', w0 - 8), L + 4, y + 3, { color: ink, nohl: true }); text(fitText(R.w.void ? (R.w.why === 'REMOVED' ? 'VOID: THE PART CAME OFF' : R.w.why === 'SEIZED' ? 'VOID: THEY TOOK THE SHIP' : 'VOID: YOU TUNED IT PAST THE LIMIT') : c.date > R.w.until ? 'EXPIRED ON DAY ' + R.w.until.toFixed(1) : 'GOOD UNTIL DAY ' + R.w.until.toFixed(1) + ((R.w.ex || []).length ? ' · NOT ' + R.w.ex.map((k) => (SUBSYS.find((x) => x.k === k) || { code: k }).code).join(' ') : ' · KEEP THIS SLIP'), w0 - 8), L + 4, y + 12, { color: W[0] === 'VOID' ? '#a02010' : dim, nohl: true }); y += 24; }
   if (th && y <= by + bh - 20) { text(fitText(RC_COUPON[R.id % RC_COUPON.length], w0), L, by + bh - 20, { color: dim, nohl: true }); }
   ctx.restore();
   if (fd > 0.6) text(fitText('THE INK HAS FADED. IT WAS ABOUT ' + (R.amt != null ? fmtCr(Math.abs(R.amt)) : 'SOMETHING') + ', YOU THINK.', bw - 16), bx + bw / 2, by + bh / 2, { color: '#6a6a7a', align: 'center', nohl: true });
@@ -13190,31 +13585,35 @@ function drawTerm0() {
       text(it.tag || (it.ok ? (it.cost ? fmtCr(it.cost) : 'OK') : it.why || '-'), px + pw, y, { color: it.tagC || (it.ok ? '#e0e05a' : TF), align: 'right' }); y += 12;
     });
   } else if (tab === 'file' && isPolice()) {
+    const lim = bottom - 11 - fileBtnH(pw), cmp = lim - y < 12 + 20 + 12 + 11 + 30 + 16 + 11, ok = (h0) => y + h0 <= lim;   // a short screen: fewer lines, never under the books
     text('SERVICE RECORD', px, y, { color: TD }); y += 12;
-    text(LN(RANKS[c.rank]), px, y, { size: 2, color: '#e0e05a' }); y += 20;
+    text(LN(RANKS[c.rank]), px, y, { size: cmp ? 1 : 2, color: '#e0e05a' }); y += cmp ? 12 : 20;
     for (let r = 0; r < RANKS.length; r++) { ctx.fillStyle = r <= c.rank ? TG : '#0a1a3a'; ctx.fillRect(px + r * 19, y, 15, 6); } text('THE PATH OF THE INQUISITOR', px + 118, y - 1, { color: TF }); y += 12;
     if (c.rank < PROMO.length - 1) { const q = PROMO[c.rank + 1], caught = c.caught || [];
-      text('NEXT RANK: ' + LN(RANKS[c.rank + 1]), px, y, { color: TG }); y += 11;
+      if (cmp && ok(9)) { text(fitText('NEXT: ' + LN(RANKS[c.rank + 1]) + ' · ARRESTS ' + Math.min(c.arrests, q.arrests) + '/' + q.arrests + (q.caught ? ' · WANTED ' + Math.min(caught.length, q.caught) + '/' + q.caught : ''), pw), px, y, { color: TG }); y += 11; }
+      if (!cmp) { text('NEXT RANK: ' + LN(RANKS[c.rank + 1]), px, y, { color: TG }); y += 11;
       text('  ARRESTS ' + Math.min(c.arrests, q.arrests) + '/' + q.arrests, px, y, { color: c.arrests >= q.arrests ? '#5aff8a' : TD }); y += 10;
-      if (q.caught) { text('  WANTED PIRATES CAUGHT ' + Math.min(caught.length, q.caught) + '/' + q.caught, px, y, { color: caught.length >= q.caught ? '#5aff8a' : TD }); y += 10; }
-      if (q.top) {
+      if (q.caught) { text('  WANTED PIRATES CAUGHT ' + Math.min(caught.length, q.caught) + '/' + q.caught, px, y, { color: caught.length >= q.caught ? '#5aff8a' : TD }); y += 10; } }
+      if (q.top && ok(9)) {
         const ok = caught.some((pi) => pi + 1 <= q.top);
         text(q.top === 1 ? '  CATCH NUMBER ONE: ' + LN(PIRATES[0].n) : '  INCLUDING ONE FROM THE TOP ' + q.top, px, y, { color: ok ? '#5aff8a' : TD });
         y += 10;
       }
     } else { text('YOU ARE AT THE TOP. THE GALAXY TREMBLES.', px, y, { color: '#e0e05a' }); y += 11; }
-    y += 3; text('SALARY: ' + Math.round(SALARY[c.rank] * SALARY_K) + ' CR PER STARDATE (PAID AT STATIONS)', px, y, { color: TF }); y += 13;
-    gResLine(px, y, pw); y += 11;
+    y += 3; if (ok(9)) { text(fitText('SALARY: ' + Math.round(SALARY[c.rank] * SALARY_K) + ' CR PER STARDATE (PAID AT STATIONS)', pw), px, y, { color: TF }); y += 13; }
+    if (ok(9)) { gResLine(px, y, pw); y += 11; }
     fileBtns(px, bottom, pw);
 
   } else if (tab === 'file') {
+    const cmp = bottom - 11 - fileBtnH(pw) - y < 12 + 20 + 44 + 11;   // a short screen: the file in fewer lines, so the books below never sit on it
     text('SPACE POLICE FILE', px, y, { color: TD }); y += 12;
-    const ttl = careerTitle(), big = ttl.length * 12 <= pw; text(ttl, px, y, { size: big ? 2 : 1, color: c.honor <= -11 ? '#ff6a6a' : '#e0e05a' }); y += big ? 20 : 12;
+    const ttl = careerTitle(), big = !cmp && ttl.length * 12 <= pw; text(fitText(ttl, pw), px, y, { size: big ? 2 : 1, color: c.honor <= -11 ? '#ff6a6a' : '#e0e05a' }); y += big ? 20 : 12;
     const meter = (label, v, lo, hi, cl, cr, note) => {
-      text(label, px, y, { color: TD }); const bx = px + 96, bw = pw - 96; ctx.fillStyle = TK; ctx.fillRect(bx, y + 1, bw, 6);
+      const nw = cmp && note ? txtW(note[0]) + 8 : 0; text(label, px, y, { color: TD }); const bx = px + 96, bw = Math.max(30, pw - 96 - nw); ctx.fillStyle = TK; ctx.fillRect(bx, y + 1, bw, 6);
       const t = clamp((v - lo) / (hi - lo), 0, 1);
-      for (let k = 0; k < bw; k += 2) { ctx.fillStyle = k / bw < t ? (k / bw < 0.5 ? cl : cr) : TK; ctx.fillRect(bx + k, y + 1, 1, 6); } y += 10;
-      if (note) { text(note[0], bx, y, { color: note[1] }); y += 12; }
+      for (let k = 0; k < bw; k += 2) { ctx.fillStyle = k / bw < t ? (k / bw < 0.5 ? cl : cr) : TK; ctx.fillRect(bx + k, y + 1, 1, 6); }
+      if (cmp) { if (note) text(fitText(note[0], pw - 96 - bw - 6), px + pw, y, { color: note[1], align: 'right' }); y += 11; return; }   // the note beside the bar
+      y += 10; if (note) { text(note[0], bx, y, { color: note[1] }); y += 12; }
     };
     meter('HONOUR', c.honor, -30, 20, '#ff4a4a', '#5aff8a', [c.honor >= 0 ? 'PEOPLE LIKE YOU.' : c.honor <= -11 ? 'YOU ARE A PIRATE.' : 'YOU ARE SLIPPING.', c.honor >= 0 ? TD : '#ffa040']);
     meter('POLICE HEAT', c.heat, 0, 100, '#e0e05a', '#ff4a4a', heatLabel(c.heat));
@@ -17016,7 +17415,8 @@ function cellIcon(sh, x, y, sz, col, t) {   // a tiny picture of each cell shape
   }
 }
 function collectOrder(o) {
-  const c = car();
+  const c = car(); { const R = (c.rc || []).slice().reverse().find((q) => q.w && !q.w.void && !q.w.got && ((o.kind === 'ship' && q.w.k === 'ship' && q.w.id === o.id) || (o.kind !== 'ship' && q.w.k === 'part' && q.w.id === 'wpn:' + o.id)));
+    if (R) { const L = R.w.len || Math.max(1, Math.round(R.w.until - R.d)); R.w.len = L; R.w.until = +(c.date + L).toFixed(1); R.w.got = 1; } }   // the card runs from the day you collect
   if (o.kind === 'ship') { if (!c.owned.includes(o.id)) c.owned.push(o.id); shipRec(o.id); logLine('NEW SHIP COLLECTED: ' + LN(SHIPS[o.id].name)); }
   else { if (!c.weapons.includes(o.id)) c.weapons.push(o.id); logLine('WEAPON COLLECTED: ' + wName(weapon(o.id))); }
 }
@@ -22929,22 +23329,23 @@ Object.assign(TAB_NAMES, { sites: 'WRECKS', hold: 'HOLD', market: 'HOLD AND SELL
 TAB_NAMES.mods = 'AVIONICS';
 function drawSalvFile(px, y, pw, bottom) {
   const c = car(), r = salvRank(c), nx = SALV_SCORE[r + 1];
+  const lim = bottom - 11 - fileBtnH(pw), cmp = lim - y < 12 + 20 + 16 + 12 + 33 + 13, ok = (h0) => y + h0 <= lim;   // a short screen: fewer lines, never under the books
   text('SALVAGER FILE', px, y, { color: TD }); y += 12;
-  const ttl = LN(SALV_RANKS[r]), big = ttl.length * 12 <= pw; text(ttl, px, y, { size: big ? 2 : 1, color: '#ffd27a' }); y += big ? 20 : 12;
+  const ttl = LN(SALV_RANKS[r]), big = !cmp && ttl.length * 12 <= pw; text(ttl, px, y, { size: big ? 2 : 1, color: '#ffd27a' }); y += big ? 20 : 12;
   text('NOSE FOR LOOT ' + Math.floor(c.score || 0) + (nx ? ' / ' + nx + ' FOR ' + LN(SALV_RANKS[r + 1]) : ''), px, y, { color: TG }); y += 9;
   if (nx) { bar(px, y, pw, 3, ((c.score || 0) - SALV_SCORE[r]) / (nx - SALV_SCORE[r]), TG, '#2a1806'); y += 7; }
-  text('RARE PARTS COUNT DOUBLE, EPIC x4, LEGENDARY x8.', px, y, { color: TF }); y += 12;
+  if (!cmp) { text('RARE PARTS COUNT DOUBLE, EPIC x4, LEGENDARY x8.', px, y, { color: TF }); y += 12; }
   const ss = salvStats(c.ship), b = botById(c.bot);
-  text('SHIP ' + LN(myShip().name) + '  HOLD ' + ss.cargo + ' U.  BAYS ' + ss.bays, px, y, { color: TG }); y += 11;
-  text('BOTS ' + botName(b) + '  ' + b.range + ' M' + (c.botDmg > 0.01 ? '  DAMAGED ' + Math.round(Math.min(1, c.botDmg) * 100) + '%' : ''), px, y, { color: c.botDmg > 0.01 ? '#ff6a6a' : TG }); y += 11;
-  text('TRIPS ' + c.done + (c.debt > 0 ? '   DEBT ' + fmtCr(c.debt) : ''), px, y, { color: c.debt > 0 ? '#ff6a6a' : TG }); y += 11;
-  gResLine(px, y, pw); y += 13;
+  if (ok(9)) { text(fitText('SHIP ' + LN(myShip().name) + '  HOLD ' + ss.cargo + ' U.  BAYS ' + ss.bays, pw), px, y, { color: TG }); y += 11; }
+  if (ok(9)) { text(fitText('BOTS ' + botName(b) + '  ' + b.range + ' M' + (c.botDmg > 0.01 ? '  DAMAGED ' + Math.round(Math.min(1, c.botDmg) * 100) + '%' : ''), pw), px, y, { color: c.botDmg > 0.01 ? '#ff6a6a' : TG }); y += 11; }
+  if (ok(9)) { text('TRIPS ' + c.done + (c.debt > 0 ? '   DEBT ' + fmtCr(c.debt) : ''), px, y, { color: c.debt > 0 ? '#ff6a6a' : TG }); y += 11; }
+  if (ok(9)) { gResLine(px, y, pw); y += 13; }
   const foes = c.rivals.filter((q) => q.hate > 0 || q.resets > 0).sort((a, b2) => b2.hate - a.hate);
-  if (foes.length) { text('GRUDGES', px, y, { color: '#ff6a6a' }); y += 11; }
-  for (const q of foes) { if (y > bottom - 22 - fileBtnH(pw)) break; text(fitText(LN(RIVALS[q.i]), pw - 150), px, y, { color: q.hate >= 3 ? '#ff4a4a' : TG });
+  if (foes.length && ok(20)) { text('GRUDGES', px, y, { color: '#ff6a6a' }); y += 11; } else foes.length = 0;
+  for (const q of foes) { if (!ok(9)) break; text(fitText(LN(RIVALS[q.i]), pw - 150), px, y, { color: q.hate >= 3 ? '#ff4a4a' : TG });
     for (let k = 0; k < 3; k++) { ctx.fillStyle = k < q.hate ? '#ff4a4a' : '#3a1010'; ctx.fillRect(px + pw - 140 + k * 8, y + 1, 6, 6); }
     text(placeShort(q.home || 'halte'), px + pw, y, { color: TF, align: 'right' }); y += 10; }
-  if (!foes.length && y < bottom - 18 - fileBtnH(pw)) text('NOBODY HOLDS A GRUDGE. YET.', px, y, { color: TF });
+  if (!foes.length && !c.rivals.some((q) => q.hate > 0 || q.resets > 0) && ok(9)) text('NOBODY HOLDS A GRUDGE. YET.', px, y, { color: TF });
 }
 function botSwap(c, id, fresh) {   // damage stays with the bot it was done to
   c.botDmgOf = c.botDmgOf && typeof c.botDmgOf === 'object' ? c.botDmgOf : {}; if (c.bot) c.botDmgOf[c.bot] = +(c.botDmg || 0); c.bot = id; c.botDmg = fresh ? 0 : +(c.botDmgOf[id] || 0); }
