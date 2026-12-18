@@ -37,7 +37,8 @@ Each game's folder has its own README with the rules, the controls and how it's 
 ## Learning
 
 Want to know more about how video games are made? **[L'Atelier des jeux](learning/atelier-des-jeux/)** is an
-interactive book, in French, for a child and a parent to read together. See [`learning/`](learning).
+interactive book, in French, for a child and a parent to read together. Its follow-up,
+**[Ne crois pas tes yeux](learning/ne-crois-pas-tes-yeux/)**, is about optical illusions. See [`learning/`](learning).
 
 ## Active development · playable
 
