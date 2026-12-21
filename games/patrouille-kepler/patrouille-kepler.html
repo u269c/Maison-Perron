@@ -4842,8 +4842,9 @@ const pirateBounty = (i) => i < 8 ? Math.round([6000, 5200, 4600, 4000, 3500, 31
 // pirates roam: who is seen in which sector changes every few stardays
 const piratesAt = (id) => PIRATES.map((_, i) => i).filter((i) => seenAt(i) === id);
 function localPirate(id) { const hg = heldBy(id); if (hg >= 0 && Math.random() < 0.7) return hg; const here = piratesAt(id).filter((i) => i >= 8 || Math.random() < 0.25); return here.length ? here[(Math.random() * here.length) | 0] : 8 + ((Math.random() * (PIRATES.length - 8)) | 0); }
-const VERSION = '0.99.158';
+const VERSION = '0.99.159';
 const CHANGELOG = [
+  ['0.99.159', 'NICER TRACTOR HOLES: THE PRINTOUTS NOW HAVE PROPER ROUND PUNCHED HOLES DOWN BOTH EDGES, SPACED LIKE THE REAL THING, WITH A PERFORATED TEAR LINE BESIDE THEM. THE GREEN BANDS STOP AT THE PERFORATION.'],
   ['0.99.158', 'GREENBAR, PROPERLY: THE GREEN BANDS NOW RUN DOWN THE WHOLE PAGE, HEADER TO TEAR-OFF, LIKE REAL LINE-PRINTER STOCK, AND THE ROWS OF A PRINTOUT LAND IN THEM.'],
   ['0.99.157', 'GREENBAR PAPER. STATION PRINTOUTS AND THE RECEIPTS IN YOUR FOLDER NOW HAVE A PALE GREEN BAND ON EVERY OTHER ROW, LIKE THE OLD LINE-PRINTER STOCK, SO A LONG ROW IS EASY TO FOLLOW ACROSS. THE SHIP\'S TILL ROLL IS THERMAL PAPER AND STAYS PLAIN.'],
   ['0.99.156', 'A SIMPLER FLOW, AFTER 720 SIMULATED CAREERS. THE STORIES HAD YOU FLYING FILLER JOBS FOR MOST OF THEIR LENGTH: EVERY "KEEP WORKING" STRETCH BETWEEN STORY BEATS IS HALVED, AND LETTERS AND STORY JOBS NO LONGER WAIT FOR EXTRA JOBS BEFORE THEY ARRIVE. THE PROMOTIONS STILL PACE THE STORY. THE SMUGGLER\'S STORY ENDS AROUND DAY 250 (WAS 400), THE POLICE\'S AROUND DAY 300 (WAS 545), THE SALVAGER\'S AROUND DAY 285 (WAS 470), WITH EVERY BEAT STILL IN IT. AND FIGHTS ARE A CHANCE: A DANGEROUS LEG MEETS PIRATES 40% OF THE TIME ON AN EASY JOB, 50% MEDIUM, 65% HARD, 80% DEADLY, MORE WITH A CAPITAL SHIP ON THE LANE. THE CONTRACT SAYS "UP TO 2 FIGHTS · 50% EACH", THE MISSION SAYS "RISK 50%". STORY JOBS, RIVALS, REVENGE AND THE LESSON ALWAYS COME, AND EACH LEG\'S LUCK IS SET WHEN YOU TAKE THE JOB: RELOADING CHANGES NOTHING. PROFILE IN THREE PAGES: MY FILE, ACHIEVEMENTS, RECEIPTS. THE MEDALS (AND YOUR WINS), THE ARCHIVES, THE ALMANAC AND THE LOCKER OPEN FROM THE BOOKS IN MY FILE, AS THE JOURNAL ALREADY DID.'],
@@ -13066,7 +13067,7 @@ function heatDraw() {   // the session timer and the watch on the glass, the tel
     K.rects = []; ch.forEach((q, i) => { const yy = by + 50 + i * 18, on = K.sel === i; K.rects.push([bx + 4, yy - 2, bw - 8, 17, i]); if (on) { ctx.fillStyle = '#3a1010'; ctx.fillRect(bx + 4, yy - 2, bw - 8, 17); ctx.fillStyle = K.arm && i === 2 ? '#ffb040' : '#ff6a6a'; ctx.fillRect(bx + 4, yy - 2, 2, 17); } text((i + 1) + '  ' + q[0], bx + 10, yy, { color: on ? '#ffffff' : '#ffb0a0', nohl: true }); text(q[1], bx + 22, yy + 8, { color: K.arm && i === 2 ? '#ffb040' : '#c08070', nohl: true }); });
     text('▲ ▼ CHOOSE  ✕ DO IT  ○ LOG OFF AND WALK', bx + 6, by + bh - 9, { color: '#c08070', nohl: true }); }
   if (T0.arrest) { const A = T0.arrest, bw = Math.min(sw - 30, 380), bh = 160, bx = sx + (sw - bw) / 2, by = sy + (sh - bh) / 2 - 4; ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(sx, sy, sw, sh);
-    ctx.fillStyle = '#f2ecd8'; ctx.fillRect(bx, by, bw, bh); ctx.fillStyle = '#d8d0b8'; for (let yy = by + 4; yy < by + bh; yy += 6) { ctx.fillRect(bx + 3, yy, 2, 2); ctx.fillRect(bx + bw - 5, yy, 2, 2); }
+    ctx.fillStyle = '#f2ecd8'; ctx.fillRect(bx, by, bw, bh); tractorEdge(bx, by, bw, bh);
     let y = by + 6; const L = (t0, col, x) => { text(t0, bx + (x || 12), y, { color: col || '#2a2418', nohl: true }); y += 9; };
     L('ARREST · STATION SECURITY · ' + placeName(c.loc), '#7a2a1a'); text('HELD 1 D', bx + bw - 12, by + 20, { color: '#a02010', align: 'right', size: 2, nohl: true }); y += 6;
     L('WHY IT CAUGHT YOU', '#7a6a50'); L(A.mins + ':' + String(A.secs).padStart(2, '0') + ' AT A PUBLIC TERMINAL · HEAT ' + A.h); L(ST_TIER[A.tier] + ' STATION · ' + A.cams + ' CAMERA' + (A.cams === 1 ? '' : 'S')); if (A.bribed) L('A BRIBE OF ' + fmtCr(A.bribed) + ', KEPT AS EVIDENCE');
@@ -13189,14 +13190,21 @@ function sheetTick(dt, E) {   // true when a sheet takes the input
 }
 // Station paper is greenbar stock, like the old line-printer paper: pale green bands run down the whole page, between the
 // tractor holes, one row of type high, and the rows of a printout land in them. (The ship's till roll is thermal: no bands.)
+// The tractor-feed edges: a strip each side with round punched holes (you see the desk through them) and a perforated tear line.
+function tractorEdge(bx, by, bw, bh) { const X = Math.round(bx), Y = Math.round(by), W = Math.round(bw), H = Math.round(bh);
+  ctx.fillStyle = 'rgba(120,100,60,0.07)'; ctx.fillRect(X, Y, 9, H); ctx.fillRect(X + W - 9, Y, 9, H);   // the margin strips, a touch duller
+  ctx.fillStyle = '#c8bd9c'; for (let y = Y + 1; y < Y + H - 1; y += 3) { ctx.fillRect(X + 9, y, 1, 2); ctx.fillRect(X + W - 10, y, 1, 2); }   // perforation
+  for (let y = Y + 5; y + 6 <= Y + H - 2; y += 15) for (const x of [X + 2, X + W - 8]) {
+    ctx.fillStyle = 'rgba(90,70,40,0.22)'; ctx.fillRect(x + 1, y - 1, 4, 1); ctx.fillRect(x - 1, y + 1, 1, 4);   // the punched edge catches a shadow, top and left
+    ctx.fillStyle = '#0a0b08'; ctx.fillRect(x + 1, y, 4, 1); ctx.fillRect(x, y + 1, 6, 4); ctx.fillRect(x + 1, y + 5, 4, 1); } }   // the hole: you see the desk through it
 function greenPage(bx, by, bw, bh, y0) { ctx.fillStyle = 'rgba(90,170,90,0.22)'; let y = y0 - 1 - Math.ceil((y0 - 1 - by) / 18) * 18;
-  for (; y < by + bh; y += 18) { const t = Math.max(y, by), b = Math.min(y + 9, by + bh); if (b > t) ctx.fillRect(bx + 8, t, bw - 16, b - t); } }
+  for (; y < by + bh; y += 18) { const t = Math.max(y, by), b = Math.min(y + 9, by + bh); if (b > t) ctx.fillRect(bx + 10, t, bw - 20, b - t); } }
 function sheetDraw(x0, y0, w0, h0) {   // the paper: it feeds out of the printer from the top
   if (!sheetUp()) return; const Q = sheetsHere(), S = Q[0]; if (S.th) { tillDraw(S, Q, x0, y0, w0, h0); return; } const f = S.t0 == null ? 0 : clamp((G.t - S.t0) / 0.5, 0, 1), bw = Math.min(w0 - 30, 380);
   const body = [], wrapW = Math.floor((bw - 24) / 6); for (const r of S.rows || []) body.push(r); if (S.note) { body.push(null); for (const l of wrapT(S.note, wrapW)) body.push({ w: l }); }
   const bh = Math.min(h0 - 16, 36 + body.reduce((a, r) => a + (r === null ? 4 : 9), 0) + 18), bx = x0 + (w0 - bw) / 2, by = y0 + Math.max(4, (h0 - bh) / 2 - 4), vis = Math.round(bh * f);
   ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(x0, y0, w0, h0); ctx.save(); ctx.beginPath(); ctx.rect(bx - 2, by, bw + 4, vis); ctx.clip();
-  ctx.fillStyle = S.paper || '#f2ecd8'; ctx.fillRect(bx, by, bw, bh); greenPage(bx, by, bw, bh, by + 36); ctx.fillStyle = '#d8d0b8'; for (let yy = by + 4; yy < by + bh; yy += 6) { ctx.fillRect(bx + 3, yy, 2, 2); ctx.fillRect(bx + bw - 5, yy, 2, 2); }
+  ctx.fillStyle = S.paper || '#f2ecd8'; ctx.fillRect(bx, by, bw, bh); greenPage(bx, by, bw, bh, by + 36); tractorEdge(bx, by, bw, bh);
   let y = by + 6; text(S.head || 'KEPLER-NET', bx + 12, y, { color: '#7a6a50', nohl: true }); text(S.no || '', bx + bw - 12, y, { color: '#7a6a50', align: 'right', nohl: true }); y += 11;
   text(S.title, bx + 12, y, { color: S.tcol || '#2a2418', size: 2, nohl: true }); if (S.stamp) { const sw0 = S.stamp.length * 6 + 10, sx0 = bx + bw - 12 - sw0; ctx.strokeStyle = S.scol || '#a02010'; ctx.strokeRect(sx0 + 0.5, y + 1.5, sw0, 12); text(S.stamp, sx0 + 5, y + 4, { color: S.scol || '#a02010', nohl: true }); } y += 19;
   for (const r of body) { if (y > by + bh - 20) break; if (r === null) { y += 4; continue; } if (r.w) { text(r.w, bx + 12, y, { color: r.col || '#4a4030', nohl: true }); y += 9; continue; } text(r[0], bx + 12, y, { color: '#7a6a50', nohl: true }); text(String(r[1]), bx + bw - 12, y, { color: r[2] || '#2a2418', align: 'right', nohl: true }); y += 9; }
@@ -13265,7 +13273,7 @@ function rcPaper(c, R, bx, by, bw, bh) {   // a receipt as it sits in the folder
   ctx.fillStyle = th ? '#f4f4ee' : '#f2ecd8'; ctx.fillRect(bx, by, bw, bh);
   if (th) { ctx.fillStyle = '#d6d6cc'; for (let x = bx; x < bx + bw; x += 6) { ctx.beginPath(); ctx.moveTo(x, by + bh); ctx.lineTo(x + 3, by + bh - 3); ctx.lineTo(x + 6, by + bh); ctx.fill(); } const g0 = ctx.createLinearGradient(bx, 0, bx + bw, 0); g0.addColorStop(0, 'rgba(0,0,0,0.10)'); g0.addColorStop(0.12, 'rgba(0,0,0,0)'); g0.addColorStop(0.88, 'rgba(0,0,0,0)'); g0.addColorStop(1, 'rgba(0,0,0,0.12)'); ctx.fillStyle = g0; ctx.fillRect(bx, by, bw, bh); }   // the roll wants to curl back up
   else { const w1 = bw - 24, big1 = R.t.length * 12 <= w1 - (R.st ? R.st.length * 6 + 16 : 0); greenPage(bx, by, bw, bh, by + 27 + (big1 ? 18 : 11 + (R.st ? 14 : 0)));
-    ctx.fillStyle = '#d8d0b8'; for (let yy = by + 4; yy < by + bh; yy += 6) { ctx.fillRect(bx + 3, yy, 2, 2); ctx.fillRect(bx + bw - 5, yy, 2, 2); } }
+    tractorEdge(bx, by, bw, bh); }
   ctx.save(); ctx.globalAlpha = 1 - fd; let y = by + 6; const L = bx + (th ? 8 : 12), Rt = bx + bw - (th ? 8 : 12), w0 = Rt - L;
   text(fitText(th ? 'SHIP\'S PRINTER · TILL ROLL' : R.h || 'KEPLER-NET', w0 - 60), L, y, { color: dim, nohl: true }); text('KN-' + String(R.id).padStart(5, '0'), Rt, y, { color: dim, align: 'right', nohl: true }); y += 10;
   text(fitText(RC_CAT[R.cat] + ' · DAY ' + R.d.toFixed(1) + ' · ' + placeShort(R.at), w0), L, y, { color: dim, nohl: true }); y += 11;
