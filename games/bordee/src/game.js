@@ -244,14 +244,15 @@ function txt(s, x, y, size = 18, col = '#f4f7fa', align = 'left', w = 700, font 
 function house(x, y, st) { const col = { todo: '#8a96ad', done: '#7cf59a', refilled: '#ffc94a', late: '#ff6a5a' }[st]; ctx.fillStyle = col; ctx.fillRect(x, y + 6, 14, 10); ctx.beginPath(); ctx.moveTo(x - 2, y + 7); ctx.lineTo(x + 7, y); ctx.lineTo(x + 16, y + 7); ctx.fill(); ctx.fillStyle = '#0c111a'; ctx.fillRect(x + 5, y + 10, 4, 6); }
 function hud() {
   const P = Truck;
-  panel(12, 12, 176, 56); txt(clock(G.min), 26, 34, 26, '#f4f7fa', 'left', 800, MONO); txt(T('week')[5] + ' ' + T('date') + (easy() ? ' · ' + T('easyTag') : ''), 26, 56, 13, easy() ? '#7cf59a' : '#9aa6c8');
-  if (G.fast) txt('▶▶', 160, 34, 16, '#ffd23f');
-  panel(VW - 132, 12, 120, 40); txt(money(G.cash), VW - 22, 32, 20, G.cash < 0 ? '#ff6a5a' : '#7cf59a', 'right', 800, MONO);
-  // the twelve clients
-  const wx = VW / 2 - 12 * 22 / 2; panel(wx - 12, 12, 12 * 22 + 20, 32, 0.7);
-  World.clients.forEach((c, k) => house(wx + k * 22, 18, c.state));
+  hudTruckBox();
+  // top left: the clock, the date, and the twelve clients under it
+  fadeFor('clock', 12, 12, 232, 86);
+  panel(12, 12, 232, 86); txt(clock(G.min), 26, 34, 26, '#f4f7fa', 'left', 800, MONO); txt(T('week')[5] + ' ' + T('date') + (easy() ? ' · ' + T('easyTag') : ''), 26, 56, 13, easy() ? '#7cf59a' : '#9aa6c8');
+  if (G.fast) txt('▶▶', 214, 34, 16, '#ffd23f');
+  World.clients.forEach((c, k) => house(24 + k * 18, 70, c.state));
+  fadeFor('cash', VW - 132, 12, 120, 40); panel(VW - 132, 12, 120, 40); txt(money(G.cash), VW - 22, 32, 20, G.cash < 0 ? '#ff6a5a' : '#7cf59a', 'right', 800, MONO); ctx.globalAlpha = 1;
   // blade gauge
-  panel(12, VH - 92, 196, 80);
+  fadeFor('blade', 12, VH - 92, 196, 80); panel(12, VH - 92, 196, 80);
   const gx = 62, gy = VH - 46; ctx.strokeStyle = '#3d4a58'; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(gx, gy, 30, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke();
   ctx.strokeStyle = P.down ? '#ffd23f' : '#9aa6c8'; ctx.lineWidth = 4; ctx.beginPath(); const a = -Math.PI / 2 + P.ang * 1.2; ctx.moveTo(gx, gy); ctx.lineTo(gx + Math.cos(a) * 28, gy + Math.sin(a) * 28); ctx.stroke();
   txt(Math.round(P.ang * 180 / Math.PI) + '°', gx, gy + 14, 15, '#f4f7fa', 'center', 800, MONO);
@@ -259,16 +260,19 @@ function hud() {
   ctx.fillStyle = '#2a3440'; ctx.fillRect(104, VH - 56, 90, 8); ctx.fillStyle = P.load / P.cap > 0.85 ? '#ff6a5a' : '#e8eef8'; ctx.fillRect(104, VH - 56, 90 * clamp(P.load / P.cap, 0, 1), 8);
   txt(Math.round(Math.abs(P.v) * 3.6) + ' ' + T('km'), 104, VH - 32, 18, '#f4f7fa', 'left', 800, MONO);
   // fuel: a needle, E to F, like the dash of the day
-  panel(VW - 132, VH - 72, 120, 60); const fx = VW - 72, fy = VH - 24; ctx.strokeStyle = '#3d4a58'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(fx, fy, 34, Math.PI * 1.2, Math.PI * 1.8); ctx.stroke();
+  fadeFor('fuel', VW - 132, VH - 72, 120, 60); panel(VW - 132, VH - 72, 120, 60); const fx = VW - 72, fy = VH - 24; ctx.strokeStyle = '#3d4a58'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(fx, fy, 34, Math.PI * 1.2, Math.PI * 1.8); ctx.stroke();
   const fa = Math.PI * 1.2 + (P.fuel / P.tank) * Math.PI * 0.6; ctx.strokeStyle = P.fuel / P.tank < 0.15 ? '#ff6a5a' : '#f4f7fa'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(fx, fy); ctx.lineTo(fx + Math.cos(fa) * 30, fy + Math.sin(fa) * 30); ctx.stroke();
   txt('E', VW - 112, VH - 34, 13, '#ff6a5a', 'center', 800); txt('F', VW - 32, VH - 34, 13, '#9aa6c8', 'center', 800);
-  truckIcon();
+  ctx.globalAlpha = 1; fadeFor('icon', 12, VH - 150, 196, 52); truckIcon();
   // toasts
-  G.toasts.forEach((ts, i) => { ctx.font = '700 19px ' + UIF; const w = ctx.measureText(ts.s).width + 30; panel(VW / 2 - w / 2, 56 + i * 40, w, 34, 0.9); txt(ts.s, VW / 2, 73 + i * 40, 19, '#f4f7fa', 'center'); });
+  fadeFor('toasts', VW / 2 - 260, 56, 520, G.toasts.length * 40); G.toasts.forEach((ts, i) => { ctx.font = '700 19px ' + UIF; const w = ctx.measureText(ts.s).width + 30; panel(VW / 2 - w / 2, 56 + i * 40, w, 34, 0.9); txt(ts.s, VW / 2, 73 + i * 40, 19, '#f4f7fa', 'center'); });
+  ctx.globalAlpha = 1;
   if (G.prompt) { ctx.font = '800 17px ' + UIF; const w = ctx.measureText(G.prompt.s).width + 20, x = clamp(G.prompt.x - G.camX - w / 2, 8, VW - w - 8); panel(x, G.prompt.y - 28, w, 28, 0.92); txt(G.prompt.s, x + w / 2, G.prompt.y - 14, 17, '#ffd23f', 'center', 800); }
+  ctx.globalAlpha = 1; fadeFor('coach', 200, VH - 64, 560, 48);
   if (G.coach) coachDraw();
   else if (G.hint > 0 && Input.last === 'pad') { const s = Save.d.lang === 'fr' ? 'R2 gaz · ✕ lame · stick droit : angle · □ clients' : 'R2 gas · ✕ blade · right stick: angle · □ clients'; ctx.globalAlpha = clamp(G.hint / 3, 0, 1); ctx.font = '700 17px ' + UIF; const w = ctx.measureText(s).width + 24; panel(VW / 2 - w / 2, VH - 52, w, 34, 0.85); txt(s, VW / 2, VH - 35, 17, '#f4f7fa', 'center'); ctx.globalAlpha = 1; }
   else if (G.hint > 0) { const s = Save.d.lang === 'fr' ? '↑ gaz · ↓ frein · espace : lame · Q/E : angle · Tab : clients' : '↑ gas · ↓ brake · space: blade · Q/E: angle · Tab: clients'; ctx.globalAlpha = clamp(G.hint / 3, 0, 1); ctx.font = '700 17px ' + UIF; const w = ctx.measureText(s).width + 24; panel(VW / 2 - w / 2, VH - 52, w, 34, 0.85); txt(s, VW / 2, VH - 35, 17, '#f4f7fa', 'center'); ctx.globalAlpha = 1; }
+  ctx.globalAlpha = 1;
   if (G.skip > 0) { ctx.fillStyle = 'rgba(6,10,20,0.55)'; ctx.fillRect(0, 0, VW, VH); txt(G.skipWhy, VW / 2, VH / 2, 26, '#f4f7fa', 'center', 800); txt(clock(G.min), VW / 2, VH / 2 + 36, 22, '#ffd23f', 'center', 800, MONO); }
   if (G.list) clientList();
   if (G.modal) breakdownPanel();
@@ -376,10 +380,20 @@ function zoomStep(dt) {   // slow: up close, 1.6×; cruising past 30 km/h: the w
   const kmh = Math.abs(Truck.v) * 3.6, tgt = dynCam() ? lerp(1.6, 1, clamp((kmh - 3) / 27, 0, 1)) : 1;
   G.zoom = lerp(G.zoom || 1, tgt, clamp(dt * (tgt < (G.zoom || 1) ? 1.6 : 0.7), 0, 1));
 }
+// where the truck and its blade are on screen, so a panel over it can step aside
+function hudTruckBox() {
+  const P = Truck, z = G.zt ? G.zt.z : 1, cx = G.zt ? G.zt.cx : VW / 2, cy = G.zt ? G.zt.cy : VH / 2; let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+  for (const [wx, wy] of truckPts(P.x, P.y, P.th, P.ang)) { const sx = (wx - G.camX - cx) * z + VW / 2, sy = (wy - cy) * z + VH / 2; x0 = Math.min(x0, sx); y0 = Math.min(y0, sy); x1 = Math.max(x1, sx); y1 = Math.max(y1, sy); }
+  G.tbox = [x0 - 28, y0 - 28, x1 + 28, y1 + 28];
+}
+function fadeFor(key, x, y, w, h) {
+  const b = G.tbox, over = b && b[0] < x + w && b[2] > x && b[1] < y + h && b[3] > y, A = G.hudA || (G.hudA = {});
+  A[key] = lerp(A[key] == null ? 1 : A[key], over ? 0.15 : 1, over ? 0.25 : 0.12); ctx.globalAlpha = A[key];
+}
 function zoomOn() {   // scale the scene around the truck: no extra copy, the canvas clips what falls outside
-  const z = G.zoom || 1; if (z < 1.005) return false; const P = Truck, sw = VW / z, sh = VH / z;
+  const z = G.zoom || 1; G.zt = null; if (z < 1.005) return false; const P = Truck, sw = VW / z, sh = VH / z;
   const cx = clamp(P.x - G.camX + (G.lead || 0) * 0.5, sw / 2, VW - sw / 2), cy = clamp(P.y, sh / 2, VH - sh / 2);
-  ctx.setTransform(z, 0, 0, z, VW / 2 - cx * z, VH / 2 - cy * z); ctx.imageSmoothingEnabled = true; return true;
+  ctx.setTransform(z, 0, 0, z, VW / 2 - cx * z, VH / 2 - cy * z); ctx.imageSmoothingEnabled = true; G.zt = { z, cx, cy }; return true;
 }
 function render() {
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1;
