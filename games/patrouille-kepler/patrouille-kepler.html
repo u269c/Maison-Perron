@@ -4842,8 +4842,9 @@ const pirateBounty = (i) => i < 8 ? Math.round([6000, 5200, 4600, 4000, 3500, 31
 // pirates roam: who is seen in which sector changes every few stardays
 const piratesAt = (id) => PIRATES.map((_, i) => i).filter((i) => seenAt(i) === id);
 function localPirate(id) { const hg = heldBy(id); if (hg >= 0 && Math.random() < 0.7) return hg; const here = piratesAt(id).filter((i) => i >= 8 || Math.random() < 0.25); return here.length ? here[(Math.random() * here.length) | 0] : 8 + ((Math.random() * (PIRATES.length - 8)) | 0); }
-const VERSION = '0.99.159';
+const VERSION = '0.99.160';
 const CHANGELOG = [
+  ['0.99.160', 'FIRST TIME? THE JUMPS AND EASY FLYING CHOICES ARE NOW SWITCHES ON A GAME OPTIONS PLATE, LIKE THE ONES IN OPTIONS, SO THEY READ AS SETTINGS AND NOT AS WAYS INTO THE GAME. ◄ ► STILL FLIPS THEM; OPTIONS > FLIGHT CHANGES THEM LATER.'],
   ['0.99.159', 'NICER TRACTOR HOLES: THE PRINTOUTS NOW HAVE PROPER ROUND PUNCHED HOLES DOWN BOTH EDGES, SPACED LIKE THE REAL THING, WITH A PERFORATED TEAR LINE BESIDE THEM. THE GREEN BANDS STOP AT THE PERFORATION.'],
   ['0.99.158', 'GREENBAR, PROPERLY: THE GREEN BANDS NOW RUN DOWN THE WHOLE PAGE, HEADER TO TEAR-OFF, LIKE REAL LINE-PRINTER STOCK, AND THE ROWS OF A PRINTOUT LAND IN THEM.'],
   ['0.99.157', 'GREENBAR PAPER. STATION PRINTOUTS AND THE RECEIPTS IN YOUR FOLDER NOW HAVE A PALE GREEN BAND ON EVERY OTHER ROW, LIKE THE OLD LINE-PRINTER STOCK, SO A LONG ROW IS EASY TO FOLLOW ACROSS. THE SHIP\'S TILL ROLL IS THERMAL PAPER AND STAYS PLAIN.'],
@@ -23820,8 +23821,8 @@ function endTour(done) { const T0 = G.tour; if (!T0) return; G.tour = null; telE
 function offerTutorial(persona) {
   G.state = 'tutask'; G.tutAsk = persona;
   setMenu([{ label: () => 'PLAY THE TUTORIAL', act: () => startTutorial(persona) }, { label: () => 'SKIP.. PEW PEW', act: () => { refreshBoard(true); toTerm(); } },
-    { on: () => pjMode(car()) === 'plaje', label: () => 'JUMPS: ' + (pjMode(car()) === 'plaje' ? 'BY HAND' : 'AUTOPILOT'), act: () => { const c = car(); c.trip = pjMode(c) === 'plaje' ? 'auto' : 'plaje'; Save.d.autoDock = c.trip === 'auto'; Save.save(); Audio.sfx('switch'); } },
-    { on: () => !!Save.d.easy, label: () => 'EASY FLYING: ' + (Save.d.easy ? 'ON' : 'OFF'), act: () => toggle('easy') }]);   // either way, SECTOR > MAP ◄ ► and OPTIONS > FLIGHT change them later
+    { sw: ['JUMPS', () => pjMode(car()) === 'plaje' ? 'BY HAND' : 'AUTOPILOT'], on: () => pjMode(car()) !== 'plaje', label: () => 'JUMPS: ' + (pjMode(car()) === 'plaje' ? 'BY HAND' : 'AUTOPILOT'), act: () => { const c = car(); c.trip = pjMode(c) === 'plaje' ? 'auto' : 'plaje'; Save.d.autoDock = c.trip === 'auto'; Save.save(); Audio.sfx('switch'); } },
+    { sw: ['EASY FLYING', () => Save.d.easy ? 'ON' : 'OFF'], on: () => !!Save.d.easy, label: () => 'EASY FLYING: ' + (Save.d.easy ? 'ON' : 'OFF'), act: () => toggle('easy') }]);   // either way, SECTOR > MAP ◄ ► and OPTIONS > FLIGHT change them later
 }
 function drawTutAsk() {
   setCam([0, 0, 0], G.titleB); CXv = CX; CYv = H * 0.5; drawSky(); render3D(); ctx.globalCompositeOperation = 'source-over';
@@ -23830,7 +23831,19 @@ function drawTutAsk() {
   text('FIRST TIME?', CX, 30, { size: 3, align: 'center', grad: ['#ffffff', '#ffd27a', '#ff8a3a'], outline: '#1a0a2a' });
   text(p ? LN(p.name) : '', CX, 62, { size: 2, align: 'center', color: '#c8f0ff' });
   wrapText('PART 1: ONE DEAD EASY GUIDED JOB. PART 2: A TOUR OF YOUR CRAFT AND YOUR CAREER GOALS. ABOUT 9 MINUTES. ONCE STARTED, △ TWICE SKIPS IT.', Math.floor(W * 0.8 / 6)).forEach((l, i) => text(l, CX, 86 + i * 11, { align: 'center', color: '#a8b0d0' }));
-  drawMenu(CX - 90, 130); text('▲ ▼ CHOOSE · ✕ OK · ◄ ► FLIP A SWITCH', CX, H - 12, { align: 'center', color: '#8088a8' });
+  drawTutMenu(124); text('▲ ▼ CHOOSE · ✕ OK · ◄ ► FLIP A SWITCH', CX, H - 12, { align: 'center', color: '#8088a8' });
+}
+function drawTutMenu(y) {   // the two choices as words, then the game options as switches on a plate, like OPTIONS: so they read as settings, not as ways in
+  Menu.rects = []; const its = Menu.items, rowsIt = its.filter((it) => !it.sw), sws = its.filter((it) => it.sw);
+  rowsIt.forEach((it, k) => { const i = its.indexOf(it), on = i === Menu.sel, yy = y + k * 19, w = text((on ? '> ' : '  ') + it.label(), CX - 90, yy, { size: 2, color: on ? '#ffd27a' : '#b4c0ec', outline: '#0a0614' }); Menu.rects.push([CX - 94, yy - 4, w + 8, 19, i]); });
+  if (!sws.length) return;
+  const labW = (it) => Math.max(28, txtW(it.sw[0]), txtW('AUTOPILOT')) + 16, PH = 54, pw = sws.reduce((a, it) => a + labW(it), 0) + 8, px = Math.round(CX - pw / 2), py = Math.min(y + rowsIt.length * 19 + 2, H - 16 - PH);
+  ctx.fillStyle = '#3a425e'; ctx.fillRect(px, py, pw, PH); ctx.fillStyle = '#171a28'; ctx.fillRect(px + 1, py + 1, pw - 2, PH - 2); ctx.fillStyle = '#22273a'; ctx.fillRect(px + 1, py + 1, pw - 2, 10);   // the plate and its title strip
+  for (const [sx2, sy2] of [[2, 12], [pw - 4, 12], [2, PH - 4], [pw - 4, PH - 4]]) { ctx.fillStyle = '#4a5478'; ctx.fillRect(px + sx2, py + sy2, 2, 2); }   // four screws
+  text('GAME OPTIONS', px + 5, py + 2, { color: '#8a94b8' });
+  let cx = px + 4; for (const it of sws) { const i = its.indexOf(it), w = labW(it), sel = i === Menu.sel, on = !!it.on(), sx = cx + Math.round(w / 2) - 7;
+    drawSwitch(sx, py + 12, on, sel); [it.sw[0], it.sw[1]()].forEach((l, k) => text(l, cx + Math.round(w / 2), py + 36 + k * 9, { color: sel ? '#ffd27a' : k ? (on ? '#5aff8a' : '#8a94b8') : '#d8e0f8', align: 'center' }));
+    Menu.rects.push([cx, py + 11, w, PH - 11, i]); cx += w; }
 }
 function startTutorial(persona) {
   const c = car(); G.term.sheets = null; refreshBoard(true); c.hull = Math.round(shipStats(c.ship).hull * 0.7); c.fuel = Math.max(c.fuel, 6);
