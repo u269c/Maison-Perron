@@ -2,7 +2,7 @@
 // ── BORDÉE · v0.1 · Les Productions Maison Perron ─────────────────────
 // Act I slice: the first storm of winter 1965–66, rue Masson, one pickup, twelve driveways.
 // Everything is drawn in code and every sound is synthesized live. One file, no dependencies.
-const VERSION = '0.5';
+const VERSION = '0.6';
 const VW = 960, VH = 540;                 // the screen, in game pixels
 const PXM = 16;                           // pixels per metre
 const CS = 2;                             // snow cell size in pixels (12.5 cm)
@@ -30,7 +30,7 @@ const TXT = {
     sub: 'Une compagnie de déneigement. Montréal, 1965 → 2040.', start: 'COMMENCER', opts: 'OPTIONS', vib: 'VIBRATIONS DE LA MANETTE', lang: 'LANGUE : FRANÇAIS', ctl: 'COMMANDES', rumble: 'VIBRATIONS', camL: 'CAMÉRA', camDyn: 'DYNAMIQUE', camFix: 'FIXE',
     rOff: 'NON', rSoft: 'DOUCES', rStrong: 'FORTES', press: 'Appuie sur ✕',
     padOk: 'MANETTE OK', padNone: 'MANETTE : APPUIE SUR UN BOUTON', padFocus: 'MANETTE : CLIQUE DANS LE JEU D\'ABORD', padBlocked: 'MANETTE : BLOQUÉE PAR CETTE PAGE',
-    v01: 'v0.5 · Acte I · la première bordée',
+    v01: 'v0.6 · Acte I · la première bordée',
     introT: 'HIVER 1965–66',
     intro: ['Gérard Perron a 34 ans, un pick-up usagé, une lame droite et douze clients sur la rue Masson.',
       'Il neige depuis le souper. Les gens partent travailler à 7 h. Leurs entrées doivent être faites.',
@@ -72,7 +72,7 @@ const TXT = {
     sub: 'A snow removal company. Montreal, 1965 → 2040.', start: 'START', opts: 'OPTIONS', vib: 'CONTROLLER VIBRATION', lang: 'LANGUAGE: ENGLISH', ctl: 'CONTROLS', rumble: 'RUMBLE', camL: 'CAMERA', camDyn: 'DYNAMIC', camFix: 'FIXED',
     rOff: 'OFF', rSoft: 'SOFT', rStrong: 'STRONG', press: 'Press ✕',
     padOk: 'CONTROLLER OK', padNone: 'CONTROLLER: PRESS ANY BUTTON', padFocus: 'CONTROLLER: CLICK INSIDE THE GAME FIRST', padBlocked: 'CONTROLLER: BLOCKED BY THIS PAGE',
-    v01: 'v0.5 · Act I · the first storm',
+    v01: 'v0.6 · Act I · the first storm',
     introT: 'WINTER 1965–66',
     intro: ['Gérard Perron is 34. He has a used pickup, a straight blade and twelve clients on rue Masson.',
       'It has been snowing since supper. People leave for work at 7. Their driveways have to be done.',
@@ -187,6 +187,7 @@ const Audio = {
     // blade scrape + snow whoosh
     const mk = (type, f, q) => { const s = ac.createBufferSource(); s.buffer = nb; s.loop = true; const fl = ac.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q; const g = ac.createGain(); g.gain.value = 0; s.connect(fl); fl.connect(g); g.connect(m); s.start(); return { g, fl }; };
     this.scrape = mk('bandpass', 2400, 3); this.whoosh = mk('lowpass', 700, 0.7); this.wind = mk('bandpass', 420, 0.6);
+    this.spin = mk('bandpass', 900, 1.6); this.spinLo = mk('lowpass', 260, 1.2);   // tires spinning in snow: a hiss on a growl
     this.music = ac.createGain(); this.music.gain.value = 0.22; const mlp = ac.createBiquadFilter(); mlp.type = 'lowpass'; mlp.frequency.value = 2600; this.music.connect(mlp); mlp.connect(m);
   },
   set(p, v, t = 0.06) { if (this.ac) p.setTargetAtTime(v, this.ac.currentTime, t); },
@@ -194,6 +195,7 @@ const Audio = {
     if (!this.ac) return; const e = this.eng, f = 34 + rpm * 46;
     this.set(e.g.gain, on ? 0.2 + load * 0.12 : 0); this.set(e.o1.frequency, f); this.set(e.o2.frequency, f * 1.012); this.set(e.o3.frequency, f / 2); this.set(e.lp.frequency, 220 + rpm * 520 + load * 200); this.set(e.lfo.frequency, 6 + rpm * 14);
   },
+  tires(s) { if (!this.ac) return; this.set(this.spin.g.gain, s * 0.55); this.set(this.spin.fl.frequency, 700 + s * 900); this.set(this.spinLo.g.gain, s * 0.6); },
   blade(scrape, cast, wind) { if (!this.ac) return; this.set(this.scrape.g.gain, scrape * 0.07); this.set(this.whoosh.g.gain, cast * 0.5); this.set(this.wind.g.gain, wind * 0.05); },
   thump(s = 1) { // fat, low impact
     const ac = this.ac; if (!ac) return; const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(32, t + 0.35);

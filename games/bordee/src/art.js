@@ -115,6 +115,7 @@ function bakeWorld() {
   }
   // the service station
   const S = World.station; noiseFill(S.x, 30, S.w, Y.face - 30, [150, 150, 152], 0.1);
+  noiseFill(S.x, 0, S.w, 30, [196, 202, 216], 0.07); F(S.x, 26, S.w, 4, [92, 86, 84]); for (let px = S.x + 8; px < S.x + S.w - 8; px += 24) F(px, 4, 14, 2, [150, 156, 170]);   // the snowy roof of the garage behind the pumps
   F(S.x + 6, 30, S.w - 12, 40, [214, 210, 200]); F(S.x + 6, 30, S.w - 12, 4, [190, 40, 34]); F(S.x + 20, 44, 50, 22, [255, 230, 160], e); F(S.x + 90, 44, 26, 26, [60, 50, 40]);
   F(S.x + 6, 70, S.w - 12, 3, [238, 243, 250]); sign(b, e, S.x + 30, 32, 'STATION-SERVICE', [190, 40, 34]);
   F(S.x + 60, 98, 80, 16, [120, 120, 124]); for (const px of [S.x + 74, S.x + 118]) { F(px, 96, 10, 20, [200, 40, 34]); F(px + 2, 98, 6, 6, [255, 240, 200], e); }

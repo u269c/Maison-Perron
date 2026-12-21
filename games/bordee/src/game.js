@@ -12,7 +12,7 @@ const START_MIN = 22 * 60, END_MIN = 540, SNOW_END = 300, RATE = 3.0;   // 22:00
 function newStats() { return { moved: 0, km: 0, bladeKm: 0, castMax: 0, maxLoad: 0, hits: 0, claims: 0, litres: 0, top: 0, angSum: 0, angT: 0, carsBuried: 0, compl: 0, tips: 0, fuelCost: 0, repairs: 0, paid: 0, done: 0, complByCause: { car: 0, late: 0 }, doneTimes: [], hitsBy: [0, 0, 0, 0], worst: 0, claimsBy: {}, log: [], cans: 0 }; }
 function resetNight() {
   layoutWorld(); initSnow(6);
-  Object.assign(Truck, { x: 150, y: LANE_S, th: 0, v: 0, steer: 0, ang: 0.45, down: false, load: 0, prev: null, wp: null, fuel: 34, hose: 1, beacon: 0, hitCool: 0, odo: 0, bladeOdo: 0, stress: 0, rev: false });
+  Object.assign(Truck, { x: 150, y: LANE_S, th: 0, v: 0, steer: 0, ang: 0.45, down: false, load: 0, prev: null, wp: null, vh: null, slip: 0, spin: 0, drive: 'rwd', hitSign: 0, fuel: 34, hose: 1, beacon: 0, hitCool: 0, odo: 0, bladeOdo: 0, stress: 0, rev: false });
   Object.assign(G, { min: 0, speed: 1, fast: false, skip: 0, modal: null, pause: null, list: false, cash: 18, rep: 3, toasts: [], agents: [], parts: [], fallAcc: 0, fell: 6, ev: {}, st: newStats(), broke: false, hint: 22, camX: 0, endT: 0, lead: 0, zoom: 1, coach: Save.d.coachDone ? null : { k: 0, stage: 0, t: 0 }, carnet: false });
   dmgReset();
 }
@@ -56,7 +56,7 @@ function clientsCheck() {
 }
 function endNight() {
   clientsCheck(); for (const c of World.clients) { if (c.ok) { c.paid = true; G.cash += FEE; G.st.paid += FEE; G.st.done++; G.rep += 0.12; } else { c.compl = true; G.st.compl++; G.st.complByCause.late++; G.rep -= 0.25; } }
-  G.rep = clamp(G.rep, 0, 5); G.state = 'report'; G.sel = 0; Audio.musicOn = true; Audio.mstep = 0; Audio.engine(false, 0, 0); Audio.blade(0, 0, 0);
+  G.rep = clamp(G.rep, 0, 5); G.state = 'report'; G.sel = 0; Audio.musicOn = true; Audio.mstep = 0; Audio.engine(false, 0, 0); Audio.blade(0, 0, 0); Audio.tires(0);
   const gar = garageTotal(); G.cash -= gar; G.st.garage = gar;
   Save.d.runs++; const s = G.st; const net = nightNet(s);
   if (!easy() && (!Save.d.best || net > Save.d.best.net)) Save.d.best = { net, done: s.done, compl: s.compl }; Save.store();
@@ -100,7 +100,7 @@ function update(dt) {
   // play
   if (G.pause) return pauseInput(inp);
   if (inp.e.opt) { G.pause = { sel: 0, nerds: false }; Audio.blip(); return; }
-  if (G.modal) { breakdownInput(inp); Audio.engine(true, 0.05, 0); Audio.blade(0, 0, G.snowRate ? 1 : 0.3); return; }
+  if (G.modal) { breakdownInput(inp); Audio.tires(0); Audio.engine(true, 0.05, 0); Audio.blade(0, 0, G.snowRate ? 1 : 0.3); return; }
   if (inp.e.sq) { G.list = !G.list; Audio.blip(); }
   if (inp.e.tri) { Audio.horn(); rumble(0.15, 0, 80); }
   if (inp.e.pad) { G.fast = !G.fast; Audio.blip(); if (G.fast) toast(T('tFast') + ' ×4', 1.2); }
@@ -151,7 +151,7 @@ function pauseInput(inp) {
     if (P.sel === 0) G.pause = null; else if (P.sel === 1) { G.pause = null; G.state = 'howto'; G.howT = 0; G.howFrom = 'pause'; } else if (P.sel === 2) P.nerds = true; else if (P.sel === 3) { Save.d.rumble = (Save.d.rumble + 1) % 3; Save.store(); rumble(0.5, 0.8, 200); } else if (P.sel === 4) { Save.d.dynCam = !dynCam(); Save.store(); } else if (P.sel === 5) { Save.d.easy = !easy(); Save.store(); }
     else { resetNight(); G.state = 'intro'; G.pause = null; }
   }
-  Audio.engine(true, 0.02, 0); Audio.blade(0, 0, 0.2);
+  Audio.engine(true, 0.02, 0); Audio.blade(0, 0, 0.2); Audio.tires(0);
 }
 
 // ── drawing ────────────────────────────────────────────────────────────
@@ -169,7 +169,7 @@ function drawSnow(cx0) {
 }
 function drawScene(withTruck = true) {
   const cam = Math.round(G.camX + (G.shake ? (Math.random() - 0.5) * G.shake : 0)), cx0 = Math.floor(cam / CS), off = cam - cx0 * CS;
-  ctx.globalCompositeOperation = 'source-over'; ctx.drawImage(Bake.base, cam, 0, VW, VH, 0, 0, VW, VH);
+  ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = '#10141c'; ctx.fillRect(0, 0, VW, VH); ctx.drawImage(Bake.base, cam, 0, VW, VH, 0, 0, VW, VH);
   drawSnow(cx0); ctx.drawImage(SC, 0, 0, SC.width, SC.height, -off, 0, SC.width * CS, SC.height * CS);
   // oil from a burst hose
   for (const p of G.parts) if (p.kind === 'oil') { ctx.fillStyle = 'rgba(40,30,20,0.55)'; ctx.fillRect(p.x - cam, p.y, 3, 2); }
@@ -308,12 +308,12 @@ function nerdRows() {
   const s = G.st, P = Truck;
   return [[T('rMoved'), num(s.moved, 1) + ' m³'], [T('rSnow'), num(G.fell, 1) + ' cm'], [T('rKm'), num(s.km, 2) + ' km'], [T('rBlade'), num(s.bladeKm, 2) + ' km'],
     [T('rCast'), num(s.castMax, 1) + ' m'], [T('rMaxLoad'), num(s.maxLoad, 2) + ' m³'], [T('rAngle'), num(s.angT ? s.angSum / s.angT * 180 / Math.PI : 0, 0) + '°'], [T('rTop'), num(s.top, 0) + ' km/h'],
-    [T('rLitres'), num(s.litres, 1) + ' L · ' + num(s.litres / 4.546, 1) + ' gal'], [T('rHitsLv'), s.hitsBy[1] + ' · ' + s.hitsBy[2] + ' · ' + s.hitsBy[3]], [T('rWorst'), num(s.worst, 0) + ' km/h'], [T('rTruck'), num(truckCond() * 100, 0) + ' %'],
+    [T('rLitres'), num(s.litres, 1) + ' L · ' + num(s.litres / 4.546, 1) + ' gal'], [T('rHitsLv'), s.hitsBy[1] + ' · ' + s.hitsBy[2] + ' · ' + s.hitsBy[3]], [T('rWorst'), num(s.worst, 0) + ' km/h'], [T('rSlip'), num(s.slipMax || 0, 0) + '°'], [T('rTruck'), num(truckCond() * 100, 0) + ' %'],
     [T('rTemp'), Math.round(82 + (P.cooked ? 1 : P.heat) * 40) + ' °C'], [T('rCompl'), String(s.compl)], [T('rHose'), P.hose === 1 ? 'OK' : P.hose > 0 ? 'patch' : '✗']];
 }
 function nerdsPanel() {
   if (G.pause.page === 1) { carnetPanel(110, 50, 740, 440); txt(T('page') + '   ' + T('back'), 826, 474, 14, '#9aa6c8', 'right'); return; }
-  panel(260, 50, 440, 450, 0.96); txt('STATS FOR NERDS', 284, 76, 15, '#ffd23f', 'left', 800, MONO); nerdRows().forEach(([a, b], i) => { txt(a, 284, 108 + i * 24, 16, '#9aa6c8'); txt(b, 676, 108 + i * 24, 16, '#f4f7fa', 'right', 800, MONO); }); txt(T('page') + '   ' + T('back'), 676, 482, 14, '#9aa6c8', 'right'); }
+  panel(260, 50, 440, 450, 0.96); txt('STATS FOR NERDS', 284, 76, 15, '#ffd23f', 'left', 800, MONO); nerdRows().forEach(([a, b], i) => { txt(a, 284, 106 + i * 23, 16, '#9aa6c8'); txt(b, 676, 106 + i * 23, 16, '#f4f7fa', 'right', 800, MONO); }); txt(T('page') + '   ' + T('back'), 676, 482, 14, '#9aa6c8', 'right'); }
 function titleScreen() {
   drawScene(false); const g = ctx.createLinearGradient(0, 0, 0, VH); g.addColorStop(0, 'rgba(6,10,24,0.82)'); g.addColorStop(0.55, 'rgba(6,10,24,0.35)'); g.addColorStop(1, 'rgba(6,10,24,0.85)'); ctx.fillStyle = g; ctx.fillRect(0, 0, VW, VH);
   // the title, snow on its shoulders

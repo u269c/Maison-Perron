@@ -114,14 +114,25 @@ function blockedAt(x, y, th, ang) {
   }
   return null;
 }
+function densePen(x, y, th, ang) {
+  const fx = Math.cos(th), fy = Math.sin(th), rx = -fy, ry = fx, hl = TRK.L / 2 - 2, hw = TRK.W / 2 - 1; let n = 0;
+  const chk = (px, py) => { if (px < 2 || py < 2 || px > WW - 2 || py > WH - 2) { n++; return; } const m = Snow.M[cellAt(px, py)]; if (m === 1 || m === 2 || m === 3) { n++; return; } for (const a of G.agents) if (a.solid && px > a.x - a.w / 2 && px < a.x + a.w / 2 && py > a.y - a.h / 2 && py < a.y + a.h / 2) { n++; return; } };
+  for (let a = -hl; a <= hl; a += 3) { chk(x + fx * a + rx * hw, y + fy * a + ry * hw); chk(x + fx * a - rx * hw, y + fy * a - ry * hw); }
+  for (let b = -hw; b <= hw; b += 3) { chk(x + fx * hl + rx * b, y + fy * hl + ry * b); chk(x - fx * hl + rx * b, y - fy * hl + ry * b); }
+  const g = bladeGeom(x, y, th, ang, TRK.L / 2 + 9, 18.5); for (let t = 0; t <= 1.001; t += 0.08) chk(lerp(g.ax, g.bx, t), lerp(g.ay, g.by, t));
+  for (const [px, py] of truckPts(x, y, th, ang)) chk(px, py);   // the collision points themselves too
+  return n;
+}
 function updateTruck(dt, inp, gameMin) {
   const P = Truck, frozen = G.modal || G.skip > 0;
   // controls
   let gas = frozen ? 0 : inp.gas, brake = frozen ? 0 : inp.brake;
   if (P.fuel <= 0) gas = 0;
+  const a0 = P.ang;
   if (!frozen) {
     const Dm = dmgEff(), amax = 0.62 * (1 - 0.45 * Dm.mount), bias = Dm.mount * 0.22;
     if (P.hose === 0 || Dm.mount >= 0.8) { /* hydraulics dead or the frame bent: the angle is stuck */ } else if (inp.angle != null) P.ang = lerp(P.ang, clamp(inp.angle * 0.62 + bias, -amax, amax), clamp(dt * 10, 0, 1)); else if (inp.angStep) P.ang = clamp(P.ang + inp.angStep * dt * 1.1, -amax, amax);
+    if (P.ang !== a0 && densePen(P.x, P.y, P.th, P.ang) > densePen(P.x, P.y, P.th, a0)) P.ang = a0;   // the blade can't swing into a wall
     if (inp.e.x) { if (P.hose === 0) { toast(T('tNoBlade'), 1.2); Audio.bad(); } else { if (P.down) dropLoad(); P.down = !P.down; Audio.hiss(); rumble(0.3, 0.1, 90); } }
   }
   const sp = Math.abs(P.v), st = frozen ? 0 : inp.steer, ice = iceAt(P.x, P.y), pull = sp > 0.8 ? dmgEff().steer * (0.07 + 0.03 * Math.sin(G.t * 9)) : 0;
@@ -136,23 +147,41 @@ function updateTruck(dt, inp, gameMin) {
   const fxv = Math.cos(P.th), fyv = Math.sin(P.th); let under = 0, cnt = 0;
   for (const [ox, oy] of [[0.3, 0.45], [0.3, -0.45], [-0.3, 0.45], [-0.3, -0.45]]) { const px = P.x + fxv * ox * TRK.L - fyv * oy * TRK.W, py = P.y + fyv * ox * TRK.L + fxv * oy * TRK.W, i = cellAt(px, py); if (i >= 0 && !Snow.M[i]) { under += Snow.D[i]; cnt++; Snow.D[i] = Math.max(Snow.D[i] * (1 - 0.35 * dt * Math.min(1, sp)), Math.min(Snow.D[i], 3)); Snow.DIRT[i] = Math.min(255, Snow.DIRT[i] + (sp > 1 ? 2 : 0)); } }
   under = cnt ? under / cnt : 0;
-  const drag = 0.2 + under * 0.026 + (P.down ? (P.load / P.cap) * 2.6 : 0) + 0.004 * P.v * P.v;
+  const drag = 0.2 + under * 0.026 + (P.down ? (P.load / P.cap) * 2.6 : 0) + 0.004 * P.v * P.v + Math.abs(P.slip || 0) * 3.5;   // sliding sideways scrubs speed
+  // grip: snow tires on a rear-wheel-drive 1965 pickup. A plowed street holds about 0.55 g, packed snow 0.28, the hydrant's ice 0.12.
+  const mu0 = (ice ? 0.12 : lerp(0.55, 0.28, clamp(under / 6, 0, 1))) * (P.drive === 'awd' ? 1.15 : 1);
+  const spin = clamp(gas * gas * clamp((0.62 - mu0) / 0.34, 0, 1) * (P.drive === 'awd' ? 0.35 : 1) * (sp < 5 ? 1 : 0.3), 0, 1);   // the rear wheels break loose on the gas
+  acc *= 1 - 0.35 * spin;
   if (ice) acc *= 0.3;   // a frozen hydrant puddle: no grip
   acc -= Math.sign(P.v) * Math.min(Math.abs(P.v) / Math.max(dt, 1e-3), drag * (ice ? 0.3 : 1));
   P.v = clamp(P.v + acc * dt, -2.8, 16.5);
   if (Math.abs(P.v) < 0.03 && !gas && !brake) P.v = 0;
   // move, collide
-  const om = P.v / TL * Math.tan(P.steer) * (under > 8 ? 0.85 : 1) * (ice ? 0.35 : 1), nth = P.th + om * dt, nx = P.x + Math.cos(nth) * P.v * dt * PXM, ny = P.y + Math.sin(nth) * P.v * dt * PXM;
+  // past the front tires' grip the nose won't turn any tighter (understeer); on the gas the rear steps out and the truck drifts;
+  // hard on the brakes in snow the wheels lock and it slides straight
+  const sv = Math.abs(P.v), g9 = mu0 * 9.8, muR = g9 * (P.v > 0 && P.drive !== 'awd' ? 1 - 0.5 * gas * clamp((0.62 - mu0) / 0.34, 0, 1) : 1);
+  let om = P.v / TL * Math.tan(P.steer) * (under > 8 ? 0.85 : 1);
+  if (sv > 1) om = clamp(om, -g9 / sv, g9 / sv);
+  if (brake > 0.6 && sv > 3 && mu0 < 0.4) om *= 0.35;
+  const nth = P.th + om * dt;
+  if (P.vh == null || sv < 1 || P.v < 0) P.vh = nth;
+  else { const d = Math.atan2(Math.sin(nth - P.vh), Math.cos(nth - P.vh)); P.vh += clamp(d, -muR / sv * dt, muR / sv * dt); }
+  P.slip = P.v > 1 ? Math.atan2(Math.sin(nth - P.vh), Math.cos(nth - P.vh)) : 0; P.spin = Math.max(spin, clamp(Math.abs(P.slip) * 4 - 0.15, 0, 1));
+  G.st.slipMax = Math.max(G.st.slipMax || 0, Math.abs(P.slip) * 180 / Math.PI);
+  const nx = P.x + Math.cos(P.vh) * P.v * dt * PXM, ny = P.y + Math.sin(P.vh) * P.v * dt * PXM;
   P.hitCool = Math.max(0, P.hitCool - dt);
   let hit = blockedAt(nx, ny, nth, P.ang), slid = false, frac = 0; const h0 = hit, v0 = Math.abs(P.v);
+  // already in contact: driving the other way from the push that got you there is always allowed, so you can back out of anything
+  if (hit && P.v !== 0 && Math.sign(P.v) !== P.hitSign && densePen(P.x, P.y, P.th, P.ang) > 0) hit = null;
+  if (hit && densePen(P.x, P.y, P.th, P.ang) === 0) P.hitSign = Math.sign(P.v) || P.hitSign;   // remember which way we were going when we first touched
   if (hit) {   // can it slide along? only a glancing touch slides; head-on, it's a knock
     const want = v0 * dt * PXM; let best = null, bm = -1;
     for (const [tx, ty, tth] of [[nx, P.y, nth], [P.x, ny, nth], [nx, ny, P.th], [P.x, P.y, nth]]) if (!blockedAt(tx, ty, tth, P.ang)) { const m = Math.hypot(tx - P.x, ty - P.y) + (tth !== P.th ? 0.01 : 0); if (m > bm) { bm = m; best = [tx, ty, tth]; } }
     frac = want > 1e-4 ? clamp(bm / want, 0, 1) : 1;
-    if (best && (frac >= 0.55 || v0 < LV[0])) { [P.x, P.y, P.th] = best; P.v *= frac >= 0.55 ? Math.pow(0.4, dt) : 0.5; hit = null; slid = true; if (Math.random() < dt * 6) rumble(0.15, 0.05, 50); }
+    if (best && (frac >= 0.55 || v0 < LV[0])) { [P.x, P.y, P.th] = best; P.vh = P.th; P.v *= frac >= 0.55 ? Math.pow(0.4, dt) : 0.5; hit = null; slid = true; if (Math.random() < dt * 6) rumble(0.15, 0.05, 50); }
   }
   if (hit) {
-    const imp = v0 * (1 - 0.6 * frac); P.v = -P.v * (imp > LV[2] ? 0.3 : 0.2);
+    const imp = v0 * (1 - 0.6 * frac); P.v = -P.v * (imp > LV[2] ? 0.3 : 0.2); P.vh = P.th;
     if (imp > LV[0] && P.hitCool <= 0) { P.hitCool = 0.6; impact(hit, imp, hit.idx); }
     else if (imp > 0.4 && P.hitCool <= 0) { P.hitCool = 0.4; Audio.thump(0.25); rumble(0.15, 0.2, 80); }
   } else if (!slid) { P.th = nth; P.x = nx; P.y = ny; }
@@ -185,6 +214,8 @@ function updateTruck(dt, inp, gameMin) {
   if (!frozen) { const used = lph * gameMin / 60; P.fuel = Math.max(0, P.fuel - used); G.st.litres += used; }
   P.beacon += dt * 7;
   Audio.engine(P.fuel > 0, clamp(Math.abs(P.v) / 14 * 0.7 + gas * 0.3, 0, 1), P.down ? P.load / P.cap : 0);
+  Audio.tires(frozen ? 0 : P.spin || 0);
+  if ((P.spin || 0) > 0.3 && Math.random() < P.spin) { const c = Math.cos(P.th), s = Math.sin(P.th); for (const sd of [-1, 1]) G.parts.push({ kind: 'snow', x: P.x - c * 26 - s * sd * 14, y: P.y - s * 26 + c * sd * 14, vx: -c * 60 + (Math.random() - 0.5) * 40, vy: -s * 60 + (Math.random() - 0.5) * 40, t: 0.5, t0: 0.5 }); }
   Audio.blade(P.down && P.v > 0.25 ? 0.4 + scrape : 0, clamp(castNow * 0.6, 0, 1), G.snowRate > 0 ? 1 : 0.3);
   G.st.top = Math.max(G.st.top, P.v * 3.6);
 }
@@ -193,10 +224,16 @@ function dropLoad() { const P = Truck; if (P.load <= 0.001) { P.load = 0; return
 // ── other plows and vehicles: the city's plow, the sidewalk tractor, the milkman, a stuck car ──
 function agentStep(a, dt) {
   if (a.kind === 'plow' || a.kind === 'chen') {
-    const ahead = a.dir * (a.w / 2 + 14), fx = a.x + ahead;
-    const blockedByPlayer = Math.abs(fx - Truck.x) < a.w / 2 + 40 && Math.abs(a.y - Truck.y) < a.h / 2 + 24;
-    if (blockedByPlayer) { a.v = 0; a.honk -= dt; if (a.honk <= 0) { a.honk = 1.6; Audio.tone(220, 0.4, 'sawtooth', 0.1); Audio.tone(277, 0.4, 'sawtooth', 0.08); } return; }
-    a.v = Math.min(a.vmax, a.v + dt * 2.5); a.x += a.dir * a.v * dt * PXM;
+    const ahead = a.dir * (a.w / 2 + 14), fx = a.x + ahead; if (a.y0 == null) a.y0 = a.y;
+    const blockedByPlayer = !a.pass && Math.abs(fx - Truck.x) < a.w / 2 + 40 && Math.abs(a.y - Truck.y) < a.h / 2 + 24;
+    if (blockedByPlayer) {   // honk, and after three honks swing out around the truck
+      a.v = 0; a.honk -= dt;
+      if (a.honk <= 0) { a.honk = 1.4; a.honks = (a.honks || 0) + 1; Audio.tone(220, 0.4, 'sawtooth', 0.1); Audio.tone(277, 0.4, 'sawtooth', 0.08); if (a.honks >= 3) { const toRoad = a.y0 < (Y.r1 + Y.r2) / 2 ? 1 : -1; a.pass = { off: toRoad * (a.kind === 'plow' ? 60 : 64), until: Truck.x + a.dir * (TRK.L / 2 + 20 + a.w) }; a.honks = 0; } }
+      return;
+    }
+    if (a.pass && (a.x - a.pass.until) * a.dir > 0) a.pass = null;
+    a.y = lerp(a.y, a.y0 + (a.pass ? a.pass.off : 0), clamp(dt * 2.2, 0, 1));
+    a.v = Math.min(a.vmax * (a.pass ? 0.8 : 1), a.v + dt * 2.5); a.x += a.dir * a.v * dt * PXM;
     const th = a.dir > 0 ? 0 : Math.PI, geo = bladeGeom(a.x, a.y, th, a.ang, a.w / 2 + 10, a.half);
     if (a.prev) { const r = sweep(a.prev, geo, a.kind === 'chen' ? 1.5 : 1.0, true); cast(geo, a.ang, a.v, r.m3, 'c'); }
     a.prev = geo; wheelTracks(a, a.x, a.y, th, a.w, a.h, a.kind === 'chen' ? 3 : 2);

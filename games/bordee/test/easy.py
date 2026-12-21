@@ -22,7 +22,7 @@ async def main():
         async def fresh():
             await pg.evaluate("__reset(); __G.state='play'; __G.coach=null; __G.hint=0; Save.d.dynCam=false; __G.zoom=1; Save.d.easy=true"); await pg.wait_for_timeout(100)
         async def run(name, x, y, th, v, wait=450, down=False):
-            await pg.evaluate(f"Object.assign(__T,{{x:{x},y:{y},th:{th},v:{v},down:{str(down).lower()},prev:null,load:0,hitCool:0,ang:0}}); __G.camX=Math.max(0,{x}-480)")
+            await pg.evaluate(f"Object.assign(__T,{{x:{x},y:{y},th:{th},vh:{th},v:{v},down:{str(down).lower()},prev:null,load:0,hitCool:0,ang:0}}); __G.camX=Math.max(0,{x}-480)")
             await pg.wait_for_timeout(wait); await pg.screenshot(path=SHOT + 'd_' + name + '.png')
             r = await pg.evaluate("({log: __G.st.log.map(e => [e.type, e.l, Math.round(e.kmh), e.claim, e.part, e.scrape]), dmg: Object.fromEntries(Object.entries(__T.dmg).map(([k,v]) => [k, +v.toFixed(2)])), cash: +__G.cash.toFixed(2)})")
             r['rep'] = await pg.evaluate('__G.rep'); print(name, json.dumps(r))

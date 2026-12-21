@@ -6,7 +6,9 @@
 
 A retro top-down snow-removal career game in a single HTML file, played with a PlayStation controller. French first, English one click away.
 
-**v0.5 · Act I · la première bordée.** Winter 1965–66, Friday 17 December, 22:00 to 07:00 on rue Masson. Gérard Perron has a used pickup, a straight blade and twelve clients. Their driveways have to be clear before people leave for work at 7. The city plow comes by around 3:30 and fills everything back in.
+**v0.6 · Act I · la première bordée.** Winter 1965–66, Friday 17 December, 22:00 to 07:00 on rue Masson. Gérard Perron has a used pickup, a straight blade and twelve clients. Their driveways have to be clear before people leave for work at 7. The city plow comes by around 3:30 and fills everything back in.
+
+New in 0.6: grip. The 1965 pickup is rear-wheel drive on snow tires: past the front tires' grip it pushes wide (about 0.3 g on packed snow, 0.55 on a plowed street, 0.12 on ice), on the gas the rear steps out and it drifts, hard braking in snow locks the wheels and it slides straight. Wheelspin hisses and growls and throws snow; 4×4 trucks, for later, grip better. You can always back out of a wall you drove into, the blade can't be swung into one, the sidewalk tractors and the city plow honk three times and then go around you, and the gas station has a roof.
 
 New in 0.5: all twelve driveways can now be cleared. Poles no longer stand in a driveway's mouth, the car parked across one leaves room to squeeze in, and where a client's car is parked deep in the driveway you clear up to its bumper. A driveway counts as clear when most of it is under 4 cm (the blade is narrower than a driveway, so the edges may stay); during the storm it stays green about an hour before it needs another pass. Trucks and the city's machines leave tire tracks that fresh snow fills in. The controller no longer has to report itself as connected to be read.
 
