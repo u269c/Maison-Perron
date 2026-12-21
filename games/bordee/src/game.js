@@ -121,7 +121,8 @@ function update(dt) {
   G.parts = G.parts.filter((p) => p.t > 0).slice(-400);
   G.lead = lerp(G.lead || 0, clamp(Math.cos(P.th) * P.v * 14, -200, 200), clamp(dt * 1.2, 0, 1)); G.camX = lerp(G.camX, clamp(P.x - VW / 2 + G.lead, 0, WW - VW), clamp(dt * 4, 0, 1)); G.shake *= Math.pow(0.02, dt);
 }
-const TITLE_ITEMS = ['start', 'ctl', 'lang', 'rumble', 'cam', 'mode'];
+const TITLE_ITEMS = ['start', 'lang', 'rumble', 'cam', 'mode'];   // Commencer, then Options
+const TITLE_Y = [250, 334, 368, 402, 436];
 const modeLabel = () => T('modeL') + ' : ' + (easy() ? T('modeE') : T('modeN'));
 const dynCam = () => Save.d.dynCam !== false;
 const camLabel = () => T('camL') + ' : ' + (dynCam() ? T('camDyn') : T('camFix'));
@@ -314,8 +315,9 @@ function titleScreen() {
   ctx.fillStyle = '#f4f8ff'; ctx.fillText('BORDÉE', 48, 157); ctx.fillStyle = '#c8d6f0'; ctx.fillText('BORDÉE', 48, 159); ctx.fillStyle = '#ff8a2a'; ctx.fillText('BORDÉE', 48, 164);
   ctx.save(); ctx.beginPath(); ctx.rect(0, 0, VW, 96); ctx.clip(); ctx.fillStyle = '#ffb060'; ctx.fillText('BORDÉE', 48, 164); ctx.restore();
   txt(T('sub'), 52, 196, 20, '#ffd23f', 'left', 700);
-  TITLE_ITEMS.forEach((it, i) => { const on = G.sel === i; const s = it === 'start' ? T('start') : it === 'ctl' ? T('ctl') : it === 'lang' ? T('lang') : it === 'cam' ? camLabel() : it === 'mode' ? modeLabel() : T('rumble') + ' : ' + [T('rOff'), T('rSoft'), T('rStrong')][Save.d.rumble];
-    if (on) { ctx.fillStyle = '#ff8a2a'; ctx.fillRect(52, 250 + i * 38 - 16, 460, 32); } txt((on ? '▶ ' : '   ') + s, 64, 250 + i * 38, 19, on ? '#1a0d08' : '#f4f7fa', 'left', 800, MONO); });
+  TITLE_ITEMS.forEach((it, i) => { const on = G.sel === i; const s = it === 'start' ? T('start') : it === 'lang' ? T('lang') : it === 'cam' ? camLabel() : it === 'mode' ? modeLabel() : T('vib') + ' : ' + [T('rOff'), T('rSoft'), T('rStrong')][Save.d.rumble], y = TITLE_Y[i];
+    if (i === 1) txt(T('opts'), 64, 300, 15, '#ffd23f', 'left', 800, MONO);
+    if (on) { ctx.fillStyle = '#ff8a2a'; ctx.fillRect(52, y - 16, 480, 32); } txt((on ? '▶ ' : '   ') + s, 64, y, i ? 18 : 22, on ? '#1a0d08' : '#f4f7fa', 'left', 800, MONO); });
   const [ps, pc] = padStatus(); txt(ps, 52, VH - 54, 15, pc, 'left', 800, MONO);
   if (!Audio.ac || Audio.ac.state !== 'running') txt(Save.d.lang === 'fr' ? '♪ Clique une fois dans le jeu pour le son' : '♪ Click the game once for sound', VW - 24, VH - 54, 14, '#ffd27a', 'right', 700, MONO);
   txt('LES PRODUCTIONS MAISON PERRON · ' + T('v01'), 52, VH - 28, 13, '#9aa6c8', 'left', 700, MONO);

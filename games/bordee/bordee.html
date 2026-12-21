@@ -43,7 +43,7 @@ Save.load();
 // ── WORDS (FR first, EN a toggle away) ─────────────────────────────────
 const TXT = {
   fr: {
-    sub: 'Une compagnie de déneigement. Montréal, 1965 → 2040.', start: 'COMMENCER · HIVER 1965–66', lang: 'LANGUE : FRANÇAIS', ctl: 'COMMANDES', rumble: 'VIBRATIONS', camL: 'CAMÉRA', camDyn: 'DYNAMIQUE', camFix: 'FIXE',
+    sub: 'Une compagnie de déneigement. Montréal, 1965 → 2040.', start: 'COMMENCER', opts: 'OPTIONS', vib: 'VIBRATIONS DE LA MANETTE', lang: 'LANGUE : FRANÇAIS', ctl: 'COMMANDES', rumble: 'VIBRATIONS', camL: 'CAMÉRA', camDyn: 'DYNAMIQUE', camFix: 'FIXE',
     rOff: 'NON', rSoft: 'DOUCES', rStrong: 'FORTES', press: 'Appuie sur ✕',
     padOk: 'MANETTE OK', padNone: 'MANETTE : APPUIE SUR UN BOUTON', padFocus: 'MANETTE : CLIQUE DANS LE JEU D\'ABORD', padBlocked: 'MANETTE : BLOQUÉE PAR CETTE PAGE',
     v01: 'v0.4 · Acte I · la première bordée',
@@ -85,7 +85,7 @@ const TXT = {
     coachK: ['Va à l\'entrée de {n}. Entre le nez en premier.', 'Espace : baisse la lame au fond.', '↓ : recule jusque dans la rue. La lame tire la neige.', 'Espace : lève la lame. Le tas reste dans la rue.', 'Bravo ! Maison verte. Encore 11 · Tab pour la liste.'],
   },
   en: {
-    sub: 'A snow removal company. Montreal, 1965 → 2040.', start: 'START · WINTER 1965–66', lang: 'LANGUAGE: ENGLISH', ctl: 'CONTROLS', rumble: 'RUMBLE', camL: 'CAMERA', camDyn: 'DYNAMIC', camFix: 'FIXED',
+    sub: 'A snow removal company. Montreal, 1965 → 2040.', start: 'START', opts: 'OPTIONS', vib: 'CONTROLLER VIBRATION', lang: 'LANGUAGE: ENGLISH', ctl: 'CONTROLS', rumble: 'RUMBLE', camL: 'CAMERA', camDyn: 'DYNAMIC', camFix: 'FIXED',
     rOff: 'OFF', rSoft: 'SOFT', rStrong: 'STRONG', press: 'Press ✕',
     padOk: 'CONTROLLER OK', padNone: 'CONTROLLER: PRESS ANY BUTTON', padFocus: 'CONTROLLER: CLICK INSIDE THE GAME FIRST', padBlocked: 'CONTROLLER: BLOCKED BY THIS PAGE',
     v01: 'v0.4 · Act I · the first storm',
@@ -1138,7 +1138,8 @@ function update(dt) {
   G.parts = G.parts.filter((p) => p.t > 0).slice(-400);
   G.lead = lerp(G.lead || 0, clamp(Math.cos(P.th) * P.v * 14, -200, 200), clamp(dt * 1.2, 0, 1)); G.camX = lerp(G.camX, clamp(P.x - VW / 2 + G.lead, 0, WW - VW), clamp(dt * 4, 0, 1)); G.shake *= Math.pow(0.02, dt);
 }
-const TITLE_ITEMS = ['start', 'ctl', 'lang', 'rumble', 'cam', 'mode'];
+const TITLE_ITEMS = ['start', 'lang', 'rumble', 'cam', 'mode'];   // Commencer, then Options
+const TITLE_Y = [250, 334, 368, 402, 436];
 const modeLabel = () => T('modeL') + ' : ' + (easy() ? T('modeE') : T('modeN'));
 const dynCam = () => Save.d.dynCam !== false;
 const camLabel = () => T('camL') + ' : ' + (dynCam() ? T('camDyn') : T('camFix'));
@@ -1331,8 +1332,9 @@ function titleScreen() {
   ctx.fillStyle = '#f4f8ff'; ctx.fillText('BORDÉE', 48, 157); ctx.fillStyle = '#c8d6f0'; ctx.fillText('BORDÉE', 48, 159); ctx.fillStyle = '#ff8a2a'; ctx.fillText('BORDÉE', 48, 164);
   ctx.save(); ctx.beginPath(); ctx.rect(0, 0, VW, 96); ctx.clip(); ctx.fillStyle = '#ffb060'; ctx.fillText('BORDÉE', 48, 164); ctx.restore();
   txt(T('sub'), 52, 196, 20, '#ffd23f', 'left', 700);
-  TITLE_ITEMS.forEach((it, i) => { const on = G.sel === i; const s = it === 'start' ? T('start') : it === 'ctl' ? T('ctl') : it === 'lang' ? T('lang') : it === 'cam' ? camLabel() : it === 'mode' ? modeLabel() : T('rumble') + ' : ' + [T('rOff'), T('rSoft'), T('rStrong')][Save.d.rumble];
-    if (on) { ctx.fillStyle = '#ff8a2a'; ctx.fillRect(52, 250 + i * 38 - 16, 460, 32); } txt((on ? '▶ ' : '   ') + s, 64, 250 + i * 38, 19, on ? '#1a0d08' : '#f4f7fa', 'left', 800, MONO); });
+  TITLE_ITEMS.forEach((it, i) => { const on = G.sel === i; const s = it === 'start' ? T('start') : it === 'lang' ? T('lang') : it === 'cam' ? camLabel() : it === 'mode' ? modeLabel() : T('vib') + ' : ' + [T('rOff'), T('rSoft'), T('rStrong')][Save.d.rumble], y = TITLE_Y[i];
+    if (i === 1) txt(T('opts'), 64, 300, 15, '#ffd23f', 'left', 800, MONO);
+    if (on) { ctx.fillStyle = '#ff8a2a'; ctx.fillRect(52, y - 16, 480, 32); } txt((on ? '▶ ' : '   ') + s, 64, y, i ? 18 : 22, on ? '#1a0d08' : '#f4f7fa', 'left', 800, MONO); });
   const [ps, pc] = padStatus(); txt(ps, 52, VH - 54, 15, pc, 'left', 800, MONO);
   if (!Audio.ac || Audio.ac.state !== 'running') txt(Save.d.lang === 'fr' ? '♪ Clique une fois dans le jeu pour le son' : '♪ Click the game once for sound', VW - 24, VH - 54, 14, '#ffd27a', 'right', 700, MONO);
   txt('LES PRODUCTIONS MAISON PERRON · ' + T('v01'), 52, VH - 28, 13, '#9aa6c8', 'left', 700, MONO);
