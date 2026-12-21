@@ -1,0 +1,78 @@
+# Bordée
+
+![Bordée title screen](docs/screenshots/title.png)
+
+*Une compagnie de déneigement. Montréal, 1965 → 2040.*
+
+A retro top-down snow-removal career game in a single HTML file, played with a PlayStation controller. French first, English one click away.
+
+**v0.1 · Act I · la première bordée.** Winter 1965–66, Friday 17 December, 22:00 to 07:00 on rue Masson. Gérard Perron has a used pickup, a straight blade and twelve clients. Their driveways have to be clear before people leave for work at 7. The city plow comes by around 3:30 and fills everything back in.
+
+## Play
+
+Open `bordee.html` in Chrome, click inside the game once (for sound), then press a button on the controller. Saves stay in the browser.
+
+| Action | Controller | Keyboard |
+|---|---|---|
+| Steer | left stick | ← → |
+| Gas / brake, reverse when stopped | R2 / L2 | ↑ / ↓ |
+| Blade angle | right stick, or L1 / R1 | Q / E |
+| Blade up / down | ✕ | Space |
+| Help out, fill up | ○ | F |
+| Client list | □ | Tab |
+| Horn | △ | H |
+| Fast-forward ×4 | touchpad | T |
+| Pause, stats for nerds, rumble | Options | Esc |
+
+**How to do a driveway:** drive in nose first with the blade up, drop the blade at the back and reverse out: the blade drags the snow into the street. Lift it, then push the pile away with some angle. Straight blade pushing piles up in front and strains the hydraulics.
+
+## What's in it
+
+- A snow depth grid (12.5 cm cells) that the blade really moves: the angle decides how much slides off the trailing end, speed squared decides how far it flies, too little angle piles it up in front, past capacity it spills around the ends, steep piles slump. Snow thrown on a parked car gets a complaint.
+- The night: 21 cm of snow (6 cm at the start, 3 cm/h until 3:00), a stuck car to push, the sidewalk tractors, the city plow in both directions, the milkman double-parked at 5:00, a hydraulic hose that bursts under stress, the service station for gas.
+- A report with stats for nerds and the first page of the family almanac.
+- Rumble, a period fuel gauge, 1960s cars with fins, mercury street lamps, outside staircases, everything drawn in code; engine, scrape, horn and a little reel synthesized live.
+
+## Where the numbers come from
+
+From the Plowbook research. 2026 prices are taken back to 1965 with the consumer price index (×9.84): a driveway is 6,00 $ a storm (40–150 $ a visit today), gas is 0,21 $/L (2,02 $/L at the pump in May 2026). Snowfall rate and the 20 cm storm follow the Montreal storm profile. The hose (about 40 $ today) and the mobile mechanic (120–150 $/h) come from the Plowbook's gap research, scaled the same way. The 15 $ fender claim and the complaint rules are game rules.
+
+## Not yet
+
+The rest of the winter, the season hub, hiring and Act II, era research before 2000, the polyglot release (book, soundtrack, poster).
+
+## Screens
+
+| | |
+|---|---|
+| ![Plowing rue Masson](docs/screenshots/plowing.png) | ![A driveway back-dragged clean](docs/screenshots/driveway.png) |
+| ![The hose bursts](docs/screenshots/breakdown.png) | ![The almanac, page 1](docs/screenshots/almanac.png) |
+
+## How it's put together
+
+The game you play is `bordee.html`, one self-contained file. It is built from the sources in `src/`:
+
+```
+bordee/
+├── bordee.html        the game (built: do not edit by hand)
+├── src/core.js        words FR/EN, the PS controller and keyboard, rumble, synthesized sound
+├── src/art.js         the street's layout and everything drawn in code: facades, roofs, 1960s cars, the pickup
+├── src/sim.js         the snow grid, the blade, the truck's physics, the other plows
+├── src/game.js        the night's events, clients, HUD, screens, the main loop
+├── tools/build.py     concatenates src/ into bordee.html
+├── test/              headless Chrome runs with a fake DualSense (Playwright)
+└── docs/screenshots/
+```
+
+```sh
+python3 tools/build.py          # writes bordee.html
+python3 test/run.py             # title → controls → intro → plowing → city plow → breakdown → report → almanac
+python3 test/night.py           # a whole night at 18× speed, every event
+python3 test/drive.py           # back-drags one driveway and checks the client turns green
+```
+
+The tests need `pip install playwright` and Chrome. Screenshots land in `test/shots/`.
+
+## License
+
+Apache 2.0, like the rest of Les Productions Maison Perron.

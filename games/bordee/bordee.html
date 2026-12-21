@@ -1,0 +1,1052 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Bordée · Les Productions Maison Perron</title>
+<style>
+html,body{margin:0;height:100%;background:#05070c;overflow:hidden}
+body{display:flex;align-items:center;justify-content:center}
+canvas{image-rendering:pixelated;image-rendering:crisp-edges;display:block}
+</style>
+</head>
+<body>
+<canvas id="c" width="960" height="540" tabindex="0" aria-label="Bordée: drive a 1965 pickup and plow twelve driveways on rue Masson"></canvas>
+<script>
+'use strict';
+// ── BORDÉE · v0.1 · Les Productions Maison Perron ─────────────────────
+// Act I slice: the first storm of winter 1965–66, rue Masson, one pickup, twelve driveways.
+// Everything is drawn in code and every sound is synthesized live. One file, no dependencies.
+const VERSION = '0.1';
+const VW = 960, VH = 540;                 // the screen, in game pixels
+const PXM = 16;                           // pixels per metre
+const CS = 2;                             // snow cell size in pixels (12.5 cm)
+const WW = 3840, WH = 540;                // the world: 240 m of street
+const GW = WW / CS, GH = WH / CS;         // snow grid
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const lerp = (a, b, t) => a + (b - a) * t;
+const TAU = Math.PI * 2;
+function mulberry(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+let rnd = mulberry(1965);
+const ri = (a, b) => a + Math.floor(rnd() * (b - a + 1));
+const pick = (arr) => arr[Math.floor(rnd() * arr.length)];
+const UIF = '"Trebuchet MS", "Segoe UI", system-ui, sans-serif';
+const MONO = 'ui-monospace, "SF Mono", Menlo, Consolas, monospace';
+
+// ── SAVE ──────────────────────────────────────────────────────────────
+const Save = { d: { lang: 'fr', rumble: 2, best: null, runs: 0 },
+  load() { try { const s = JSON.parse(localStorage.getItem('bordee.v0') || '{}'); Object.assign(this.d, s); } catch (e) { /* private mode */ } },
+  store() { try { localStorage.setItem('bordee.v0', JSON.stringify(this.d)); } catch (e) { /* full */ } } };
+Save.load();
+
+// ── WORDS (FR first, EN a toggle away) ─────────────────────────────────
+const TXT = {
+  fr: {
+    sub: 'Une compagnie de déneigement. Montréal, 1965 → 2040.', start: 'COMMENCER · HIVER 1965–66', lang: 'LANGUE : FRANÇAIS', ctl: 'COMMANDES', rumble: 'VIBRATIONS',
+    rOff: 'NON', rSoft: 'DOUCES', rStrong: 'FORTES', press: 'Appuie sur ✕',
+    padOk: 'MANETTE OK', padNone: 'MANETTE : APPUIE SUR UN BOUTON', padFocus: 'MANETTE : CLIQUE DANS LE JEU D\'ABORD', padBlocked: 'MANETTE : BLOQUÉE PAR CETTE PAGE',
+    v01: 'v0.1 · Acte I · la première bordée',
+    introT: 'HIVER 1965–66',
+    intro: ['Gérard Perron a 34 ans, un pick-up usagé, une lame droite et douze clients sur la rue Masson.',
+      'Il neige depuis le souper. Les gens partent travailler à 7 h. Leurs entrées doivent être faites.',
+      'La charrue de la Ville passe vers 3 h 30. Elle rebouche tout.'],
+    go: '✕ Au volant',
+    ctlT: 'LA MANETTE', c: [['Stick gauche', 'tourner'], ['R2 / L2', 'gaz / frein, recule à l\'arrêt'], ['Stick droit ou L1 / R1', 'angle de la lame'], ['✕', 'lame en haut / en bas'],
+      ['○', 'aider, faire le plein'], ['□', 'la liste des clients'], ['△', 'klaxon'], ['Touchpad', 'avance rapide ×4'], ['Options', 'pause']],
+    pause: 'PAUSE', resume: 'Reprendre', nerds: 'Stats for nerds', quit: 'Recommencer la nuit', back: '○ Retour',
+    clients: 'LES CLIENTS', done: 'fait', todo: 'à faire', refilled: 'rebouché', blocked: 'bloqué',
+    tCity: 'La charrue de la Ville passe. Tes entrées vont être rebouchées.', tCity2: 'Rebouché ! Repasse avant 7 h.',
+    tDone: 'Entrée faite', tCarSnow: 'Plainte : un char enterré', tHitCar: 'Accrochage ! Réclamation', tWall: 'Ouch.',
+    tStuck: 'Un char est pris dans la rue. ○ pour le pousser.', tPushed: 'Tu l\'as sorti de là. Pourboire', tMilk: 'Le laitier se stationne en double.',
+    tFuelLow: 'Réservoir presque vide. Station-service au bout de la rue.', tFuel: 'Le plein', tDry: 'Panne sèche. Le garagiste vient avec un bidon.',
+    tSnowStop: 'La neige arrête.', tSeven: '7 h. Les gens partent travailler.', tFast: 'Avance rapide', tForce: 'La lame force !', tNoBlade: 'Lame bloquée',
+    bT: 'BRIS ! LA HOSE A LÂCHÉ', b: 'La lame est tombée et remonte plus. Ça pisse l\'huile sur la neige.',
+    b1: ['✕ Patcher toi-même', '25 min · 4,00 $ · peut relâcher'], b2: ['○ Appeler le garagiste', 'du téléphone de la station · 45 min · 17,50 $'], b3: ['□ Finir comme ça', 'lame en bas, angle bloqué · pas de réparation'],
+    tPatched: 'Patché. Ça tient… pour l\'instant.', tFixed: 'Le garagiste a changé la hose.',
+    repT: 'RAPPORT DE LA NUIT', almT: 'L\'ALMANACH', almP: 'page 1 · hiver 1965–66',
+    rDone: 'Entrées faites', rPaid: 'Payé', rFuel: 'Essence', rRep: 'Réparations', rClaims: 'Réclamations', rTips: 'Pourboires', rNet: 'Net de la nuit',
+    rCompl: 'Plaintes', rRepu: 'Réputation', rSnow: 'Neige tombée', rMoved: 'Neige tassée', rKm: 'Km roulés', rBlade: 'Lame en bas', rCast: 'Plus long jet',
+    rMaxLoad: 'Plus gros bourrelet', rHits: 'Accrochages', rLitres: 'Essence brûlée', rTop: 'Vitesse max', rAngle: 'Angle moyen',
+    cont: '✕ Continuer', again: '✕ Rejouer la nuit · ○ Titre',
+    alm: (s) => [`Première bordée de l'hiver : ${s.fall} cm sur la rue Masson.`,
+      s.done === 12 ? 'Les douze entrées faites avant 7 h. Le monde est content.' : `${s.done} entrées sur 12 faites à temps. ${12 - s.done} clients pas contents.`,
+      s.compl ? `${s.compl} plainte${s.compl > 1 ? 's' : ''}. Ça va se savoir sur la rue.` : 'Pas une seule plainte. Ça va se savoir aussi.',
+      s.broke ? 'La hose a lâché en pleine nuit.' : 'Le vieux pick-up a tenu le coup.',
+      'À suivre : le reste de l\'hiver.'],
+    endNote: 'Fin de la version 0.1. Le reste de l\'hiver arrive dans la prochaine version.',
+    week: ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'], date: '17 déc. 1965', km: 'km/h', blade: 'LAME', up: 'HAUT', down: 'BAS',
+    names: ['Mme Gagnon', 'M. Tremblay', 'Les Lapointe', 'M. Roy', 'Mme Côté', 'M. Bouchard', 'Les Gauthier', 'M. Morin', 'Mme Lavoie', 'M. Fortin', 'Les Gagné', 'M. Ouellet'],
+    near: '○ ', help: 'Pousser le char', fill: 'Faire le plein', shopN: ['ÉPICERIE', 'BARBIER', 'TAVERNE', 'PHARMACIE', 'CORDONNIER', 'CASSE-CROÛTE', 'QUINCAILLERIE', 'NETTOYEUR'],
+    station: 'STATION-SERVICE', plainte: 'plainte',
+  },
+  en: {
+    sub: 'A snow removal company. Montreal, 1965 → 2040.', start: 'START · WINTER 1965–66', lang: 'LANGUAGE: ENGLISH', ctl: 'CONTROLS', rumble: 'RUMBLE',
+    rOff: 'OFF', rSoft: 'SOFT', rStrong: 'STRONG', press: 'Press ✕',
+    padOk: 'CONTROLLER OK', padNone: 'CONTROLLER: PRESS ANY BUTTON', padFocus: 'CONTROLLER: CLICK INSIDE THE GAME FIRST', padBlocked: 'CONTROLLER: BLOCKED BY THIS PAGE',
+    v01: 'v0.1 · Act I · the first storm',
+    introT: 'WINTER 1965–66',
+    intro: ['Gérard Perron is 34. He has a used pickup, a straight blade and twelve clients on rue Masson.',
+      'It has been snowing since supper. People leave for work at 7. Their driveways have to be done.',
+      'The city plow comes by around 3:30. It fills everything back in.'],
+    go: '✕ Drive',
+    ctlT: 'THE CONTROLLER', c: [['Left stick', 'steer'], ['R2 / L2', 'gas / brake, reverse when stopped'], ['Right stick or L1 / R1', 'blade angle'], ['✕', 'blade up / down'],
+      ['○', 'help out, fill up'], ['□', 'client list'], ['△', 'horn'], ['Touchpad', 'fast-forward ×4'], ['Options', 'pause']],
+    pause: 'PAUSED', resume: 'Resume', nerds: 'Stats for nerds', quit: 'Restart the night', back: '○ Back',
+    clients: 'CLIENTS', done: 'done', todo: 'to do', refilled: 'filled in', blocked: 'blocked',
+    tCity: 'The city plow is coming. Your driveways will be filled in.', tCity2: 'Filled in! Go back before 7.',
+    tDone: 'Driveway done', tCarSnow: 'Complaint: a car got buried', tHitCar: 'Fender bender! Claim', tWall: 'Ouch.',
+    tStuck: 'A car is stuck in the street. ○ to push it.', tPushed: 'You got him out. Tip', tMilk: 'The milkman double-parks.',
+    tFuelLow: 'Tank almost empty. Gas station at the end of the street.', tFuel: 'Filled up', tDry: 'Out of gas. The mechanic brings a can.',
+    tSnowStop: 'The snow stops.', tSeven: '7 a.m. People leave for work.', tFast: 'Fast-forward', tForce: 'The blade is straining!', tNoBlade: 'Blade stuck',
+    bT: 'BREAKDOWN! A HOSE BLEW', b: 'The blade dropped and won\'t lift. Hydraulic oil all over the snow.',
+    b1: ['✕ Patch it yourself', '25 min · $4.00 · may blow again'], b2: ['○ Call the mechanic', 'from the gas station phone · 45 min · $17.50'], b3: ['□ Finish like this', 'blade down, angle locked · no repair'],
+    tPatched: 'Patched. It holds… for now.', tFixed: 'The mechanic changed the hose.',
+    repT: 'THE NIGHT\'S REPORT', almT: 'THE ALMANAC', almP: 'page 1 · winter 1965–66',
+    rDone: 'Driveways done', rPaid: 'Paid', rFuel: 'Gas', rRep: 'Repairs', rClaims: 'Claims', rTips: 'Tips', rNet: 'Night\'s net',
+    rCompl: 'Complaints', rRepu: 'Reputation', rSnow: 'Snowfall', rMoved: 'Snow moved', rKm: 'Km driven', rBlade: 'Blade down', rCast: 'Longest throw',
+    rMaxLoad: 'Biggest load', rHits: 'Bumps', rLitres: 'Gas burned', rTop: 'Top speed', rAngle: 'Average angle',
+    cont: '✕ Continue', again: '✕ Play the night again · ○ Title',
+    alm: (s) => [`First storm of the winter: ${s.fall} cm on rue Masson.`,
+      s.done === 12 ? 'All twelve driveways done before 7. Everyone is happy.' : `${s.done} of 12 driveways done on time. ${12 - s.done} unhappy clients.`,
+      s.compl ? `${s.compl} complaint${s.compl > 1 ? 's' : ''}. Word gets around on the street.` : 'Not a single complaint. Word gets around too.',
+      s.broke ? 'A hose blew in the middle of the night.' : 'The old pickup held up.',
+      'To be continued: the rest of the winter.'],
+    endNote: 'End of version 0.1. The rest of the winter comes in the next version.',
+    week: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], date: 'Dec 17, 1965', km: 'km/h', blade: 'BLADE', up: 'UP', down: 'DOWN',
+    names: ['Mrs. Gagnon', 'Mr. Tremblay', 'The Lapointes', 'Mr. Roy', 'Mrs. Côté', 'Mr. Bouchard', 'The Gauthiers', 'Mr. Morin', 'Mrs. Lavoie', 'Mr. Fortin', 'The Gagnés', 'Mr. Ouellet'],
+    near: '○ ', help: 'Push the car', fill: 'Fill up', shopN: ['ÉPICERIE', 'BARBIER', 'TAVERNE', 'PHARMACIE', 'CORDONNIER', 'CASSE-CROÛTE', 'QUINCAILLERIE', 'NETTOYEUR'],
+    station: 'STATION-SERVICE', plainte: 'complaint',
+  } };
+const T = (k) => TXT[Save.d.lang][k];
+const money = (v) => { if (Math.abs(v) < 0.005) v = 0; return Save.d.lang === 'fr' ? v.toFixed(2).replace('.', ',').replace('-', '−') + ' $' : (v < 0 ? '−$' : '$') + Math.abs(v).toFixed(2); };
+const num = (v, d = 0) => Save.d.lang === 'fr' ? v.toFixed(d).replace('.', ',') : v.toFixed(d);
+
+// ── INPUT · PlayStation controller first ───────────────────────────────
+// Standard mapping: ✕0 ○1 □2 △3 L1 4 R1 5 L2 6 R2 7 Share 8 Options 9 L3 10 R3 11 D-pad 12-15 PS 16 Touchpad 17
+const Input = { keys: {}, prev: {}, padOn: false, padId: '', err: '', last: 'kb' };
+addEventListener('keydown', (e) => { Input.keys[e.code] = true; if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Tab'].includes(e.code)) e.preventDefault(); Audio.wake(); });
+addEventListener('keyup', (e) => { Input.keys[e.code] = false; });
+addEventListener('blur', () => { Input.keys = {}; });
+function getPads() {
+  if (!navigator.getGamepads) { Input.err = 'api'; return []; }
+  try { const l = navigator.getGamepads(), out = []; for (let i = 0; i < l.length; i++) if (l[i] && l[i].connected) out.push(l[i]); Input.err = ''; return out; }
+  catch (e) { Input.err = String(e && e.name); return []; }
+}
+addEventListener('gamepaddisconnected', () => { if (G.state === 'play' && !getPads().length) G.pause = { sel: 0, nerds: false }; });
+function dz(v) { const a = Math.abs(v); if (a < 0.12) return 0; const n = (a - 0.12) / 0.88; return Math.sign(v) * (0.35 * n + 0.65 * n * n); }
+function readInput() {
+  const K = Input.keys;
+  const S = { steer: 0, gas: 0, brake: 0, angle: null, angStep: 0 };
+  const raw = { x: false, o: false, sq: false, tri: false, opt: false, pad: false, up: false, down: false, left: false, right: false, l1: false, r1: false };
+  S.steer = (K.ArrowRight || K.KeyD ? 1 : 0) - (K.ArrowLeft || K.KeyA ? 1 : 0);
+  S.gas = K.ArrowUp || K.KeyW ? 1 : 0; S.brake = K.ArrowDown || K.KeyS ? 1 : 0;
+  S.angStep = (K.KeyE ? 1 : 0) - (K.KeyQ ? 1 : 0);
+  raw.x = !!(K.Space || K.Enter); raw.o = !!(K.KeyF || K.Backspace); raw.sq = !!K.Tab; raw.tri = !!K.KeyH; raw.opt = !!(K.Escape || K.KeyP); raw.pad = !!K.KeyT;
+  raw.up = !!(K.ArrowUp || K.KeyW); raw.down = !!(K.ArrowDown || K.KeyS); raw.left = !!(K.ArrowLeft || K.KeyA); raw.right = !!(K.ArrowRight || K.KeyD);
+  raw.l1 = !!K.KeyQ; raw.r1 = !!K.KeyE;
+  let seen = false;
+  for (const gp of getPads()) {
+    seen = true; Input.padId = String(gp.id || '').toUpperCase().replace(/[^A-Z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 26);
+    const b = (i) => !!(gp.buttons[i] && gp.buttons[i].pressed), bv = (i) => gp.buttons[i] ? gp.buttons[i].value : 0, ax = gp.axes;
+    const lx = dz(ax[0] || 0), rx = dz(ax[2] || 0);
+    if (lx || rx || gp.buttons.some((x) => x.pressed)) { Input.last = 'pad'; Audio.wake(); }
+    S.steer += lx; S.gas = Math.max(S.gas, bv(7)); S.brake = Math.max(S.brake, bv(6));
+    if (Math.abs(ax[2] || 0) > 0.2) S.angle = clamp(rx * 1.15, -1, 1);
+    S.angStep += (b(5) ? 1 : 0) - (b(4) ? 1 : 0);
+    raw.x ||= b(0); raw.o ||= b(1); raw.sq ||= b(2); raw.tri ||= b(3); raw.opt ||= b(9); raw.pad ||= b(17) || b(8);
+    raw.up ||= b(12) || (ax[1] || 0) < -0.6; raw.down ||= b(13) || (ax[1] || 0) > 0.6; raw.left ||= b(14) || (ax[0] || 0) < -0.6; raw.right ||= b(15) || (ax[0] || 0) > 0.6;
+    raw.l1 ||= b(4); raw.r1 ||= b(5);
+  }
+  Input.padOn = seen; S.steer = clamp(S.steer, -1, 1);
+  const E = {}; for (const k in raw) E[k] = raw[k] && !Input.prev[k];
+  Input.prev = raw; S.e = E; S.h = raw; return S;
+}
+function padStatus() {
+  let pol = ''; try { const fp = document.permissionsPolicy || document.featurePolicy; if (fp && fp.allowsFeature && !fp.allowsFeature('gamepad')) pol = 'x'; } catch (e) { /* unknown */ }
+  if (Input.err === 'SecurityError' || pol) return [T('padBlocked'), '#ff6a5a'];
+  if (Input.padOn) return [T('padOk') + (Input.padId ? ' · ' + Input.padId : ''), '#7cf59a'];
+  if (!document.hasFocus()) return [T('padFocus'), '#ffd27a'];
+  return [T('padNone'), '#9aa6c8'];
+}
+let rumbleT = 0;
+function rumble(weak, strong, ms) {
+  const k = [0, 0.45, 1][Save.d.rumble]; if (!k) return; const now = performance.now(); if (now - rumbleT < 40) return; rumbleT = now;
+  try { for (const gp of getPads()) { const va = gp.vibrationActuator; if (va && va.playEffect) { const p = va.playEffect('dual-rumble', { startDelay: 0, duration: ms, weakMagnitude: Math.min(1, weak * k), strongMagnitude: Math.min(1, strong * k) }); if (p && p.catch) p.catch(() => {}); } } } catch (e) { /* none */ }
+}
+
+// ── SOUND · synthesized live, thick and low ─────────────────────────────
+const Audio = {
+  ac: null, master: null, eng: null, scrape: null, wind: null, music: null, musicOn: false, mstep: 0, mtime: 0,
+  wake() {
+    if (this.ac) { if (this.ac.state === 'suspended') this.ac.resume(); return; }
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+    const ac = this.ac = new AC(); const m = this.master = ac.createGain(); m.gain.value = 0.8;
+    const comp = ac.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4; m.connect(comp); comp.connect(ac.destination);
+    // noise buffer
+    const nb = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate), d = nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; this.nb = nb;
+    // engine: detuned saws + sub square through a lowpass, the old V8 at idle
+    const eg = ac.createGain(); eg.gain.value = 0; const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 320; lp.Q.value = 4;
+    const o1 = ac.createOscillator(), o2 = ac.createOscillator(), o3 = ac.createOscillator(); o1.type = 'sawtooth'; o2.type = 'sawtooth'; o3.type = 'square';
+    const g3 = ac.createGain(); g3.gain.value = 0.6; o1.connect(lp); o2.connect(lp); o3.connect(g3); g3.connect(lp); lp.connect(eg); eg.connect(m);
+    const lfo = ac.createOscillator(), lg = ac.createGain(); lfo.frequency.value = 9; lg.gain.value = 0.22; lfo.connect(lg); lg.connect(eg.gain);
+    [o1, o2, o3, lfo].forEach((o) => o.start()); this.eng = { g: eg, lp, o1, o2, o3, lfo };
+    // blade scrape + snow whoosh
+    const mk = (type, f, q) => { const s = ac.createBufferSource(); s.buffer = nb; s.loop = true; const fl = ac.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q; const g = ac.createGain(); g.gain.value = 0; s.connect(fl); fl.connect(g); g.connect(m); s.start(); return { g, fl }; };
+    this.scrape = mk('bandpass', 2400, 3); this.whoosh = mk('lowpass', 700, 0.7); this.wind = mk('bandpass', 420, 0.6);
+    this.music = ac.createGain(); this.music.gain.value = 0.32; this.music.connect(m);
+  },
+  set(p, v, t = 0.06) { if (this.ac) p.setTargetAtTime(v, this.ac.currentTime, t); },
+  engine(on, rpm, load) {
+    if (!this.ac) return; const e = this.eng, f = 34 + rpm * 46;
+    this.set(e.g.gain, on ? 0.2 + load * 0.12 : 0); this.set(e.o1.frequency, f); this.set(e.o2.frequency, f * 1.012); this.set(e.o3.frequency, f / 2); this.set(e.lp.frequency, 220 + rpm * 520 + load * 200); this.set(e.lfo.frequency, 6 + rpm * 14);
+  },
+  blade(scrape, cast, wind) { if (!this.ac) return; this.set(this.scrape.g.gain, scrape * 0.07); this.set(this.whoosh.g.gain, cast * 0.5); this.set(this.wind.g.gain, wind * 0.05); },
+  thump(s = 1) { // fat, low impact
+    const ac = this.ac; if (!ac) return; const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(32, t + 0.35);
+    g.gain.setValueAtTime(0.9 * s, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.5); o.connect(g); g.connect(this.master); o.start(t); o.stop(t + 0.55);
+    const n = ac.createBufferSource(), ng = ac.createGain(), f = ac.createBiquadFilter(); n.buffer = this.nb; f.type = 'lowpass'; f.frequency.value = 900; ng.gain.setValueAtTime(0.5 * s, t); ng.gain.exponentialRampToValueAtTime(0.001, t + 0.25); n.connect(f); f.connect(ng); ng.connect(this.master); n.start(t); n.stop(t + 0.3);
+  },
+  tone(f, d, type = 'square', v = 0.15, slide = 0, when = 0, dest) {
+    const ac = this.ac; if (!ac) return; const t = ac.currentTime + when, o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (slide) o.frequency.exponentialRampToValueAtTime(f * slide, t + d);
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(g); g.connect(dest || this.master); o.start(t); o.stop(t + d + 0.02);
+  },
+  horn() { this.tone(330, 0.5, 'square', 0.12); this.tone(415, 0.5, 'square', 0.1); this.tone(165, 0.5, 'sawtooth', 0.08); },
+  ding() { this.tone(880, 0.12, 'triangle', 0.2); this.tone(1320, 0.3, 'triangle', 0.18, 0, 0.1); },
+  bad() { this.tone(110, 0.35, 'sawtooth', 0.22, 0.7); this.tone(104, 0.35, 'square', 0.12, 0.7); },
+  blip() { this.tone(660, 0.05, 'square', 0.06); },
+  hiss() { const ac = this.ac; if (!ac) return; const t = ac.currentTime, n = ac.createBufferSource(), g = ac.createGain(), f = ac.createBiquadFilter(); n.buffer = this.nb; f.type = 'highpass'; f.frequency.value = 2500; g.gain.setValueAtTime(0.4, t); g.gain.exponentialRampToValueAtTime(0.001, t + 1.4); n.connect(f); f.connect(g); g.connect(this.master); n.start(t); n.stop(t + 1.5); },
+  // a little reel for the title and the almanac: square lead, triangle bass, a ticking hi-hat
+  REEL: [[69, 45], [72, 0], [76, 52], [72, 0], [74, 50], [71, 0], [67, 43], [71, 0], [69, 45], [72, 0], [76, 52], [79, 0], [81, 53], [79, 0], [76, 48], [74, 0],
+    [72, 45], [74, 0], [76, 52], [77, 0], [76, 48], [74, 0], [72, 43], [71, 0], [69, 45], [71, 0], [72, 40], [74, 0], [72, 45], [71, 0], [69, 45], [0, 0]],
+  tick(dt) {
+    if (!this.ac || !this.musicOn) return; this.mtime -= dt; const step = 60 / 132 / 2;
+    while (this.mtime <= 0) {
+      const [n, b] = this.REEL[this.mstep % this.REEL.length], f = (m) => 440 * Math.pow(2, (m - 69) / 12);
+      if (n) this.tone(f(n), step * 0.9, 'square', 0.07, 0, 0, this.music);
+      if (b) this.tone(f(b - 12), step * 1.8, 'triangle', 0.32, 0, 0, this.music);
+      if (this.mstep % 2 === 1) this.tone(6000, 0.03, 'square', 0.015, 0, 0, this.music);
+      this.mstep++; this.mtime += step;
+    }
+  },
+};
+
+// ── THE STREET · layout and baked art ───────────────────────────────────
+// Rue Masson, winter 1965: triplexes with outside staircases on the north side, roofs of the south side, wooden poles,
+// mercury lamps, 1960s cars with fins, a service station. Baked once into world-sized canvases.
+const Y = { face: 150, sw1: 150, p1: 174, r1: 206, r2: 322, p2: 354, sw2: 378, bot: 378 };   // north sidewalk 150–174, parking 174–206, road 206–322, parking 322–354, south sidewalk 354–378
+const LANE_N = 236, LANE_S = 292;   // lane centres (westbound north, eastbound south)
+const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); x.imageSmoothingEnabled = false; return [c, x]; };
+const rgb = (c, k = 1) => `rgb(${clamp(Math.round(c[0] * k), 0, 255)},${clamp(Math.round(c[1] * k), 0, 255)},${clamp(Math.round(c[2] * k), 0, 255)})`;
+const World = { gaps: [], buildings: [], botRoofs: [], cars: [], poles: [], trees: [], hydrants: [], cans: [], clients: [], station: null, shops: [] };
+
+function layoutWorld() {
+  rnd = mulberry(1965);
+  const W = World; W.gaps = []; W.buildings = []; W.botRoofs = []; W.cars = []; W.poles = []; W.trees = []; W.hydrants = []; W.cans = []; W.clients = []; W.shops = [];
+  const topX = [250, 610, 930, 1330, 1700, 2150, 2570, 3450], botX = [420, 800, 1180, 1560, 1960, 2420, 2880, 3320];
+  topX.forEach((x) => W.gaps.push({ x, w: 56, side: 'n' })); botX.forEach((x) => W.gaps.push({ x, w: 56, side: 's' }));
+  W.station = { x: 2960, w: 200 };
+  // twelve clients: six on each side
+  const cl = [0, 1, 3, 4, 6, 7, 8, 9, 11, 12, 13, 15];
+  cl.forEach((gi, k) => { const g = W.gaps[gi]; g.client = k; W.clients.push({ k, gap: g, state: 'todo', depth: 99, mouth: 99, everDone: false, compl: false, paid: false, car: rnd() < 0.45, cells: [], mouthCells: [] }); });
+  // north row of buildings, broken by the gaps and the station
+  const cuts = [...W.gaps.filter((g) => g.side === 'n').map((g) => [g.x, g.x + g.w]), [W.station.x, W.station.x + W.station.w]].sort((a, b) => a[0] - b[0]);
+  let x = -20, ci = 0, si = 0;
+  const segs = []; for (const [a, b] of cuts) { segs.push([x, a]); x = b; } segs.push([x, WW + 20]);
+  for (const [a, b] of segs) { let p = a; while (p < b - 20) { let w = Math.min(b - p, ri(104, 150)); if (b - (p + w) < 60) w = b - p; const shop = rnd() < 0.34 ? TXT.fr.shopN[(si++) % TXT.fr.shopN.length] : null; W.buildings.push({ x: p, w, c: pick(BRICK), floors: 3, shop, seed: ri(1, 1e6) }); p += w; } }
+  const bcuts = W.gaps.filter((g) => g.side === 's').map((g) => [g.x, g.x + g.w]); x = -20; const bsegs = []; for (const [a, b] of bcuts) { bsegs.push([x, a]); x = b; } bsegs.push([x, WW + 20]);
+  for (const [a, b] of bsegs) { let p = a; while (p < b - 20) { let w = Math.min(b - p, ri(110, 170)); if (b - (p + w) < 60) w = b - p; W.botRoofs.push({ x: p, w, seed: ri(1, 1e6) }); p += w; } }
+  // street furniture
+  for (let px = 120; px < WW; px += 250) W.poles.push({ x: px, y: 171, side: 'n' });
+  for (let px = 240; px < WW; px += 250) W.poles.push({ x: px, y: 357, side: 's' });
+  W.hydrants.push({ x: 760, y: 168 }, { x: 2390, y: 168 }, { x: 1400, y: 360 }, { x: 3200, y: 360 });
+  const nearGap = (px, side, m = 34) => W.gaps.some((g) => g.side === side && px > g.x - m && px < g.x + g.w + m) || (side === 'n' && px > W.station.x - m && px < W.station.x + W.station.w + m);
+  for (let px = 60; px < WW; px += ri(150, 260)) { if (!nearGap(px, 'n', 20) && !W.poles.some((p) => Math.abs(p.x - px) < 30)) W.trees.push({ x: px, y: 170, r: ri(26, 34), seed: ri(1, 1e6) }); }
+  for (let px = 150; px < WW; px += ri(170, 280)) { if (!nearGap(px, 's', 20) && !W.poles.some((p) => Math.abs(p.x - px) < 30)) W.trees.push({ x: px, y: 358, r: ri(24, 32), seed: ri(1, 1e6) }); }
+  // parked cars, both sides, never across a driveway (well, almost never) or on a hydrant
+  for (const [side, yc, dir] of [['n', 190, -1], ['s', 338, 1]]) {
+    let px = ri(10, 40);
+    while (px < WW - 60) {
+      const len = ri(80, 92);
+      const blocked = nearGap(px + len / 2, side, len / 2 + 6) || W.hydrants.some((h) => (side === 'n' ? h.y < 200 : h.y > 300) && Math.abs(h.x - (px + len / 2)) < len / 2 + 24);
+      if (!blocked && rnd() < 0.86) W.cars.push(makeCarRec(px, yc - 14, len, 28, dir));
+      px += len + ri(6, 26);
+    }
+  }
+  // one car blocking half a client's driveway: Montreal
+  const vic = W.clients[7].gap; W.cars.push(makeCarRec(vic.x + 26, 338 - 14, 84, 28, 1));
+  // client cars parked deep in their driveways
+  for (const c of W.clients) if (c.car) { const g = c.gap; const yy = g.side === 'n' ? 40 : 420; W.cars.push(makeCarRec(g.x + 13, yy, 30, 84, g.side === 'n' ? 1 : -1, true)); }
+  // metal garbage cans at the curb
+  for (let i = 0; i < 18; i++) { const side = rnd() < 0.5 ? 'n' : 's', px = ri(60, WW - 60); if (nearGap(px, side, 10)) continue; W.cans.push({ x: px, y: side === 'n' ? 157 : 361, n: ri(1, 3), hit: false }); }
+}
+const BRICK = [[142, 62, 48], [120, 54, 44], [156, 84, 58], [98, 66, 60], [168, 120, 84], [110, 48, 40], [134, 96, 78], [150, 70, 52]];
+const CARC = [[64, 168, 166], [222, 206, 168], [196, 110, 104], [138, 190, 150], [120, 36, 44], [30, 32, 36], [118, 160, 206], [190, 176, 140], [70, 90, 140], [210, 210, 204], [150, 60, 40]];
+function makeCarRec(x, y, w, h, dir, vertical = false) {
+  const c = pick(CARC), roof = rnd() < 0.5 ? [232, 228, 214] : c.map((v) => v * 0.85);
+  const r = { x, y, w, h, dir, vertical, col: c, roof, fall: 0, thrown: 0, compl: false, hit: false, id: World.cars.length, cells: 0, seed: ri(1, 1e6), tow: false };
+  r.spr = carSprite(r); r.cap = capSprite(r); return r;
+}
+// a 1960s car seen from above: long hood, fins, chrome bumpers, two-tone roof
+function carSprite(r) {
+  const L = r.vertical ? r.h : r.w, Wd = r.vertical ? r.w : r.h;
+  const [c, x] = mk(L, Wd); const col = r.col, dk = col.map((v) => v * 0.45), lt = col.map((v) => Math.min(255, v * 1.22 + 14));
+  const F = (a, b, w, h, cc) => { x.fillStyle = typeof cc === 'string' ? cc : rgb(cc); x.fillRect(a, b, w, h); };
+  F(3, 1, L - 6, Wd - 2, dk); F(1, 3, L - 2, Wd - 6, dk); F(4, 2, L - 8, Wd - 4, col); F(2, 4, L - 4, Wd - 8, col);
+  F(5, 2, L - 12, 1, lt); F(5, Wd - 3, L - 12, 1, col.map((v) => v * 0.7));
+  // fins at the rear (x=0 is the back)
+  F(0, 2, 8, 3, col); F(0, Wd - 5, 8, 3, col); F(0, 2, 2, 3, [200, 40, 40]); F(0, Wd - 5, 2, 3, [200, 40, 40]);
+  // chrome
+  F(L - 2, 3, 2, Wd - 6, [214, 218, 224]); F(0, 5, 1, Wd - 10, [200, 204, 210]); F(6, Math.floor(Wd / 2) - 7, L - 14, 1, [210, 214, 220]); F(6, Math.floor(Wd / 2) + 6, L - 14, 1, [210, 214, 220]);
+  F(L - 4, 3, 2, 3, [255, 246, 200]); F(L - 4, Wd - 6, 2, 3, [255, 246, 200]); F(L - 6, 3, 2, 3, [255, 246, 200]); F(L - 6, Wd - 6, 2, 3, [255, 246, 200]);
+  const ws = Math.round(L * 0.58), rw = Math.round(L * 0.24), gl = [36, 52, 82], gll = [118, 156, 196];
+  F(ws, 4, 7, Wd - 8, gl); F(ws + 1, 5, 3, 3, gll); F(rw, 5, 5, Wd - 10, gl); F(rw + 1, 6, 2, 2, gll);
+  F(rw + 5, 4, ws - rw - 5, 2, gl); F(rw + 5, Wd - 6, ws - rw - 5, 2, gl);
+  F(rw + 5, 6, ws - rw - 5, Wd - 12, r.roof); F(rw + 7, 7, ws - rw - 9, 1, r.roof.map((v) => Math.min(255, v * 1.1)));
+  F(ws + 3, 0, 3, 2, dk); F(ws + 3, Wd - 2, 3, 2, dk);   // mirrors
+  for (const wx of [Math.round(L * 0.18), Math.round(L * 0.74)]) { F(wx, 0, 9, 2, [18, 18, 22]); F(wx, Wd - 2, 9, 2, [18, 18, 22]); }
+  if (!r.vertical) { if (r.dir < 0) { const [c2, x2] = mk(L, Wd); x2.translate(L, 0); x2.scale(-1, 1); x2.drawImage(c, 0, 0); return c2; } return c; }
+  const [c3, x3] = mk(r.w, r.h); x3.translate(r.w / 2, r.h / 2); x3.rotate(r.dir > 0 ? -Math.PI / 2 : Math.PI / 2); x3.drawImage(c, -L / 2, -Wd / 2); return c3;
+}
+function capSprite(r) {   // the snow that lands on a car: roof, hood and trunk first, lumpy edges
+  const [c, x] = mk(r.w, r.h); const rr = mulberry(r.seed), id = x.createImageData(r.w, r.h), d = id.data;
+  for (let yy = 0; yy < r.h; yy++) for (let xx = 0; xx < r.w; xx++) {
+    const u = (xx + 0.5) / r.w * 2 - 1, v = (yy + 0.5) / r.h * 2 - 1, e = Math.max(Math.abs(u) ** 6, Math.abs(v) ** 6);
+    if (e > 0.78 + rr() * 0.2) continue; const i = (yy * r.w + xx) * 4, s = 228 + rr() * 22 | 0, sh = (u + v) > 0.6 ? 0.88 : 1;
+    d[i] = s * 0.97 * sh; d[i + 1] = s * 0.99 * sh; d[i + 2] = Math.min(255, s * 1.04 * sh); d[i + 3] = 255;
+  }
+  x.putImageData(id, 0, 0); return c;
+}
+
+// ── baking ─────────────────────────────────────────────────────────────
+const Bake = {};
+function bakeWorld() {
+  const [base, b] = mk(WW, WH), [emis, e] = mk(WW, WH), [light, l] = mk(WW, WH), [over, o] = mk(WW, WH);
+  Bake.base = base; Bake.emis = emis; Bake.light = light; Bake.over = over;
+  rnd = mulberry(4242);
+  const F = (x, y, w, h, c, ctx = b) => { ctx.fillStyle = typeof c === 'string' ? c : rgb(c); ctx.fillRect(x | 0, y | 0, w | 0, h | 0); };
+  const noiseFill = (x0, y0, w, h, c, n, ctx = b) => { const id = ctx.createImageData(w, h), d = id.data; for (let i = 0; i < w * h; i++) { const k = 1 + (rnd() - 0.5) * n; d[i * 4] = c[0] * k; d[i * 4 + 1] = c[1] * k; d[i * 4 + 2] = c[2] * k; d[i * 4 + 3] = 255; } ctx.putImageData(id, x0, y0); };
+  // ground
+  noiseFill(0, Y.r1 - 32, WW, Y.r2 - Y.r1 + 64, [58, 60, 66], 0.22);
+  for (let i = 0; i < 90; i++) { const w = ri(20, 90), h = ri(8, 26); F(ri(0, WW - w), ri(Y.p1, Y.p2 - h), w, h, pick([[52, 54, 60], [66, 68, 72], [48, 50, 56]])); }
+  for (let i = 0; i < 160; i++) { let x = ri(0, WW), y = ri(Y.p1, Y.p2); for (let k = 0; k < ri(10, 60); k++) { F(x, y, 1, 1, [34, 34, 38]); x += ri(-1, 2); y += ri(-1, 1); } }
+  for (const [y0, y1] of [[Y.sw1, Y.p1], [Y.p2, Y.sw2]]) { noiseFill(0, y0, WW, y1 - y0, [170, 170, 172], 0.12); for (let x = 0; x < WW; x += 24) F(x, y0, 1, y1 - y0, [140, 140, 144]); }
+  F(0, Y.p1 - 2, WW, 2, [120, 120, 124]); F(0, Y.p2, WW, 2, [120, 120, 124]);
+  // manholes, potholes
+  for (let i = 0; i < 8; i++) { const x = ri(100, WW - 100), y = pick([LANE_N, LANE_S]); F(x, y, 10, 10, [40, 42, 48]); F(x + 1, y + 1, 8, 8, [70, 72, 78]); F(x + 3, y + 3, 4, 4, [44, 46, 54]); }
+  // the south roofs and the north row
+  for (const r of World.botRoofs) roof(b, e, l, r.x, Y.bot, r.w, WH - Y.bot, false, r.seed);
+  for (const bd of World.buildings) { roof(b, e, l, bd.x, 0, bd.w, 38, true, bd.seed); facade(b, e, l, bd.x, 38, bd.w, Y.face - 38, bd.c, bd.floors, bd.shop, bd.seed); }
+  // driveways: asphalt between the houses, a shed at the back
+  for (const g of World.gaps) {
+    const y0 = g.side === 'n' ? 30 : Y.bot, y1 = g.side === 'n' ? Y.face : WH - 24;
+    noiseFill(g.x, y0, g.w, y1 - y0, [70, 68, 66], 0.18); F(g.x, y0, 2, y1 - y0, [40, 36, 34]); F(g.x + g.w - 2, y0, 2, y1 - y0, [40, 36, 34]);
+    const sy = g.side === 'n' ? 0 : WH - 24; F(g.x - 2, sy, g.w + 4, 30, [92, 70, 54]); F(g.x, sy + 4, g.w, 22, [120, 90, 66]); for (let k = g.x + 2; k < g.x + g.w; k += 5) F(k, sy + 4, 1, 22, [96, 72, 52]);
+    F(g.x - 2, g.side === 'n' ? 26 : WH - 26, g.w + 4, 3, [238, 243, 250]);
+    if (g.client != null) { const px = g.side === 'n' ? g.x - 5 : g.x - 5, py = g.side === 'n' ? Y.face - 16 : Y.bot + 8; F(px, py, 4, 4, [255, 214, 120], e); lamp(l, px + 2, py + 2, 26, [1, 0.8, 0.45], 0.55); }
+  }
+  // the service station
+  const S = World.station; noiseFill(S.x, 30, S.w, Y.face - 30, [150, 150, 152], 0.1);
+  F(S.x + 6, 30, S.w - 12, 40, [214, 210, 200]); F(S.x + 6, 30, S.w - 12, 4, [190, 40, 34]); F(S.x + 20, 44, 50, 22, [255, 230, 160], e); F(S.x + 90, 44, 26, 26, [60, 50, 40]);
+  F(S.x + 6, 70, S.w - 12, 3, [238, 243, 250]); sign(b, e, S.x + 30, 32, 'STATION-SERVICE', [190, 40, 34]);
+  F(S.x + 60, 98, 80, 16, [120, 120, 124]); for (const px of [S.x + 74, S.x + 118]) { F(px, 96, 10, 20, [200, 40, 34]); F(px + 2, 98, 6, 6, [255, 240, 200], e); }
+  F(S.x + 56, 84, 88, 4, [230, 230, 220]); lamp(l, S.x + 100, 100, 160, [1, 0.97, 0.9], 0.95);
+  // poles, lamps, wires (over layer), hydrants, trees
+  for (const p of World.poles) {
+    F(p.x - 3, p.y - 3, 6, 6, [86, 66, 48]); F(p.x - 2, p.y - 2, 4, 4, [110, 84, 60]);
+    const ay = p.side === 'n' ? 1 : -1, hy = p.y + ay * 26; F(p.x - 1, Math.min(p.y, hy), 2, 26, [70, 72, 78], o); F(p.x - 4, hy - 2, 8, 4, [150, 154, 160], o); F(p.x - 3, hy - 1, 6, 2, [230, 236, 255], e);
+    lamp(l, p.x, hy + ay * 12, 150, [0.82, 0.88, 1.0], 0.62);   // mercury vapour: a cold white
+  }
+  for (const side of ['n', 's']) { const ps = World.poles.filter((p) => p.side === side); for (let i = 0; i + 1 < ps.length; i++) for (const off of [-2, 1]) wire(o, ps[i].x, ps[i].y + off, ps[i + 1].x, ps[i + 1].y + off); }
+  for (const h of World.hydrants) { F(h.x - 3, h.y - 3, 7, 7, [150, 28, 28]); F(h.x - 2, h.y - 2, 5, 5, [214, 48, 40]); F(h.x - 1, h.y - 1, 2, 2, [240, 230, 220]); }
+  for (const t of World.trees) tree(b, o, t);
+  // window light spilling on the north sidewalk is part of the facades; the night sky glow on the south roofs:
+  l.globalCompositeOperation = 'lighter';
+}
+function lamp(l, x, y, r, c, I) { l.globalCompositeOperation = 'lighter'; const g = l.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, `rgba(${c[0] * 255 * I | 0},${c[1] * 255 * I | 0},${c[2] * 255 * I | 0},1)`); g.addColorStop(0.45, `rgba(${c[0] * 120 * I | 0},${c[1] * 120 * I | 0},${c[2] * 120 * I | 0},1)`); g.addColorStop(1, 'rgba(0,0,0,1)'); l.fillStyle = g; l.fillRect(x - r, y - r, r * 2, r * 2); }
+function wire(o, x0, y0, x1, y1) { o.fillStyle = 'rgba(20,20,26,0.85)'; const n = Math.abs(x1 - x0); for (let i = 0; i <= n; i++) { const t = i / n, y = y0 + (y1 - y0) * t + 6 * 4 * t * (1 - t) * 0.6; o.fillRect(x0 + (x1 - x0) * t, y, 1, 1); if (i % 4 === 0 && rnd() < 0.6) { o.fillStyle = 'rgba(236,242,250,0.9)'; o.fillRect(x0 + (x1 - x0) * t, y - 1, 2, 1); o.fillStyle = 'rgba(20,20,26,0.85)'; } } }
+function tree(b, o, t) {
+  const r = mulberry(t.seed);
+  b.fillStyle = 'rgb(60,46,38)'; b.fillRect(t.x - 3, t.y - 3, 6, 6);
+  const br = (x0, y0, a, len, d) => { const x1 = x0 + Math.cos(a) * len, y1 = y0 + Math.sin(a) * len, n = Math.ceil(len);
+    for (let i = 0; i <= n; i++) { const xx = x0 + (x1 - x0) * i / n, yy = y0 + (y1 - y0) * i / n; o.fillStyle = 'rgba(12,14,24,0.18)'; o.fillRect(xx + 4, yy + 4, d > 1 ? 2 : 1, 1); o.fillStyle = d > 1 ? 'rgb(64,50,42)' : 'rgba(92,76,66,0.85)'; o.fillRect(xx, yy, d > 2 ? 2 : 1, d > 2 ? 2 : 1); }
+    if (d > 0) for (let k = 0; k < 2 + (d > 2 ? 1 : 0); k++) br(x1, y1, a + (r() - 0.5) * 1.8, len * (0.55 + r() * 0.2), d - 1);
+    else if (r() < 0.7) { o.fillStyle = 'rgb(236,242,250)'; o.fillRect(x1, y1, 2, 1); } };
+  for (let k = 0; k < 5; k++) br(t.x, t.y, k * 1.257 + r() * 0.5, t.r * 0.42, 3);
+}
+function sign(b, e, x, y, text, bg) {
+  b.font = '700 10px ' + MONO; const w = b.measureText(text).width + 10; b.fillStyle = rgb(bg.map((v) => v * 0.6)); b.fillRect(x - 1, y - 1, w + 2, 14); b.fillStyle = rgb(bg); b.fillRect(x, y, w, 12);
+  e.font = '700 10px ' + MONO; e.fillStyle = 'rgb(255,246,214)'; e.textBaseline = 'top'; e.fillText(text, x + 5, y + 1); b.fillStyle = 'rgb(255,246,214)'; b.textBaseline = 'top'; b.fillText(text, x + 5, y + 1);
+}
+function snowline(ctx, x, y, w, t, r) { for (let i = 0; i < w; i++) { const h = t + (r() < 0.3 ? 1 : 0); ctx.fillStyle = r() < 0.85 ? 'rgb(240,245,252)' : 'rgb(208,220,240)'; ctx.fillRect(x + i, y - h + 1, 1, h); } ctx.fillStyle = 'rgb(150,162,186)'; ctx.fillRect(x, y + 1, w, 1); }
+function icicles(ctx, x, y, w, r) { for (let i = x; i < x + w; i += 3) if (r() < 0.5) { const l = 2 + (r() * 5 | 0); ctx.fillStyle = 'rgb(214,230,248)'; ctx.fillRect(i, y, 1, l); } }
+function roof(b, e, l, x, y, w, h, north, seed) {
+  const r = mulberry(seed), id = b.createImageData(w, h), d = id.data;
+  for (let yy = 0; yy < h; yy++) for (let xx = 0; xx < w; xx++) { const n = Math.sin(xx * 0.06 + yy * 0.02 + seed) * 0.5 + Math.sin(yy * 0.11 + xx * 0.013) * 0.5, k = 0.9 + n * 0.05 + (r() - 0.5) * 0.05, i = (yy * w + xx) * 4; d[i] = 214 * k; d[i + 1] = 224 * k; d[i + 2] = 240 * k; d[i + 3] = 255; }
+  b.putImageData(id, x, y);
+  const F = (a, c, ww, hh, col) => { b.fillStyle = col; b.fillRect(a, c, ww, hh); };
+  F(x, y, 3, h, 'rgb(96,62,52)'); F(x + w - 3, y, 3, h, 'rgb(96,62,52)');
+  const ey = north ? y + h - 3 : y; F(x, ey, w, 3, 'rgb(96,62,52)'); snowline(b, x, ey, w, 2, r);
+  for (let k = 0; k < Math.max(2, w / 40 | 0); k++) {
+    const vx = x + 8 + (r() * (w - 24) | 0), vy = y + 6 + (r() * Math.max(1, h - 24) | 0), kind = r() * 3 | 0;
+    if (kind === 0) { F(vx + 2, vy + 2, 10, 10, 'rgba(20,24,40,0.3)'); F(vx, vy, 10, 10, 'rgb(140,70,52)'); F(vx + 2, vy + 2, 6, 6, 'rgb(24,20,22)'); snowline(b, vx, vy, 10, 2, r); }
+    else if (kind === 1) { F(vx - 2, vy - 2, 10, 10, 'rgba(70,68,74,0.6)'); F(vx, vy, 6, 6, 'rgb(150,156,166)'); F(vx + 1, vy + 1, 4, 4, 'rgb(70,76,86)'); }
+    else { F(vx, vy, 14, 10, 'rgb(200,206,214)'); F(vx + 2, vy + 2, 10, 6, 'rgb(70,90,120)'); }
+  }
+}
+function facade(b, e, l, x, y, w, h, c, floors, shop, seed) {
+  const r = mulberry(seed), F = (a, cc, ww, hh, col, ctx = b) => { ctx.fillStyle = typeof col === 'string' ? col : rgb(col); ctx.fillRect(a, cc, ww, hh); };
+  for (let row = 0; row < h; row += 2) { const off = (row / 2 % 2) * 2; for (let bx = -off; bx < w; bx += 4) F(Math.max(x, x + bx), y + row, Math.min(4, x + w - Math.max(x, x + bx)), 2, c.map((v) => v * (0.86 + r() * 0.24))); }
+  F(x - 1, y, w + 2, 7, c.map((v) => v * 0.55)); F(x - 1, y + 1, w + 2, 2, c.map((v) => Math.min(240, v * 1.4 + 20)));
+  for (let i = x; i < x + w; i += 6) F(i, y + 4, 3, 3, c.map((v) => Math.min(240, v * 1.2 + 10)));
+  snowline(b, x - 1, y, w + 2, 3, r); icicles(b, x, y + 7, w, r);
+  F(x, y, 2, h, c.map((v) => v * 0.45)); F(x + w - 2, y, 2, h, c.map((v) => v * 0.45));
+  const fh = (h - 8) / floors | 0, nw = Math.max(1, (w - 12) / 22 | 0);
+  for (let f = 0; f < floors; f++) {
+    const fy = y + 8 + f * fh, ground = f === floors - 1;
+    if (ground && shop) {
+      F(x + 3, fy + 1, w - 6, 13, [40, 40, 44]); F(x + 4, fy + 2, w - 8, 11, pick([[30, 90, 160], [170, 40, 36], [40, 110, 80], [120, 70, 30], [90, 60, 140]]));
+      b.font = '700 9px ' + MONO; e.font = '700 9px ' + MONO; b.textBaseline = e.textBaseline = 'top'; b.textAlign = e.textAlign = 'center'; b.fillStyle = 'rgb(255,248,220)'; e.fillStyle = 'rgb(255,240,200)';
+      b.fillText(shop, x + w / 2, fy + 3); e.fillText(shop, x + w / 2, fy + 3); b.textAlign = e.textAlign = 'left';
+      for (let i = x + 3; i < x + w - 3; i += 6) { F(i, fy + 14, 3, 4, [200, 50, 44]); F(i + 3, fy + 14, 3, 4, [240, 236, 226]); }
+      snowline(b, x + 3, fy + 14, w - 6, 2, r);
+      const wy = fy + 19, wh = fh - 20; F(x + 5, wy, w - 10, wh, [244, 200, 124], e); F(x + 5, wy, w - 10, wh, [120, 100, 70]);
+      for (let i = x + 8; i < x + w - 10; i += 7) F(i, wy + wh - (3 + r() * (wh - 4) | 0), 4, 3 + r() * (wh - 6) | 0, pick([[190, 130, 80], [150, 104, 70], [210, 90, 70], [110, 150, 120]]), e);
+      F(x + w / 2 - 6, wy, 12, wh + 1, [70, 46, 34]); F(x + w / 2 - 6, wy, 12, wh + 1, [70, 46, 34], e);
+      lamp(l, x + w / 2, Y.face + 14, 64, [1, 0.82, 0.55], 0.5);
+      continue;
+    }
+    for (let i = 0; i < nw; i++) {
+      const cw = (w - 12) / nw | 0, wx = x + 6 + i * cw + ((cw - 12) / 2 | 0);
+      if (ground && i === (nw / 2 | 0)) { F(wx - 2, fy + 4, 16, fh - 3, [52, 34, 26]); F(wx, fy + 6, 12, fh - 5, [110, 64, 40]); F(wx + 2, fy + 8, 8, 6, [36, 52, 82]); F(wx - 3, y + h - 2, 18, 2, [240, 244, 250]); continue; }
+      const wy = fy + 6, wh = fh - 14; F(wx - 2, wy - 2, 16, wh + 4, [222, 214, 196]);
+      if (r() < 0.42) {
+        const cc = pick([[255, 214, 120], [255, 196, 110], [190, 220, 255], [255, 180, 150]]); F(wx, wy, 12, wh, cc, e); F(wx, wy, 12, wh, cc);
+        const k = r(); if (k < 0.45) { const cu = pick([[190, 60, 50], [220, 200, 150], [90, 120, 170], [150, 110, 160]]).map((v) => v * 0.8); F(wx, wy, 3, wh, cu, e); F(wx + 9, wy, 3, wh, cu, e); }
+        else if (k < 0.6) { F(wx + 2, wy + wh - 4, 4, 4, [60, 120, 60], e); }
+        else if (k < 0.68) { F(wx + 6, wy + wh - 5, 4, 3, [40, 36, 40], e); F(wx + 6, wy + wh - 6, 1, 1, [40, 36, 40], e); F(wx + 9, wy + wh - 6, 1, 1, [40, 36, 40], e); }
+        F(wx + 6, wy, 1, wh, [150, 110, 60], e); F(wx, wy + (wh / 2 | 0), 12, 1, [170, 130, 80], e);
+        if (ground) lamp(l, wx + 6, Y.face + 8, 24, [1, 0.8, 0.5], 0.22);
+      } else { F(wx, wy, 12, wh, [36, 52, 82]); F(wx + 1, wy + 1, 3, 2, [80, 104, 140]); F(wx + 6, wy, 1, wh, [20, 28, 46]); F(wx, wy + (wh / 2 | 0), 12, 1, [20, 28, 46]); }
+      snowline(b, wx - 2, wy + wh + 1, 16, 2, r);
+    }
+    if (!ground) {
+      const by = fy + fh - 3; F(x + 4, by, w - 8, 3, [118, 122, 130]); snowline(b, x + 4, by, w - 8, 3, r);
+      F(x + 4, by - 9, w - 8, 1, [22, 24, 30]); for (let i = x + 4; i < x + w - 4; i += 3) F(i, by - 9, 1, 9, [22, 24, 30]);
+      if (r() < 0.25) { const cols = [[255, 70, 60], [90, 220, 120], [90, 150, 255], [255, 210, 70]]; for (let i = x + 6; i < x + w - 6; i += 6) { const t = ((i - x) % 18) / 18; F(i, by - 12 + (t * (1 - t) * 16 | 0), 1, 1, cols[(((i / 6) | 0) % 4 + 4) % 4], e); } }
+      icicles(b, x + 4, by + 3, w - 8, r);
+    }
+  }
+  if (!shop && r() < 0.85) {   // the outside staircase, wrought iron, snow on every step
+    const sx = x + w - 14, sy = y + 8 + fh - 6;
+    for (let i = 0; i < 13; i++) { const tx = sx + (10 * Math.sin(i / 13 * 2.4) | 0) - i, ty = sy + i * 3; F(tx, ty, 9, 3, [34, 34, 40]); F(tx + 1, ty, 7, 1, [238, 243, 250]); F(tx - 1, ty - 2, 1, 4, [16, 16, 20]); F(tx + 9, ty - 2, 1, 4, [16, 16, 20]); }
+  }
+}
+
+// ── the pickup: 1965, two-tone, a gumball beacon on the cab, a straight blade ──
+const TRK = { L: 84, W: 32 };
+function truckSprite(col = [176, 40, 36], two = [232, 224, 196]) {
+  const L = TRK.L, Wd = TRK.W, [c, x] = mk(L, Wd + 6), o = 3;
+  const F = (a, b, w, h, cc) => { x.fillStyle = rgb(cc); x.fillRect(a, b, w, h); };
+  const hi = col.map((v) => Math.min(255, v * 1.3)), dk = col.map((v) => v * 0.4);
+  F(0, o, 77, Wd, dk); F(1, o + 1, 75, Wd - 2, col); F(2, o + 1, 73, 1, hi);
+  // the box: planks, sandbags for traction, the shovel
+  F(2, o + 3, 30, Wd - 6, [40, 34, 30]); F(4, o + 5, 26, Wd - 10, [104, 78, 52]); for (let i = 6; i < 30; i += 4) F(i, o + 5, 1, Wd - 10, [84, 62, 42]);
+  F(6, o + 7, 9, 6, [150, 130, 90]); F(18, o + 14, 9, 6, [150, 130, 90]); F(8, o + 21, 16, 2, [170, 170, 180]); F(23, o + 20, 4, 4, [120, 90, 60]);
+  F(0, o + 3, 2, 4, [200, 40, 40]); F(0, Wd - 4, 2, 4, [200, 40, 40]);
+  // the cab, two-tone roof, rear window, windshield
+  F(33, o + 2, 2, Wd - 4, [36, 52, 82]); F(35, o + 2, 15, Wd - 4, two); F(37, o + 4, 11, Wd - 8, two.map((v) => Math.min(255, v * 1.04)));
+  F(50, o + 2, 6, Wd - 4, [36, 52, 82]); F(51, o + 3, 2, 4, [118, 156, 196]); F(54, o + 4, 1, Wd - 8, [20, 22, 28]);
+  F(40, o + Wd / 2 - 2, 4, 4, [255, 150, 30]);
+  F(48, 0, 3, 3, [30, 30, 36]); F(48, Wd + 3, 3, 3, [30, 30, 36]);
+  // the long hood
+  F(56, o + 2, 18, Wd - 4, col.map((v) => v * 0.94)); F(57, o + 5, 16, 1, hi); F(57, o + Wd - 6, 16, 1, hi); F(64, o + Wd / 2 - 1, 8, 2, [214, 218, 224]);
+  F(74, o + 2, 3, Wd - 4, [214, 218, 224]); for (let i = o + 4; i < o + Wd - 4; i += 2) F(75, i, 2, 1, [110, 114, 122]);
+  F(72, o + 2, 3, 4, [255, 246, 200]); F(72, o + Wd - 6, 3, 4, [255, 246, 200]);
+  for (const wx of [8, 58]) { F(wx, o - 2, 11, 2, [16, 16, 20]); F(wx, o + Wd, 11, 2, [16, 16, 20]); }
+  F(77, o + 8, 7, 2, [50, 54, 62]); F(77, o + Wd - 10, 7, 2, [50, 54, 62]); F(77, o + Wd / 2 - 1, 7, 2, [50, 54, 62]);
+  return c;
+}
+function citySprite() {   // the city's plow truck: big, orange, a one-way blade and a wing
+  const [c, x] = mk(120, 44), F = (a, b, w, h, cc) => { x.fillStyle = rgb(cc); x.fillRect(a, b, w, h); };
+  F(0, 4, 70, 36, [40, 42, 50]); F(2, 6, 66, 32, [120, 124, 134]); F(4, 8, 62, 28, [150, 140, 124]); for (const i of [24, 46]) F(i, 6, 1, 32, [90, 94, 104]);
+  F(72, 6, 26, 32, [236, 108, 26]); F(74, 8, 22, 28, [250, 128, 40]); F(84, 10, 8, 24, [36, 52, 82]); F(85, 11, 3, 6, [118, 156, 196]); F(78, 20, 4, 4, [255, 200, 40]);
+  F(96, 10, 4, 4, [255, 246, 200]); F(96, 30, 4, 4, [255, 246, 200]);
+  for (const wx of [8, 30, 78]) { F(wx, 1, 12, 3, [16, 16, 20]); F(wx, 40, 12, 3, [16, 16, 20]); }
+  return c;
+}
+function milkSprite() {
+  const [c, x] = mk(70, 30), F = (a, b, w, h, cc) => { x.fillStyle = rgb(cc); x.fillRect(a, b, w, h); };
+  F(0, 1, 70, 28, [60, 60, 66]); F(1, 2, 68, 26, [238, 236, 226]); F(4, 12, 46, 6, [40, 110, 180]); F(56, 4, 8, 22, [36, 52, 82]); F(66, 4, 3, 4, [255, 246, 200]); F(66, 22, 3, 4, [255, 246, 200]);
+  return c;
+}
+function chenSprite() {   // a sidewalk tractor on tracks, Bombardier-style
+  const [c, x] = mk(40, 24), F = (a, b, w, h, cc) => { x.fillStyle = rgb(cc); x.fillRect(a, b, w, h); };
+  F(0, 0, 30, 4, [20, 20, 24]); F(0, 20, 30, 4, [20, 20, 24]); F(2, 4, 26, 16, [214, 160, 30]); F(14, 6, 10, 12, [36, 52, 82]); F(15, 7, 3, 4, [118, 156, 196]);
+  for (let i = 0; i < 30; i += 3) { F(i, 1, 1, 2, [60, 60, 66]); F(i, 21, 1, 2, [60, 60, 66]); }
+  return c;
+}
+
+// ── SNOW · a depth grid the blade really moves ──────────────────────────
+// D: depth in cm per 12.5 cm cell. M: what stands on the cell (0 ground, 1 building, 2 car, 3 small solid, 9 off-map).
+// The blade collects what it covers. sin(angle) decides how much slides off its trailing end, speed² decides how far it flies.
+// Not enough angle and it piles in front; past capacity it spills around the ends. A slope steeper than the snow's angle of
+// repose slumps; what lands or slumps on a parked car stays on the car, and its owner complains.
+const CELLM3 = (CS / PXM) * (CS / PXM) / 100;   // m³ per cm·cell
+const REPOSE = 11;                               // cm of height difference one cell can hold
+const Snow = { D: new Float32Array(GW * GH), M: new Uint8Array(GW * GH), CID: new Int16Array(GW * GH), DIRT: new Uint8Array(GW * GH), stamp: new Uint32Array(GW * GH), frame: 1, noise: new Uint8Array(GW * GH) };
+function initSnow(start) {
+  const S = Snow; S.D.fill(0); S.M.fill(0); S.CID.fill(-1); S.DIRT.fill(0);
+  const r = mulberry(77); for (let i = 0; i < S.noise.length; i++) S.noise[i] = r() * 255;
+  const solid = (x, y, w, h, v, id = -1) => { const x0 = clamp(Math.floor(x / CS), 0, GW), x1 = clamp(Math.ceil((x + w) / CS), 0, GW), y0 = clamp(Math.floor(y / CS), 0, GH), y1 = clamp(Math.ceil((y + h) / CS), 0, GH); for (let cy = y0; cy < y1; cy++) for (let cx = x0; cx < x1; cx++) { const i = cy * GW + cx; S.M[i] = v; S.CID[i] = id; } };
+  solid(0, 0, WW, Y.face, 1); solid(0, Y.bot, WW, WH - Y.bot, 1);
+  for (const g of World.gaps) { if (g.side === 'n') solid(g.x, 30, g.w, Y.face - 30, 0); else solid(g.x, Y.bot, g.w, WH - 24 - Y.bot, 0); }
+  solid(World.station.x, 72, World.station.w, Y.face - 72, 0); solid(World.station.x + 60, 98, 80, 16, 3);
+  for (const p of World.poles) solid(p.x - 3, p.y - 3, 6, 6, 3);
+  for (const h of World.hydrants) solid(h.x - 3, h.y - 3, 7, 7, 3);
+  for (const t of World.trees) solid(t.x - 3, t.y - 3, 6, 6, 3);
+  for (const c of World.cars) { solid(c.x + 1, c.y + 1, c.w - 2, c.h - 2, 2, c.id); c.cells = 0; c.fall = start; c.thrown = 0; c.compl = false; c.hit = false; }
+  for (let i = 0; i < S.D.length; i++) if (S.M[i] === 2) World.cars[S.CID[i]].cells++;
+  for (let cy = 0; cy < GH; cy++) for (let cx = 0; cx < GW; cx++) { const i = cy * GW + cx; if (S.M[i]) continue; const y = cy * CS, x = cx * CS;
+    let d = start * (0.92 + 0.16 * (S.noise[i] / 255));
+    if (y < Y.face + 10 || y > Y.bot - 10) d *= 1.12;   // a little drift against the walls
+    S.D[i] = d; }
+  // client measuring areas: the driveway itself, then its mouth across the sidewalk and the parking lane
+  for (const c of World.clients) {
+    const g = c.gap; c.cells = []; c.mouthCells = [];
+    const [y0, y1, m0, m1] = g.side === 'n' ? [30, Y.face, Y.face, Y.r1] : [Y.bot, WH - 24, Y.p2, Y.bot];
+    for (let cy = y0 / CS | 0; cy < y1 / CS; cy++) for (let cx = (g.x + 2) / CS | 0; cx < (g.x + g.w - 2) / CS; cx++) { const i = cy * GW + cx; if (!S.M[i]) c.cells.push(i); }
+    for (let cy = m0 / CS | 0; cy < m1 / CS; cy++) for (let cx = (g.x + 2) / CS | 0; cx < (g.x + g.w - 2) / CS; cx++) { const i = cy * GW + cx; if (!S.M[i]) c.mouthCells.push(i); }
+    c.state = 'todo'; c.everDone = false; c.compl = false; c.paid = false;
+  }
+}
+function fall(cm) { const S = Snow, D = S.D, M = S.M; for (let i = 0; i < D.length; i++) if (!M[i]) D[i] += cm; for (const c of World.cars) c.fall += cm; }
+const cellAt = (x, y) => { const cx = x / CS | 0, cy = y / CS | 0; return (cx < 0 || cy < 0 || cx >= GW || cy >= GH) ? -1 : cy * GW + cx; };
+// put m³ of snow around (x,y) px as a soft heap; what lands on a car is counted on the car
+function deposit(x, y, m3, sigma, who) {
+  if (m3 <= 0) return; const S = Snow, r = Math.max(1, Math.ceil(sigma * 2.2 / CS)), cx0 = x / CS | 0, cy0 = y / CS | 0, s2 = (sigma / CS) ** 2 * 2;
+  let tot = 0; const W = [];
+  for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { const cx = cx0 + dx, cy = cy0 + dy; if (cx < 0 || cy < 0 || cx >= GW || cy >= GH) continue; const i = cy * GW + cx, m = S.M[i]; if (m !== 0 && m !== 2) continue; const w = Math.exp(-(dx * dx + dy * dy) / s2); W.push(i, w); tot += w; }
+  if (!tot) return; const cmc = m3 / CELLM3;
+  for (let k = 0; k < W.length; k += 2) { const i = W[k], a = cmc * W[k + 1] / tot; if (S.M[i] === 0) S.D[i] += a; else { const car = World.cars[S.CID[i]]; car.thrown += a / Math.max(1, car.cells); if (who === 'p') carCheck(car); } }
+}
+function carCheck(car) {
+  if (!car.compl && car.thrown > 7) { car.compl = true; G.st.carsBuried++; complain('car', car.x + car.w / 2, car.y + car.h / 2); }
+}
+// slump anything steeper than the angle of repose, in a window around the action
+function relax(x0, x1) {
+  const S = Snow, D = S.D, M = S.M; const c0 = clamp(x0 / CS | 0, 1, GW - 2), c1 = clamp(x1 / CS | 0, 1, GW - 2);
+  for (let cy = 1; cy < GH - 1; cy++) { const row = cy * GW;
+    for (let cx = c0; cx < c1; cx++) { const i = row + cx; if (M[i]) continue; const d = D[i]; if (d < REPOSE) continue;
+      for (const j of [i + 1, i + GW, i - 1, i - GW]) {
+        const m = M[j];
+        if (m === 0) { const diff = D[i] - D[j]; if (diff > REPOSE) { const mv = (diff - REPOSE) * 0.25; D[i] -= mv; D[j] += mv; } }
+        else if (m === 2 && D[i] > REPOSE * 2.2) { const car = World.cars[S.CID[j]], mv = (D[i] - REPOSE * 2.2) * 0.12; D[i] -= mv; car.thrown += mv / Math.max(1, car.cells); }   // slumping is nobody's fault: only what you throw counts
+      } } }
+}
+
+// ── the blade ──────────────────────────────────────────────────────────
+// A blade is a segment (left end → right end). It sweeps the band between where it was and where it is now.
+function sweep(prev, cur, residue, mark) {
+  const S = Snow; S.frame++; const f = S.frame; let got = 0, scraped = 0;
+  const steps = Math.max(1, Math.ceil(Math.max(Math.hypot(cur.ax - prev.ax, cur.ay - prev.ay), Math.hypot(cur.bx - prev.bx, cur.by - prev.by)) / (CS * 0.7)));
+  const len = Math.hypot(cur.bx - cur.ax, cur.by - cur.ay), n = Math.max(2, Math.ceil(len / (CS * 0.7)));
+  for (let s = 0; s <= steps; s++) { const t = s / steps;
+    const ax = lerp(prev.ax, cur.ax, t), ay = lerp(prev.ay, cur.ay, t), bx = lerp(prev.bx, cur.bx, t), by = lerp(prev.by, cur.by, t);
+    for (let k = 0; k <= n; k++) { const u = k / n, i = cellAt(lerp(ax, bx, u), lerp(ay, by, u)); if (i < 0 || S.stamp[i] === f || S.M[i]) continue; S.stamp[i] = f;
+      const d = S.D[i]; if (d > residue) { got += d - residue; S.D[i] = residue; } scraped++; if (mark) S.DIRT[i] = Math.min(255, S.DIRT[i] + 6); }
+  }
+  return { m3: got * CELLM3, scraped };
+}
+function bladeGeom(x, y, th, ang, ahead, half) {
+  const fx = Math.cos(th), fy = Math.sin(th), rx = -fy, ry = fx;   // forward, right (screen, y down)
+  const bx = x + fx * ahead, by = y + fy * ahead, ca = Math.cos(ang), sa = Math.sin(ang);
+  const dx = rx * ca - fx * sa, dy = ry * ca - fy * sa;   // left→right along the blade; a positive angle sweeps the right end back
+  return { ax: bx - dx * half, ay: by - dy * half, bx: bx + dx * half, by: by + dy * half, cx: bx, cy: by, fx, fy, rx, ry, dx, dy };
+}
+// cast snow off the trailing end: s = share that slides off, distance grows with speed² and sin(angle)
+function cast(geo, ang, vms, m3, who) {
+  if (m3 <= 0) return 0; const sa = Math.abs(Math.sin(ang)), side = ang >= 0 ? 1 : -1, kmh = Math.abs(vms) * 3.6;
+  const dist = (0.35 + (kmh / 10) ** 2 * sa * 0.25) * PXM, ex = side > 0 ? geo.bx : geo.ax, ey = side > 0 ? geo.by : geo.ay;
+  const px = ex + geo.rx * side * dist - geo.fx * PXM * 0.3, py = ey + geo.ry * side * dist - geo.fy * PXM * 0.3;
+  deposit(px, py, m3, (0.28 + 0.06 * dist / PXM) * PXM, who); return dist / PXM;
+}
+
+// ── the truck ──────────────────────────────────────────────────────────
+const Truck = { x: 0, y: 0, th: 0, v: 0, steer: 0, ang: 0.45, down: false, load: 0, cap: 2.0, prev: null, fuel: 34, tank: 72, hose: 1, stuck: false, beacon: 0, hitCool: 0, odo: 0, bladeOdo: 0, stress: 0, rev: false };
+const TL = 3.3;   // wheelbase, m
+function truckPts(x, y, th, ang) {
+  const fx = Math.cos(th), fy = Math.sin(th), rx = -fy, ry = fx, hl = TRK.L / 2 - 2, hw = TRK.W / 2 - 1, pts = [];
+  for (const a of [-1, -0.5, 0, 0.5, 1]) { pts.push([x + fx * hl * a + rx * hw, y + fy * hl * a + ry * hw]); pts.push([x + fx * hl * a - rx * hw, y + fy * hl * a - ry * hw]); }
+  pts.push([x - fx * hl, y - fy * hl]);
+  const g = bladeGeom(x, y, th, ang, TRK.L / 2 + 9, 18.5); pts.push([g.ax, g.ay], [g.bx, g.by], [g.cx, g.cy], [lerp(g.ax, g.cx, 0.5), lerp(g.ay, g.cy, 0.5)], [lerp(g.bx, g.cx, 0.5), lerp(g.by, g.cy, 0.5)]);
+  return pts;
+}
+function blockedAt(x, y, th, ang) {
+  for (const [px, py] of truckPts(x, y, th, ang)) {
+    if (px < 2 || py < 2 || px > WW - 2 || py > WH - 2) return { kind: 'edge' };
+    const i = cellAt(px, py), m = Snow.M[i]; if (m === 1 || m === 3) return { kind: 'wall', x: px, y: py }; if (m === 2) return { kind: 'car', car: World.cars[Snow.CID[i]], x: px, y: py };
+    for (const a of G.agents) if (a.solid && px > a.x - a.w / 2 && px < a.x + a.w / 2 && py > a.y - a.h / 2 && py < a.y + a.h / 2) return { kind: 'agent', a, x: px, y: py };
+  }
+  return null;
+}
+function updateTruck(dt, inp, gameMin) {
+  const P = Truck, frozen = G.modal || G.skip > 0;
+  // controls
+  let gas = frozen ? 0 : inp.gas, brake = frozen ? 0 : inp.brake;
+  if (P.fuel <= 0) gas = 0;
+  if (!frozen) {
+    if (P.hose === 0) { /* hydraulics dead: the angle is stuck too */ } else if (inp.angle != null) P.ang = lerp(P.ang, inp.angle * 0.62, clamp(dt * 10, 0, 1)); else if (inp.angStep) P.ang = clamp(P.ang + inp.angStep * dt * 1.1, -0.62, 0.62);
+    if (inp.e.x) { if (P.hose === 0) { toast(T('tNoBlade'), 1.2); Audio.bad(); } else { if (P.down) dropLoad(); P.down = !P.down; Audio.hiss(); rumble(0.3, 0.1, 90); } }
+  }
+  const sp = Math.abs(P.v), steerT = (frozen ? 0 : inp.steer) * 0.68 * (1 - 0.45 * clamp(sp / 14, 0, 1));
+  P.steer = lerp(P.steer, steerT, clamp(dt * 6, 0, 1));
+  // longitudinal: an old V8, a three-speed and snow tires
+  let acc = 0;
+  if (P.v >= -0.2 && !P.rev) { acc = gas * 2.6 - brake * 6.0 * (P.v > 0 ? 1 : 0); if (P.v < 0.25 && brake > 0.3 && gas < 0.1) { P.rev = true; } }
+  else { acc = -brake * 2.0 + gas * 5.0 * (P.v < 0 ? 1 : 0); if (P.v > -0.25 && gas > 0.3) P.rev = false; if (P.v > -0.25 && brake < 0.05 && gas < 0.05) P.rev = false; }
+  // resistance: rolling, the snow under the wheels, the pile in front of the blade
+  const fxv = Math.cos(P.th), fyv = Math.sin(P.th); let under = 0, cnt = 0;
+  for (const [ox, oy] of [[0.3, 0.45], [0.3, -0.45], [-0.3, 0.45], [-0.3, -0.45]]) { const px = P.x + fxv * ox * TRK.L - fyv * oy * TRK.W, py = P.y + fyv * ox * TRK.L + fxv * oy * TRK.W, i = cellAt(px, py); if (i >= 0 && !Snow.M[i]) { under += Snow.D[i]; cnt++; Snow.D[i] = Math.max(Snow.D[i] * (1 - 0.35 * dt * Math.min(1, sp)), Math.min(Snow.D[i], 3)); Snow.DIRT[i] = Math.min(255, Snow.DIRT[i] + (sp > 1 ? 2 : 0)); } }
+  under = cnt ? under / cnt : 0;
+  const drag = 0.25 + under * 0.035 + (P.down ? (P.load / P.cap) * 2.6 : 0) + 0.004 * P.v * P.v;
+  acc -= Math.sign(P.v) * Math.min(Math.abs(P.v) / Math.max(dt, 1e-3), drag);
+  P.v = clamp(P.v + acc * dt, -2.8, 16.5);
+  if (Math.abs(P.v) < 0.03 && !gas && !brake) P.v = 0;
+  // move, collide
+  const om = P.v / TL * Math.tan(P.steer) * (under > 8 ? 0.85 : 1), nth = P.th + om * dt, nx = P.x + Math.cos(nth) * P.v * dt * PXM, ny = P.y + Math.sin(nth) * P.v * dt * PXM;
+  const hit = blockedAt(nx, ny, nth, P.down ? P.ang : P.ang);
+  if (hit) {
+    const imp = Math.abs(P.v); P.v = -P.v * 0.2; P.hitCool -= dt;
+    if (imp > 1.2 && P.hitCool <= 0) {
+      P.hitCool = 0.6; rumble(0.6, 1, 220); Audio.thump(clamp(imp / 6, 0.4, 1.2)); G.shake = Math.min(8, imp * 1.6); P.stress += imp * 0.04;
+      if (hit.kind === 'car' && !hit.car.hit) { hit.car.hit = true; G.st.hits++; G.st.claims += 15; G.cash -= 15; G.rep -= 0.5; toast(T('tHitCar') + ' −' + money(15), 2.4); Audio.bad(); }
+      else if (hit.kind === 'agent') { G.st.hits++; toast(T('tWall'), 1); }
+      else { G.st.hits++; toast(T('tWall'), 1); }
+    }
+  } else { P.th = nth; P.x = nx; P.y = ny; const d = Math.abs(P.v) * dt; P.odo += d; G.st.km += d / 1000; if (P.down) { P.bladeOdo += d; G.st.bladeKm += d / 1000; } }
+  // the blade
+  const geo = bladeGeom(P.x, P.y, P.th, P.ang, TRK.L / 2 + 9, 18.5);
+  let castNow = 0, scrape = 0;
+  if (P.down && P.v > 0.25) {
+    const prev = P.prev || geo, r = sweep(prev, geo, 0.35, true), s = Math.min(0.92, Math.abs(Math.sin(P.ang)) * 1.8);
+    G.st.moved += r.m3; scrape = clamp(r.scraped / 60, 0, 1);
+    const side = r.m3 * s; P.load += r.m3 * (1 - s);
+    const leak = P.load * s * Math.min(1, P.v / 4) * dt * 2.2; P.load -= leak;
+    if (side + leak > 0) { const dist = cast(geo, P.ang, P.v, side + leak, 'p'); castNow = (side + leak) / dt; if (side + leak > 0.002) G.st.castMax = Math.max(G.st.castMax, dist); }
+    if (P.load > P.cap) { const over = P.load - P.cap; P.load = P.cap; deposit(geo.ax - geo.fx * 4 - geo.dx * 6, geo.ay - geo.fy * 4 - geo.dy * 6, over / 2, 9, 'p'); deposit(geo.bx - geo.fx * 4 + geo.dx * 6, geo.by - geo.fy * 4 + geo.dy * 6, over / 2, 9, 'p'); P.stress += over * 0.9; if (!G.forceT || G.t - G.forceT > 6) { G.forceT = G.t; toast(T('tForce'), 1.4); } rumble(0.25, 0.4, 120); }
+    G.st.maxLoad = Math.max(G.st.maxLoad, P.load); G.st.angSum += Math.abs(P.ang) * dt; G.st.angT += dt;
+    if (scrape > 0.2 && Math.random() < dt * 8) rumble(0.08 + scrape * 0.1, 0, 60);
+  } else if (P.down && P.v < -0.25) {
+    // back-dragging: reversing with the blade down pulls the snow along, the way you clear a driveway with a pickup
+    const prev = P.prev || geo, r = sweep(prev, geo, 1.1, true); P.load += r.m3; G.st.moved += r.m3; G.st.dragKm = (G.st.dragKm || 0) + Math.abs(P.v) * dt / 1000;
+    if (P.load > P.cap) { const over = P.load - P.cap; P.load = P.cap; deposit(geo.ax + geo.fx * 6 - geo.dx * 4, geo.ay + geo.fy * 6 - geo.dy * 4, over / 2, 8, 'p'); deposit(geo.bx + geo.fx * 6 + geo.dx * 4, geo.by + geo.fy * 6 + geo.dy * 4, over / 2, 8, 'p'); }
+    scrape = clamp(r.scraped / 80, 0, 1);
+  }
+  P.prev = geo;
+  P.stress = Math.max(0, P.stress - dt * 0.004);
+  G.lastPlayerCell = P.x / CS | 0;
+  // fuel: litres per game hour
+  const lph = 4 + gas * 13 + (P.down ? (P.load / P.cap) * 7 + 2 : 0);
+  if (!frozen) { const used = lph * gameMin / 60; P.fuel = Math.max(0, P.fuel - used); G.st.litres += used; }
+  P.beacon += dt * 7;
+  Audio.engine(P.fuel > 0, clamp(Math.abs(P.v) / 14 * 0.7 + gas * 0.3, 0, 1), P.down ? P.load / P.cap : 0);
+  Audio.blade(P.down && P.v > 0.25 ? 0.4 + scrape : 0, clamp(castNow * 0.6, 0, 1), G.snowRate > 0 ? 1 : 0.3);
+  G.st.top = Math.max(G.st.top, P.v * 3.6);
+}
+function dropLoad() { const P = Truck; if (P.load <= 0.001) { P.load = 0; return; } const g = bladeGeom(P.x, P.y, P.th, P.ang, TRK.L / 2 + 15, 18.5); deposit(g.cx, g.cy, P.load, 14, 'p'); P.load = 0; }
+
+// ── other plows and vehicles: the city's plow, the sidewalk tractor, the milkman, a stuck car ──
+function agentStep(a, dt) {
+  if (a.kind === 'plow' || a.kind === 'chen') {
+    const ahead = a.dir * (a.w / 2 + 14), fx = a.x + ahead;
+    const blockedByPlayer = Math.abs(fx - Truck.x) < a.w / 2 + 40 && Math.abs(a.y - Truck.y) < a.h / 2 + 24;
+    if (blockedByPlayer) { a.v = 0; a.honk -= dt; if (a.honk <= 0) { a.honk = 1.6; Audio.tone(220, 0.4, 'sawtooth', 0.1); Audio.tone(277, 0.4, 'sawtooth', 0.08); } return; }
+    a.v = Math.min(a.vmax, a.v + dt * 2.5); a.x += a.dir * a.v * dt * PXM;
+    const th = a.dir > 0 ? 0 : Math.PI, geo = bladeGeom(a.x, a.y, th, a.ang, a.w / 2 + 10, a.half);
+    if (a.prev) { const r = sweep(a.prev, geo, a.kind === 'chen' ? 1.5 : 1.0, true); cast(geo, a.ang, a.v, r.m3, 'c'); }
+    a.prev = geo;
+    if (a.x < -200 || a.x > WW + 200) a.done = true;
+  }
+}
+
+// ── GAME ──────────────────────────────────────────────────────────────
+const cv = document.getElementById('c'), ctx = cv.getContext('2d'); ctx.imageSmoothingEnabled = false;
+const [LC, lx] = mk(VW, VH), [SC, sx] = mk(GW / (WW / VW) + 2, GH);   // light buffer, snow buffer
+const SNOWID = sx.createImageData(SC.width, SC.height);
+let TRUCKC, CITYC, MILKC, CHENC;
+const PRICE_L = 2.02 / 9.84;   // gasoline, Montréal pump May 2026 (Régie de l'énergie) taken back to 1965 with the CPI
+const FEE = 6.0;               // a driveway per storm: 40–150 $ a visit today, ×0,10 for 1965
+const G = { state: 'title', t: 0, min: 0, speed: 1, fast: false, skip: 0, skipWhy: '', modal: null, pause: null, list: false, cash: 18, rep: 3, toasts: [], agents: [], parts: [], flakes: [],
+  camX: 0, shake: 0, sel: 0, snowRate: 0, fallAcc: 0, fell: 6, ev: {}, st: null, broke: false, forceT: 0, hint: 0, prompt: null, repPage: 0, lastPlayerCell: 0, endT: 0 };
+const TIME = 0.6;   // game minutes per real second: a night is about fifteen minutes
+const START_MIN = 22 * 60, END_MIN = 540, SNOW_END = 300, RATE = 3.0;   // 22:00 → 07:00; 3 cm an hour until 03:00
+function newStats() { return { moved: 0, km: 0, bladeKm: 0, castMax: 0, maxLoad: 0, hits: 0, claims: 0, litres: 0, top: 0, angSum: 0, angT: 0, carsBuried: 0, compl: 0, tips: 0, fuelCost: 0, repairs: 0, paid: 0, done: 0, complByCause: { car: 0, late: 0 }, doneTimes: [] }; }
+function resetNight() {
+  layoutWorld(); initSnow(6);
+  Object.assign(Truck, { x: 150, y: LANE_S, th: 0, v: 0, steer: 0, ang: 0.45, down: false, load: 0, prev: null, fuel: 34, hose: 1, beacon: 0, hitCool: 0, odo: 0, bladeOdo: 0, stress: 0, rev: false });
+  Object.assign(G, { min: 0, speed: 1, fast: false, skip: 0, modal: null, pause: null, list: false, cash: 18, rep: 3, toasts: [], agents: [], parts: [], fallAcc: 0, fell: 6, ev: {}, st: newStats(), broke: false, hint: 22, camX: 0, endT: 0 });
+}
+function toast(s, d = 2.2) { if (G.toasts.length && G.toasts[G.toasts.length - 1].s === s) return; G.toasts.push({ s, t: d }); if (G.toasts.length > 3) G.toasts.shift(); }
+function complain(cause, x, y) { G.st.compl++; G.st.complByCause[cause] = (G.st.complByCause[cause] || 0) + 1; G.rep -= 0.25; Audio.bad(); rumble(0.2, 0.6, 200); if (cause === 'car') toast(T('tCarSnow'), 2.6); G.parts.push({ kind: 'bang', x, y, t: 1.6 }); }
+const clock = (m) => { const t = (START_MIN + m) % 1440, h = t / 60 | 0, mm = t % 60 | 0; return (h < 10 ? '0' : '') + h + (Save.d.lang === 'fr' ? ' h ' : ':') + (mm < 10 ? '0' : '') + mm; };
+
+// ── events through the night ───────────────────────────────────────────
+function events() {
+  const m = G.min, E = G.ev;
+  G.snowRate = m < SNOW_END ? RATE : 0;
+  if (m >= SNOW_END && !E.stop) { E.stop = 1; toast(T('tSnowStop'), 2.6); }
+  if (m >= 150 && !E.stuck) { E.stuck = 1; G.agents.push({ kind: 'stuck', x: 2560, y: LANE_S, w: 86, h: 28, solid: true, until: 235, spr: carSprite({ w: 86, h: 28, col: [118, 160, 206], roof: [232, 228, 214], dir: 1 }) }); toast(T('tStuck'), 3); }
+  if (m >= 205 && !E.chenS) { E.chenS = 1; G.agents.push({ kind: 'chen', x: WW + 60, y: 366, dir: -1, w: 40, h: 22, vmax: 3.2, v: 0, ang: 0.55, half: 11, honk: 0, solid: true }); }
+  if (m >= 215 && !E.chenN) { E.chenN = 1; G.agents.push({ kind: 'chen', x: -60, y: 162, dir: 1, w: 40, h: 22, vmax: 3.2, v: 0, ang: 0.55, half: 11, honk: 0, solid: true }); }
+  if (m >= 318 && !E.cityWarn) { E.cityWarn = 1; toast(T('tCity'), 3.4); Audio.horn(); }
+  if (m >= 330 && !E.cityE) { E.cityE = 1; G.agents.push({ kind: 'plow', x: -80, y: LANE_S + 4, dir: 1, w: 120, h: 44, vmax: 9, v: 4, ang: 0.6, half: 30, honk: 0, solid: true }); }
+  if (m >= 348 && !E.cityW) { E.cityW = 1; G.agents.push({ kind: 'plow', x: WW + 80, y: LANE_N - 4, dir: -1, w: 120, h: 44, vmax: 9, v: 4, ang: 0.6, half: 30, honk: 0, solid: true }); }
+  if (m >= 420 && !E.milk) { E.milk = 1; G.agents.push({ kind: 'milk', x: 1880, y: 222, w: 70, h: 30, solid: true, until: 452 }); toast(T('tMilk'), 2.4); }
+  if (Truck.fuel < 9 && !E.fuelLow) { E.fuelLow = 1; toast(T('tFuelLow'), 3.4); }
+  if (Truck.fuel <= 0 && !E.dry) { E.dry = 1; G.skip = 40; G.skipWhy = T('tDry'); Truck.fuel = 10; G.cash -= 3; G.st.repairs += 3; }
+  // the hose: stress builds when the blade bulldozes at too little angle or the truck takes hits
+  const P = Truck;
+  if (P.hose > 0 && P.down && P.v > 0.6 && !G.modal) {
+    const thr = P.hose >= 1 ? 0.9 : 0.35;
+    if ((P.stress > thr && Math.random() < 0.004) || (!G.broke && m > 262 && Math.random() < 0.002)) { G.broke = true; P.hose = 0; P.down = true; P.v *= 0.3; G.modal = { kind: 'break', sel: 0 }; Audio.hiss(); Audio.thump(0.8); rumble(1, 1, 400); for (let i = 0; i < 30; i++) G.parts.push({ kind: 'oil', x: P.x + (Math.random() - 0.5) * 20, y: P.y + (Math.random() - 0.5) * 16, t: 999 }); }
+  }
+  for (const a of G.agents) if (a.until && m >= a.until) a.done = true;
+  if (m >= END_MIN && G.state === 'play') endNight();
+}
+function clientsCheck() {
+  const D = Snow.D;
+  for (const c of World.clients) {
+    let s = 0; for (const i of c.cells) s += D[i]; c.depth = c.cells.length ? s / c.cells.length : 0;
+    let sm = 0; for (const i of c.mouthCells) sm += D[i]; c.mouth = c.mouthCells.length ? sm / c.mouthCells.length : 0;
+    const ok = c.depth < 3 && c.mouth < 4.5; c.ok = ok;
+    if (ok && c.state !== 'done') { const first = !c.everDone; c.state = 'done'; c.everDone = true; Audio.ding(); if (first) { toast(T('tDone') + ' · ' + T('names')[c.k], 2); G.st.doneTimes.push(G.min); } }
+    else if (!ok && c.state === 'done') { c.state = 'refilled'; if (G.ev.cityE && c.mouth > 6 && !G.ev.refT) { G.ev.refT = 1; toast(T('tCity2'), 3); } }
+  }
+}
+function endNight() {
+  clientsCheck(); for (const c of World.clients) { if (c.ok) { c.paid = true; G.cash += FEE; G.st.paid += FEE; G.st.done++; G.rep += 0.12; } else { c.compl = true; G.st.compl++; G.st.complByCause.late++; G.rep -= 0.25; } }
+  G.rep = clamp(G.rep, 0, 5); G.state = 'report'; G.sel = 0; Audio.musicOn = true; Audio.mstep = 0; Audio.engine(false, 0, 0); Audio.blade(0, 0, 0);
+  Save.d.runs++; const s = G.st; const net = s.paid + s.tips - s.fuelCost - s.repairs - s.claims;
+  if (!Save.d.best || net > Save.d.best.net) Save.d.best = { net, done: s.done, compl: s.compl }; Save.store();
+}
+function interact(inp) {
+  const P = Truck; G.prompt = null; if (G.modal || G.skip > 0) return;
+  const stuck = G.agents.find((a) => a.kind === 'stuck' && !a.done);
+  if (stuck && Math.hypot(stuck.x - P.x, stuck.y - P.y) < 120 && Math.abs(P.v) < 1.5) {
+    G.prompt = { x: stuck.x, y: stuck.y - 30, s: T('near') + T('help') };
+    if (inp.e.o) { stuck.done = true; G.skip = 8; G.skipWhy = T('help') + '…'; G.cash += 2; G.st.tips += 2; G.rep += 0.25; Audio.ding(); setTimeout(() => toast(T('tPushed') + ' +' + money(2), 2.6), 400); }
+    return;
+  }
+  const S = World.station;
+  if (P.x > S.x + 30 && P.x < S.x + S.w - 30 && P.y < Y.face + 6 && Math.abs(P.v) < 1.2) {
+    G.prompt = { x: P.x, y: P.y - 34, s: T('near') + T('fill') };
+    if (inp.e.o) { const l = P.tank - P.fuel, cost = l * PRICE_L; P.fuel = P.tank; G.cash -= cost; G.st.fuelCost += cost; G.skip = 6; G.skipWhy = T('fill') + '…'; Audio.blip(); setTimeout(() => toast(T('tFuel') + ' · ' + num(l / 4.546, 1) + ' gal · −' + money(cost), 2.6), 300); }
+  }
+}
+function breakdownInput(inp) {
+  const M = G.modal; if (!M) return; const P = Truck;
+  const choose = (k) => {
+    if (k === 0) { P.hose = 0.6; P.stress = 0; G.skip = 25; G.skipWhy = T('b1')[0].slice(2) + '…'; G.cash -= 4; G.st.repairs += 4; setTimeout(() => toast(T('tPatched'), 2.6), 300); }
+    else if (k === 1) { P.hose = 1; P.stress = 0; G.skip = 45; G.skipWhy = T('b2')[0].slice(2) + '…'; G.cash -= 17.5; G.st.repairs += 17.5; setTimeout(() => toast(T('tFixed'), 2.6), 300); }
+    else { P.hose = 0; P.down = true; }
+    G.modal = null; Audio.blip();
+  };
+  if (inp.e.up) M.sel = (M.sel + 2) % 3; if (inp.e.down) M.sel = (M.sel + 1) % 3;
+  if (inp.e.x) choose(Input.last === 'pad' ? 0 : M.sel); else if (inp.e.o) choose(1); else if (inp.e.sq) choose(2);
+}
+
+// ── update ─────────────────────────────────────────────────────────────
+function update(dt) {
+  const inp = readInput(); G.t += dt; Audio.tick(dt);
+  if (G.state === 'title') return titleInput(inp);
+  if (G.state === 'controls') { if (inp.e.x || inp.e.o) { G.state = G.ctlFrom || 'title'; Audio.blip(); } return; }
+  if (G.state === 'intro') { if (inp.e.x) { G.state = 'play'; Audio.musicOn = false; Audio.blip(); } return; }
+  if (G.state === 'report') { if (inp.e.x) { G.state = 'almanac'; Audio.blip(); } return; }
+  if (G.state === 'almanac') { if (inp.e.x) { resetNight(); G.state = 'intro'; Audio.blip(); } else if (inp.e.o) { resetNight(); G.state = 'title'; Audio.blip(); } return; }
+  // play
+  if (G.pause) return pauseInput(inp);
+  if (inp.e.opt) { G.pause = { sel: 0, nerds: false }; Audio.blip(); return; }
+  if (G.modal) { breakdownInput(inp); Audio.engine(true, 0.05, 0); Audio.blade(0, 0, G.snowRate ? 1 : 0.3); return; }
+  if (inp.e.sq) { G.list = !G.list; Audio.blip(); }
+  if (inp.e.tri) { Audio.horn(); rumble(0.15, 0, 80); }
+  if (inp.e.pad) { G.fast = !G.fast; Audio.blip(); if (G.fast) toast(T('tFast') + ' ×4', 1.2); }
+  let gm = dt * TIME * (G.fast ? 4 : 1) * (G.dbg || 1); if (G.skip > 0) { gm = Math.min(G.skip, dt * 30); G.skip -= gm; }
+  G.min += gm; G.hint = Math.max(0, G.hint - dt);
+  if (G.snowRate) { G.fallAcc += G.snowRate / 60 * gm; if (G.fallAcc > 0.05) { fall(G.fallAcc); G.fell += G.fallAcc; G.fallAcc = 0; } }
+  updateTruck(dt, inp, gm);
+  for (const a of G.agents) if (!a.done) agentStep(a, dt * (G.fast ? 2 : 1) + (G.skip > 0 ? dt * 6 : 0));
+  G.agents = G.agents.filter((a) => !a.done);
+  relax(Truck.x - 420, Truck.x + 420); for (const a of G.agents) if (a.kind === 'plow' || a.kind === 'chen') relax(a.x - 260, a.x + 260);
+  if ((G.t * 4 | 0) !== ((G.t - dt) * 4 | 0)) clientsCheck();
+  interact(inp); events();
+  for (const ts of G.toasts) ts.t -= dt; G.toasts = G.toasts.filter((x) => x.t > 0);
+  // spray from the trailing end of the blade
+  const P = Truck;
+  if (P.down && P.v > 2 && Math.abs(P.ang) > 0.12) { const g = bladeGeom(P.x, P.y, P.th, P.ang, TRK.L / 2 + 9, 18.5), side = P.ang > 0 ? 1 : -1, ex = side > 0 ? g.bx : g.ax, ey = side > 0 ? g.by : g.ay, sp = P.v * (0.4 + Math.abs(Math.sin(P.ang)));
+    for (let k = 0; k < 3; k++) G.parts.push({ kind: 'spray', x: ex, y: ey, vx: g.rx * side * sp * PXM * (0.5 + Math.random()) + g.fx * P.v * PXM * 0.5, vy: g.ry * side * sp * PXM * (0.5 + Math.random()) + g.fy * P.v * PXM * 0.5, t: 0.25 + Math.random() * 0.2 }); }
+  for (const p of G.parts) { p.t -= dt; if (p.vx != null) { p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 0.9; p.vy *= 0.9; } }
+  G.parts = G.parts.filter((p) => p.t > 0).slice(-400);
+  const lead = clamp(Math.cos(P.th) * P.v * 14, -220, 220); G.camX = lerp(G.camX, clamp(P.x - VW / 2 + lead, 0, WW - VW), clamp(dt * 3, 0, 1)); G.shake *= Math.pow(0.02, dt);
+}
+const TITLE_ITEMS = ['start', 'ctl', 'lang', 'rumble'];
+function titleInput(inp) {
+  if (inp.e.up) { G.sel = (G.sel + TITLE_ITEMS.length - 1) % TITLE_ITEMS.length; Audio.blip(); } if (inp.e.down) { G.sel = (G.sel + 1) % TITLE_ITEMS.length; Audio.blip(); }
+  const it = TITLE_ITEMS[G.sel];
+  if (inp.e.x || ((inp.e.left || inp.e.right) && (it === 'lang' || it === 'rumble'))) {
+    Audio.wake(); Audio.musicOn = true; Audio.blip();
+    if (it === 'start' && inp.e.x) { resetNight(); G.state = 'intro'; }
+    else if (it === 'ctl' && inp.e.x) { G.state = 'controls'; G.ctlFrom = 'title'; }
+    else if (it === 'lang') { Save.d.lang = Save.d.lang === 'fr' ? 'en' : 'fr'; Save.store(); }
+    else if (it === 'rumble') { Save.d.rumble = (Save.d.rumble + (inp.e.left ? 2 : 1)) % 3; Save.store(); rumble(0.5, 0.8, 200); }
+  }
+  G.camX = (Math.sin(G.t * 0.05) * 0.5 + 0.5) * (WW - VW);
+}
+function pauseInput(inp) {
+  const P = G.pause, n = 4;
+  if (P.nerds) { if (inp.e.o || inp.e.x || inp.e.opt) { P.nerds = false; Audio.blip(); } return; }
+  if (inp.e.up) P.sel = (P.sel + n - 1) % n; if (inp.e.down) P.sel = (P.sel + 1) % n;
+  if (inp.e.opt || inp.e.o) { G.pause = null; return; }
+  if (inp.e.x || ((inp.e.left || inp.e.right) && P.sel === 2)) {
+    Audio.blip();
+    if (P.sel === 0) G.pause = null; else if (P.sel === 1) P.nerds = true; else if (P.sel === 2) { Save.d.rumble = (Save.d.rumble + 1) % 3; Save.store(); rumble(0.5, 0.8, 200); }
+    else { resetNight(); G.state = 'intro'; G.pause = null; }
+  }
+  Audio.engine(true, 0.02, 0); Audio.blade(0, 0, 0.2);
+}
+
+// ── drawing ────────────────────────────────────────────────────────────
+function drawSnow(cx0) {
+  const S = Snow, D = S.D, M = S.M, DT = S.DIRT, N = S.noise, w = SC.width, h = SC.height, d = SNOWID.data;
+  for (let cy = 0; cy < h; cy++) { const row = cy * GW;
+    for (let k = 0; k < w; k++) { const cx = cx0 + k, o = (cy * w + k) * 4; if (cx >= GW) { d[o + 3] = 0; continue; } const i = row + cx;
+      if (M[i]) { d[o + 3] = 0; continue; } const v = D[i]; if (v < 0.12) { d[o + 3] = 0; continue; }
+      const gx = (cx > 0 && !M[i - 1] ? D[i - 1] : v) - (cx < GW - 1 && !M[i + 1] ? D[i + 1] : v), gy = (cy > 0 && !M[i - GW] ? D[i - GW] : v) - (cy < GH - 1 && !M[i + GW] ? D[i + GW] : v);
+      const lam = clamp(1 + (gx + gy) * 0.032, 0.55, 1.2), n = (N[i] - 128) / 128 * 7, dirt = DT[i] / 255 * 0.55, deep = v > 26 ? 6 : 0;
+      d[o] = (226 * (1 - dirt) + 128 * dirt + n + deep) * lam; d[o + 1] = (233 * (1 - dirt) + 118 * dirt + n + deep) * lam; d[o + 2] = (247 * (1 - dirt) + 108 * dirt + n + deep) * lam;
+      d[o + 3] = clamp(v / 2.2, 0, 1) * 255; } }
+  sx.putImageData(SNOWID, 0, 0);
+}
+function drawScene(withTruck = true) {
+  const cam = Math.round(G.camX + (G.shake ? (Math.random() - 0.5) * G.shake : 0)), cx0 = Math.floor(cam / CS), off = cam - cx0 * CS;
+  ctx.globalCompositeOperation = 'source-over'; ctx.drawImage(Bake.base, cam, 0, VW, VH, 0, 0, VW, VH);
+  drawSnow(cx0); ctx.drawImage(SC, 0, 0, SC.width, SC.height, -off, 0, SC.width * CS, SC.height * CS);
+  // oil from a burst hose
+  for (const p of G.parts) if (p.kind === 'oil') { ctx.fillStyle = 'rgba(40,30,20,0.55)'; ctx.fillRect(p.x - cam, p.y, 3, 2); }
+  // cans
+  for (const c of World.cans) { if (c.x < cam - 20 || c.x > cam + VW + 20) continue; for (let k = 0; k < c.n; k++) { const x = c.x - cam + k * 8, y = c.y + (k % 2) * 3; ctx.fillStyle = 'rgba(10,14,30,0.35)'; ctx.fillRect(x + 2, y + 2, 7, 7); ctx.fillStyle = 'rgb(120,124,130)'; ctx.fillRect(x, y, 7, 7); ctx.fillStyle = 'rgb(170,174,182)'; ctx.fillRect(x + 1, y + 1, 5, 5); ctx.fillStyle = 'rgb(236,242,250)'; ctx.fillRect(x + 1, y + 1, 5, 2); } }
+  // cars and their snow
+  for (const c of World.cars) {
+    if (c.x + c.w < cam - 10 || c.x > cam + VW + 10) continue; const x = c.x - cam;
+    ctx.fillStyle = 'rgba(10,14,30,0.35)'; ctx.fillRect(x + 3, c.y + 3, c.w, c.h); ctx.drawImage(c.spr, x, c.y);
+    const depth = c.fall + c.thrown; ctx.globalAlpha = clamp((depth - 1) / 14, 0.12, 1); ctx.drawImage(c.cap, x, c.y);
+    if (c.thrown > 5) { const s = 1 + Math.min(0.35, c.thrown / 60); ctx.globalAlpha = clamp((c.thrown - 5) / 10, 0, 1); ctx.drawImage(c.cap, x + c.w / 2 - c.w * s / 2, c.y + c.h / 2 - c.h * s / 2, c.w * s, c.h * s); }
+    ctx.globalAlpha = 1;
+  }
+  // other vehicles
+  for (const a of G.agents) {
+    const x = a.x - cam; if (x < -150 || x > VW + 150) continue;
+    if (a.kind === 'plow' || a.kind === 'chen') {
+      const sp = a.kind === 'plow' ? CITYC : CHENC; ctx.save(); ctx.translate(x, a.y); if (a.dir < 0) ctx.scale(-1, 1);
+      ctx.fillStyle = 'rgba(10,14,30,0.35)'; ctx.fillRect(-a.w / 2 + 4, -a.h / 2 + 4, a.w, a.h); ctx.drawImage(sp, -a.w / 2, -a.h / 2);
+      ctx.translate(a.w / 2 + 10, 0); ctx.rotate(a.dir < 0 ? -a.ang : a.ang); ctx.fillStyle = a.kind === 'plow' ? 'rgb(240,160,30)' : 'rgb(200,200,206)'; ctx.fillRect(-3, -a.half, 5, a.half * 2); ctx.fillStyle = 'rgb(255,220,120)'; ctx.fillRect(1, -a.half, 1, a.half * 2); ctx.restore();
+    } else if (a.kind === 'stuck') { ctx.fillStyle = 'rgba(10,14,30,0.35)'; ctx.fillRect(x - a.w / 2 + 3, a.y - a.h / 2 + 3, a.w, a.h); ctx.drawImage(a.spr, x - a.w / 2, a.y - a.h / 2); if (Math.random() < 0.5) G.parts.push({ kind: 'puff', x: a.x - a.w / 2 - 4, y: a.y + (Math.random() - 0.5) * 10, vx: -20 - Math.random() * 30, vy: (Math.random() - 0.5) * 20, t: 0.6 }); }
+    else if (a.kind === 'milk') { ctx.fillStyle = 'rgba(10,14,30,0.35)'; ctx.fillRect(x - a.w / 2 + 3, a.y - a.h / 2 + 3, a.w, a.h); ctx.save(); ctx.translate(x, a.y); ctx.scale(-1, 1); ctx.drawImage(MILKC, -a.w / 2, -a.h / 2); ctx.restore(); }
+  }
+  if (withTruck) drawTruck(cam);
+  for (const p of G.parts) { if (p.kind === 'spray') { ctx.fillStyle = 'rgba(244,248,255,0.95)'; ctx.fillRect(p.x - cam, p.y, 2, 2); } else if (p.kind === 'puff') { ctx.fillStyle = `rgba(200,200,210,${p.t})`; ctx.fillRect(p.x - cam, p.y, 3, 3); } }
+  ctx.drawImage(Bake.over, cam, 0, VW, VH, 0, 0, VW, VH);
+  // night: ambient + lamps + headlights, multiplied in
+  lx.globalCompositeOperation = 'source-over'; lx.fillStyle = 'rgb(46,54,92)'; lx.fillRect(0, 0, VW, VH);
+  lx.globalCompositeOperation = 'lighter'; lx.drawImage(Bake.light, cam, 0, VW, VH, 0, 0, VW, VH);
+  if (withTruck) truckLights(lx, cam);
+  for (const a of G.agents) if (a.kind === 'plow') { const x = a.x - cam, fx = x + a.dir * (a.w / 2 + 6); headCone(lx, fx, a.y, a.dir > 0 ? 0 : Math.PI, 200, 0.75); amber(lx, x + a.dir * 18, a.y, 90, 0.5 + 0.5 * Math.sin(G.t * 9)); }
+  ctx.globalCompositeOperation = 'multiply'; ctx.drawImage(LC, 0, 0); ctx.globalCompositeOperation = 'source-over';
+  ctx.drawImage(Bake.emis, cam, 0, VW, VH, 0, 0, VW, VH);
+  if (withTruck) truckEmis(cam);
+  for (const p of G.parts) if (p.kind === 'bang') { ctx.fillStyle = `rgba(255,90,70,${clamp(p.t, 0, 1)})`; ctx.font = '900 22px ' + UIF; ctx.textAlign = 'center'; ctx.fillText('!', p.x - cam, p.y - 6 - (1.6 - p.t) * 20); ctx.textAlign = 'left'; }
+  // falling snow
+  const n = G.snowRate ? 260 : 30;
+  for (let i = 0; i < n; i++) { const s = i * 97.13, x = ((s * 13.7 + G.t * (18 + (i % 7) * 5) - G.camX * (0.6 + (i % 3) * 0.2)) % (VW + 20) + VW + 20) % (VW + 20) - 10, y = ((s * 7.3 + G.t * (40 + (i % 5) * 14)) % (VH + 10)); ctx.fillStyle = i % 4 ? 'rgba(235,240,252,0.75)' : 'rgba(255,255,255,0.95)'; ctx.fillRect(x | 0, y | 0, i % 9 ? 1 : 2, i % 9 ? 1 : 2); }
+}
+function headCone(l, x, y, th, len, I) {
+  l.save(); l.translate(x, y); l.rotate(th); const g = l.createRadialGradient(0, 0, 4, 0, 0, len); g.addColorStop(0, `rgba(255,244,214,${I})`); g.addColorStop(0.5, `rgba(200,190,160,${I * 0.5})`); g.addColorStop(1, 'rgba(0,0,0,0)');
+  l.fillStyle = g; l.beginPath(); l.moveTo(0, -9); l.lineTo(len, -len * 0.42); l.lineTo(len, len * 0.42); l.lineTo(0, 9); l.closePath(); l.fill(); l.restore();
+}
+function amber(l, x, y, r, I) { const g = l.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, `rgba(255,170,40,${0.9 * I})`); g.addColorStop(1, 'rgba(0,0,0,0)'); l.fillStyle = g; l.fillRect(x - r, y - r, r * 2, r * 2); }
+function truckLights(l, cam) { const P = Truck, x = P.x - cam, fx = x + Math.cos(P.th) * (TRK.L / 2 + 4), fy = P.y + Math.sin(P.th) * (TRK.L / 2 + 4); headCone(l, fx, fy, P.th, 260, 1.0); const b = Math.sin(P.beacon); amber(l, x + Math.cos(P.th) * 2, P.y + Math.sin(P.th) * 2, 110, 0.55 + 0.45 * b); }
+function drawTruck(cam) {
+  const P = Truck, x = P.x - cam; ctx.save(); ctx.translate(Math.round(x), Math.round(P.y)); ctx.rotate(P.th);
+  ctx.fillStyle = 'rgba(10,14,30,0.4)'; ctx.fillRect(-TRK.L / 2 + 4, -TRK.W / 2 + 3, TRK.L - 8, TRK.W);
+  // blade: push frame, then the moldboard at its angle; lifted it floats and its shadow drifts
+  const lift = P.down ? 0 : 3; ctx.save(); ctx.translate(TRK.L / 2 + 9, 0); ctx.rotate(P.ang);
+  ctx.fillStyle = 'rgba(10,14,30,0.35)'; ctx.fillRect(-2 + lift + 2, -18.5 + lift + 2, 5, 37);
+  if (P.down && P.load > 0.01) { const k = P.load / P.cap; ctx.fillStyle = 'rgb(232,238,250)'; ctx.beginPath(); ctx.ellipse(4 + k * 4, 0, 3 + k * 7, 16, 0, 0, TAU); ctx.fill(); ctx.fillStyle = 'rgb(198,210,232)'; ctx.fillRect(4, -14, 2, 28); }
+  ctx.fillStyle = P.hose === 0 ? 'rgb(150,120,40)' : 'rgb(226,166,30)'; ctx.fillRect(-2 - lift * 0.3, -18.5, 5, 37); ctx.fillStyle = 'rgb(255,220,120)'; ctx.fillRect(1 - lift * 0.3, -18.5, 1, 37); ctx.fillStyle = 'rgb(90,70,20)'; ctx.fillRect(-3 - lift * 0.3, -18.5, 1, 37);
+  ctx.restore();
+  ctx.drawImage(TRUCKC, -TRK.L / 2, -(TRK.W + 6) / 2);
+  ctx.restore();
+}
+function truckEmis(cam) {
+  const P = Truck, x = P.x - cam; ctx.save(); ctx.translate(Math.round(x), Math.round(P.y)); ctx.rotate(P.th);
+  const b = Math.sin(P.beacon); ctx.fillStyle = b > 0 ? 'rgb(255,200,60)' : 'rgb(200,110,20)'; ctx.fillRect(-2, -2, 4, 4); if (b > 0.3) { ctx.fillStyle = 'rgba(255,190,60,0.5)'; ctx.fillRect(-5, -5, 10, 10); }
+  ctx.fillStyle = 'rgb(255,250,220)'; ctx.fillRect(31, -14, 3, 4); ctx.fillRect(31, 10, 3, 4);
+  ctx.fillStyle = P.v < -0.1 ? 'rgb(255,255,255)' : 'rgb(255,60,50)'; ctx.fillRect(-TRK.L / 2, -13, 2, 4); ctx.fillRect(-TRK.L / 2, 9, 2, 4);
+  ctx.restore();
+}
+
+// ── HUD and screens ────────────────────────────────────────────────────
+function panel(x, y, w, h, a = 0.86) { ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(x + 4, y + 4, w, h); ctx.fillStyle = `rgba(12,17,26,${a})`; ctx.fillRect(x, y, w, h); ctx.strokeStyle = 'rgb(244,247,250)'; ctx.lineWidth = 2; ctx.strokeRect(x + 1, y + 1, w - 2, h - 2); }
+function txt(s, x, y, size = 18, col = '#f4f7fa', align = 'left', w = 700, font = UIF) { ctx.font = `${w} ${size}px ${font}`; ctx.fillStyle = col; ctx.textAlign = align; ctx.textBaseline = 'middle'; ctx.fillText(s, x, y); ctx.textAlign = 'left'; }
+function house(x, y, st) { const col = { todo: '#8a96ad', done: '#7cf59a', refilled: '#ffc94a', late: '#ff6a5a' }[st]; ctx.fillStyle = col; ctx.fillRect(x, y + 6, 14, 10); ctx.beginPath(); ctx.moveTo(x - 2, y + 7); ctx.lineTo(x + 7, y); ctx.lineTo(x + 16, y + 7); ctx.fill(); ctx.fillStyle = '#0c111a'; ctx.fillRect(x + 5, y + 10, 4, 6); }
+function hud() {
+  const P = Truck;
+  panel(12, 12, 176, 56); txt(clock(G.min), 26, 34, 26, '#f4f7fa', 'left', 800, MONO); txt(T('week')[5] + ' ' + T('date'), 26, 56, 13, '#9aa6c8');
+  if (G.fast) txt('▶▶', 160, 34, 16, '#ffd23f');
+  panel(VW - 132, 12, 120, 40); txt(money(G.cash), VW - 22, 32, 20, G.cash < 0 ? '#ff6a5a' : '#7cf59a', 'right', 800, MONO);
+  // the twelve clients
+  const wx = VW / 2 - 12 * 22 / 2; panel(wx - 12, 12, 12 * 22 + 20, 32, 0.7);
+  World.clients.forEach((c, k) => house(wx + k * 22, 18, c.state));
+  // blade gauge
+  panel(12, VH - 92, 196, 80);
+  const gx = 62, gy = VH - 46; ctx.strokeStyle = '#3d4a58'; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(gx, gy, 30, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke();
+  ctx.strokeStyle = P.down ? '#ffd23f' : '#9aa6c8'; ctx.lineWidth = 4; ctx.beginPath(); const a = -Math.PI / 2 + P.ang * 1.2; ctx.moveTo(gx, gy); ctx.lineTo(gx + Math.cos(a) * 28, gy + Math.sin(a) * 28); ctx.stroke();
+  txt(Math.round(P.ang * 180 / Math.PI) + '°', gx, gy + 14, 15, '#f4f7fa', 'center', 800, MONO);
+  txt(P.hose === 0 ? '✗' : P.down ? T('down') : T('up'), 104, VH - 70, 15, P.hose === 0 ? '#ff6a5a' : P.down ? '#ffd23f' : '#9aa6c8', 'left', 800);
+  ctx.fillStyle = '#2a3440'; ctx.fillRect(104, VH - 56, 90, 8); ctx.fillStyle = P.load / P.cap > 0.85 ? '#ff6a5a' : '#e8eef8'; ctx.fillRect(104, VH - 56, 90 * clamp(P.load / P.cap, 0, 1), 8);
+  txt(Math.round(Math.abs(P.v) * 3.6) + ' ' + T('km'), 104, VH - 32, 18, '#f4f7fa', 'left', 800, MONO);
+  // fuel: a needle, E to F, like the dash of the day
+  panel(VW - 132, VH - 72, 120, 60); const fx = VW - 72, fy = VH - 24; ctx.strokeStyle = '#3d4a58'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(fx, fy, 34, Math.PI * 1.2, Math.PI * 1.8); ctx.stroke();
+  const fa = Math.PI * 1.2 + (P.fuel / P.tank) * Math.PI * 0.6; ctx.strokeStyle = P.fuel / P.tank < 0.15 ? '#ff6a5a' : '#f4f7fa'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(fx, fy); ctx.lineTo(fx + Math.cos(fa) * 30, fy + Math.sin(fa) * 30); ctx.stroke();
+  txt('E', VW - 112, VH - 34, 13, '#ff6a5a', 'center', 800); txt('F', VW - 32, VH - 34, 13, '#9aa6c8', 'center', 800);
+  // toasts
+  G.toasts.forEach((ts, i) => { ctx.font = '700 19px ' + UIF; const w = ctx.measureText(ts.s).width + 30; panel(VW / 2 - w / 2, 56 + i * 40, w, 34, 0.9); txt(ts.s, VW / 2, 73 + i * 40, 19, '#f4f7fa', 'center'); });
+  if (G.prompt) { ctx.font = '800 17px ' + UIF; const w = ctx.measureText(G.prompt.s).width + 20, x = clamp(G.prompt.x - G.camX - w / 2, 8, VW - w - 8); panel(x, G.prompt.y - 28, w, 28, 0.92); txt(G.prompt.s, x + w / 2, G.prompt.y - 14, 17, '#ffd23f', 'center', 800); }
+  if (G.hint > 0 && Input.last === 'pad') { const s = Save.d.lang === 'fr' ? 'R2 gaz · ✕ lame · stick droit : angle · □ clients' : 'R2 gas · ✕ blade · right stick: angle · □ clients'; ctx.globalAlpha = clamp(G.hint / 3, 0, 1); ctx.font = '700 17px ' + UIF; const w = ctx.measureText(s).width + 24; panel(VW / 2 - w / 2, VH - 52, w, 34, 0.85); txt(s, VW / 2, VH - 35, 17, '#f4f7fa', 'center'); ctx.globalAlpha = 1; }
+  else if (G.hint > 0) { const s = Save.d.lang === 'fr' ? '↑ gaz · ↓ frein · espace : lame · Q/E : angle · Tab : clients' : '↑ gas · ↓ brake · space: blade · Q/E: angle · Tab: clients'; ctx.globalAlpha = clamp(G.hint / 3, 0, 1); ctx.font = '700 17px ' + UIF; const w = ctx.measureText(s).width + 24; panel(VW / 2 - w / 2, VH - 52, w, 34, 0.85); txt(s, VW / 2, VH - 35, 17, '#f4f7fa', 'center'); ctx.globalAlpha = 1; }
+  if (G.skip > 0) { ctx.fillStyle = 'rgba(6,10,20,0.55)'; ctx.fillRect(0, 0, VW, VH); txt(G.skipWhy, VW / 2, VH / 2, 26, '#f4f7fa', 'center', 800); txt(clock(G.min), VW / 2, VH / 2 + 36, 22, '#ffd23f', 'center', 800, MONO); }
+  if (G.list) clientList();
+  if (G.modal) breakdownPanel();
+  if (G.pause) pausePanel();
+}
+function clientList() {
+  panel(160, 80, 640, 390, 0.95); txt(T('clients'), 184, 106, 15, '#ffd23f', 'left', 800, MONO);
+  World.clients.forEach((c, k) => { const col = k < 6 ? 0 : 1, row = k % 6, x = 184 + col * 310, y = 140 + row * 34; house(x, y - 8, c.state);
+    txt(T('names')[k], x + 26, y, 17); txt(T(c.state === 'done' ? 'done' : c.state === 'refilled' ? 'refilled' : 'todo'), x + 286, y, 15, c.state === 'done' ? '#7cf59a' : c.state === 'refilled' ? '#ffc94a' : '#9aa6c8', 'right'); });
+  // the street in one line: clients, you, the station
+  const y = 380, x0 = 184, w = 592; ctx.fillStyle = '#2a3440'; ctx.fillRect(x0, y, w, 40); ctx.fillStyle = '#4a5664'; ctx.fillRect(x0, y + 17, w, 6);
+  for (const c of World.clients) { const g = c.gap, px = x0 + (g.x + g.w / 2) / WW * w; ctx.fillStyle = { todo: '#8a96ad', done: '#7cf59a', refilled: '#ffc94a' }[c.state]; ctx.fillRect(px - 4, g.side === 'n' ? y + 2 : y + 30, 8, 8); }
+  ctx.fillStyle = '#e8eef8'; ctx.fillRect(x0 + (World.station.x + 100) / WW * w - 6, y + 2, 12, 6);
+  ctx.fillStyle = '#ffd23f'; ctx.fillRect(x0 + Truck.x / WW * w - 4, y + Truck.y / WH * 40 - 4, 8, 8);
+  txt(T('back').replace('○', '□'), 776, 446, 14, '#9aa6c8', 'right');
+}
+function breakdownPanel() {
+  ctx.fillStyle = 'rgba(6,10,20,0.5)'; ctx.fillRect(0, 0, VW, VH); panel(230, 120, 500, 300, 0.96); ctx.strokeStyle = '#ff6a5a'; ctx.strokeRect(231, 121, 498, 298);
+  txt(T('bT'), 254, 150, 17, '#ff8a7e', 'left', 800, MONO); txt(T('b'), 254, 182, 16, '#d6dee8');
+  [T('b1'), T('b2'), T('b3')].forEach((b, i) => { const y = 214 + i * 64, on = G.modal.sel === i; ctx.fillStyle = on ? '#1f2c3a' : '#141c27'; ctx.fillRect(254, y, 452, 54); ctx.strokeStyle = on ? '#ffd23f' : '#3d4a58'; ctx.lineWidth = 2; ctx.strokeRect(255, y + 1, 450, 52); txt(b[0], 270, y + 18, 18, '#f4f7fa', 'left', 800); txt(b[1], 270, y + 39, 14, '#9aa6c8'); });
+}
+function pausePanel() {
+  ctx.fillStyle = 'rgba(6,10,20,0.6)'; ctx.fillRect(0, 0, VW, VH);
+  if (G.pause.nerds) return nerdsPanel();
+  panel(330, 150, 300, 230, 0.96); txt(T('pause'), 354, 178, 16, '#ffd23f', 'left', 800, MONO);
+  const rl = [T('rOff'), T('rSoft'), T('rStrong')][Save.d.rumble];
+  [T('resume'), T('nerds'), T('rumble') + ' : ' + rl, T('quit')].forEach((s, i) => { const on = G.pause.sel === i; txt((on ? '▶ ' : '  ') + s, 354, 220 + i * 40, 20, on ? '#ffd23f' : '#f4f7fa', 'left', 800); });
+}
+function nerdRows() {
+  const s = G.st, P = Truck;
+  return [[T('rMoved'), num(s.moved, 1) + ' m³'], [T('rSnow'), num(G.fell, 1) + ' cm'], [T('rKm'), num(s.km, 2) + ' km'], [T('rBlade'), num(s.bladeKm, 2) + ' km'],
+    [T('rCast'), num(s.castMax, 1) + ' m'], [T('rMaxLoad'), num(s.maxLoad, 2) + ' m³'], [T('rAngle'), num(s.angT ? s.angSum / s.angT * 180 / Math.PI : 0, 0) + '°'], [T('rTop'), num(s.top, 0) + ' km/h'],
+    [T('rLitres'), num(s.litres, 1) + ' L · ' + num(s.litres / 4.546, 1) + ' gal'], [T('rHits'), String(s.hits)], [T('rCompl'), String(s.compl)], ['Hose', P.hose === 1 ? 'OK' : P.hose > 0 ? 'patch' : '✗']];
+}
+function nerdsPanel() { panel(260, 80, 440, 400, 0.96); txt('STATS FOR NERDS', 284, 106, 15, '#ffd23f', 'left', 800, MONO); nerdRows().forEach(([a, b], i) => { txt(a, 284, 140 + i * 27, 16, '#9aa6c8'); txt(b, 676, 140 + i * 27, 16, '#f4f7fa', 'right', 800, MONO); }); txt(T('back'), 676, 462, 14, '#9aa6c8', 'right'); }
+function titleScreen() {
+  drawScene(false); const g = ctx.createLinearGradient(0, 0, 0, VH); g.addColorStop(0, 'rgba(6,10,24,0.82)'); g.addColorStop(0.55, 'rgba(6,10,24,0.35)'); g.addColorStop(1, 'rgba(6,10,24,0.85)'); ctx.fillStyle = g; ctx.fillRect(0, 0, VW, VH);
+  // the title, snow on its shoulders
+  ctx.font = '900 118px ' + UIF; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = '#1a0d08'; ctx.fillText('BORDÉE', 56, 172); ctx.fillStyle = '#ff8a2a'; ctx.fillText('BORDÉE', 48, 164);
+  ctx.fillStyle = '#f4f8ff'; ctx.fillText('BORDÉE', 48, 157); ctx.fillStyle = '#c8d6f0'; ctx.fillText('BORDÉE', 48, 159); ctx.fillStyle = '#ff8a2a'; ctx.fillText('BORDÉE', 48, 164);
+  ctx.save(); ctx.beginPath(); ctx.rect(0, 0, VW, 96); ctx.clip(); ctx.fillStyle = '#ffb060'; ctx.fillText('BORDÉE', 48, 164); ctx.restore();
+  txt(T('sub'), 52, 196, 20, '#ffd23f', 'left', 700);
+  TITLE_ITEMS.forEach((it, i) => { const on = G.sel === i; const s = it === 'start' ? T('start') : it === 'ctl' ? T('ctl') : it === 'lang' ? T('lang') : T('rumble') + ' : ' + [T('rOff'), T('rSoft'), T('rStrong')][Save.d.rumble];
+    if (on) { ctx.fillStyle = '#ff8a2a'; ctx.fillRect(52, 262 + i * 46 - 18, 420, 36); } txt((on ? '▶ ' : '   ') + s, 64, 262 + i * 46, 19, on ? '#1a0d08' : '#f4f7fa', 'left', 800, MONO); });
+  const [ps, pc] = padStatus(); txt(ps, 52, VH - 54, 15, pc, 'left', 800, MONO);
+  if (!Audio.ac || Audio.ac.state !== 'running') txt(Save.d.lang === 'fr' ? '♪ Clique une fois dans le jeu pour le son' : '♪ Click the game once for sound', VW - 24, VH - 54, 14, '#ffd27a', 'right', 700, MONO);
+  txt('LES PRODUCTIONS MAISON PERRON · ' + T('v01'), 52, VH - 28, 13, '#9aa6c8', 'left', 700, MONO);
+  if (Save.d.best) txt((Save.d.lang === 'fr' ? 'Meilleure nuit : ' : 'Best night: ') + money(Save.d.best.net) + ' · ' + Save.d.best.done + '/12', VW - 24, VH - 28, 13, '#9aa6c8', 'right', 700, MONO);
+}
+function controlsScreen() {
+  ctx.fillStyle = '#0b1220'; ctx.fillRect(0, 0, VW, VH); txt(T('ctlT'), 60, 60, 18, '#ffd23f', 'left', 800, MONO);
+  // a little DualSense, drawn
+  const cx = 250, cy = 290; ctx.fillStyle = '#e8ecf2'; ctx.beginPath(); ctx.ellipse(cx - 110, cy + 40, 70, 90, -0.4, 0, TAU); ctx.ellipse(cx + 110, cy + 40, 70, 90, 0.4, 0, TAU); ctx.fill(); ctx.fillRect(cx - 120, cy - 60, 240, 110);
+  ctx.fillStyle = '#20242c'; ctx.fillRect(cx - 54, cy - 56, 108, 50); ctx.fillStyle = '#3a404c'; ctx.beginPath(); ctx.arc(cx - 50, cy + 30, 22, 0, TAU); ctx.arc(cx + 50, cy + 30, 22, 0, TAU); ctx.fill();
+  const btn = (x, y, s, c) => { ctx.fillStyle = '#20242c'; ctx.beginPath(); ctx.arc(x, y, 12, 0, TAU); ctx.fill(); txt(s, x, y + 1, 14, c, 'center', 900); };
+  btn(cx + 120, cy - 10, '✕', '#9ab8ff'); btn(cx + 146, cy - 34, '○', '#ff8a8a'); btn(cx + 94, cy - 34, '□', '#ff9ad6'); btn(cx + 120, cy - 58, '△', '#7cf59a');
+  ctx.fillStyle = '#20242c'; ctx.fillRect(cx - 132, cy - 44, 12, 34); ctx.fillRect(cx - 143, cy - 33, 34, 12);
+  T('c').forEach(([a, b], i) => { txt(a, 470, 120 + i * 40, 18, '#ffd23f', 'left', 800); txt(b, 690, 120 + i * 40, 17, '#f4f7fa'); });
+  txt(Save.d.lang === 'fr' ? 'Au clavier : flèches, espace, Q/E, F, Tab, H, T, Échap.' : 'Keyboard: arrows, space, Q/E, F, Tab, H, T, Esc.', 60, VH - 60, 14, '#9aa6c8');
+  txt(T('back').replace('○', '✕ / ○'), VW - 60, VH - 30, 15, '#9aa6c8', 'right');
+}
+function introScreen() {
+  drawScene(true); ctx.fillStyle = 'rgba(6,10,24,0.72)'; ctx.fillRect(0, 0, VW, VH);
+  parchment(170, 90, 620, 340); txt(T('introT'), 200, 128, 22, '#5a2a14', 'left', 900, MONO);
+  T('intro').forEach((s, i) => wrapTxt(s, 200, 176 + i * 70, 560, 19, '#2a1a10'));
+  txt(T('go'), 760, 404, 19, '#8a3a1a', 'right', 900);
+}
+function wrapTxt(s, x, y, w, size, col) { ctx.font = `700 ${size}px ${UIF}`; const words = s.split(' '); let line = '', yy = y; for (const wd of words) { const t = line ? line + ' ' + wd : wd; if (ctx.measureText(t).width > w && line) { txt(line, x, yy, size, col); line = wd; yy += size + 6; } else line = t; } if (line) txt(line, x, yy, size, col); return yy; }
+function parchment(x, y, w, h) {
+  ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(x + 6, y + 6, w, h); ctx.fillStyle = '#efe2c2'; ctx.fillRect(x, y, w, h);
+  const r = mulberry(9); for (let i = 0; i < 900; i++) { ctx.fillStyle = `rgba(140,100,50,${r() * 0.08})`; ctx.fillRect(x + r() * w, y + r() * h, 2 + r() * 6, 1 + r() * 3); }
+  ctx.strokeStyle = '#8a5a2a'; ctx.lineWidth = 3; ctx.strokeRect(x + 10, y + 10, w - 20, h - 20); ctx.lineWidth = 1; ctx.strokeRect(x + 16, y + 16, w - 32, h - 32);
+}
+function reportScreen() {
+  drawScene(true); ctx.fillStyle = 'rgba(6,10,24,0.78)'; ctx.fillRect(0, 0, VW, VH);
+  const s = G.st; panel(40, 40, VW - 80, VH - 80, 0.96); txt(T('repT') + ' · ' + T('date'), 66, 70, 17, '#ffd23f', 'left', 800, MONO);
+  const net = s.paid + s.tips - s.fuelCost - s.repairs - s.claims;
+  const neg = (v) => v > 0.004 ? money(-v) : money(0), pos = (v) => v > 0.004 ? '+' + money(v) : money(0);
+  const L = [[T('rDone'), s.done + ' / 12', s.done === 12 ? '#7cf59a' : '#f4f7fa'], [T('rPaid'), pos(s.paid)], [T('rTips'), pos(s.tips)], [T('rFuel'), neg(s.fuelCost)], [T('rRep'), neg(s.repairs)], [T('rClaims'), neg(s.claims)], [T('rNet'), money(net), net >= 0 ? '#7cf59a' : '#ff6a5a'], [T('rCompl'), String(s.compl), s.compl ? '#ff8a7e' : '#7cf59a'], [T('rRepu'), '★'.repeat(Math.round(G.rep)) + '☆'.repeat(5 - Math.round(G.rep))]];
+  L.forEach(([a, b, c], i) => { txt(a, 66, 112 + i * 34, 18, '#9aa6c8'); txt(b, 440, 112 + i * 34, 19, c || '#f4f7fa', 'right', 800, MONO); });
+  ctx.fillStyle = '#3d4a58'; ctx.fillRect(470, 96, 2, 320);
+  txt('STATS FOR NERDS', 496, 104, 14, '#ffd23f', 'left', 800, MONO); nerdRows().forEach(([a, b], i) => { txt(a, 496, 134 + i * 26, 15, '#9aa6c8'); txt(b, VW - 66, 134 + i * 26, 15, '#f4f7fa', 'right', 800, MONO); });
+  txt(T('cont'), VW - 66, VH - 64, 18, '#ffd23f', 'right', 800);
+}
+function almanacScreen() {
+  ctx.fillStyle = '#1a120c'; ctx.fillRect(0, 0, VW, VH); parchment(90, 40, VW - 180, VH - 110);
+  txt(T('almT'), 130, 84, 24, '#5a2a14', 'left', 900, MONO); txt(T('almP'), VW - 130, 84, 15, '#8a5a2a', 'right', 700);
+  ctx.fillStyle = '#8a5a2a'; ctx.fillRect(130, 104, VW - 260, 2);
+  const s = { fall: Math.round(G.fell), done: G.st.done, compl: G.st.compl, broke: G.broke };
+  let y = 140; for (const line of T('alm')(s)) { y = wrapTxt(line, 130, y, 440, 18, '#2a1a10') + 34; }
+  // a small drawing: the pickup in front of a triplex, in ink
+  ctx.save(); ctx.translate(620, 150); ctx.strokeStyle = '#3a2412'; ctx.lineWidth = 2; ctx.strokeRect(0, 0, 160, 110); for (let i = 0; i < 3; i++) for (let k = 0; k < 4; k++) ctx.strokeRect(14 + k * 36, 12 + i * 32, 18, 18);
+  ctx.beginPath(); ctx.moveTo(140, 110); for (let i = 0; i < 6; i++) ctx.lineTo(150 - i * 4, 90 - i * 14); ctx.stroke(); ctx.drawImage(TRUCKC, 20, 140, TRK.L * 1.4, (TRK.W + 6) * 1.4); ctx.restore();
+  txt('— G. Perron', VW - 140, VH - 104, 20, '#5a2a14', 'right', 700, 'Georgia, serif');
+  txt(T('endNote'), VW / 2, VH - 44, 15, '#d8c8a8', 'center');
+  txt(T('again'), VW / 2, VH - 20, 15, '#ffd23f', 'center', 800);
+}
+function render() {
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1;
+  if (G.state === 'title') titleScreen();
+  else if (G.state === 'controls') controlsScreen();
+  else if (G.state === 'intro') introScreen();
+  else if (G.state === 'play') { drawScene(true); hud(); }
+  else if (G.state === 'report') reportScreen();
+  else if (G.state === 'almanac') almanacScreen();
+  if (G.err) txt('ERR ' + G.err, 10, VH - 10, 12, '#ff6a5a', 'left', 700, MONO);
+}
+
+// ── boot ───────────────────────────────────────────────────────────────
+function fit() { const s = Math.max(1, Math.min(innerWidth / VW, innerHeight / VH)), k = s >= 2 ? Math.floor(s) : s; cv.style.width = VW * k + 'px'; cv.style.height = VH * k + 'px'; }
+addEventListener('resize', fit);
+function boot() {
+  fit(); TRUCKC = truckSprite(); CITYC = citySprite(); MILKC = milkSprite(); CHENC = chenSprite();
+  rnd = mulberry(1965); layoutWorld(); bakeWorld(); initSnow(6); G.st = newStats();
+  Object.assign(Truck, { x: 600, y: LANE_S, th: 0 });
+  let last = performance.now();
+  const loop = (now) => { const dt = Math.min(0.05, (now - last) / 1000); last = now; try { update(dt); render(); } catch (e) { console.error(e); G.err = String(e); } requestAnimationFrame(loop); };
+  requestAnimationFrame(loop);
+  cv.addEventListener('pointerdown', () => { Audio.wake(); window.focus(); });
+}
+window.__G = G; window.__T = Truck; window.World = World;
+boot();
+
+</script>
+</body>
+</html>
