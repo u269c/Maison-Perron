@@ -12,7 +12,7 @@ const START_MIN = 22 * 60, END_MIN = 540, SNOW_END = 300, RATE = 3.0;   // 22:00
 function newStats() { return { moved: 0, km: 0, bladeKm: 0, castMax: 0, maxLoad: 0, hits: 0, claims: 0, litres: 0, top: 0, angSum: 0, angT: 0, carsBuried: 0, compl: 0, tips: 0, fuelCost: 0, repairs: 0, paid: 0, done: 0, complByCause: { car: 0, late: 0 }, doneTimes: [], hitsBy: [0, 0, 0, 0], worst: 0, claimsBy: {}, log: [], cans: 0 }; }
 function resetNight() {
   layoutWorld(); initSnow(6);
-  Object.assign(Truck, { x: 150, y: LANE_S, th: 0, v: 0, steer: 0, ang: 0.45, down: false, load: 0, prev: null, fuel: 34, hose: 1, beacon: 0, hitCool: 0, odo: 0, bladeOdo: 0, stress: 0, rev: false });
+  Object.assign(Truck, { x: 150, y: LANE_S, th: 0, v: 0, steer: 0, ang: 0.45, down: false, load: 0, prev: null, wp: null, fuel: 34, hose: 1, beacon: 0, hitCool: 0, odo: 0, bladeOdo: 0, stress: 0, rev: false });
   Object.assign(G, { min: 0, speed: 1, fast: false, skip: 0, modal: null, pause: null, list: false, cash: 18, rep: 3, toasts: [], agents: [], parts: [], fallAcc: 0, fell: 6, ev: {}, st: newStats(), broke: false, hint: 22, camX: 0, endT: 0, lead: 0, zoom: 1, coach: Save.d.coachDone ? null : { k: 0, stage: 0, t: 0 }, carnet: false });
   dmgReset();
 }
@@ -46,9 +46,10 @@ function events() {
 function clientsCheck() {
   const D = Snow.D;
   for (const c of World.clients) {
-    let s = 0; for (const i of c.cells) s += D[i]; c.depth = c.cells.length ? s / c.cells.length : 0;
-    let sm = 0; for (const i of c.mouthCells) sm += D[i]; c.mouth = c.mouthCells.length ? sm / c.mouthCells.length : 0;
-    const ok = c.depth < 3 && c.mouth < 4.5; c.ok = ok;
+    // clear = most of the driveway and of its mouth down to under 4 cm; the blade is narrower than a driveway, so the edges may stay
+    let s = 0, n = 0; for (const i of c.cells) { s += D[i]; if (D[i] < 4) n++; } c.depth = c.cells.length ? s / c.cells.length : 0; c.cov = c.cells.length ? n / c.cells.length : 1;
+    let sm = 0, nm = 0; for (const i of c.mouthCells) { sm += D[i]; if (D[i] < 4) nm++; } c.mouth = c.mouthCells.length ? sm / c.mouthCells.length : 0; c.mcov = c.mouthCells.length ? nm / c.mouthCells.length : 1;
+    const was = c.state === 'done', ok = was ? c.cov > 0.45 && c.mcov > 0.5 : c.cov >= 0.6 && c.mcov >= 0.65; c.ok = ok;   // a little slack once done, so it doesn't flicker
     if (ok && c.state !== 'done') { const first = !c.everDone; c.state = 'done'; c.everDone = true; Audio.ding(); if (first) { toast(T('tDone') + ' · ' + T('names')[c.k], 2); G.st.doneTimes.push(G.min); } }
     else if (!ok && c.state === 'done') { c.state = 'refilled'; if (G.ev.cityE && c.mouth > 6 && !G.ev.refT) { G.ev.refT = 1; toast(T('tCity2'), 3); } }
   }
@@ -155,13 +156,14 @@ function pauseInput(inp) {
 
 // ── drawing ────────────────────────────────────────────────────────────
 function drawSnow(cx0) {
-  const S = Snow, D = S.D, M = S.M, DT = S.DIRT, N = S.noise, w = SC.width, h = SC.height, d = SNOWID.data;
+  const S = Snow, D = S.D, M = S.M, DT = S.DIRT, TR = S.TR, N = S.noise, w = SC.width, h = SC.height, d = SNOWID.data;
   for (let cy = 0; cy < h; cy++) { const row = cy * GW;
     for (let k = 0; k < w; k++) { const cx = cx0 + k, o = (cy * w + k) * 4; if (cx >= GW) { d[o + 3] = 0; continue; } const i = row + cx;
       if (M[i]) { d[o + 3] = 0; continue; } const v = D[i]; if (v < 0.12) { d[o + 3] = 0; continue; }
       const gx = (cx > 0 && !M[i - 1] ? D[i - 1] : v) - (cx < GW - 1 && !M[i + 1] ? D[i + 1] : v), gy = (cy > 0 && !M[i - GW] ? D[i - GW] : v) - (cy < GH - 1 && !M[i + GW] ? D[i + GW] : v);
       const lam = clamp(1 + (gx + gy) * 0.032, 0.55, 1.2), n = (N[i] - 128) / 128 * 7, dirt = DT[i] / 255 * 0.55, deep = v > 26 ? 6 : 0;
-      d[o] = (226 * (1 - dirt) + 128 * dirt + n + deep) * lam; d[o + 1] = (233 * (1 - dirt) + 118 * dirt + n + deep) * lam; d[o + 2] = (247 * (1 - dirt) + 108 * dirt + n + deep) * lam;
+      const tr = TR[i] ? TR[i] / 255 * (0.26 + ((cx + cy) & 1) * 0.08) : 0, tl = lam * (1 - tr);   // packed snow in a tire track: darker, a little bluer, with a tread
+      d[o] = (226 * (1 - dirt) + 128 * dirt + n + deep) * tl; d[o + 1] = (233 * (1 - dirt) + 118 * dirt + n + deep) * tl; d[o + 2] = (247 * (1 - dirt) + 108 * dirt + n + deep) * (tl + tr * 0.12);
       d[o + 3] = clamp(v / 2.2, 0, 1) * 255; } }
   sx.putImageData(SNOWID, 0, 0);
 }

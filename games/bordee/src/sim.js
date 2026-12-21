@@ -5,9 +5,9 @@
 // repose slumps; what lands or slumps on a parked car stays on the car, and its owner complains.
 const CELLM3 = (CS / PXM) * (CS / PXM) / 100;   // m³ per cm·cell
 const REPOSE = 11;                               // cm of height difference one cell can hold
-const Snow = { D: new Float32Array(GW * GH), M: new Uint8Array(GW * GH), CID: new Int16Array(GW * GH), DIRT: new Uint8Array(GW * GH), stamp: new Uint32Array(GW * GH), frame: 1, noise: new Uint8Array(GW * GH) };
+const Snow = { D: new Float32Array(GW * GH), M: new Uint8Array(GW * GH), CID: new Int16Array(GW * GH), DIRT: new Uint8Array(GW * GH), TR: new Uint8Array(GW * GH), stamp: new Uint32Array(GW * GH), frame: 1, noise: new Uint8Array(GW * GH) };
 function initSnow(start) {
-  const S = Snow; S.D.fill(0); S.M.fill(0); S.CID.fill(-1); S.DIRT.fill(0);
+  const S = Snow; S.D.fill(0); S.M.fill(0); S.CID.fill(-1); S.DIRT.fill(0); S.TR.fill(0);
   const r = mulberry(77); for (let i = 0; i < S.noise.length; i++) S.noise[i] = r() * 255;
   const solid = (x, y, w, h, v, id = -1) => { const x0 = clamp(Math.floor(x / CS), 0, GW), x1 = clamp(Math.ceil((x + w) / CS), 0, GW), y0 = clamp(Math.floor(y / CS), 0, GH), y1 = clamp(Math.ceil((y + h) / CS), 0, GH); for (let cy = y0; cy < y1; cy++) for (let cx = x0; cx < x1; cx++) { const i = cy * GW + cx; S.M[i] = v; S.CID[i] = id; } };
   solid(0, 0, WW, Y.face, 1); solid(0, Y.bot, WW, WH - Y.bot, 1);
@@ -26,12 +26,13 @@ function initSnow(start) {
   for (const c of World.clients) {
     const g = c.gap; c.cells = []; c.mouthCells = [];
     const [y0, y1, m0, m1] = g.side === 'n' ? [30, Y.face, Y.face, Y.r1] : [Y.bot, WH - 24, Y.p2, Y.bot];
-    for (let cy = y0 / CS | 0; cy < y1 / CS; cy++) for (let cx = (g.x + 2) / CS | 0; cx < (g.x + g.w - 2) / CS; cx++) { const i = cy * GW + cx; if (!S.M[i]) c.cells.push(i); }
+    const car = c.car && World.cars.find((k) => k.vertical && k.x >= g.x && k.x < g.x + g.w), ya = car ? (g.side === 'n' ? Math.max(y0, car.y + car.h + 4) : y0) : y0, yb = car ? (g.side === 'n' ? y1 : Math.min(y1, car.y - 4)) : y1;
+    for (let cy = ya / CS | 0; cy < yb / CS; cy++) for (let cx = (g.x + 2) / CS | 0; cx < (g.x + g.w - 2) / CS; cx++) { const i = cy * GW + cx; if (!S.M[i]) c.cells.push(i); }
     for (let cy = m0 / CS | 0; cy < m1 / CS; cy++) for (let cx = (g.x + 2) / CS | 0; cx < (g.x + g.w - 2) / CS; cx++) { const i = cy * GW + cx; if (!S.M[i]) c.mouthCells.push(i); }
     c.state = 'todo'; c.everDone = false; c.compl = false; c.paid = false;
   }
 }
-function fall(cm) { const S = Snow, D = S.D, M = S.M; for (let i = 0; i < D.length; i++) if (!M[i]) D[i] += cm; for (const c of World.cars) c.fall += cm; }
+function fall(cm) { const S = Snow, D = S.D, M = S.M, TR = S.TR, k = cm * 150; for (let i = 0; i < D.length; i++) if (!M[i]) { D[i] += cm; if (TR[i]) TR[i] = Math.max(0, TR[i] - k); } for (const c of World.cars) c.fall += cm; }   // fresh snow fills the tire tracks: about 1,7 cm hides one
 const cellAt = (x, y) => { const cx = x / CS | 0, cy = y / CS | 0; return (cx < 0 || cy < 0 || cx >= GW || cy >= GH) ? -1 : cy * GW + cx; };
 // put m³ of snow around (x,y) px as a soft heap; what lands on a car is counted on the car
 function deposit(x, y, m3, sigma, who) {
@@ -65,7 +66,7 @@ function sweep(prev, cur, residue, mark) {
   for (let s = 0; s <= steps; s++) { const t = s / steps;
     const ax = lerp(prev.ax, cur.ax, t), ay = lerp(prev.ay, cur.ay, t), bx = lerp(prev.bx, cur.bx, t), by = lerp(prev.by, cur.by, t);
     for (let k = 0; k <= n; k++) { const u = k / n, i = cellAt(lerp(ax, bx, u), lerp(ay, by, u)); if (i < 0 || S.stamp[i] === f || S.M[i]) continue; S.stamp[i] = f;
-      const d = S.D[i]; if (d > residue) { got += d - residue; S.D[i] = residue; } scraped++; if (mark) S.DIRT[i] = Math.min(255, S.DIRT[i] + 6); }
+      const d = S.D[i]; if (d > residue) { got += d - residue; S.D[i] = residue; } S.TR[i] = 0; scraped++; if (mark) S.DIRT[i] = Math.min(255, S.DIRT[i] + 6); }
   }
   return { m3: got * CELLM3, scraped };
 }
@@ -74,6 +75,17 @@ function bladeGeom(x, y, th, ang, ahead, half) {
   const bx = x + fx * ahead, by = y + fy * ahead, ca = Math.cos(ang), sa = Math.sin(ang);
   const dx = rx * ca - fx * sa, dy = ry * ca - fy * sa;   // left→right along the blade; a positive angle sweeps the right end back
   return { ax: bx - dx * half, ay: by - dy * half, bx: bx + dx * half, by: by + dy * half, cx: bx, cy: by, fx, fy, rx, ry, dx, dy };
+}
+// tire tracks: each wheel draws a groove from where it was to where it is
+function trackLine(x0, y0, x1, y1, half) {
+  const S = Snow, dx = x1 - x0, dy = y1 - y0, L = Math.hypot(dx, dy); if (L > 40 || L < 0.01) return;
+  const n = Math.max(1, Math.ceil(L / (CS * 0.6))), nx = -dy / L, ny = dx / L;
+  for (let s = 0; s <= n; s++) { const t = s / n, x = x0 + dx * t, y = y0 + dy * t; for (let o = -half; o <= half; o += CS * 0.7) { const i = cellAt(x + nx * o, y + ny * o); if (i >= 0 && !S.M[i] && S.D[i] > 0.6) S.TR[i] = 255; } }
+}
+function wheelTracks(o, x, y, th, L, W, half) {
+  const c = Math.cos(th), s = Math.sin(th), pts = [[0.32, 0.44], [0.32, -0.44], [-0.3, 0.44], [-0.3, -0.44]].map(([a, b]) => [x + c * a * L - s * b * W, y + s * a * L + c * b * W]);
+  if (o.wp) for (let k = 0; k < 4; k++) trackLine(o.wp[k][0], o.wp[k][1], pts[k][0], pts[k][1], half);
+  o.wp = pts;
 }
 // cast snow off the trailing end: s = share that slides off, distance grows with speed² and sin(angle)
 function cast(geo, ang, vms, m3, who) {
@@ -145,6 +157,7 @@ function updateTruck(dt, inp, gameMin) {
     else if (imp > 0.4 && P.hitCool <= 0) { P.hitCool = 0.4; Audio.thump(0.25); rumble(0.15, 0.2, 80); }
   } else if (!slid) { P.th = nth; P.x = nx; P.y = ny; }
   if (slid && h0 && v0 > LV[1] && frac >= 0.55) impact(h0, v0, h0.idx, true);   // sliding along it at speed: a scrape
+  wheelTracks(P, P.x, P.y, P.th, TRK.L, TRK.W, 1.8);
   if (!hit) { const d = Math.abs(P.v) * dt; P.odo += d; G.st.km += d / 1000; if (P.down) { P.bladeOdo += d; G.st.bladeKm += d / 1000; } }
   // the blade
   const geo = bladeGeom(P.x, P.y, P.th, P.ang, TRK.L / 2 + 9, 18.5);
@@ -186,7 +199,9 @@ function agentStep(a, dt) {
     a.v = Math.min(a.vmax, a.v + dt * 2.5); a.x += a.dir * a.v * dt * PXM;
     const th = a.dir > 0 ? 0 : Math.PI, geo = bladeGeom(a.x, a.y, th, a.ang, a.w / 2 + 10, a.half);
     if (a.prev) { const r = sweep(a.prev, geo, a.kind === 'chen' ? 1.5 : 1.0, true); cast(geo, a.ang, a.v, r.m3, 'c'); }
-    a.prev = geo;
+    a.prev = geo; wheelTracks(a, a.x, a.y, th, a.w, a.h, a.kind === 'chen' ? 3 : 2);
     if (a.x < -200 || a.x > WW + 200) a.done = true;
+  } else if (a.kind === 'stuck') {   // spinning on the spot: the rear wheels dig two ruts
+    for (const sy of [-0.42, 0.42]) { const rx = a.x - a.w * 0.3, ry = a.y + sy * a.h; trackLine(rx - 10, ry, rx + 6, ry, 2.2); }
   }
 }

@@ -11,7 +11,7 @@ FIND = """(() => {
   const hyd = W.hydrants.find(h => h.y < 200 && clear(h.x));
   let wx = 600; for (; wx < 3600; wx += 7) if (clear(wx) && !W.poles.some(p => Math.abs(p.x - wx) < 40) && !W.trees.some(t => Math.abs(t.x - wx) < 40) && !W.hydrants.some(h => Math.abs(h.x - wx) < 40) && !W.cans.some(c => Math.abs(c.x - wx) < 50)) break;
   const car = W.cars.find(c => c.y < 210 && c.x > 300 && !carIn(c.x - 120, c.x - 2, c.y, c.y + c.h));
-  const can = W.cans.find(c => c.y < 200 && c.x > 300 && !carIn(c.x - 40, c.x + 40, 150, 212));
+  const can = W.cans.find(c => c.y < 200 && c.x > 300 && !carIn(c.x - 120, c.x + 40, 150, 212)) || W.cans.find(c => c.y < 200);
   return { pole: pole && [pole.x, pole.y], hyd: hyd && [hyd.x, hyd.y], wall: wx, car: car && [car.x, car.y, car.w, car.h], can: can && [can.x, can.y] };
 })()"""
 async def main():

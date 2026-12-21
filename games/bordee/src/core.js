@@ -2,7 +2,7 @@
 // ── BORDÉE · v0.1 · Les Productions Maison Perron ─────────────────────
 // Act I slice: the first storm of winter 1965–66, rue Masson, one pickup, twelve driveways.
 // Everything is drawn in code and every sound is synthesized live. One file, no dependencies.
-const VERSION = '0.4.1';
+const VERSION = '0.5';
 const VW = 960, VH = 540;                 // the screen, in game pixels
 const PXM = 16;                           // pixels per metre
 const CS = 2;                             // snow cell size in pixels (12.5 cm)
@@ -30,7 +30,7 @@ const TXT = {
     sub: 'Une compagnie de déneigement. Montréal, 1965 → 2040.', start: 'COMMENCER', opts: 'OPTIONS', vib: 'VIBRATIONS DE LA MANETTE', lang: 'LANGUE : FRANÇAIS', ctl: 'COMMANDES', rumble: 'VIBRATIONS', camL: 'CAMÉRA', camDyn: 'DYNAMIQUE', camFix: 'FIXE',
     rOff: 'NON', rSoft: 'DOUCES', rStrong: 'FORTES', press: 'Appuie sur ✕',
     padOk: 'MANETTE OK', padNone: 'MANETTE : APPUIE SUR UN BOUTON', padFocus: 'MANETTE : CLIQUE DANS LE JEU D\'ABORD', padBlocked: 'MANETTE : BLOQUÉE PAR CETTE PAGE',
-    v01: 'v0.4.1 · Acte I · la première bordée',
+    v01: 'v0.5 · Acte I · la première bordée',
     introT: 'HIVER 1965–66',
     intro: ['Gérard Perron a 34 ans, un pick-up usagé, une lame droite et douze clients sur la rue Masson.',
       'Il neige depuis le souper. Les gens partent travailler à 7 h. Leurs entrées doivent être faites.',
@@ -72,7 +72,7 @@ const TXT = {
     sub: 'A snow removal company. Montreal, 1965 → 2040.', start: 'START', opts: 'OPTIONS', vib: 'CONTROLLER VIBRATION', lang: 'LANGUAGE: ENGLISH', ctl: 'CONTROLS', rumble: 'RUMBLE', camL: 'CAMERA', camDyn: 'DYNAMIC', camFix: 'FIXED',
     rOff: 'OFF', rSoft: 'SOFT', rStrong: 'STRONG', press: 'Press ✕',
     padOk: 'CONTROLLER OK', padNone: 'CONTROLLER: PRESS ANY BUTTON', padFocus: 'CONTROLLER: CLICK INSIDE THE GAME FIRST', padBlocked: 'CONTROLLER: BLOCKED BY THIS PAGE',
-    v01: 'v0.4.1 · Act I · the first storm',
+    v01: 'v0.5 · Act I · the first storm',
     introT: 'WINTER 1965–66',
     intro: ['Gérard Perron is 34. He has a used pickup, a straight blade and twelve clients on rue Masson.',
       'It has been snowing since supper. People leave for work at 7. Their driveways have to be done.',
@@ -122,7 +122,7 @@ addEventListener('keyup', (e) => { Input.keys[e.code] = false; });
 addEventListener('blur', () => { Input.keys = {}; });
 function getPads() {
   if (!navigator.getGamepads) { Input.err = 'api'; return []; }
-  try { const l = navigator.getGamepads(), out = []; for (let i = 0; i < l.length; i++) if (l[i] && l[i].connected) out.push(l[i]); Input.err = ''; return out; }
+  try { const l = navigator.getGamepads(), out = []; for (let i = 0; i < l.length; i++) if (l[i]) out.push(l[i]); Input.err = ''; return out; }
   catch (e) { Input.err = String(e && e.name); return []; }
 }
 addEventListener('gamepaddisconnected', () => { if (G.state === 'play' && !getPads().length) G.pause = { sel: 0, nerds: false }; });
@@ -157,6 +157,7 @@ function readInput() {
 function padStatus() {
   let pol = ''; try { const fp = document.permissionsPolicy || document.featurePolicy; if (fp && fp.allowsFeature && !fp.allowsFeature('gamepad')) pol = 'x'; } catch (e) { /* unknown */ }
   if (Input.err === 'SecurityError' || pol) return [T('padBlocked'), '#ff6a5a'];
+  if (Input.err) return [T('padNone') + ' · ' + Input.err.toUpperCase(), '#ff6a5a'];
   if (Input.padOn) return [T('padOk') + (Input.padId ? ' · ' + Input.padId : ''), '#7cf59a'];
   if (!document.hasFocus()) return [T('padFocus'), '#ffd27a'];
   return [T('padNone'), '#9aa6c8'];

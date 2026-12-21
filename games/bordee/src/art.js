@@ -24,8 +24,9 @@ function layoutWorld() {
   const bcuts = W.gaps.filter((g) => g.side === 's').map((g) => [g.x, g.x + g.w]); x = -20; const bsegs = []; for (const [a, b] of bcuts) { bsegs.push([x, a]); x = b; } bsegs.push([x, WW + 20]);
   for (const [a, b] of bsegs) { let p = a; while (p < b - 20) { let w = Math.min(b - p, ri(110, 170)); if (b - (p + w) < 60) w = b - p; W.botRoofs.push({ x: p, w, seed: ri(1, 1e6) }); p += w; } }
   // street furniture
-  for (let px = 120; px < WW; px += 250) W.poles.push({ x: px, y: 171, side: 'n' });
-  for (let px = 240; px < WW; px += 250) W.poles.push({ x: px, y: 357, side: 's' });
+  const offGap = (px, side) => { for (const g of W.gaps) if (g.side === side && px > g.x - 12 && px < g.x + g.w + 12) return px - g.x < g.w / 2 ? g.x - 12 : g.x + g.w + 12; return px; };
+  for (let px = 120; px < WW; px += 250) W.poles.push({ x: offGap(px, 'n'), y: 171, side: 'n' });
+  for (let px = 240; px < WW; px += 250) W.poles.push({ x: offGap(px, 's'), y: 357, side: 's' });
   W.hydrants.push({ x: 760, y: 168 }, { x: 2390, y: 168 }, { x: 1400, y: 360 }, { x: 3200, y: 360 });
   const nearGap = (px, side, m = 34) => W.gaps.some((g) => g.side === side && px > g.x - m && px < g.x + g.w + m) || (side === 'n' && px > W.station.x - m && px < W.station.x + W.station.w + m);
   for (let px = 60; px < WW; px += ri(150, 260)) { if (!nearGap(px, 'n', 20) && !W.poles.some((p) => Math.abs(p.x - px) < 30)) W.trees.push({ x: px, y: 170, r: ri(26, 34), seed: ri(1, 1e6) }); }
@@ -41,7 +42,7 @@ function layoutWorld() {
     }
   }
   // one car blocking half a client's driveway: Montreal
-  const vic = W.clients[7].gap; W.cars.push(makeCarRec(vic.x + 26, 338 - 14, 84, 28, 1));
+  const vic = W.clients[7].gap; W.cars.push(makeCarRec(vic.x + 46, 338 - 14, 84, 28, 1));   // 46 px of the mouth left: a tight squeeze
   // client cars parked deep in their driveways
   for (const c of W.clients) if (c.car) { const g = c.gap; const yy = g.side === 'n' ? 40 : 420; W.cars.push(makeCarRec(g.x + 13, yy, 30, 84, g.side === 'n' ? 1 : -1, true)); }
   // metal garbage cans at the curb
