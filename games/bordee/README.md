@@ -6,7 +6,9 @@
 
 A retro top-down snow-removal career game in a single HTML file, played with a PlayStation controller. French first, English one click away.
 
-**v0.3 · Act I · la première bordée.** Winter 1965–66, Friday 17 December, 22:00 to 07:00 on rue Masson. Gérard Perron has a used pickup, a straight blade and twelve clients. Their driveways have to be clear before people leave for work at 7. The city plow comes by around 3:30 and fills everything back in.
+**v0.4 · Act I · la première bordée.** Winter 1965–66, Friday 17 December, 22:00 to 07:00 on rue Masson. Gérard Perron has a used pickup, a straight blade and twelve clients. Their driveways have to be clear before people leave for work at 7. The city plow comes by around 3:30 and fills everything back in.
+
+New in 0.4: an easy mode (title screen or pause menu, « Mode : facile · sans frais »). Every knock still shows, on the street and on the truck, but nothing costs money or reputation, the truck drives like new and the engine never overheats. Easy nights don't count for the best-night record.
 
 New in 0.3: knocks have three levels (accroché, bosse, gros coup) set by impact speed, and everything on the street can be hit. Cars get scratched, dented or wrecked, poles flicker or come down (lamp out, wires sagging, an Hydro bill), hydrants tilt or shear off and freeze the street, walls crack, trees drop their snow, garbage cans fly. The truck takes its share on the part that touched: a bent cutting edge leaves snow behind, a bent blade frame sits crooked and then locks, the steering pulls, a smashed headlight goes dark, a leaking radiator overheats the engine. The report adds the garage's estimate and a knock log. Optional dynamic camera: close in at low speed, the whole street once you cruise.
 

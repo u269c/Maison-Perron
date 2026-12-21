@@ -31,6 +31,10 @@ const PARTS = {
   engine: { h: 6, part: 40, at: 0.3 },    // head gasket after cooking it: game rule
 };
 const PART_KEYS = Object.keys(PARTS);
+// easy mode: the damage still shows, on the truck and on the street, but nothing costs money or reputation and the truck drives like new
+const easy = () => Save.d.easy === true;
+const NO_DMG = Object.fromEntries(Object.keys(PARTS).map((k) => [k, 0]));
+const dmgEff = () => easy() ? NO_DMG : Truck.dmg;
 const Dmg = { decals: [], ices: [], arcs: [], walls: new Map(), cool: new Map(), patched: false, said: {} };
 
 Object.assign(TXT.fr, {
@@ -43,7 +47,7 @@ Object.assign(TXT.fr, {
   tCans: 'Les poubelles !', tPump: 'La pompe ! Le garagiste est pas content', tCooked: 'Le moteur a cuit',
   hT: 'LE MOTEUR CHAUFFE', h: 'Le radiateur est vide. L\'aiguille est dans le rouge, ça boucane.',
   h1: ['✕ Bourrer le radiateur de neige', '15 min · gratis · ça va recouler'], h2: ['○ Appeler le garagiste', 'il colmate le radiateur · 45 min · 22,00 $'], h3: ['□ Continuer pareil', 'le moteur va cuire · moins de jus, grosse facture'],
-  rGarage: 'Garage (devis)', rHitsLv: 'Coups 1 · 2 · 3', rWorst: 'Pire coup', rTruck: 'État du camion', rTemp: 'Moteur', rHose: 'Hose',
+  modeL: 'MODE', modeN: 'NORMAL', modeE: 'FACILE · SANS FRAIS', easyTag: 'facile', rGarage: 'Garage (devis)', rHitsLv: 'Coups 1 · 2 · 3', rWorst: 'Pire coup', rTruck: 'État du camion', rTemp: 'Moteur', rHose: 'Hose',
   carnet: 'CARNET DES COUPS', carnetK: '△ carnet des coups', truckT: 'LE CAMION · DEVIS DU GARAGE', noHits: 'Aucun coup. Beau travail.', page: '◀ ▶ page', ok: 'correct',
 });
 Object.assign(TXT.en, {
@@ -56,7 +60,7 @@ Object.assign(TXT.en, {
   tCans: 'The garbage cans!', tPump: 'The pump! The station owner is not happy', tCooked: 'The engine cooked',
   hT: 'THE ENGINE IS OVERHEATING', h: 'The radiator is dry. The needle is in the red and it\'s steaming.',
   h1: ['✕ Pack the radiator with snow', '15 min · free · it will leak again'], h2: ['○ Call the mechanic', 'he patches the radiator · 45 min · $22.00'], h3: ['□ Keep going', 'the engine will cook · less power, big bill'],
-  rGarage: 'Garage (estimate)', rHitsLv: 'Knocks 1 · 2 · 3', rWorst: 'Worst knock', rTruck: 'Truck condition', rTemp: 'Engine', rHose: 'Hose',
+  modeL: 'MODE', modeN: 'NORMAL', modeE: 'EASY · NO COSTS', easyTag: 'easy', rGarage: 'Garage (estimate)', rHitsLv: 'Knocks 1 · 2 · 3', rWorst: 'Worst knock', rTruck: 'Truck condition', rTemp: 'Engine', rHose: 'Hose',
   carnet: 'KNOCK LOG', carnetK: '△ knock log', truckT: 'THE TRUCK · GARAGE ESTIMATE', noHits: 'Not one knock. Nice work.', page: '◀ ▶ page', ok: 'fine',
 });
 
@@ -113,6 +117,7 @@ function zoneParts(idx) {
 function hurt(part, amt) {
   const D = Truck.dmg, was = D[part]; D[part] = Math.min(1, D[part] + amt * (0.8 + Math.random() * 0.4));
   const crossed = (t) => was < t && D[part] >= t;
+  if (easy()) { if ((part === 'lightL' || part === 'lightR') && crossed(0.5)) Audio.glass(); return; }
   if ((part === 'lightL' || part === 'lightR') && crossed(0.5)) { Audio.glass(); say('tLight'); }
   if (part === 'front' && crossed(0.22)) say('tLeak');
   if (part === 'mount' && crossed(0.8)) { say('tMount', 3); Audio.bad(); }
@@ -125,7 +130,7 @@ function impact(hit, v, idx, scrape = false) {
   const P = Truck, w = whatAt(hit), lvl = scrape ? 1 : lvlOf(v); if (!lvl) return;
   if (scrape) { const key = w.obj || w.type, last = Dmg.cool.get(key) || -9; if (G.t - last < 1.1) return; Dmg.cool.set(key, G.t); }
   const kmh = v * 3.6, o = w.obj, prev = o ? (o.dmg || 0) : 0, tbl = CLAIM[w.type] || CLAIM.edge;
-  let claim = 0; if (o && lvl > prev) { claim = tbl[lvl] - tbl[prev]; o.dmg = lvl; }
+  let claim = 0; if (o && lvl > prev) { claim = easy() ? 0 : tbl[lvl] - tbl[prev]; o.dmg = lvl; }
   // the truck's share, on the parts that touched
   const amt = [0, 0.05, 0.18, 0.45][lvl] * (HARD[w.type] || 1) * (scrape ? 0.45 : 1); let main = null, mainA = 0;
   for (const [part, k] of zoneParts(idx)) { hurt(part, amt * k); if (amt * k > mainA) { mainA = amt * k; main = part; } }
@@ -134,7 +139,7 @@ function impact(hit, v, idx, scrape = false) {
   // a dent where it touched, in the truck's own frame
   if (idx < 11 && lvl >= 1) { const c = Math.cos(P.th), s = Math.sin(P.th), dx = hit.x - P.x, dy = hit.y - P.y; P.dents.push({ x: clamp(dx * c + dy * s, -TRK.L / 2 + 2, TRK.L / 2 - 3), y: clamp(-dx * s + dy * c, -TRK.W / 2 + 1, TRK.W / 2 - 2), l: lvl, r: Math.random() }); if (P.dents.length > 24) P.dents.shift(); }
   // what happens to the other side
-  if (o && lvl > prev) consequences(w.type, o, lvl, hit);
+  if (o && lvl > prev) { const rep = G.rep, compl = G.st.compl; consequences(w.type, o, lvl, hit); if (easy()) { G.rep = rep; G.st.compl = compl; } }
   if (w.type === 'wall') Dmg.decals.push({ kind: 'crack', x: hit.x, y: hit.y, l: lvl, r: Math.random() * 1e6 | 0, side: o.side });
   // money and the book
   if (claim) { G.cash -= claim; G.st.claims += claim; G.st.claimsBy[w.type] = (G.st.claimsBy[w.type] || 0) + claim; }
@@ -159,7 +164,7 @@ function consequences(type, o, lvl, hit) {
   } else if (type === 'city') { G.rep -= 0.5 * lvl; }
   else if (type === 'pole') { if (lvl === 2) o.flick = true; if (lvl === 3) snapPole(o); }
   else if (type === 'hydrant') { if (lvl === 2) o.tilt = 0.5 * (Math.random() < 0.5 ? -1 : 1); if (lvl === 3) { o.sheared = true; Dmg.ices.push({ x: o.x, y: o.y, r: 6, max: 52, src: o }); say('tHydrant', 3.2); Audio.gush(); G.rep -= 0.5; } }
-  else if (type === 'wall') { if (o.client && lvl >= 2 && !o.told) { o.told = true; complain('wall', hit.x, hit.y); toast(T('tWallC'), 2.4); } }
+  else if (type === 'wall') { if (o.client && lvl >= 2 && !o.told && !easy()) { o.told = true; complain('wall', hit.x, hit.y); toast(T('tWallC'), 2.4); } }
   else if (type === 'tree') {
     if (lvl >= 2) { const t = o, dy = t.y < 260 ? 12 : -12; deposit(t.x, t.y + dy, 0.25 * lvl, 12, 't'); puff('snow', t.x, t.y, 30 * lvl, 40, 1.1); if (Truck.down) Truck.load = Math.min(Truck.cap, Truck.load + 0.1 * lvl); }
     if (lvl === 3) Dmg.decals.push({ kind: 'branch', x: o.x, y: o.y + (o.y < 260 ? 18 : -18), l: 3, r: Math.random() * 1e6 | 0 });
@@ -206,7 +211,7 @@ function drawCans(cam) {
 // heat, ice, arcing wires: called once a frame from update
 function dmgTick(dt) {
   const P = Truck, D = P.dmg; cansStep(dt);
-  if (!G.modal && !(G.skip > 0)) {
+  if (!G.modal && !(G.skip > 0) && !easy()) {
     if (D.front > 0.2 && !P.cooked) P.heat = Math.min(1, P.heat + (D.front - 0.2) * 0.02 * (0.4 + P.gasNow + (P.down ? 0.3 : 0)) * dt);
     if (P.heat >= 1 && !P.cooked) { G.modal = { kind: 'heat', sel: 0 }; P.v *= 0.3; Audio.hiss(); rumble(0.6, 0.3, 300); }
   }
@@ -216,7 +221,7 @@ function dmgTick(dt) {
   for (const a of Dmg.arcs) { a.t -= dt; if (Math.random() < dt * 3) { a.flash = 0.12; Audio.zap(); puff('spark', a.x, a.y, 6, 60, 0.35); } a.flash = Math.max(0, (a.flash || 0) - dt); }
   Dmg.arcs = Dmg.arcs.filter((a) => a.t > 0);
 }
-const iceAt = (x, y) => Dmg.ices.some((i) => Math.hypot(x - i.x, y - i.y) < i.r);
+const iceAt = (x, y) => !easy() && Dmg.ices.some((i) => Math.hypot(x - i.x, y - i.y) < i.r);
 const lightI = (k) => { const d = Truck.dmg[k]; return d >= 0.5 ? 0 : d > 0.2 ? (Math.random() < 0.08 ? 0.25 : 0.8) : 1; };
 
 // ── drawing ──
@@ -288,10 +293,10 @@ function truckIcon() {
   ctx.fillStyle = dmgCol(D.mount); ctx.fillRect(bx + 65, by + 10, 7, 4);
   ctx.fillStyle = dmgCol(D.blade); ctx.fillRect(bx + 73, by - 4, 4, 32);
   // temperature
-  if (D.front > 0.2 || P.heat > 0.05 || P.cooked) { const tx = x0 + 104, w = 80; ctx.fillStyle = '#2a3440'; ctx.fillRect(tx, y0 + 32, w, 8); ctx.fillStyle = P.heat > 0.8 || P.cooked ? '#ff5a4a' : P.heat > 0.5 ? '#ff9a4a' : '#7cc0ff'; ctx.fillRect(tx, y0 + 32, w * clamp(P.cooked ? 1 : 0.35 + P.heat * 0.65, 0, 1), 8); txt(Math.round(82 + (P.cooked ? 1 : P.heat) * 40) + ' °C', tx, y0 + 18, 15, '#f4f7fa', 'left', 800, MONO); }
+  if (!easy() && (D.front > 0.2 || P.heat > 0.05 || P.cooked)) { const tx = x0 + 104, w = 80; ctx.fillStyle = '#2a3440'; ctx.fillRect(tx, y0 + 32, w, 8); ctx.fillStyle = P.heat > 0.8 || P.cooked ? '#ff5a4a' : P.heat > 0.5 ? '#ff9a4a' : '#7cc0ff'; ctx.fillRect(tx, y0 + 32, w * clamp(P.cooked ? 1 : 0.35 + P.heat * 0.65, 0, 1), 8); txt(Math.round(82 + (P.cooked ? 1 : P.heat) * 40) + ' °C', tx, y0 + 18, 15, '#f4f7fa', 'left', 800, MONO); }
 }
 // the bill the garage will send, part by part
-function garage() { const D = Truck.dmg; return PART_KEYS.filter((k) => D[k] > 0.03).map((k) => { const p = PARTS[k], d = D[k]; return { k, d, cost: Math.round(p.h * d * MECH + (d >= p.at ? p.part : 0)) }; }); }
+function garage() { const D = Truck.dmg; return PART_KEYS.filter((k) => D[k] > 0.03).map((k) => { const p = PARTS[k], d = D[k]; return { k, d, cost: easy() ? 0 : Math.round(p.h * d * MECH + (d >= p.at ? p.part : 0)) }; }); }
 const garageTotal = () => garage().reduce((a, g) => a + g.cost, 0);
 const truckCond = () => 1 - PART_KEYS.reduce((a, k) => a + Truck.dmg[k], 0) / PART_KEYS.length;
 
@@ -315,6 +320,6 @@ function carnetPanel(x, y, w, h) {
   const gx = x + cw + 20; ctx.fillStyle = '#3d4a58'; ctx.fillRect(gx - 10, y + 44, 2, h - 70);
   txt(T('truckT'), gx, y + 26, 13, '#ffd23f', 'left', 800, MONO);
   const D = Truck.dmg, G2 = Object.fromEntries(garage().map((g) => [g.k, g.cost]));
-  PART_KEYS.forEach((k, i) => { const yy = y + 60 + i * 30; txt(T('part')[k], gx, yy - 4, 13, '#d6dee8'); ctx.fillStyle = '#2a3440'; ctx.fillRect(gx, yy + 6, 120, 5); ctx.fillStyle = dmgCol(D[k]); ctx.fillRect(gx, yy + 6, 120 * D[k], 5); txt(G2[k] ? money(-G2[k]) : T('ok'), x + w - 22, yy + 2, 13, G2[k] ? '#ff8a7e' : '#7cf59a', 'right', 800, MONO); });
+  PART_KEYS.forEach((k, i) => { const yy = y + 60 + i * 30; txt(T('part')[k], gx, yy - 4, 13, '#d6dee8'); ctx.fillStyle = '#2a3440'; ctx.fillRect(gx, yy + 6, 120, 5); ctx.fillStyle = dmgCol(D[k]); ctx.fillRect(gx, yy + 6, 120 * D[k], 5); txt(G2[k] ? money(-G2[k]) : easy() && D[k] > 0.03 ? '—' : T('ok'), x + w - 22, yy + 2, 13, G2[k] ? '#ff8a7e' : easy() && D[k] > 0.03 ? '#9aa6c8' : '#7cf59a', 'right', 800, MONO); });
   txt(T('rGarage'), gx, y + h - 40, 15, '#9aa6c8'); txt(money(-garageTotal()), x + w - 22, y + h - 40, 16, '#ff8a7e', 'right', 800, MONO);
 }
