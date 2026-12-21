@@ -94,10 +94,11 @@ function truckPts(x, y, th, ang) {
   return pts;
 }
 function blockedAt(x, y, th, ang) {
-  for (const [px, py] of truckPts(x, y, th, ang)) {
-    if (px < 2 || py < 2 || px > WW - 2 || py > WH - 2) return { kind: 'edge' };
-    const i = cellAt(px, py), m = Snow.M[i]; if (m === 1 || m === 3) return { kind: 'wall', x: px, y: py }; if (m === 2) return { kind: 'car', car: World.cars[Snow.CID[i]], x: px, y: py };
-    for (const a of G.agents) if (a.solid && px > a.x - a.w / 2 && px < a.x + a.w / 2 && py > a.y - a.h / 2 && py < a.y + a.h / 2) return { kind: 'agent', a, x: px, y: py };
+  const pts = truckPts(x, y, th, ang);
+  for (let idx = 0; idx < pts.length; idx++) { const [px, py] = pts[idx];
+    if (px < 2 || py < 2 || px > WW - 2 || py > WH - 2) return { kind: 'edge', x: px, y: py, idx };
+    const i = cellAt(px, py), m = Snow.M[i]; if (m === 1 || m === 3) return { kind: 'wall', x: px, y: py, idx }; if (m === 2) return { kind: 'car', car: World.cars[Snow.CID[i]], x: px, y: py, idx };
+    for (const a of G.agents) if (a.solid && px > a.x - a.w / 2 && px < a.x + a.w / 2 && py > a.y - a.h / 2 && py < a.y + a.h / 2) return { kind: 'agent', a, x: px, y: py, idx };
   }
   return null;
 }
@@ -107,45 +108,49 @@ function updateTruck(dt, inp, gameMin) {
   let gas = frozen ? 0 : inp.gas, brake = frozen ? 0 : inp.brake;
   if (P.fuel <= 0) gas = 0;
   if (!frozen) {
-    if (P.hose === 0) { /* hydraulics dead: the angle is stuck too */ } else if (inp.angle != null) P.ang = lerp(P.ang, inp.angle * 0.62, clamp(dt * 10, 0, 1)); else if (inp.angStep) P.ang = clamp(P.ang + inp.angStep * dt * 1.1, -0.62, 0.62);
+    const Dm = P.dmg, amax = 0.62 * (1 - 0.45 * Dm.mount), bias = Dm.mount * 0.22;
+    if (P.hose === 0 || Dm.mount >= 0.8) { /* hydraulics dead or the frame bent: the angle is stuck */ } else if (inp.angle != null) P.ang = lerp(P.ang, clamp(inp.angle * 0.62 + bias, -amax, amax), clamp(dt * 10, 0, 1)); else if (inp.angStep) P.ang = clamp(P.ang + inp.angStep * dt * 1.1, -amax, amax);
     if (inp.e.x) { if (P.hose === 0) { toast(T('tNoBlade'), 1.2); Audio.bad(); } else { if (P.down) dropLoad(); P.down = !P.down; Audio.hiss(); rumble(0.3, 0.1, 90); } }
   }
-  const sp = Math.abs(P.v), st = frozen ? 0 : inp.steer, steerT = Math.sign(st) * Math.pow(Math.abs(st), 1.4) * 0.68 * (1 - 0.5 * clamp(sp / 14, 0, 1));
+  const sp = Math.abs(P.v), st = frozen ? 0 : inp.steer, ice = iceAt(P.x, P.y), pull = sp > 0.8 ? P.dmg.steer * (0.07 + 0.03 * Math.sin(G.t * 9)) : 0;
+  const steerT = Math.sign(st) * Math.pow(Math.abs(st), 1.4) * 0.68 * (1 - 0.5 * clamp(sp / 14, 0, 1)) + pull; P.gasNow = gas;
   P.steer = lerp(P.steer, steerT, clamp(dt * (Math.abs(steerT) > Math.abs(P.steer) ? 9 : 12), 0, 1));
   // longitudinal: an old V8, a three-speed and snow tires
   let acc = 0;
-  if (P.v >= -0.2 && !P.rev) { acc = Math.pow(gas, 1.3) * 3.0 - brake * 6.0 * (P.v > 0 ? 1 : 0); if (P.v < 0.25 && brake > 0.3 && gas < 0.1) { P.rev = true; } }
+  const power = P.cooked ? 0.55 : 1;
+  if (P.v >= -0.2 && !P.rev) { acc = Math.pow(gas, 1.3) * 3.0 * power - brake * 6.0 * (P.v > 0 ? 1 : 0); if (P.v < 0.25 && brake > 0.3 && gas < 0.1) { P.rev = true; } }
   else { acc = -brake * 2.0 + gas * 5.0 * (P.v < 0 ? 1 : 0); if (P.v > -0.25 && gas > 0.3) P.rev = false; if (P.v > -0.25 && brake < 0.05 && gas < 0.05) P.rev = false; }
   // resistance: rolling, the snow under the wheels, the pile in front of the blade
   const fxv = Math.cos(P.th), fyv = Math.sin(P.th); let under = 0, cnt = 0;
   for (const [ox, oy] of [[0.3, 0.45], [0.3, -0.45], [-0.3, 0.45], [-0.3, -0.45]]) { const px = P.x + fxv * ox * TRK.L - fyv * oy * TRK.W, py = P.y + fyv * ox * TRK.L + fxv * oy * TRK.W, i = cellAt(px, py); if (i >= 0 && !Snow.M[i]) { under += Snow.D[i]; cnt++; Snow.D[i] = Math.max(Snow.D[i] * (1 - 0.35 * dt * Math.min(1, sp)), Math.min(Snow.D[i], 3)); Snow.DIRT[i] = Math.min(255, Snow.DIRT[i] + (sp > 1 ? 2 : 0)); } }
   under = cnt ? under / cnt : 0;
   const drag = 0.2 + under * 0.026 + (P.down ? (P.load / P.cap) * 2.6 : 0) + 0.004 * P.v * P.v;
-  acc -= Math.sign(P.v) * Math.min(Math.abs(P.v) / Math.max(dt, 1e-3), drag);
+  if (ice) acc *= 0.3;   // a frozen hydrant puddle: no grip
+  acc -= Math.sign(P.v) * Math.min(Math.abs(P.v) / Math.max(dt, 1e-3), drag * (ice ? 0.3 : 1));
   P.v = clamp(P.v + acc * dt, -2.8, 16.5);
   if (Math.abs(P.v) < 0.03 && !gas && !brake) P.v = 0;
   // move, collide
-  const om = P.v / TL * Math.tan(P.steer) * (under > 8 ? 0.85 : 1), nth = P.th + om * dt, nx = P.x + Math.cos(nth) * P.v * dt * PXM, ny = P.y + Math.sin(nth) * P.v * dt * PXM;
-  let hit = blockedAt(nx, ny, nth, P.ang), slid = false;
-  if (hit) {   // try sliding along the obstacle before calling it a knock
-    const tries = [[nx, P.y, nth], [P.x, ny, nth], [nx, ny, P.th], [P.x, P.y, nth]];
-    for (const [tx, ty, tth] of tries) if (!blockedAt(tx, ty, tth, P.ang)) { const moved = Math.hypot(tx - P.x, ty - P.y); const want = Math.abs(P.v) * dt * PXM; if (moved > want * 0.35 || (tx === P.x && ty === P.y)) { P.x = tx; P.y = ty; P.th = tth; P.v *= Math.pow(0.25, dt); hit = null; slid = true; if (Math.random() < dt * 6) rumble(0.15, 0.05, 50); break; } }
+  const om = P.v / TL * Math.tan(P.steer) * (under > 8 ? 0.85 : 1) * (ice ? 0.35 : 1), nth = P.th + om * dt, nx = P.x + Math.cos(nth) * P.v * dt * PXM, ny = P.y + Math.sin(nth) * P.v * dt * PXM;
+  P.hitCool = Math.max(0, P.hitCool - dt);
+  let hit = blockedAt(nx, ny, nth, P.ang), slid = false, frac = 0; const h0 = hit, v0 = Math.abs(P.v);
+  if (hit) {   // can it slide along? only a glancing touch slides; head-on, it's a knock
+    const want = v0 * dt * PXM; let best = null, bm = -1;
+    for (const [tx, ty, tth] of [[nx, P.y, nth], [P.x, ny, nth], [nx, ny, P.th], [P.x, P.y, nth]]) if (!blockedAt(tx, ty, tth, P.ang)) { const m = Math.hypot(tx - P.x, ty - P.y) + (tth !== P.th ? 0.01 : 0); if (m > bm) { bm = m; best = [tx, ty, tth]; } }
+    frac = want > 1e-4 ? clamp(bm / want, 0, 1) : 1;
+    if (best && (frac >= 0.55 || v0 < LV[0])) { [P.x, P.y, P.th] = best; P.v *= frac >= 0.55 ? Math.pow(0.4, dt) : 0.5; hit = null; slid = true; if (Math.random() < dt * 6) rumble(0.15, 0.05, 50); }
   }
   if (hit) {
-    const imp = Math.abs(P.v); P.v = -P.v * 0.2; P.hitCool -= dt;
-    if (imp > 1.2 && P.hitCool <= 0) {
-      P.hitCool = 0.6; rumble(0.6, 1, 220); Audio.thump(clamp(imp / 6, 0.4, 1.2)); G.shake = Math.min(8, imp * 1.6); P.stress += imp * 0.04;
-      if (hit.kind === 'car' && !hit.car.hit) { hit.car.hit = true; G.st.hits++; G.st.claims += 15; G.cash -= 15; G.rep -= 0.5; toast(T('tHitCar') + ' −' + money(15), 2.4); Audio.bad(); }
-      else if (hit.kind === 'agent') { G.st.hits++; toast(T('tWall'), 1); }
-      else { G.st.hits++; toast(T('tWall'), 1); }
-    }
+    const imp = v0 * (1 - 0.6 * frac); P.v = -P.v * (imp > LV[2] ? 0.3 : 0.2);
+    if (imp > LV[0] && P.hitCool <= 0) { P.hitCool = 0.6; impact(hit, imp, hit.idx); }
+    else if (imp > 0.4 && P.hitCool <= 0) { P.hitCool = 0.4; Audio.thump(0.25); rumble(0.15, 0.2, 80); }
   } else if (!slid) { P.th = nth; P.x = nx; P.y = ny; }
+  if (slid && h0 && v0 > LV[1] && frac >= 0.55) impact(h0, v0, h0.idx, true);   // sliding along it at speed: a scrape
   if (!hit) { const d = Math.abs(P.v) * dt; P.odo += d; G.st.km += d / 1000; if (P.down) { P.bladeOdo += d; G.st.bladeKm += d / 1000; } }
   // the blade
   const geo = bladeGeom(P.x, P.y, P.th, P.ang, TRK.L / 2 + 9, 18.5);
   let castNow = 0, scrape = 0;
   if (P.down && P.v > 0.25) {
-    const prev = P.prev || geo, r = sweep(prev, geo, 0.35, true), s = Math.min(0.92, Math.abs(Math.sin(P.ang)) * 1.8);
+    const prev = P.prev || geo, r = sweep(prev, geo, 0.35 + P.dmg.blade * 2.8, true), s = Math.min(0.92, Math.abs(Math.sin(P.ang)) * 1.8);
     G.st.moved += r.m3; scrape = clamp(r.scraped / 60, 0, 1);
     const side = r.m3 * s; P.load += r.m3 * (1 - s);
     const leak = P.load * s * Math.min(1, P.v / 4) * dt * 2.2; P.load -= leak;
@@ -155,7 +160,7 @@ function updateTruck(dt, inp, gameMin) {
     if (scrape > 0.2 && Math.random() < dt * 8) rumble(0.08 + scrape * 0.1, 0, 60);
   } else if (P.down && P.v < -0.25) {
     // back-dragging: reversing with the blade down pulls the snow along, the way you clear a driveway with a pickup
-    const prev = P.prev || geo, r = sweep(prev, geo, 1.1, true); P.load += r.m3; G.st.moved += r.m3; G.st.dragKm = (G.st.dragKm || 0) + Math.abs(P.v) * dt / 1000;
+    const prev = P.prev || geo, r = sweep(prev, geo, 1.1 + P.dmg.blade * 2.4, true); P.load += r.m3; G.st.moved += r.m3; G.st.dragKm = (G.st.dragKm || 0) + Math.abs(P.v) * dt / 1000;
     if (P.load > P.cap) { const over = P.load - P.cap; P.load = P.cap; deposit(geo.ax + geo.fx * 6 - geo.dx * 4, geo.ay + geo.fy * 6 - geo.dy * 4, over / 2, 8, 'p'); deposit(geo.bx + geo.fx * 6 + geo.dx * 4, geo.by + geo.fy * 6 + geo.dy * 4, over / 2, 8, 'p'); }
     scrape = clamp(r.scraped / 80, 0, 1);
   }

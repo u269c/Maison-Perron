@@ -2,7 +2,7 @@
 // ── BORDÉE · v0.1 · Les Productions Maison Perron ─────────────────────
 // Act I slice: the first storm of winter 1965–66, rue Masson, one pickup, twelve driveways.
 // Everything is drawn in code and every sound is synthesized live. One file, no dependencies.
-const VERSION = '0.2';
+const VERSION = '0.3';
 const VW = 960, VH = 540;                 // the screen, in game pixels
 const PXM = 16;                           // pixels per metre
 const CS = 2;                             // snow cell size in pixels (12.5 cm)
@@ -27,10 +27,10 @@ Save.load();
 // ── WORDS (FR first, EN a toggle away) ─────────────────────────────────
 const TXT = {
   fr: {
-    sub: 'Une compagnie de déneigement. Montréal, 1965 → 2040.', start: 'COMMENCER · HIVER 1965–66', lang: 'LANGUE : FRANÇAIS', ctl: 'COMMANDES', rumble: 'VIBRATIONS',
+    sub: 'Une compagnie de déneigement. Montréal, 1965 → 2040.', start: 'COMMENCER · HIVER 1965–66', lang: 'LANGUE : FRANÇAIS', ctl: 'COMMANDES', rumble: 'VIBRATIONS', camL: 'CAMÉRA', camDyn: 'DYNAMIQUE', camFix: 'FIXE',
     rOff: 'NON', rSoft: 'DOUCES', rStrong: 'FORTES', press: 'Appuie sur ✕',
     padOk: 'MANETTE OK', padNone: 'MANETTE : APPUIE SUR UN BOUTON', padFocus: 'MANETTE : CLIQUE DANS LE JEU D\'ABORD', padBlocked: 'MANETTE : BLOQUÉE PAR CETTE PAGE',
-    v01: 'v0.2 · Acte I · la première bordée',
+    v01: 'v0.3 · Acte I · la première bordée',
     introT: 'HIVER 1965–66',
     intro: ['Gérard Perron a 34 ans, un pick-up usagé, une lame droite et douze clients sur la rue Masson.',
       'Il neige depuis le souper. Les gens partent travailler à 7 h. Leurs entrées doivent être faites.',
@@ -69,10 +69,10 @@ const TXT = {
     coachK: ['Va à l\'entrée de {n}. Entre le nez en premier.', 'Espace : baisse la lame au fond.', '↓ : recule jusque dans la rue. La lame tire la neige.', 'Espace : lève la lame. Le tas reste dans la rue.', 'Bravo ! Maison verte. Encore 11 · Tab pour la liste.'],
   },
   en: {
-    sub: 'A snow removal company. Montreal, 1965 → 2040.', start: 'START · WINTER 1965–66', lang: 'LANGUAGE: ENGLISH', ctl: 'CONTROLS', rumble: 'RUMBLE',
+    sub: 'A snow removal company. Montreal, 1965 → 2040.', start: 'START · WINTER 1965–66', lang: 'LANGUAGE: ENGLISH', ctl: 'CONTROLS', rumble: 'RUMBLE', camL: 'CAMERA', camDyn: 'DYNAMIC', camFix: 'FIXED',
     rOff: 'OFF', rSoft: 'SOFT', rStrong: 'STRONG', press: 'Press ✕',
     padOk: 'CONTROLLER OK', padNone: 'CONTROLLER: PRESS ANY BUTTON', padFocus: 'CONTROLLER: CLICK INSIDE THE GAME FIRST', padBlocked: 'CONTROLLER: BLOCKED BY THIS PAGE',
-    v01: 'v0.2 · Act I · the first storm',
+    v01: 'v0.3 · Act I · the first storm',
     introT: 'WINTER 1965–66',
     intro: ['Gérard Perron is 34. He has a used pickup, a straight blade and twelve clients on rue Masson.',
       'It has been snowing since supper. People leave for work at 7. Their driveways have to be done.',
