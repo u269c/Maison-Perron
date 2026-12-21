@@ -253,27 +253,15 @@ function hud() {
   if (G.fast) txt('▶▶', 214, 34, 16, '#ffd23f');
   World.clients.forEach((c, k) => house(24 + k * 18, 70, c.state));
   fadeFor('cash', VW - 132, 12, 120, 40); panel(VW - 132, 12, 120, 40); txt(money(G.cash), VW - 22, 32, 20, G.cash < 0 ? '#ff6a5a' : '#7cf59a', 'right', 800, MONO); ctx.globalAlpha = 1;
-  // blade gauge
-  fadeFor('blade', 12, VH - 92, 196, 80); panel(12, VH - 92, 196, 80);
-  const gx = 62, gy = VH - 46; ctx.strokeStyle = '#3d4a58'; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(gx, gy, 30, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke();
-  ctx.strokeStyle = P.down ? '#ffd23f' : '#9aa6c8'; ctx.lineWidth = 4; ctx.beginPath(); const a = -Math.PI / 2 + P.ang * 1.2; ctx.moveTo(gx, gy); ctx.lineTo(gx + Math.cos(a) * 28, gy + Math.sin(a) * 28); ctx.stroke();
-  txt(Math.round(P.ang * 180 / Math.PI) + '°', gx, gy + 14, 15, '#f4f7fa', 'center', 800, MONO);
-  txt(P.hose === 0 ? '✗' : P.down ? T('down') : T('up'), 104, VH - 70, 15, P.hose === 0 ? '#ff6a5a' : P.down ? '#ffd23f' : '#9aa6c8', 'left', 800);
-  ctx.fillStyle = '#2a3440'; ctx.fillRect(104, VH - 56, 90, 8); ctx.fillStyle = P.load / P.cap > 0.85 ? '#ff6a5a' : '#e8eef8'; ctx.fillRect(104, VH - 56, 90 * clamp(P.load / P.cap, 0, 1), 8);
-  txt(Math.round(Math.abs(P.v) * 3.6) + ' ' + T('km'), 104, VH - 32, 18, '#f4f7fa', 'left', 800, MONO);
-  // fuel: a needle, E to F, like the dash of the day
-  fadeFor('fuel', VW - 132, VH - 72, 120, 60); panel(VW - 132, VH - 72, 120, 60); const fx = VW - 72, fy = VH - 24; ctx.strokeStyle = '#3d4a58'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(fx, fy, 34, Math.PI * 1.2, Math.PI * 1.8); ctx.stroke();
-  const fa = Math.PI * 1.2 + (P.fuel / P.tank) * Math.PI * 0.6; ctx.strokeStyle = P.fuel / P.tank < 0.15 ? '#ff6a5a' : '#f4f7fa'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(fx, fy); ctx.lineTo(fx + Math.cos(fa) * 30, fy + Math.sin(fa) * 30); ctx.stroke();
-  txt('E', VW - 112, VH - 34, 13, '#ff6a5a', 'center', 800); txt('F', VW - 32, VH - 34, 13, '#9aa6c8', 'center', 800);
-  ctx.globalAlpha = 1; fadeFor('icon', 12, VH - 150, 196, 52); truckIcon();
+  drawDash();
   // toasts
   fadeFor('toasts', VW / 2 - 260, 56, 520, G.toasts.length * 40); G.toasts.forEach((ts, i) => { ctx.font = '700 19px ' + UIF; const w = ctx.measureText(ts.s).width + 30; panel(VW / 2 - w / 2, 56 + i * 40, w, 34, 0.9); txt(ts.s, VW / 2, 73 + i * 40, 19, '#f4f7fa', 'center'); });
   ctx.globalAlpha = 1;
   if (G.prompt) { ctx.font = '800 17px ' + UIF; const w = ctx.measureText(G.prompt.s).width + 20, x = clamp(G.prompt.x - G.camX - w / 2, 8, VW - w - 8); panel(x, G.prompt.y - 28, w, 28, 0.92); txt(G.prompt.s, x + w / 2, G.prompt.y - 14, 17, '#ffd23f', 'center', 800); }
-  ctx.globalAlpha = 1; fadeFor('coach', 200, VH - 64, 560, 48);
+  ctx.globalAlpha = 1; fadeFor('coach', 324, VH - 78, 492, 64);
   if (G.coach) coachDraw();
-  else if (G.hint > 0 && Input.last === 'pad') { const s = Save.d.lang === 'fr' ? 'R2 gaz · ✕ lame · stick droit : angle · □ clients' : 'R2 gas · ✕ blade · right stick: angle · □ clients'; ctx.globalAlpha = clamp(G.hint / 3, 0, 1); ctx.font = '700 17px ' + UIF; const w = ctx.measureText(s).width + 24; panel(VW / 2 - w / 2, VH - 52, w, 34, 0.85); txt(s, VW / 2, VH - 35, 17, '#f4f7fa', 'center'); ctx.globalAlpha = 1; }
-  else if (G.hint > 0) { const s = Save.d.lang === 'fr' ? '↑ gaz · ↓ frein · espace : lame · Q/E : angle · Tab : clients' : '↑ gas · ↓ brake · space: blade · Q/E: angle · Tab: clients'; ctx.globalAlpha = clamp(G.hint / 3, 0, 1); ctx.font = '700 17px ' + UIF; const w = ctx.measureText(s).width + 24; panel(VW / 2 - w / 2, VH - 52, w, 34, 0.85); txt(s, VW / 2, VH - 35, 17, '#f4f7fa', 'center'); ctx.globalAlpha = 1; }
+  else if (G.hint > 0 && Input.last === 'pad') { const s = Save.d.lang === 'fr' ? 'R2 gaz · ✕ lame · stick droit : angle · □ clients' : 'R2 gas · ✕ blade · right stick: angle · □ clients'; ctx.globalAlpha = clamp(G.hint / 3, 0, 1); ctx.font = '700 17px ' + UIF; const w = ctx.measureText(s).width + 24; panel(570 - w / 2, VH - 52, w, 34, 0.85); txt(s, 570, VH - 35, 17, '#f4f7fa', 'center'); ctx.globalAlpha = 1; }
+  else if (G.hint > 0) { const s = Save.d.lang === 'fr' ? '↑ gaz · ↓ frein · espace : lame · Q/E : angle · Tab : clients' : '↑ gas · ↓ brake · space: blade · Q/E: angle · Tab: clients'; ctx.globalAlpha = clamp(G.hint / 3, 0, 1); ctx.font = '700 17px ' + UIF; const w = ctx.measureText(s).width + 24; panel(570 - w / 2, VH - 52, w, 34, 0.85); txt(s, 570, VH - 35, 17, '#f4f7fa', 'center'); ctx.globalAlpha = 1; }
   ctx.globalAlpha = 1;
   if (G.skip > 0) { ctx.fillStyle = 'rgba(6,10,20,0.55)'; ctx.fillRect(0, 0, VW, VH); txt(G.skipWhy, VW / 2, VH / 2, 26, '#f4f7fa', 'center', 800); txt(clock(G.min), VW / 2, VH / 2 + 36, 22, '#ffd23f', 'center', 800, MONO); }
   if (G.list) clientList();
@@ -441,10 +429,12 @@ function coachStep(dt) {
 }
 function coachDraw() {
   const C = G.coach, c = World.clients[C.k], lines = T(Input.last === 'pad' ? 'coach' : 'coachK'), s = lines[C.stage].replace('{n}', T('names')[c.k]);
-  ctx.font = '800 19px ' + UIF; const w = ctx.measureText(s).width + 64, x = clamp(520 - w / 2, 220, VW - 140 - w), y = VH - 60;
-  panel(x, y, w, 42, 0.94); ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 2; ctx.strokeRect(x + 1, y + 1, w - 2, 40);
-  for (let i = 0; i < 5; i++) { ctx.fillStyle = i <= C.stage ? '#ffd23f' : '#3d4a58'; ctx.fillRect(x + 14, y + 7 + i * 6, 8, 4); }
-  txt(s, x + 36, y + 21, 19, '#f4f7fa', 'left', 800);
+  // it sits between the two halves of the dash, on two lines when one won't fit
+  ctx.font = '800 18px ' + UIF; let L = [s]; if (ctx.measureText(s).width > 430) { const ws = s.split(' '); let best = 1e9; for (let i = 1; i < ws.length; i++) { const a = ws.slice(0, i).join(' '), b = ws.slice(i).join(' '), m = Math.max(ctx.measureText(a).width, ctx.measureText(b).width); if (m < best) { best = m; L = [a, b]; } } }
+  const w = Math.max(...L.map((q) => ctx.measureText(q).width)) + 56, h = L.length > 1 ? 60 : 42, x = 570 - w / 2, y = VH - 16 - h;
+  panel(x, y, w, h, 0.94); ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 2; ctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
+  for (let i = 0; i < 5; i++) { ctx.fillStyle = i <= C.stage ? '#ffd23f' : '#3d4a58'; ctx.fillRect(x + 14, y + h / 2 - 14 + i * 6, 8, 4); }
+  L.forEach((q, i) => txt(q, x + 34, y + h / 2 + (i - (L.length - 1) / 2) * 23, 18, '#f4f7fa', 'left', 800));
 }
 function coachArrow(cam) {
   const c = World.clients[G.coach.k], g = c.gap, cx = g.x + g.w / 2 - cam, bob = Math.sin(G.t * 6) * 5;

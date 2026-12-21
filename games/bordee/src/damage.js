@@ -282,9 +282,9 @@ function drawDamageGlow(cam) {   // above the lighting: sparks, glass, the words
 // the little truck in the corner, only once something is hurt
 const dmgCol = (d) => d < 0.12 ? '#5d6b7c' : d < 0.35 ? '#ffd23f' : d < 0.65 ? '#ff9a4a' : '#ff5a4a';
 function truckIcon() {
-  const P = Truck, D = P.dmg; if (!PART_KEYS.some((k) => D[k] > 0.04) && P.heat < 0.05) return;
-  const x0 = 12, y0 = VH - 150; panel(x0, y0, 196, 52, 0.8);
-  const bx = x0 + 16, by = y0 + 14;
+  const P = Truck, D = P.dmg; if (!PART_KEYS.some((k) => D[k] > 0.04) ) return;
+  const x0 = 12, y0 = VH - 184; ctx.fillStyle = '#1d2026'; rrect(ctx, x0, y0, 112, 48, 10); ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,0.14)'; ctx.lineWidth = 1; ctx.stroke();
+  const bx = x0 + 16, by = y0 + 12;
   ctx.fillStyle = dmgCol(D.body); ctx.fillRect(bx, by, 64, 24); ctx.fillStyle = '#0c111a'; ctx.fillRect(bx + 20, by + 3, 14, 18);
   ctx.fillStyle = dmgCol(D.engine); ctx.fillRect(bx + 40, by + 4, 12, 16);
   ctx.fillStyle = dmgCol(D.front); ctx.fillRect(bx + 54, by + 3, 6, 18);
@@ -292,8 +292,6 @@ function truckIcon() {
   ctx.fillStyle = dmgCol(D.steer); ctx.fillRect(bx + 44, by - 3, 10, 3); ctx.fillRect(bx + 44, by + 24, 10, 3);
   ctx.fillStyle = dmgCol(D.mount); ctx.fillRect(bx + 65, by + 10, 7, 4);
   ctx.fillStyle = dmgCol(D.blade); ctx.fillRect(bx + 73, by - 4, 4, 32);
-  // temperature
-  if (!easy() && (D.front > 0.2 || P.heat > 0.05 || P.cooked)) { const tx = x0 + 104, w = 80; ctx.fillStyle = '#2a3440'; ctx.fillRect(tx, y0 + 32, w, 8); ctx.fillStyle = P.heat > 0.8 || P.cooked ? '#ff5a4a' : P.heat > 0.5 ? '#ff9a4a' : '#7cc0ff'; ctx.fillRect(tx, y0 + 32, w * clamp(P.cooked ? 1 : 0.35 + P.heat * 0.65, 0, 1), 8); txt(Math.round(82 + (P.cooked ? 1 : P.heat) * 40) + ' °C', tx, y0 + 18, 15, '#f4f7fa', 'left', 800, MONO); }
 }
 // the bill the garage will send, part by part
 function garage() { const D = Truck.dmg; return PART_KEYS.filter((k) => D[k] > 0.03).map((k) => { const p = PARTS[k], d = D[k]; return { k, d, cost: easy() ? 0 : Math.round(p.h * d * MECH + (d >= p.at ? p.part : 0)) }; }); }

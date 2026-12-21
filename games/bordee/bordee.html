@@ -18,7 +18,7 @@ canvas{image-rendering:pixelated;image-rendering:crisp-edges;display:block}
 // ── BORDÉE · v0.1 · Les Productions Maison Perron ─────────────────────
 // Act I slice: the first storm of winter 1965–66, rue Masson, one pickup, twelve driveways.
 // Everything is drawn in code and every sound is synthesized live. One file, no dependencies.
-const VERSION = '0.6';
+const VERSION = '0.7';
 const VW = 960, VH = 540;                 // the screen, in game pixels
 const PXM = 16;                           // pixels per metre
 const CS = 2;                             // snow cell size in pixels (12.5 cm)
@@ -46,7 +46,7 @@ const TXT = {
     sub: 'Une compagnie de déneigement. Montréal, 1965 → 2040.', start: 'COMMENCER', opts: 'OPTIONS', vib: 'VIBRATIONS DE LA MANETTE', lang: 'LANGUE : FRANÇAIS', ctl: 'COMMANDES', rumble: 'VIBRATIONS', camL: 'CAMÉRA', camDyn: 'DYNAMIQUE', camFix: 'FIXE',
     rOff: 'NON', rSoft: 'DOUCES', rStrong: 'FORTES', press: 'Appuie sur ✕',
     padOk: 'MANETTE OK', padNone: 'MANETTE : APPUIE SUR UN BOUTON', padFocus: 'MANETTE : CLIQUE DANS LE JEU D\'ABORD', padBlocked: 'MANETTE : BLOQUÉE PAR CETTE PAGE',
-    v01: 'v0.6 · Acte I · la première bordée',
+    v01: 'v0.7 · Acte I · la première bordée',
     introT: 'HIVER 1965–66',
     intro: ['Gérard Perron a 34 ans, un pick-up usagé, une lame droite et douze clients sur la rue Masson.',
       'Il neige depuis le souper. Les gens partent travailler à 7 h. Leurs entrées doivent être faites.',
@@ -88,7 +88,7 @@ const TXT = {
     sub: 'A snow removal company. Montreal, 1965 → 2040.', start: 'START', opts: 'OPTIONS', vib: 'CONTROLLER VIBRATION', lang: 'LANGUAGE: ENGLISH', ctl: 'CONTROLS', rumble: 'RUMBLE', camL: 'CAMERA', camDyn: 'DYNAMIC', camFix: 'FIXED',
     rOff: 'OFF', rSoft: 'SOFT', rStrong: 'STRONG', press: 'Press ✕',
     padOk: 'CONTROLLER OK', padNone: 'CONTROLLER: PRESS ANY BUTTON', padFocus: 'CONTROLLER: CLICK INSIDE THE GAME FIRST', padBlocked: 'CONTROLLER: BLOCKED BY THIS PAGE',
-    v01: 'v0.6 · Act I · the first storm',
+    v01: 'v0.7 · Act I · the first storm',
     introT: 'WINTER 1965–66',
     intro: ['Gérard Perron is 34. He has a used pickup, a straight blade and twelve clients on rue Masson.',
       'It has been snowing since supper. People leave for work at 7. Their driveways have to be done.',
@@ -1030,9 +1030,9 @@ function drawDamageGlow(cam) {   // above the lighting: sparks, glass, the words
 // the little truck in the corner, only once something is hurt
 const dmgCol = (d) => d < 0.12 ? '#5d6b7c' : d < 0.35 ? '#ffd23f' : d < 0.65 ? '#ff9a4a' : '#ff5a4a';
 function truckIcon() {
-  const P = Truck, D = P.dmg; if (!PART_KEYS.some((k) => D[k] > 0.04) && P.heat < 0.05) return;
-  const x0 = 12, y0 = VH - 150; panel(x0, y0, 196, 52, 0.8);
-  const bx = x0 + 16, by = y0 + 14;
+  const P = Truck, D = P.dmg; if (!PART_KEYS.some((k) => D[k] > 0.04) ) return;
+  const x0 = 12, y0 = VH - 184; ctx.fillStyle = '#1d2026'; rrect(ctx, x0, y0, 112, 48, 10); ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,0.14)'; ctx.lineWidth = 1; ctx.stroke();
+  const bx = x0 + 16, by = y0 + 12;
   ctx.fillStyle = dmgCol(D.body); ctx.fillRect(bx, by, 64, 24); ctx.fillStyle = '#0c111a'; ctx.fillRect(bx + 20, by + 3, 14, 18);
   ctx.fillStyle = dmgCol(D.engine); ctx.fillRect(bx + 40, by + 4, 12, 16);
   ctx.fillStyle = dmgCol(D.front); ctx.fillRect(bx + 54, by + 3, 6, 18);
@@ -1040,8 +1040,6 @@ function truckIcon() {
   ctx.fillStyle = dmgCol(D.steer); ctx.fillRect(bx + 44, by - 3, 10, 3); ctx.fillRect(bx + 44, by + 24, 10, 3);
   ctx.fillStyle = dmgCol(D.mount); ctx.fillRect(bx + 65, by + 10, 7, 4);
   ctx.fillStyle = dmgCol(D.blade); ctx.fillRect(bx + 73, by - 4, 4, 32);
-  // temperature
-  if (!easy() && (D.front > 0.2 || P.heat > 0.05 || P.cooked)) { const tx = x0 + 104, w = 80; ctx.fillStyle = '#2a3440'; ctx.fillRect(tx, y0 + 32, w, 8); ctx.fillStyle = P.heat > 0.8 || P.cooked ? '#ff5a4a' : P.heat > 0.5 ? '#ff9a4a' : '#7cc0ff'; ctx.fillRect(tx, y0 + 32, w * clamp(P.cooked ? 1 : 0.35 + P.heat * 0.65, 0, 1), 8); txt(Math.round(82 + (P.cooked ? 1 : P.heat) * 40) + ' °C', tx, y0 + 18, 15, '#f4f7fa', 'left', 800, MONO); }
 }
 // the bill the garage will send, part by part
 function garage() { const D = Truck.dmg; return PART_KEYS.filter((k) => D[k] > 0.03).map((k) => { const p = PARTS[k], d = D[k]; return { k, d, cost: easy() ? 0 : Math.round(p.h * d * MECH + (d >= p.at ? p.part : 0)) }; }); }
@@ -1070,6 +1068,65 @@ function carnetPanel(x, y, w, h) {
   const D = Truck.dmg, G2 = Object.fromEntries(garage().map((g) => [g.k, g.cost]));
   PART_KEYS.forEach((k, i) => { const yy = y + 60 + i * 30; txt(T('part')[k], gx, yy - 4, 13, '#d6dee8'); ctx.fillStyle = '#2a3440'; ctx.fillRect(gx, yy + 6, 120, 5); ctx.fillStyle = dmgCol(D[k]); ctx.fillRect(gx, yy + 6, 120 * D[k], 5); txt(G2[k] ? money(-G2[k]) : easy() && D[k] > 0.03 ? '—' : T('ok'), x + w - 22, yy + 2, 13, G2[k] ? '#ff8a7e' : easy() && D[k] > 0.03 ? '#9aa6c8' : '#7cf59a', 'right', 800, MONO); });
   txt(T('rGarage'), gx, y + h - 40, 15, '#9aa6c8'); txt(money(-garageTotal()), x + w - 22, y + h - 40, 16, '#ff8a7e', 'right', 800, MONO);
+}
+
+// ── THE DASH · chrome-ringed dials on charcoal, the way a 1965 pickup wore them ─────────
+// Faces, rings, ticks and numbers never change: they are painted once into two canvases. Only needles, lamps and the load move.
+const DASH = { x: 12, y: VH - 128, w: 300, h: 116, fx: VW - 72, fy: VH - 68, fr: 48, pad: 14, L: null, R: null };
+const SPD0 = Math.PI * 0.75, SPD1 = Math.PI * 2.25, UPA = -Math.PI / 2, BLMAX = 0.62;
+const FU0 = Math.PI * 0.85, FU1 = Math.PI * 1.35, TE0 = -Math.PI * 0.35, TE1 = Math.PI * 0.15;   // E low, F high · C high, H low
+function rrect(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+function dialFace(g, x, y, r) {
+  const f = g.createRadialGradient(x - r * 0.3, y - r * 0.4, r * 0.1, x, y, r); f.addColorStop(0, '#2f3640'); f.addColorStop(1, '#0e1116'); g.fillStyle = f; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill();
+  const c = g.createLinearGradient(x - r, y - r, x + r, y + r); c.addColorStop(0, '#fdfdfd'); c.addColorStop(0.25, '#9aa3ad'); c.addColorStop(0.5, '#eef2f6'); c.addColorStop(0.75, '#6c757f'); c.addColorStop(1, '#d9dee4'); g.strokeStyle = c; g.lineWidth = 5; g.beginPath(); g.arc(x, y, r, 0, TAU); g.stroke();
+}
+function dialTicks(g, x, y, r, a0, a1, n, len, every) { g.strokeStyle = '#e8edf2'; for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n, maj = i % every === 0, L = maj ? len : len * 0.5; g.lineWidth = maj ? 2 : 1; g.beginPath(); g.moveTo(x + Math.cos(a) * r, y + Math.sin(a) * r); g.lineTo(x + Math.cos(a) * (r - L), y + Math.sin(a) * (r - L)); g.stroke(); } }
+function dialTxt(g, s, x, y, size, col) { g.font = `800 ${size}px ${UIF}`; g.fillStyle = col; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(s, x, y); }
+function pumpIcon(g, x, y, col) { g.fillStyle = col; g.fillRect(x - 5, y - 6, 7, 12); g.fillRect(x - 6, y + 5, 9, 2); g.fillStyle = '#0e1116'; g.fillRect(x - 3, y - 4, 3, 3); g.strokeStyle = col; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x + 2, y); g.lineTo(x + 5, y + 1); g.lineTo(x + 5, y - 4); g.lineTo(x + 3, y - 6); g.stroke(); }
+function thermoIcon(g, x, y, col) { g.fillStyle = col; g.fillRect(x - 1.5, y - 7, 3, 10); g.beginPath(); g.arc(x, y + 4, 3.5, 0, TAU); g.fill(); g.fillRect(x + 3, y - 5, 3, 1); g.fillRect(x + 3, y - 2, 3, 1); }
+function dashBake() {
+  const D = DASH, p = D.pad, [cl, g] = mk(D.w + p * 2, D.h + p * 2); g.translate(p, p);
+  g.shadowBlur = 10; g.shadowColor = 'rgba(0,0,0,0.7)'; g.shadowOffsetY = 3; const b = g.createLinearGradient(0, 0, 0, D.h); b.addColorStop(0, '#2b2e34'); b.addColorStop(1, '#16181c'); g.fillStyle = b; rrect(g, 0, 0, D.w, D.h, 14); g.fill();
+  g.shadowBlur = 0; g.shadowColor = 'transparent'; g.shadowOffsetY = 0; g.strokeStyle = 'rgba(255,255,255,0.12)'; g.lineWidth = 1; rrect(g, 1, 1, D.w - 2, D.h - 2, 13); g.stroke();
+  dialFace(g, 62, 58, 48); dialTicks(g, 62, 58, 43, SPD0, SPD1, 16, 8, 4); [0, 20, 40, 60, 80].forEach((v, i) => { const a = lerp(SPD0, SPD1, i / 4) + (i === 0 ? -0.3 : i === 4 ? 0.3 : 0); dialTxt(g, String(v), 62 + Math.cos(a) * 27, 58 + Math.sin(a) * 27, 11, '#e8edf2'); }); dialTxt(g, 'km/h', 62, 92, 9, '#8a96a8');
+  dialFace(g, 180, 58, 48); dialTicks(g, 180, 58, 43, UPA - BLMAX, UPA + BLMAX, 6, 7, 3);
+  g.fillStyle = '#0b0d10'; rrect(g, 244, 20, 40, 78, 6); g.fill(); dialTxt(g, 'm³', 264, 11, 9, '#8a96a8');
+  const r = D.fr + 8 + p, [cr, h] = mk(r * 2, r * 2); h.shadowBlur = 10; h.shadowColor = 'rgba(0,0,0,0.7)'; h.shadowOffsetY = 3; h.fillStyle = '#1d2026'; h.beginPath(); h.arc(r, r, D.fr + 7, 0, TAU); h.fill(); h.shadowBlur = 0; h.shadowColor = 'transparent'; h.shadowOffsetY = 0;
+  dialFace(h, r, r, D.fr); dialTicks(h, r, r, 43, FU0, FU1, 4, 7, 2); dialTicks(h, r, r, 43, TE0, TE1, 4, 7, 2);
+  dialTxt(h, 'F', r - 8, r - 29, 11, '#e8edf2'); dialTxt(h, 'E', r - 26, r + 23, 11, '#ff6a5a'); dialTxt(h, 'C', r + 8, r - 29, 11, '#7cc0ff'); dialTxt(h, 'H', r + 26, r + 23, 11, '#ff6a5a');
+  D.L = cl; D.R = cr;
+}
+function needle(x, y, a, len, col, w, tail) {
+  const c = Math.cos(a), s = Math.sin(a), draw = (o, k) => { ctx.strokeStyle = k; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x - c * tail + o, y - s * tail + o); ctx.lineTo(x + c * len + o, y + s * len + o); ctx.stroke(); };
+  ctx.lineCap = 'round'; draw(1.5, 'rgba(0,0,0,0.45)'); draw(0, col); ctx.lineCap = 'butt';
+}
+function dialHub(x, y, r) { ctx.fillStyle = '#4a515a'; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); ctx.fillStyle = '#e8ecf0'; ctx.beginPath(); ctx.arc(x - r * 0.25, y - r * 0.25, r * 0.45, 0, TAU); ctx.fill(); }
+function drawDash(dt = 1 / 60) {
+  const D = DASH, P = Truck; if (!D.L) dashBake();
+  const N = D.n || (D.n = { v: 0, a: 0, f: 0, t: 0, l: 0 }), ease = (k, to, s) => { N[k] = lerp(N[k], to, s); return N[k]; };   // needles have a little weight
+  const load = clamp(P.load / P.cap, 0, 1), fuel = clamp(P.fuel / P.tank, 0, 1), heat = P.cooked ? 1 : P.heat || 0, dead = P.hose === 0;
+  // left: speed, blade, load
+  fadeFor('blade', D.x, D.y, D.w, D.h); ctx.drawImage(D.L, D.x - D.pad, D.y - D.pad);
+  let x = D.x + 62; const y = D.y + 58;
+  needle(x, y, lerp(SPD0, SPD1, clamp(ease('v', Math.abs(P.v) * 3.6, 0.25) / 80, 0, 1)), 38, '#ff4a32', 3, 9); dialHub(x, y, 6);
+  x = D.x + 180; const a = ease('a', P.ang, 0.35), col = dead ? '#ff5a4a' : P.down ? '#ffd23f' : '#8a96a8';
+  ctx.strokeStyle = col; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(x, y, 34, UPA - BLMAX, UPA + BLMAX); ctx.stroke();
+  needle(x, y, UPA + a, 36, col, 3, 0);
+  ctx.save(); ctx.translate(x, y + 15); ctx.rotate(a);   // the blade seen from above, with its snow
+  if (load > 0.02) { ctx.fillStyle = '#eef4ff'; ctx.beginPath(); ctx.ellipse(0, -2, 12, 2 + load * 7, 0, Math.PI, 0); ctx.fill(); }
+  ctx.fillStyle = col; ctx.fillRect(-14, -2, 28, 4); ctx.restore(); dialHub(x, y, 5);
+  txt(dead ? '✗' : P.down ? T('down') : T('up'), x, y + 34, 10, col, 'center', 800, MONO);
+  const l = ease('l', load, 0.2), lh = 70 * l, bx = D.x + 248, by = D.y + 94;
+  if (lh > 1) { ctx.fillStyle = load > 0.85 ? '#ff8a7a' : '#c4d2ea'; ctx.fillRect(bx, by - lh, 32, lh); ctx.fillStyle = load > 0.85 ? '#ffc4bb' : '#ffffff'; ctx.fillRect(bx, by - lh, 32, Math.min(5, lh)); }
+  txt(num(P.load, 1), D.x + 264, D.y + 107, 11, load > 0.85 ? '#ff8a7a' : '#e8edf2', 'center', 800, MONO);
+  // right: fuel and temperature, each with its warning lamp
+  fadeFor('fuel', D.fx - 55, D.fy - 55, 110, 110); ctx.drawImage(D.R, D.fx - D.R.width / 2, D.fy - D.R.height / 2);
+  needle(D.fx, D.fy, lerp(FU0, FU1, ease('f', fuel, 0.08)), 34, '#ff4a32', 2.5, 4);
+  needle(D.fx, D.fy, lerp(TE0, TE1, ease('t', easy() ? 0.25 : 0.25 + heat * 0.75, 0.08)), 34, '#ffffff', 2.5, 4); dialHub(D.fx, D.fy, 5);
+  const blink = Math.sin(G.t * 8) > 0;
+  pumpIcon(ctx, D.fx - 11, D.fy + 29, fuel < 0.15 ? (blink ? '#ffb02a' : '#5a4420') : '#6a7688'); thermoIcon(ctx, D.fx + 11, D.fy + 29, !easy() && heat > 0.7 ? (blink ? '#ff4a3a' : '#5a2420') : '#6a7688');
+  // the hurt truck, just above the dash, only once something is damaged
+  fadeFor('icon', D.x, D.y - 58, 118, 48); truckIcon(); ctx.globalAlpha = 1;
 }
 
 // ── GAME ──────────────────────────────────────────────────────────────
@@ -1327,27 +1384,15 @@ function hud() {
   if (G.fast) txt('▶▶', 214, 34, 16, '#ffd23f');
   World.clients.forEach((c, k) => house(24 + k * 18, 70, c.state));
   fadeFor('cash', VW - 132, 12, 120, 40); panel(VW - 132, 12, 120, 40); txt(money(G.cash), VW - 22, 32, 20, G.cash < 0 ? '#ff6a5a' : '#7cf59a', 'right', 800, MONO); ctx.globalAlpha = 1;
-  // blade gauge
-  fadeFor('blade', 12, VH - 92, 196, 80); panel(12, VH - 92, 196, 80);
-  const gx = 62, gy = VH - 46; ctx.strokeStyle = '#3d4a58'; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(gx, gy, 30, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke();
-  ctx.strokeStyle = P.down ? '#ffd23f' : '#9aa6c8'; ctx.lineWidth = 4; ctx.beginPath(); const a = -Math.PI / 2 + P.ang * 1.2; ctx.moveTo(gx, gy); ctx.lineTo(gx + Math.cos(a) * 28, gy + Math.sin(a) * 28); ctx.stroke();
-  txt(Math.round(P.ang * 180 / Math.PI) + '°', gx, gy + 14, 15, '#f4f7fa', 'center', 800, MONO);
-  txt(P.hose === 0 ? '✗' : P.down ? T('down') : T('up'), 104, VH - 70, 15, P.hose === 0 ? '#ff6a5a' : P.down ? '#ffd23f' : '#9aa6c8', 'left', 800);
-  ctx.fillStyle = '#2a3440'; ctx.fillRect(104, VH - 56, 90, 8); ctx.fillStyle = P.load / P.cap > 0.85 ? '#ff6a5a' : '#e8eef8'; ctx.fillRect(104, VH - 56, 90 * clamp(P.load / P.cap, 0, 1), 8);
-  txt(Math.round(Math.abs(P.v) * 3.6) + ' ' + T('km'), 104, VH - 32, 18, '#f4f7fa', 'left', 800, MONO);
-  // fuel: a needle, E to F, like the dash of the day
-  fadeFor('fuel', VW - 132, VH - 72, 120, 60); panel(VW - 132, VH - 72, 120, 60); const fx = VW - 72, fy = VH - 24; ctx.strokeStyle = '#3d4a58'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(fx, fy, 34, Math.PI * 1.2, Math.PI * 1.8); ctx.stroke();
-  const fa = Math.PI * 1.2 + (P.fuel / P.tank) * Math.PI * 0.6; ctx.strokeStyle = P.fuel / P.tank < 0.15 ? '#ff6a5a' : '#f4f7fa'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(fx, fy); ctx.lineTo(fx + Math.cos(fa) * 30, fy + Math.sin(fa) * 30); ctx.stroke();
-  txt('E', VW - 112, VH - 34, 13, '#ff6a5a', 'center', 800); txt('F', VW - 32, VH - 34, 13, '#9aa6c8', 'center', 800);
-  ctx.globalAlpha = 1; fadeFor('icon', 12, VH - 150, 196, 52); truckIcon();
+  drawDash();
   // toasts
   fadeFor('toasts', VW / 2 - 260, 56, 520, G.toasts.length * 40); G.toasts.forEach((ts, i) => { ctx.font = '700 19px ' + UIF; const w = ctx.measureText(ts.s).width + 30; panel(VW / 2 - w / 2, 56 + i * 40, w, 34, 0.9); txt(ts.s, VW / 2, 73 + i * 40, 19, '#f4f7fa', 'center'); });
   ctx.globalAlpha = 1;
   if (G.prompt) { ctx.font = '800 17px ' + UIF; const w = ctx.measureText(G.prompt.s).width + 20, x = clamp(G.prompt.x - G.camX - w / 2, 8, VW - w - 8); panel(x, G.prompt.y - 28, w, 28, 0.92); txt(G.prompt.s, x + w / 2, G.prompt.y - 14, 17, '#ffd23f', 'center', 800); }
-  ctx.globalAlpha = 1; fadeFor('coach', 200, VH - 64, 560, 48);
+  ctx.globalAlpha = 1; fadeFor('coach', 324, VH - 78, 492, 64);
   if (G.coach) coachDraw();
-  else if (G.hint > 0 && Input.last === 'pad') { const s = Save.d.lang === 'fr' ? 'R2 gaz · ✕ lame · stick droit : angle · □ clients' : 'R2 gas · ✕ blade · right stick: angle · □ clients'; ctx.globalAlpha = clamp(G.hint / 3, 0, 1); ctx.font = '700 17px ' + UIF; const w = ctx.measureText(s).width + 24; panel(VW / 2 - w / 2, VH - 52, w, 34, 0.85); txt(s, VW / 2, VH - 35, 17, '#f4f7fa', 'center'); ctx.globalAlpha = 1; }
-  else if (G.hint > 0) { const s = Save.d.lang === 'fr' ? '↑ gaz · ↓ frein · espace : lame · Q/E : angle · Tab : clients' : '↑ gas · ↓ brake · space: blade · Q/E: angle · Tab: clients'; ctx.globalAlpha = clamp(G.hint / 3, 0, 1); ctx.font = '700 17px ' + UIF; const w = ctx.measureText(s).width + 24; panel(VW / 2 - w / 2, VH - 52, w, 34, 0.85); txt(s, VW / 2, VH - 35, 17, '#f4f7fa', 'center'); ctx.globalAlpha = 1; }
+  else if (G.hint > 0 && Input.last === 'pad') { const s = Save.d.lang === 'fr' ? 'R2 gaz · ✕ lame · stick droit : angle · □ clients' : 'R2 gas · ✕ blade · right stick: angle · □ clients'; ctx.globalAlpha = clamp(G.hint / 3, 0, 1); ctx.font = '700 17px ' + UIF; const w = ctx.measureText(s).width + 24; panel(570 - w / 2, VH - 52, w, 34, 0.85); txt(s, 570, VH - 35, 17, '#f4f7fa', 'center'); ctx.globalAlpha = 1; }
+  else if (G.hint > 0) { const s = Save.d.lang === 'fr' ? '↑ gaz · ↓ frein · espace : lame · Q/E : angle · Tab : clients' : '↑ gas · ↓ brake · space: blade · Q/E: angle · Tab: clients'; ctx.globalAlpha = clamp(G.hint / 3, 0, 1); ctx.font = '700 17px ' + UIF; const w = ctx.measureText(s).width + 24; panel(570 - w / 2, VH - 52, w, 34, 0.85); txt(s, 570, VH - 35, 17, '#f4f7fa', 'center'); ctx.globalAlpha = 1; }
   ctx.globalAlpha = 1;
   if (G.skip > 0) { ctx.fillStyle = 'rgba(6,10,20,0.55)'; ctx.fillRect(0, 0, VW, VH); txt(G.skipWhy, VW / 2, VH / 2, 26, '#f4f7fa', 'center', 800); txt(clock(G.min), VW / 2, VH / 2 + 36, 22, '#ffd23f', 'center', 800, MONO); }
   if (G.list) clientList();
@@ -1515,10 +1560,12 @@ function coachStep(dt) {
 }
 function coachDraw() {
   const C = G.coach, c = World.clients[C.k], lines = T(Input.last === 'pad' ? 'coach' : 'coachK'), s = lines[C.stage].replace('{n}', T('names')[c.k]);
-  ctx.font = '800 19px ' + UIF; const w = ctx.measureText(s).width + 64, x = clamp(520 - w / 2, 220, VW - 140 - w), y = VH - 60;
-  panel(x, y, w, 42, 0.94); ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 2; ctx.strokeRect(x + 1, y + 1, w - 2, 40);
-  for (let i = 0; i < 5; i++) { ctx.fillStyle = i <= C.stage ? '#ffd23f' : '#3d4a58'; ctx.fillRect(x + 14, y + 7 + i * 6, 8, 4); }
-  txt(s, x + 36, y + 21, 19, '#f4f7fa', 'left', 800);
+  // it sits between the two halves of the dash, on two lines when one won't fit
+  ctx.font = '800 18px ' + UIF; let L = [s]; if (ctx.measureText(s).width > 430) { const ws = s.split(' '); let best = 1e9; for (let i = 1; i < ws.length; i++) { const a = ws.slice(0, i).join(' '), b = ws.slice(i).join(' '), m = Math.max(ctx.measureText(a).width, ctx.measureText(b).width); if (m < best) { best = m; L = [a, b]; } } }
+  const w = Math.max(...L.map((q) => ctx.measureText(q).width)) + 56, h = L.length > 1 ? 60 : 42, x = 570 - w / 2, y = VH - 16 - h;
+  panel(x, y, w, h, 0.94); ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 2; ctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
+  for (let i = 0; i < 5; i++) { ctx.fillStyle = i <= C.stage ? '#ffd23f' : '#3d4a58'; ctx.fillRect(x + 14, y + h / 2 - 14 + i * 6, 8, 4); }
+  L.forEach((q, i) => txt(q, x + 34, y + h / 2 + (i - (L.length - 1) / 2) * 23, 18, '#f4f7fa', 'left', 800));
 }
 function coachArrow(cam) {
   const c = World.clients[G.coach.k], g = c.gap, cx = g.x + g.w / 2 - cam, bob = Math.sin(G.t * 6) * 5;
