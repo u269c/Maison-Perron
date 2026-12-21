@@ -23,7 +23,7 @@ async def main():
         async def shot(n): await pg.screenshot(path=str(HERE / 'shots' / f'{n}.png'))
         await shot('01_title')
         await tap(13); await tap(0); await pg.wait_for_timeout(300); await shot('02_controls'); await tap(0)
-        await tap(12); await tap(0); await pg.wait_for_timeout(400); await shot('03_intro'); await tap(0); await pg.wait_for_timeout(500)
+        await tap(12); await tap(0); await pg.wait_for_timeout(400); await shot('03_intro'); await tap(0); await pg.wait_for_timeout(2200); await shot('03b_howto'); await tap(0); await pg.wait_for_timeout(500)
         await shot('04_play_start')
         # drive: blade down, angle right, gas
         await tap(0); await pg.evaluate('__pad.axes[2]=0.7'); await pg.evaluate('__press(7,0.8)'); await pg.wait_for_timeout(4000)

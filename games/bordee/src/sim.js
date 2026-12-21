@@ -110,23 +110,27 @@ function updateTruck(dt, inp, gameMin) {
     if (P.hose === 0) { /* hydraulics dead: the angle is stuck too */ } else if (inp.angle != null) P.ang = lerp(P.ang, inp.angle * 0.62, clamp(dt * 10, 0, 1)); else if (inp.angStep) P.ang = clamp(P.ang + inp.angStep * dt * 1.1, -0.62, 0.62);
     if (inp.e.x) { if (P.hose === 0) { toast(T('tNoBlade'), 1.2); Audio.bad(); } else { if (P.down) dropLoad(); P.down = !P.down; Audio.hiss(); rumble(0.3, 0.1, 90); } }
   }
-  const sp = Math.abs(P.v), steerT = (frozen ? 0 : inp.steer) * 0.68 * (1 - 0.45 * clamp(sp / 14, 0, 1));
-  P.steer = lerp(P.steer, steerT, clamp(dt * 6, 0, 1));
+  const sp = Math.abs(P.v), st = frozen ? 0 : inp.steer, steerT = Math.sign(st) * Math.pow(Math.abs(st), 1.4) * 0.68 * (1 - 0.5 * clamp(sp / 14, 0, 1));
+  P.steer = lerp(P.steer, steerT, clamp(dt * (Math.abs(steerT) > Math.abs(P.steer) ? 9 : 12), 0, 1));
   // longitudinal: an old V8, a three-speed and snow tires
   let acc = 0;
-  if (P.v >= -0.2 && !P.rev) { acc = gas * 2.6 - brake * 6.0 * (P.v > 0 ? 1 : 0); if (P.v < 0.25 && brake > 0.3 && gas < 0.1) { P.rev = true; } }
+  if (P.v >= -0.2 && !P.rev) { acc = Math.pow(gas, 1.3) * 3.0 - brake * 6.0 * (P.v > 0 ? 1 : 0); if (P.v < 0.25 && brake > 0.3 && gas < 0.1) { P.rev = true; } }
   else { acc = -brake * 2.0 + gas * 5.0 * (P.v < 0 ? 1 : 0); if (P.v > -0.25 && gas > 0.3) P.rev = false; if (P.v > -0.25 && brake < 0.05 && gas < 0.05) P.rev = false; }
   // resistance: rolling, the snow under the wheels, the pile in front of the blade
   const fxv = Math.cos(P.th), fyv = Math.sin(P.th); let under = 0, cnt = 0;
   for (const [ox, oy] of [[0.3, 0.45], [0.3, -0.45], [-0.3, 0.45], [-0.3, -0.45]]) { const px = P.x + fxv * ox * TRK.L - fyv * oy * TRK.W, py = P.y + fyv * ox * TRK.L + fxv * oy * TRK.W, i = cellAt(px, py); if (i >= 0 && !Snow.M[i]) { under += Snow.D[i]; cnt++; Snow.D[i] = Math.max(Snow.D[i] * (1 - 0.35 * dt * Math.min(1, sp)), Math.min(Snow.D[i], 3)); Snow.DIRT[i] = Math.min(255, Snow.DIRT[i] + (sp > 1 ? 2 : 0)); } }
   under = cnt ? under / cnt : 0;
-  const drag = 0.25 + under * 0.035 + (P.down ? (P.load / P.cap) * 2.6 : 0) + 0.004 * P.v * P.v;
+  const drag = 0.2 + under * 0.026 + (P.down ? (P.load / P.cap) * 2.6 : 0) + 0.004 * P.v * P.v;
   acc -= Math.sign(P.v) * Math.min(Math.abs(P.v) / Math.max(dt, 1e-3), drag);
   P.v = clamp(P.v + acc * dt, -2.8, 16.5);
   if (Math.abs(P.v) < 0.03 && !gas && !brake) P.v = 0;
   // move, collide
   const om = P.v / TL * Math.tan(P.steer) * (under > 8 ? 0.85 : 1), nth = P.th + om * dt, nx = P.x + Math.cos(nth) * P.v * dt * PXM, ny = P.y + Math.sin(nth) * P.v * dt * PXM;
-  const hit = blockedAt(nx, ny, nth, P.down ? P.ang : P.ang);
+  let hit = blockedAt(nx, ny, nth, P.ang), slid = false;
+  if (hit) {   // try sliding along the obstacle before calling it a knock
+    const tries = [[nx, P.y, nth], [P.x, ny, nth], [nx, ny, P.th], [P.x, P.y, nth]];
+    for (const [tx, ty, tth] of tries) if (!blockedAt(tx, ty, tth, P.ang)) { const moved = Math.hypot(tx - P.x, ty - P.y); const want = Math.abs(P.v) * dt * PXM; if (moved > want * 0.35 || (tx === P.x && ty === P.y)) { P.x = tx; P.y = ty; P.th = tth; P.v *= Math.pow(0.25, dt); hit = null; slid = true; if (Math.random() < dt * 6) rumble(0.15, 0.05, 50); break; } }
+  }
   if (hit) {
     const imp = Math.abs(P.v); P.v = -P.v * 0.2; P.hitCool -= dt;
     if (imp > 1.2 && P.hitCool <= 0) {
@@ -135,7 +139,8 @@ function updateTruck(dt, inp, gameMin) {
       else if (hit.kind === 'agent') { G.st.hits++; toast(T('tWall'), 1); }
       else { G.st.hits++; toast(T('tWall'), 1); }
     }
-  } else { P.th = nth; P.x = nx; P.y = ny; const d = Math.abs(P.v) * dt; P.odo += d; G.st.km += d / 1000; if (P.down) { P.bladeOdo += d; G.st.bladeKm += d / 1000; } }
+  } else if (!slid) { P.th = nth; P.x = nx; P.y = ny; }
+  if (!hit) { const d = Math.abs(P.v) * dt; P.odo += d; G.st.km += d / 1000; if (P.down) { P.bladeOdo += d; G.st.bladeKm += d / 1000; } }
   // the blade
   const geo = bladeGeom(P.x, P.y, P.th, P.ang, TRK.L / 2 + 9, 18.5);
   let castNow = 0, scrape = 0;

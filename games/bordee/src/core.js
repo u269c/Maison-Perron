@@ -2,7 +2,7 @@
 // ── BORDÉE · v0.1 · Les Productions Maison Perron ─────────────────────
 // Act I slice: the first storm of winter 1965–66, rue Masson, one pickup, twelve driveways.
 // Everything is drawn in code and every sound is synthesized live. One file, no dependencies.
-const VERSION = '0.1';
+const VERSION = '0.2';
 const VW = 960, VH = 540;                 // the screen, in game pixels
 const PXM = 16;                           // pixels per metre
 const CS = 2;                             // snow cell size in pixels (12.5 cm)
@@ -19,7 +19,7 @@ const UIF = '"Trebuchet MS", "Segoe UI", system-ui, sans-serif';
 const MONO = 'ui-monospace, "SF Mono", Menlo, Consolas, monospace';
 
 // ── SAVE ──────────────────────────────────────────────────────────────
-const Save = { d: { lang: 'fr', rumble: 2, best: null, runs: 0 },
+const Save = { d: { lang: 'fr', rumble: 2, best: null, runs: 0, coachDone: false },
   load() { try { const s = JSON.parse(localStorage.getItem('bordee.v0') || '{}'); Object.assign(this.d, s); } catch (e) { /* private mode */ } },
   store() { try { localStorage.setItem('bordee.v0', JSON.stringify(this.d)); } catch (e) { /* full */ } } };
 Save.load();
@@ -30,7 +30,7 @@ const TXT = {
     sub: 'Une compagnie de déneigement. Montréal, 1965 → 2040.', start: 'COMMENCER · HIVER 1965–66', lang: 'LANGUE : FRANÇAIS', ctl: 'COMMANDES', rumble: 'VIBRATIONS',
     rOff: 'NON', rSoft: 'DOUCES', rStrong: 'FORTES', press: 'Appuie sur ✕',
     padOk: 'MANETTE OK', padNone: 'MANETTE : APPUIE SUR UN BOUTON', padFocus: 'MANETTE : CLIQUE DANS LE JEU D\'ABORD', padBlocked: 'MANETTE : BLOQUÉE PAR CETTE PAGE',
-    v01: 'v0.1 · Acte I · la première bordée',
+    v01: 'v0.2 · Acte I · la première bordée',
     introT: 'HIVER 1965–66',
     intro: ['Gérard Perron a 34 ans, un pick-up usagé, une lame droite et douze clients sur la rue Masson.',
       'Il neige depuis le souper. Les gens partent travailler à 7 h. Leurs entrées doivent être faites.',
@@ -63,12 +63,16 @@ const TXT = {
     names: ['Mme Gagnon', 'M. Tremblay', 'Les Lapointe', 'M. Roy', 'Mme Côté', 'M. Bouchard', 'Les Gauthier', 'M. Morin', 'Mme Lavoie', 'M. Fortin', 'Les Gagné', 'M. Ouellet'],
     near: '○ ', help: 'Pousser le char', fill: 'Faire le plein', shopN: ['ÉPICERIE', 'BARBIER', 'TAVERNE', 'PHARMACIE', 'CORDONNIER', 'CASSE-CROÛTE', 'QUINCAILLERIE', 'NETTOYEUR'],
     station: 'STATION-SERVICE', plainte: 'plainte',
+    howT: 'COMMENT FAIRE UNE ENTRÉE', howGoal: 'Le but : 12 maisons vertes avant 7 h. Pas de neige sur les chars.', howHow: 'Comment faire',
+    how: [['Entre le nez en premier', 'lame en haut'], ['✕ baisse la lame', 'au fond de l\'entrée'], ['L2 : recule', 'la lame tire la neige jusque dans la rue'], ['✕ lève, pousse le tas', 'stick droit : angle · loin des chars']],
+    coach: ['Va à l\'entrée de {n}. Entre le nez en premier.', '✕ : baisse la lame au fond.', 'L2 : recule jusque dans la rue. La lame tire la neige.', '✕ : lève la lame. Le tas reste dans la rue.', 'Bravo ! Maison verte. Encore 11 · □ pour la liste.'],
+    coachK: ['Va à l\'entrée de {n}. Entre le nez en premier.', 'Espace : baisse la lame au fond.', '↓ : recule jusque dans la rue. La lame tire la neige.', 'Espace : lève la lame. Le tas reste dans la rue.', 'Bravo ! Maison verte. Encore 11 · Tab pour la liste.'],
   },
   en: {
     sub: 'A snow removal company. Montreal, 1965 → 2040.', start: 'START · WINTER 1965–66', lang: 'LANGUAGE: ENGLISH', ctl: 'CONTROLS', rumble: 'RUMBLE',
     rOff: 'OFF', rSoft: 'SOFT', rStrong: 'STRONG', press: 'Press ✕',
     padOk: 'CONTROLLER OK', padNone: 'CONTROLLER: PRESS ANY BUTTON', padFocus: 'CONTROLLER: CLICK INSIDE THE GAME FIRST', padBlocked: 'CONTROLLER: BLOCKED BY THIS PAGE',
-    v01: 'v0.1 · Act I · the first storm',
+    v01: 'v0.2 · Act I · the first storm',
     introT: 'WINTER 1965–66',
     intro: ['Gérard Perron is 34. He has a used pickup, a straight blade and twelve clients on rue Masson.',
       'It has been snowing since supper. People leave for work at 7. Their driveways have to be done.',
@@ -101,6 +105,10 @@ const TXT = {
     names: ['Mrs. Gagnon', 'Mr. Tremblay', 'The Lapointes', 'Mr. Roy', 'Mrs. Côté', 'Mr. Bouchard', 'The Gauthiers', 'Mr. Morin', 'Mrs. Lavoie', 'Mr. Fortin', 'The Gagnés', 'Mr. Ouellet'],
     near: '○ ', help: 'Push the car', fill: 'Fill up', shopN: ['ÉPICERIE', 'BARBIER', 'TAVERNE', 'PHARMACIE', 'CORDONNIER', 'CASSE-CROÛTE', 'QUINCAILLERIE', 'NETTOYEUR'],
     station: 'STATION-SERVICE', plainte: 'complaint',
+    howT: 'HOW TO DO A DRIVEWAY', howGoal: 'The goal: 12 green houses before 7 a.m. No snow on the cars.', howHow: 'How to',
+    how: [['Drive in nose first', 'blade up'], ['✕ drops the blade', 'at the back of the driveway'], ['L2: back out', 'the blade drags the snow into the street'], ['✕ lift, push the pile', 'right stick: angle · away from cars']],
+    coach: ['Go to {n}\'s driveway. Drive in nose first.', '✕: drop the blade at the back.', 'L2: back out into the street. The blade drags the snow.', '✕: lift the blade. The pile stays in the street.', 'Nice! Green house. 11 to go · □ for the list.'],
+    coachK: ['Go to {n}\'s driveway. Drive in nose first.', 'Space: drop the blade at the back.', '↓: back out into the street. The blade drags the snow.', 'Space: lift the blade. The pile stays in the street.', 'Nice! Green house. 11 to go · Tab for the list.'],
   } };
 const T = (k) => TXT[Save.d.lang][k];
 const money = (v) => { if (Math.abs(v) < 0.005) v = 0; return Save.d.lang === 'fr' ? v.toFixed(2).replace('.', ',').replace('-', '−') + ' $' : (v < 0 ? '−$' : '$') + Math.abs(v).toFixed(2); };
@@ -172,13 +180,13 @@ const Audio = {
     // engine: detuned saws + sub square through a lowpass, the old V8 at idle
     const eg = ac.createGain(); eg.gain.value = 0; const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 320; lp.Q.value = 4;
     const o1 = ac.createOscillator(), o2 = ac.createOscillator(), o3 = ac.createOscillator(); o1.type = 'sawtooth'; o2.type = 'sawtooth'; o3.type = 'square';
-    const g3 = ac.createGain(); g3.gain.value = 0.6; o1.connect(lp); o2.connect(lp); o3.connect(g3); g3.connect(lp); lp.connect(eg); eg.connect(m);
-    const lfo = ac.createOscillator(), lg = ac.createGain(); lfo.frequency.value = 9; lg.gain.value = 0.22; lfo.connect(lg); lg.connect(eg.gain);
+    const g3 = ac.createGain(), trem = ac.createGain(); g3.gain.value = 0.6; trem.gain.value = 1; o1.connect(lp); o2.connect(lp); o3.connect(g3); g3.connect(lp); lp.connect(trem); trem.connect(eg); eg.connect(m);
+    const lfo = ac.createOscillator(), lg = ac.createGain(); lfo.frequency.value = 9; lg.gain.value = 0.18; lfo.connect(lg); lg.connect(trem.gain);   // the idle lope, inside the volume: silent when the engine is off
     [o1, o2, o3, lfo].forEach((o) => o.start()); this.eng = { g: eg, lp, o1, o2, o3, lfo };
     // blade scrape + snow whoosh
     const mk = (type, f, q) => { const s = ac.createBufferSource(); s.buffer = nb; s.loop = true; const fl = ac.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q; const g = ac.createGain(); g.gain.value = 0; s.connect(fl); fl.connect(g); g.connect(m); s.start(); return { g, fl }; };
     this.scrape = mk('bandpass', 2400, 3); this.whoosh = mk('lowpass', 700, 0.7); this.wind = mk('bandpass', 420, 0.6);
-    this.music = ac.createGain(); this.music.gain.value = 0.32; this.music.connect(m);
+    this.music = ac.createGain(); this.music.gain.value = 0.22; const mlp = ac.createBiquadFilter(); mlp.type = 'lowpass'; mlp.frequency.value = 2600; this.music.connect(mlp); mlp.connect(m);
   },
   set(p, v, t = 0.06) { if (this.ac) p.setTargetAtTime(v, this.ac.currentTime, t); },
   engine(on, rpm, load) {
@@ -195,10 +203,11 @@ const Audio = {
     const ac = this.ac; if (!ac) return; const t = ac.currentTime + when, o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (slide) o.frequency.exponentialRampToValueAtTime(f * slide, t + d);
     g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(g); g.connect(dest || this.master); o.start(t); o.stop(t + d + 0.02);
   },
-  horn() { this.tone(330, 0.5, 'square', 0.12); this.tone(415, 0.5, 'square', 0.1); this.tone(165, 0.5, 'sawtooth', 0.08); },
+  horn() { this.tone(330, 0.5, 'sawtooth', 0.07); this.tone(415, 0.5, 'sawtooth', 0.06); this.tone(165, 0.5, 'triangle', 0.12); },
   ding() { this.tone(880, 0.12, 'triangle', 0.2); this.tone(1320, 0.3, 'triangle', 0.18, 0, 0.1); },
   bad() { this.tone(110, 0.35, 'sawtooth', 0.22, 0.7); this.tone(104, 0.35, 'square', 0.12, 0.7); },
-  blip() { this.tone(660, 0.05, 'square', 0.06); },
+  blip() { this.tone(660, 0.06, 'triangle', 0.08); },
+  brush() { const ac = this.ac, t = ac.currentTime, n = ac.createBufferSource(), g = ac.createGain(), f = ac.createBiquadFilter(); n.buffer = this.nb; f.type = 'bandpass'; f.frequency.value = 3200; f.Q.value = 0.8; g.gain.setValueAtTime(0.025, t); g.gain.exponentialRampToValueAtTime(0.0005, t + 0.07); n.connect(f); f.connect(g); g.connect(this.music); n.start(t); n.stop(t + 0.08); },
   hiss() { const ac = this.ac; if (!ac) return; const t = ac.currentTime, n = ac.createBufferSource(), g = ac.createGain(), f = ac.createBiquadFilter(); n.buffer = this.nb; f.type = 'highpass'; f.frequency.value = 2500; g.gain.setValueAtTime(0.4, t); g.gain.exponentialRampToValueAtTime(0.001, t + 1.4); n.connect(f); f.connect(g); g.connect(this.master); n.start(t); n.stop(t + 1.5); },
   // a little reel for the title and the almanac: square lead, triangle bass, a ticking hi-hat
   REEL: [[69, 45], [72, 0], [76, 52], [72, 0], [74, 50], [71, 0], [67, 43], [71, 0], [69, 45], [72, 0], [76, 52], [79, 0], [81, 53], [79, 0], [76, 48], [74, 0],
@@ -207,9 +216,9 @@ const Audio = {
     if (!this.ac || !this.musicOn) return; this.mtime -= dt; const step = 60 / 132 / 2;
     while (this.mtime <= 0) {
       const [n, b] = this.REEL[this.mstep % this.REEL.length], f = (m) => 440 * Math.pow(2, (m - 69) / 12);
-      if (n) this.tone(f(n), step * 0.9, 'square', 0.07, 0, 0, this.music);
-      if (b) this.tone(f(b - 12), step * 1.8, 'triangle', 0.32, 0, 0, this.music);
-      if (this.mstep % 2 === 1) this.tone(6000, 0.03, 'square', 0.015, 0, 0, this.music);
+      if (n) { this.tone(f(n), step * 0.95, 'triangle', 0.16, 0, 0, this.music); this.tone(f(n) * 2, step * 0.5, 'sine', 0.025, 0, 0, this.music); }
+      if (b) this.tone(f(b - 12), step * 1.8, 'sine', 0.34, 0, 0, this.music);
+      if (this.mstep % 2 === 1) this.brush();
       this.mstep++; this.mtime += step;
     }
   },

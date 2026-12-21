@@ -10,7 +10,7 @@ async def main():
         b = await p.chromium.launch(channel='chrome'); pg = await b.new_page(viewport={'width': 960, 'height': 540}); errs=[]
         pg.on('pageerror', lambda e: errs.append(str(e.stack)))
         await pg.add_init_script(INIT); await pg.goto(GAME); await pg.wait_for_timeout(1200)
-        await pg.evaluate("__G.state='intro'"); await pg.evaluate("__press(0,1)"); await pg.wait_for_timeout(150); await pg.evaluate("__press(0,0)"); await pg.wait_for_timeout(300)
+        await pg.evaluate("__reset(); __G.state='play'"); await pg.wait_for_timeout(300)
         # client 0: north driveway at x 250..306. Teleport nose-in at the back, blade down, back-drag out to the road.
         await pg.evaluate("__G.min=300; Object.assign(__T,{x:278,y:92,th:-Math.PI/2,v:0,down:true,ang:0,prev:null,load:0}); __G.camX=0")
         await pg.wait_for_timeout(200)
