@@ -38,7 +38,7 @@ const dmgEff = () => easy() ? NO_DMG : Truck.dmg;
 const Dmg = { decals: [], ices: [], arcs: [], walls: new Map(), cool: new Map(), patched: false, said: {} };
 
 Object.assign(TXT, {
-  lv: ['', 'Scratch', 'Bosse', 'Smashé !'],
+  kiss: 'Tap de bumper', lv: ['', 'Scratch', 'Bosse', 'Smashé !'],
   what: { car: 'char', milk: 'truck de lait', city: 'machine de la Ville', pole: 'poteau', hydrant: 'borne-fontaine', wall: 'mur', pump: 'pompe à gaz', tree: 'arbre', edge: 'bordure' },
   part: { blade: 'Blade (cutting edge)', mount: 'Frame de la blade', front: 'Radiateur', lightL: 'Headlight gauche', lightR: 'Headlight droit', steer: 'Steering', body: 'Body', engine: 'Moteur' },
   tPoleSnap: 'Le poteau a cassé ! Hydro va t\'envoyer le bill', tHydrant: 'Borne-fontaine arrachée ! Ça gèle partout', tLight: 'Un headlight de pété',
@@ -116,16 +116,17 @@ function impact(hit, v, idx, scrape = false) {
   const P = Truck, w = whatAt(hit), lvl = scrape ? 1 : lvlOf(v); if (!lvl) return;
   if (scrape) { const key = w.obj || w.type, last = Dmg.cool.get(key) || -9; if (G.t - last < 1.1) return; Dmg.cool.set(key, G.t); }
   const kmh = v * 3.6, o = w.obj, prev = o ? (o.dmg || 0) : 0, tbl = CLAIM[w.type] || CLAIM.edge;
-  let claim = 0; if (o && lvl > prev) { claim = easy() ? 0 : tbl[lvl] - tbl[prev]; o.dmg = lvl; }
+  const kiss = lvl === 1 && !scrape && v < 3.1;   // under 11 km/h it's chrome on chrome: a noise, a mark, no bill
+  let claim = 0; if (o && lvl > prev) { claim = easy() || kiss ? 0 : tbl[lvl] - tbl[prev]; if (!kiss) o.dmg = lvl; }
   // the truck's share, on the parts that touched
-  const amt = [0, 0.05, 0.18, 0.45][lvl] * (HARD[w.type] || 1) * (scrape ? 0.45 : 1); let main = null, mainA = 0;
+  const amt = (kiss ? 0.01 : [0, 0.05, 0.18, 0.45][lvl]) * (HARD[w.type] || 1) * (scrape ? 0.45 : 1); let main = null, mainA = 0;
   for (const [part, k] of zoneParts(idx)) { hurt(part, amt * k); if (amt * k > mainA) { mainA = amt * k; main = part; } }
   if (lvl >= 2) hurt('steer', amt * 0.12);
   P.stress += amt * (idx >= 11 ? 1.2 : 0.4);
   // a dent where it touched, in the truck's own frame
   if (idx < 11 && lvl >= 1) { const c = Math.cos(P.th), s = Math.sin(P.th), dx = hit.x - P.x, dy = hit.y - P.y; P.dents.push({ x: clamp(dx * c + dy * s, -TRK.L / 2 + 2, TRK.L / 2 - 3), y: clamp(-dx * s + dy * c, -TRK.W / 2 + 1, TRK.W / 2 - 2), l: lvl, r: Math.random() }); if (P.dents.length > 24) P.dents.shift(); }
   // what happens to the other side
-  if (o && lvl > prev) { const rep = G.rep, compl = G.st.compl; consequences(w.type, o, lvl, hit); if (easy()) { G.rep = rep; G.st.compl = compl; } }
+  if (o && lvl > prev) { const rep = G.rep, compl = G.st.compl; consequences(w.type, o, lvl, hit); if (easy() || kiss) { G.rep = rep; G.st.compl = compl; } }
   if (w.type === 'wall') Dmg.decals.push({ kind: 'crack', x: hit.x, y: hit.y, l: lvl, r: Math.random() * 1e6 | 0, side: o.side });
   // money and the book
   if (claim) { G.cash -= claim; G.st.claims += claim; G.st.claimsBy[w.type] = (G.st.claimsBy[w.type] || 0) + claim; }
@@ -138,7 +139,7 @@ function impact(hit, v, idx, scrape = false) {
   if (!scrape) { Audio.crunch(lvl, w.type); rumble([0, 0.3, 0.7, 1][lvl], [0, 0.4, 0.9, 1][lvl], [0, 120, 260, 450][lvl]); G.shake = Math.max(G.shake || 0, [0, 2, 5, 11][lvl]); }
   else { Audio.burst(METAL[w.type] ? 2600 : 900, 2, 0.12, 0.25); rumble(0.25, 0.2, 140); }
   if (scrape && w.type !== 'car' && w.type !== 'milk') return;   // a scrape on a wall doesn't need a word, the sparks say it
-  G.parts.push({ kind: 'dtxt', x: hit.x, y: hit.y - 14, s: T('lv')[lvl] + (claim ? ' −' + money(claim) : ''), l: lvl, t: 1.9, t0: 1.9 });
+  G.parts.push({ kind: 'dtxt', x: hit.x, y: hit.y - 14, s: (kiss ? T('kiss') : T('lv')[lvl]) + (claim ? ' −' + money(claim) : ''), l: lvl, t: 1.9, t0: 1.9 });
 }
 
 function consequences(type, o, lvl, hit) {
@@ -280,7 +281,7 @@ function truckIcon() {
   ctx.fillStyle = dmgCol(D.blade); ctx.fillRect(bx + 73, by - 4, 4, 32);
 }
 // the bill the garage will send, part by part
-function garage() { const D = Truck.dmg; return PART_KEYS.filter((k) => D[k] > 0.03).map((k) => { const p = PARTS[k], d = D[k]; return { k, d, cost: easy() ? 0 : Math.round(p.h * d * MECH + (d >= p.at ? p.part : 0)) }; }); }
+function garage() { const D = Truck.dmg; return PART_KEYS.filter((k) => D[k] > 0.03).map((k) => { const p = PARTS[k], d = D[k]; return { k, d, cost: easy() || d < 0.12 ? 0 : Math.round(p.h * d * MECH + (d >= p.at ? p.part : 0)) }; }); }
 const garageTotal = () => garage().reduce((a, g) => a + g.cost, 0);
 const truckCond = () => 1 - PART_KEYS.reduce((a, k) => a + Truck.dmg[k], 0) / PART_KEYS.length;
 

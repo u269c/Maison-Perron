@@ -2,7 +2,7 @@
 // ── BORDÉE · v0.1 · Les Productions Maison Perron ─────────────────────
 // Act I slice: the first storm of winter 1965–66, rue Masson, one pickup, twelve driveways.
 // Everything is drawn in code and every sound is synthesized live. One file, no dependencies.
-const VERSION = '0.9';
+const VERSION = '0.10';
 const VW = 960, VH = 540;                 // the screen, in game pixels
 const PXM = 16;                           // pixels per metre
 const CS = 2;                             // snow cell size in pixels (12.5 cm)
@@ -31,7 +31,7 @@ const TXT = {
     dashL: 'DASH', dash0: 'FORD 65', dash1: 'GRAPPE RADIALE',
     rOff: 'OFF', rSoft: 'SOFT', rStrong: 'FULL PIN', press: 'Pèse sur ✕',
     padOk: 'CONTROLLER OK', padNone: 'CONTROLLER : PÈSE SUR UN PITON', padFocus: 'CONTROLLER : CLIQUE DANS LA GAME D\'ABORD', padBlocked: 'CONTROLLER : BLOQUÉ PAR CETTE PAGE',
-    v01: 'v0.9 · Acte I · la première storm',
+    v01: 'v0.10 · Acte I · la première storm',
     introT: 'HIVER 1965–66',
     intro: ['Gérard Perron a 34 ans, un pick-up usagé, une blade droite pis {Nw} clients sur {st}.',
       'Il neige depuis le souper. Le monde part travailler à 7 h. Leurs driveways doivent être clean.',
@@ -39,13 +39,13 @@ const TXT = {
     go: '✕ Start le truck',
     ctlT: 'LE CONTROLLER', c: [['Stick gauche', 'steerer'], ['R2 / L2', 'gaz / brake, pis reculer une fois stoppé'], ['Stick droit ou L1 / R1', 'l\'angle de la blade'], ['✕', 'blade up / down'],
       ['○', 'donner un coup de main, faire le plein'], ['□', 'la liste des clients'], ['△', 'le horn'], ['Touchpad', 'fast-forward ×4'], ['Options', 'pause']],
-    pause: 'PAUSE', resume: 'Back au volant', nerds: 'Stats for nerds', quit: 'Recommencer la nuit', toMenu: 'Menu principal', slotT: 'CHOISIS TA GAME', slotNew: 'NOUVELLE GAME', slotNew2: 'une rue toute neuve, juste pour toi', slotN: 'Clients', slotP: 'Nuits jouées', slotB: 'Meilleure nuit', slotWipe: 'Scrapper cette game pis repartir sur une nouvelle rue ?', slotK1: '✕ Starter la game · ○ Back', slotK2: '✕ Jouer · □ Repartir à neuf · ○ Back', slotK3: '✕ Oui, scrappe ça · ○ Non', back: '○ Back',
+    pause: 'PAUSE', resume: 'Back au volant', nerds: 'Stats for nerds', quit: 'Recommencer la nuit', toMenu: 'Menu principal', slotT: 'CHOISIS TA GAME', slotNew: 'NOUVELLE GAME', slotNew2: 'une rue toute neuve, juste pour toi', slotN: 'Clients', slotP: 'Nuits jouées', slotL: 'Prochaine storm', slotB: 'Meilleure nuit', slotWipe: 'Scrapper cette game pis repartir sur une nouvelle rue ?', slotK1: '✕ Starter la game · ○ Back', slotK2: '✕ Jouer · □ Repartir à neuf · ○ Back', slotK3: '✕ Oui, scrappe ça · ○ Non', back: '○ Back',
     clients: 'LES CLIENTS', done: 'clean', todo: 'à faire', refilled: 'rebouché', blocked: 'bloqué',
     tCity: 'Le plow de la Ville s\'en vient. Tes driveways vont se faire reboucher.', tCity2: 'Rebouché ! Repasse avant 7 h.',
     tDone: 'Driveway clean', tCarSnow: 'Plainte : un char enterré', tHitCar: 'Accrochage ! Claim', tWall: 'Ouch.',
     tStuck: 'Un char est stuck dans la rue. ○ pour le pousser.', tPushed: 'Tu l\'as sorti de là. Tip', tMilk: 'Le milkman se parke en double.',
     tFuelLow: 'La tank est quasiment vide. Station de gaz au bout de la rue.', tFuel: 'Tank pleine', tDry: 'Out of gas. Le mécano s\'en vient avec un bidon.',
-    tSnowStop: 'La neige a lâché.', tSeven: '7 h. Le monde part travailler.', tFast: 'Fast-forward', tForce: 'La blade force !', tNoBlade: 'Blade jammée',
+    tSnowStop: 'La neige a lâché pour de bon.', tLull: 'Ça slaque un peu. C\'est le temps d\'en faire.', tSnowBack: 'La neige repart.', rPasses: 'Passes payées', rHalf: 'à moitié prix', lvlUp: 'Night in the black ! Prochaine storm : plus grosse.', lvls: ['petite', 'moyenne', 'grosse'], fSnow: 'neige', fPlow: 'plow de la Ville', tSeven: '7 h. Le monde part travailler.', tFast: 'Fast-forward', tForce: 'La blade force !', tNoBlade: 'Blade jammée',
     bT: 'BREAKDOWN ! LA HOSE A LÂCHÉ', b: 'La blade est tombée pis a remonte pus. Ça pisse l\'huile sur la neige.',
     b1: ['✕ Patcher ça toi-même', '25 min · 4,00 $ · peut relâcher'], b2: ['○ Caller le mécano', 'du téléphone de la station · 45 min · 17,50 $'], b3: ['□ Finir la run de même', 'blade down, angle jammé · pas de réparation'],
     tPatched: 'Patché. Ça tient… for now.', tFixed: 'Le mécano a changé la hose.',
@@ -64,7 +64,7 @@ const TXT = {
     names: ['Mme Gagnon', 'M. Tremblay', 'Les Lapointe', 'M. Roy', 'Mme Côté', 'M. Bouchard', 'Les Gauthier', 'M. Morin', 'Mme Lavoie', 'M. Fortin', 'Les Gagné', 'M. Ouellet'],
     near: '○ ', help: 'Pousser le char', fill: 'Faire le plein', shopN: ['ÉPICERIE', 'BARBIER', 'TAVERNE', 'PHARMACIE', 'CORDONNIER', 'CASSE-CROÛTE', 'QUINCAILLERIE', 'NETTOYEUR'],
     station: 'STATION-SERVICE', plainte: 'plainte',
-    howT: 'COMMENT CLEANER UN DRIVEWAY', howGoal: 'La game : {N} maisons vertes avant 7 h. Pas de neige sur les chars !', howHow: 'How to',
+    howT: 'COMMENT CLEANER UN DRIVEWAY', howGoal: '3 $ la passe, 6 $ de plus si c\'est vert à 7 h, 3 $ si c\'est jaune. Pas de neige sur les chars !', howHow: 'How to',
     how: [['Rentre le nez first', 'blade up'], ['✕ : drop la blade', 'dans le fond du driveway'], ['L2 : recule', 'la blade tire la neige jusque dans la rue'], ['✕ lève, tasse le tas', 'stick droit : angle · loin des chars']],
     coach: ['Va au driveway de {n}. Rentre le nez first.', '✕ : drop la blade dans le fond.', 'L2 : recule jusque dans la rue. La blade tire la neige.', '✕ : lève la blade. Le tas reste dans la rue.', 'Nice ! Maison verte. Encore {R} · □ pour la liste.'],
     coachK: ['Va au driveway de {n}. Rentre le nez first, avec les flèches.', 'S : drop la blade dans le fond.', '↓ : recule jusque dans la rue. La blade tire la neige.', 'W : lève la blade. Le tas reste dans la rue.', 'Nice ! Maison verte. Encore {R} · Q pour la liste.'],

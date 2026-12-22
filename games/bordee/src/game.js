@@ -8,14 +8,17 @@ const FEE = 6.0;               // a driveway per storm: 40–150 $ a visit today
 const G = { state: 'title', t: 0, min: 0, speed: 1, fast: false, skip: 0, skipWhy: '', modal: null, pause: null, list: false, cash: 18, rep: 3, toasts: [], agents: [], parts: [], flakes: [],
   camX: 0, shake: 0, sel: 0, snowRate: 0, fallAcc: 0, fell: 6, ev: {}, st: null, broke: false, forceT: 0, hint: 0, prompt: null, repPage: 0, lastPlayerCell: 0, endT: 0 };
 const TIME = 0.6;   // game minutes per real second: a night is about fifteen minutes
-const START_MIN = 22 * 60, END_MIN = 540, SNOW_END = 300, RATE = 3.0;   // 22:00 → 07:00; 3 cm an hour until 03:00
-function newStats() { return { moved: 0, km: 0, bladeKm: 0, castMax: 0, maxLoad: 0, hits: 0, claims: 0, litres: 0, top: 0, angSum: 0, angT: 0, carsBuried: 0, compl: 0, tips: 0, fuelCost: 0, repairs: 0, paid: 0, done: 0, complByCause: { car: 0, late: 0 }, doneTimes: [], hitsBy: [0, 0, 0, 0], worst: 0, claimsBy: {}, log: [], cans: 0 }; }
+// the storm grows with the player: start depth, then bursts [from, to, cm per hour] in game minutes. You climb a level by finishing a night in the black.
+const STORMS = [{ d0: 5, b: [[20, 110, 2.3], [215, 300, 2.5]] }, { d0: 6, b: [[10, 140, 2.6], [195, 305, 2.7]] }, { d0: 6, b: [[0, 300, 3.0]] }];   // 12, 17 and 21 cm
+const level = () => Math.min(2, (slot() && slot().wins) || 0), storm = () => STORMS[G.lvl || 0];
+const START_MIN = 22 * 60, END_MIN = 540, PASS = 3.0;   // 22:00 → 07:00 · 3 $ a pass, like a contractor billing per push, and FEE more when it's clean at 7:00
+function newStats() { return { moved: 0, km: 0, bladeKm: 0, castMax: 0, maxLoad: 0, hits: 0, claims: 0, litres: 0, top: 0, angSum: 0, angT: 0, carsBuried: 0, compl: 0, tips: 0, fuelCost: 0, repairs: 0, paid: 0, passes: 0, half: 0, done: 0, complByCause: { car: 0, late: 0 }, doneTimes: [], hitsBy: [0, 0, 0, 0], worst: 0, claimsBy: {}, log: [], cans: 0 }; }
 const slot = () => Save.d.slots[Save.d.cur] || null;
 function resetNight(seed) {
   if (Dmg.patched) { Bake.seed = null; Dmg.patched = false; }   // a pole came down last night: repaint the street
-  loadStreet(seed || World.seed || newSeed()); initSnow(6);
-  Object.assign(Truck, { x: 150, y: LANE_S + yo(150), th: yoTh(150), v: 0, steer: 0, ang: 0.45, down: false, load: 0, prev: null, wp: null, vh: null, slip: 0, spin: 0, drive: 'rwd', trail: null, pin: null, pinT: 0, fuel: 34, hose: 1, beacon: 0, hitCool: 0, odo: 0, bladeOdo: 0, stress: 0, rev: false });
-  Object.assign(G, { min: 0, speed: 1, fast: false, skip: 0, modal: null, pause: null, list: false, cash: 18, rep: 3, toasts: [], agents: [], parts: [], fallAcc: 0, fell: 6, ev: {}, st: newStats(), broke: false, hint: 22, camX: 0, endT: 0, lead: 0, zoom: 1, coach: slot() && slot().coachDone ? null : { k: 0, stage: 0, t: 0 }, carnet: false });
+  G.lvl = level(); loadStreet(seed || World.seed || newSeed()); initSnow(storm().d0);
+  Object.assign(Truck, { x: 150, y: LANE_S + yo(150), th: yoTh(150), v: 0, steer: 0, ang: 0.45, down: false, load: 0, prev: null, wp: null, vh: null, slip: 0, spin: 0, drive: 'rwd', trail: null, pin: null, pinT: 0, fuel: 50, hose: 1, beacon: 0, hitCool: 0, odo: 0, bladeOdo: 0, stress: 0, rev: false });
+  Object.assign(G, { min: 0, speed: 1, fast: false, skip: 0, modal: null, pause: null, list: false, cash: 18, rep: 3, toasts: [], agents: [], parts: [], fallAcc: 0, fell: storm().d0, ev: {}, st: newStats(), broke: false, hint: 22, camX: 0, endT: 0, lead: 0, zoom: 1, coach: slot() && slot().coachDone ? null : { k: 0, stage: 0, t: 0 }, carnet: false });
   dmgReset();
 }
 function toast(s, d = 2.2) { if (G.toasts.length && G.toasts[G.toasts.length - 1].s === s) return; G.toasts.push({ s, t: d }); if (G.toasts.length > 3) G.toasts.shift(); }
@@ -25,8 +28,8 @@ const clock = (m) => { const t = (START_MIN + m) % 1440, h = t / 60 | 0, mm = t 
 // ── events through the night ───────────────────────────────────────────
 function events() {
   const m = G.min, E = G.ev;
-  G.snowRate = m < SNOW_END ? RATE : 0;
-  if (m >= SNOW_END && !E.stop) { E.stop = 1; toast(T('tSnowStop'), 2.6); }
+  const B = storm().b, on = B.findIndex((q) => m >= q[0] && m < q[1]), was = G.snowRate; G.snowRate = on >= 0 ? B[on][2] : 0;
+  if (was && !G.snowRate) toast(T(m >= B[B.length - 1][1] ? 'tSnowStop' : 'tLull'), 3); else if (!was && on > 0) toast(T('tSnowBack'), 2.6);
   if (m >= 150 && !E.stuck) { E.stuck = 1; G.agents.push({ kind: 'stuck', x: World.stuckX, y: LANE_S + yo(World.stuckX), w: 86, h: 28, solid: true, until: 235, spr: carSprite({ w: 86, h: 28, col: [118, 160, 206], roof: [232, 228, 214], dir: 1 }) }); toast(T('tStuck'), 3); }
   if (m >= 205 && !E.chenS) { E.chenS = 1; G.agents.push({ kind: 'chen', x: WW + 60, y: 366, dir: -1, w: 40, h: 22, vmax: 3.2, v: 0, ang: 0.55, half: 11, honk: 0, solid: true }); }
   if (m >= 215 && !E.chenN) { E.chenN = 1; G.agents.push({ kind: 'chen', x: -60, y: 162, dir: 1, w: 40, h: 22, vmax: 3.2, v: 0, ang: 0.55, half: 11, honk: 0, solid: true }); }
@@ -39,8 +42,8 @@ function events() {
   // the hose: stress builds when the blade bulldozes at too little angle or the truck takes hits
   const P = Truck;
   if (P.hose > 0 && P.down && P.v > 0.6 && !G.modal) {
-    const thr = P.hose >= 1 ? 0.9 : 0.35;
-    if ((P.stress > thr && Math.random() < 0.004) || (!G.broke && m > 262 && Math.random() < 0.002)) { G.broke = true; P.hose = 0; P.down = true; P.v *= 0.3; G.modal = { kind: 'break', sel: 0 }; Audio.hiss(); Audio.thump(0.8); rumble(1, 1, 400); for (let i = 0; i < 30; i++) G.parts.push({ kind: 'oil', x: P.x + (Math.random() - 0.5) * 20, y: P.y + (Math.random() - 0.5) * 16, t: 999 }); }
+    const thr = P.hose >= 1 ? (G.lvl ? 0.9 : 2.2) : 0.35;
+    if ((P.stress > thr && Math.random() < 0.004) || (G.lvl > 0 && !G.broke && m > 262 && Math.random() < 0.002)) { G.broke = true; P.hose = 0; P.down = true; P.v *= 0.3; G.modal = { kind: 'break', sel: 0 }; Audio.hiss(); Audio.thump(0.8); rumble(1, 1, 400); for (let i = 0; i < 30; i++) G.parts.push({ kind: 'oil', x: P.x + (Math.random() - 0.5) * 20, y: P.y + (Math.random() - 0.5) * 16, t: 999 }); }
   }
   for (const a of G.agents) if (a.until && m >= a.until) a.done = true;
   if (m >= END_MIN && G.state === 'play') endNight();
@@ -49,19 +52,24 @@ function clientsCheck() {
   const D = Snow.D;
   for (const c of World.clients) {
     // clear = most of the driveway and of its mouth down to under 4 cm; the blade is narrower than a driveway, so the edges may stay
-    let s = 0, n = 0; for (const i of c.cells) { s += D[i]; if (D[i] < 4) n++; } c.depth = c.cells.length ? s / c.cells.length : 0; c.cov = c.cells.length ? n / c.cells.length : 1;
-    let sm = 0, nm = 0; for (const i of c.mouthCells) { sm += D[i]; if (D[i] < 4) nm++; } c.mouth = c.mouthCells.length ? sm / c.mouthCells.length : 0; c.mcov = c.mouthCells.length ? nm / c.mouthCells.length : 1;
+    let s = 0, n = 0; const lim = c.state === 'done' ? 5.5 : 4; for (const i of c.cells) { s += D[i]; if (D[i] < lim) n++; } c.depth = c.cells.length ? s / c.cells.length : 0; c.cov = c.cells.length ? n / c.cells.length : 1;
+    let sm = 0, nm = 0; for (const i of c.mouthCells) { sm += D[i]; if (D[i] < lim) nm++; } c.mouth = c.mouthCells.length ? sm / c.mouthCells.length : 0; c.mcov = c.mouthCells.length ? nm / c.mouthCells.length : 1;
     const was = c.state === 'done', lo = c.car ? 0.1 : 0, ok = was ? c.cov > 0.45 - lo && c.mcov > 0.5 : c.cov >= 0.6 - lo && c.mcov >= 0.65; c.ok = ok;   // a little slack once done, so it doesn't flicker
-    if (ok && c.state !== 'done') { const first = !c.everDone; c.state = 'done'; c.everDone = true; Audio.ding(); if (first) { toast(T('tDone') + ' · ' + c.name, 2); G.st.doneTimes.push(G.min); } }
+    if (ok && c.state !== 'done') { const first = !c.everDone; c.state = 'done'; c.everDone = true; Audio.ding(); 
+      // a pass is paid once per snowfall: at least 1.5 cm more on the ground, or the city plow came by, since the last one
+      if (first || G.fell - c.fellAt >= 1.5 || (G.ev.cityE && !c.city)) { c.fellAt = G.fell; c.city = !!G.ev.cityE; c.passes = (c.passes || 0) + 1; G.cash += PASS; G.st.paid += PASS; G.st.passes++; toast(T('tDone') + ' · ' + c.name + ' · +' + money(PASS), 2.2); }
+      if (first) G.st.doneTimes.push(G.min); }
     else if (!ok && c.state === 'done') { c.state = 'refilled'; if (G.ev.cityE && c.mouth > 6 && !G.ev.refT) { G.ev.refT = 1; toast(T('tCity2'), 3); } }
   }
 }
 function endNight() {
-  clientsCheck(); for (const c of World.clients) { if (c.ok) { c.paid = true; G.cash += FEE; G.st.paid += FEE; G.st.done++; G.rep += 0.12; } else { c.compl = true; G.st.compl++; G.st.complByCause.late++; G.rep -= 0.25; } }
+  clientsCheck(); for (const c of World.clients) { if (c.ok) { c.paid = true; G.cash += FEE; G.st.paid += FEE; G.st.done++; G.rep += 0.12; } else if (c.everDone) { G.cash += FEE / 2; G.st.paid += FEE / 2; G.st.half++; } else { c.compl = true; G.st.compl++; G.st.complByCause.late++; G.rep -= 0.25; } }
   G.rep = clamp(G.rep, 0, 5); G.state = 'report'; G.sel = 0; Audio.musicOn = true; Audio.mstep = 0; Audio.engine(false, 0, 0); Audio.blade(0, 0, 0); Audio.tires(0);
   const gar = garageTotal(); G.cash -= gar; G.st.garage = gar;
+  // you pay for the gas you burned, not for what's still in the tank
+  const burned = G.st.litres * PRICE_L; G.cash += G.st.fuelCost - burned; G.st.fuelCost = burned;
   const sl = slot() || {}, s = G.st; sl.nights = (sl.nights || 0) + 1; const net = nightNet(s);
-  if (!easy() && (!sl.best || net > sl.best.net)) sl.best = { net, done: s.done, n: World.clients.length }; Save.store();
+  if (!easy() && (!sl.best || net > sl.best.net)) sl.best = { net, done: s.done, n: World.clients.length }; G.up = !easy() && net > 0 && level() < 2; if (!easy() && net > 0) sl.wins = (sl.wins || 0) + 1; Save.store();
 }
 const nightNet = (s) => s.paid + s.tips - s.fuelCost - s.repairs - s.claims - (s.garage != null ? s.garage : garageTotal());
 function interact(inp) {
@@ -248,12 +256,20 @@ function truckEmis(cam) {
 function panel(x, y, w, h, a = 0.86) { ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(x + 4, y + 4, w, h); ctx.fillStyle = `rgba(12,17,26,${a})`; ctx.fillRect(x, y, w, h); ctx.strokeStyle = 'rgb(244,247,250)'; ctx.lineWidth = 2; ctx.strokeRect(x + 1, y + 1, w - 2, h - 2); }
 function txt(s, x, y, size = 18, col = '#f4f7fa', align = 'left', w = 700, font = UIF) { ctx.font = `${w} ${size}px ${font}`; ctx.fillStyle = col; ctx.textAlign = align; ctx.textBaseline = 'middle'; ctx.fillText(s, x, y); ctx.textAlign = 'left'; }
 function house(x, y, st) { const col = { todo: '#8a96ad', done: '#7cf59a', refilled: '#ffc94a', late: '#ff6a5a' }[st]; ctx.fillStyle = col; ctx.fillRect(x, y + 6, 14, 10); ctx.beginPath(); ctx.moveTo(x - 2, y + 7); ctx.lineTo(x + 7, y); ctx.lineTo(x + 16, y + 7); ctx.fill(); ctx.fillStyle = '#0c111a'; ctx.fillRect(x + 5, y + 10, 4, 6); }
+// the night at a glance: when it snows, when the city plow comes, and where you are in it
+function forecast(x, y, w) {
+  const X = (m) => x + clamp(m / END_MIN, 0, 1) * w; ctx.fillStyle = '#2a3440'; ctx.fillRect(x, y, w, 8);
+  for (const [a, b, r] of storm().b) { ctx.fillStyle = r > 2.8 ? '#dfe9ff' : '#9fbdf0'; ctx.fillRect(X(a), y, X(b) - X(a), 8); }
+  ctx.fillStyle = '#ff9a2a'; ctx.fillRect(X(330) - 1, y - 2, X(362) - X(330) + 2, 12);
+  ctx.fillStyle = '#ffd23f'; const p = X(G.min); ctx.beginPath(); ctx.moveTo(p, y + 1); ctx.lineTo(p - 5, y - 7); ctx.lineTo(p + 5, y - 7); ctx.fill(); ctx.fillRect(p - 1, y, 2, 8);
+  txt(T('fSnow'), x, y + 19, 11, '#9fbdf0', 'left', 800); txt(T('fPlow'), X(346), y + 19, 11, '#ff9a2a', 'center', 800); txt('7 h', x + w, y + 19, 11, '#9aa6c8', 'right', 800);
+}
 function hud() {
   const P = Truck;
   hudTruckBox();
   // top left: the clock, the date, and the twelve clients under it
-  fadeFor('clock', 12, 12, 232, 86);
-  panel(12, 12, 232, 86); txt(clock(G.min), 26, 34, 26, '#f4f7fa', 'left', 800, MONO); txt(T('week')[5] + ' ' + T('date') + (easy() ? ' · ' + T('easyTag') : ''), 26, 56, 13, easy() ? '#7cf59a' : '#9aa6c8');
+  fadeFor('clock', 12, 12, 232, 116);
+  panel(12, 12, 232, 116); forecast(26, 94, 204); txt(clock(G.min), 26, 34, 26, '#f4f7fa', 'left', 800, MONO); txt(T('week')[5] + ' ' + T('date') + (easy() ? ' · ' + T('easyTag') : ''), 26, 56, 13, easy() ? '#7cf59a' : '#9aa6c8');
   if (G.fast) txt('▶▶', 214, 34, 16, '#ffd23f');
   World.clients.forEach((c, k) => house(24 + k * 18, 70, c.state));
   fadeFor('cash', VW - 132, 12, 120, 40); panel(VW - 132, 12, 120, 40); txt(money(G.cash), VW - 22, 32, 20, G.cash < 0 ? '#ff6a5a' : '#7cf59a', 'right', 800, MONO); ctx.globalAlpha = 1;
@@ -340,7 +356,7 @@ function slotsScreen() {
     if (!s || !m) { txt(T('slotNew'), x + w / 2, y + 160, 22, on ? '#ffd23f' : '#d6dee8', 'center', 800); txt(T('slotNew2'), x + w / 2, y + 190, 14, '#9aa6c8', 'center'); continue; }
     txt(m.name, x + 18, y + 60, 22, '#f4f7fa', 'left', 800); ctx.fillStyle = '#1c2530'; ctx.fillRect(x + 14, y + 84, w - 28, 96); streetMap(m, x + 14, y + 84, w - 28, 96);
     if (G.wipe === i) { wrapTxt(T('slotWipe'), x + 18, y + 212, w - 36, 16, '#ff8a7e'); continue; }
-    [[T('slotN'), String(m.n)], [T('slotP'), String(s.nights || 0)], [T('slotB'), s.best ? money(s.best.net) + ' · ' + s.best.done + '/' + s.best.n : '—']].forEach(([a, b], r) => { txt(a, x + 18, y + 210 + r * 32, 16, '#9aa6c8'); txt(b, x + w - 18, y + 210 + r * 32, 16, '#f4f7fa', 'right', 800, MONO); });
+    [[T('slotN'), String(m.n)], [T('slotP'), String(s.nights || 0)], [T('slotL'), T('lvls')[Math.min(2, s.wins || 0)]], [T('slotB'), s.best ? money(s.best.net) + ' · ' + s.best.done + '/' + s.best.n : '—']].forEach(([a, b], r) => { txt(a, x + 18, y + 210 + r * 32, 16, '#9aa6c8'); txt(b, x + w - 18, y + 210 + r * 32, 16, '#f4f7fa', 'right', 800, MONO); });
   }
   const s = Save.d.slots[G.slotSel]; txt(G.wipe >= 0 ? T('slotK3') : s ? T('slotK2') : T('slotK1'), 40, VH - 50, 17, '#ffd23f', 'left', 800);
 }
@@ -373,10 +389,11 @@ function reportScreen() {
   const s = G.st; panel(40, 40, VW - 80, VH - 80, 0.96); txt(T('repT') + ' · ' + T('date') + (easy() ? ' · ' + T('easyTag').toUpperCase() : ''), 66, 70, 17, '#ffd23f', 'left', 800, MONO);
   const net = nightNet(s);
   const neg = (v) => v > 0.004 ? money(-v) : money(0), pos = (v) => v > 0.004 ? '+' + money(v) : money(0);
-  const L = [[T('rDone'), s.done + ' / ' + World.clients.length, s.done === World.clients.length ? '#7cf59a' : '#f4f7fa'], [T('rPaid'), pos(s.paid)], [T('rTips'), pos(s.tips)], [T('rFuel'), neg(s.fuelCost)], [T('rRep'), neg(s.repairs)], [T('rClaims'), neg(s.claims)], [T('rGarage'), neg(s.garage || 0)], [T('rNet'), money(net), net >= 0 ? '#7cf59a' : '#ff6a5a'], [T('rCompl'), String(s.compl), s.compl ? '#ff8a7e' : '#7cf59a'], [T('rRepu'), '★'.repeat(Math.round(G.rep)) + '☆'.repeat(5 - Math.round(G.rep))]];
-  L.forEach(([a, b, c], i) => { txt(a, 66, 108 + i * 32, 18, '#9aa6c8'); txt(b, 440, 108 + i * 32, 19, c || '#f4f7fa', 'right', 800, MONO); });
+  const L = [[T('rDone'), s.done + ' / ' + World.clients.length, s.done === World.clients.length ? '#7cf59a' : '#f4f7fa'], [T('rPasses') + (s.half ? ' · ' + s.half + ' ' + T('rHalf') : ''), String(s.passes)], [T('rPaid'), pos(s.paid)], [T('rTips'), pos(s.tips)], [T('rFuel'), neg(s.fuelCost)], [T('rRep'), neg(s.repairs)], [T('rClaims'), neg(s.claims)], [T('rGarage'), neg(s.garage || 0)], [T('rNet'), money(net), net >= 0 ? '#7cf59a' : '#ff6a5a'], [T('rCompl'), String(s.compl), s.compl ? '#ff8a7e' : '#7cf59a'], [T('rRepu'), '★'.repeat(Math.round(G.rep)) + '☆'.repeat(5 - Math.round(G.rep))]];
+  L.forEach(([a, b, c], i) => { txt(a, 66, 106 + i * 30, 18, '#9aa6c8'); txt(b, 440, 106 + i * 30, 19, c || '#f4f7fa', 'right', 800, MONO); });
   ctx.fillStyle = '#3d4a58'; ctx.fillRect(470, 96, 2, 320);
   txt('STATS FOR NERDS', 496, 104, 14, '#ffd23f', 'left', 800, MONO); nerdRows().forEach(([a, b], i) => { txt(a, 496, 130 + i * 21, 14, '#9aa6c8'); txt(b, VW - 66, 130 + i * 21, 14, '#f4f7fa', 'right', 800, MONO); });
+  if (G.up) txt(T('lvlUp'), 66, VH - 64, 15, '#7cf59a', 'left', 800);
   txt(T('carnetK'), 496, VH - 64, 16, '#9aa6c8', 'left', 800); txt(T('cont'), VW - 66, VH - 64, 18, '#ffd23f', 'right', 800);
   if (G.carnet) { ctx.fillStyle = 'rgba(6,10,24,0.6)'; ctx.fillRect(0, 0, VW, VH); carnetPanel(110, 50, 740, 440); txt(T('back'), 826, 474, 14, '#9aa6c8', 'right'); }
 }

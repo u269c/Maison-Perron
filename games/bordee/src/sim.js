@@ -234,7 +234,7 @@ function updateTruck(dt, inp, gameMin) {
   P.stress = Math.max(0, P.stress - dt * 0.004);
   G.lastPlayerCell = P.x / CS | 0;
   // fuel: litres per game hour
-  const lph = 4 + gas * 13 + (P.down ? (P.load / P.cap) * 7 + 2 : 0);
+  const lph = 2.5 + gas * 6 + (P.down ? (P.load / P.cap) * 4 + 1 : 0);   // about 35–45 L a night
   if (!frozen) { const used = lph * gameMin / 60; P.fuel = Math.max(0, P.fuel - used); G.st.litres += used; }
   P.beacon += dt * 7;
   Audio.engine(P.fuel > 0, clamp(Math.abs(P.v) / 14 * 0.7 + gas * 0.3, 0, 1), P.down ? P.load / P.cap : 0);

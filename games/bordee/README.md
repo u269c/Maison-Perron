@@ -6,7 +6,9 @@
 
 A retro top-down snow-removal career game in a single HTML file, played with a PlayStation controller. French first, English one click away.
 
-**v0.9 · Act I · la première bordée.** Winter 1965–66, Friday 17 December, 22:00 to 07:00 on a Montréal street that is different in every new game. Gérard Perron has a used pickup, a straight blade and six or seven clients. Their driveways have to be clear before people leave for work at 7. The city plow comes by around 3:30 and fills everything back in.
+**v0.10 · Act I · la première bordée.** Winter 1965–66, Friday 17 December, 22:00 to 07:00 on a Montréal street that is different in every new game. Gérard Perron has a used pickup, a straight blade and six or seven clients. Their driveways have to be clear before people leave for work at 7. The city plow comes by around 3:30 and fills everything back in.
+
+New in 0.10: a fairer night. Every pass pays 3 $, a green door at 7:00 pays 6 $ more and a yellow one 3 $; only doors you never cleared complain. The first storm is 12 cm in two bursts with a lull between; it grows to 17 and then 21 cm each time you finish a night in the black. A strip under the clock shows the snow, the city plow and 7:00. Gas is billed for what you burned, bumps under 11 km/h are free, and the hose no longer bursts on schedule in the first storm. test/balance.py plays whole nights at three skill levels and prints what they earn.
 
 New in 0.9: every new game gets its own street (src/street.js): the bend, cross streets, parks, empty lots, the gas station, driveways and parking all come from a seed. The first contract is six or seven doors. Three save slots, each with its own street, nights and best night. The grappe radiale is the default dash. New keyboard layout: arrows steer, gas and brake; W/S lift and drop the blade, A/D angle it, E acts, Q lists the clients, F honks, R fast-forwards, Esc pauses.
 
@@ -47,7 +49,7 @@ Open `bordee.html` in Chrome, click inside the game once (for sound), then press
 ## What's in it
 
 - A snow depth grid (12.5 cm cells) that the blade really moves: the angle decides how much slides off the trailing end, speed squared decides how far it flies, too little angle piles it up in front, past capacity it spills around the ends, steep piles slump. Snow thrown on a parked car gets a complaint.
-- The night: 21 cm of snow (6 cm at the start, 3 cm/h until 3:00), a stuck car to push, the sidewalk tractors, the city plow in both directions, the milkman double-parked at 5:00, a hydraulic hose that bursts under stress, the service station for gas.
+- The night: 12 to 21 cm of snow depending on your level, a stuck car to push, the sidewalk tractors, the city plow in both directions, the milkman double-parked at 5:00, a hydraulic hose that bursts under stress, the service station for gas.
 - A report with stats for nerds and the first page of the family almanac.
 - Rumble, a period fuel gauge, 1960s cars with fins, mercury street lamps, outside staircases, everything drawn in code; engine, scrape, horn and a little reel synthesized live.
 
