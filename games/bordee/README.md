@@ -8,7 +8,7 @@ A retro top-down snow-removal career game in a single HTML file, played with a P
 
 ![La cuisine, between two storms](docs/screenshots/cuisine.png)
 
-**v0.16.1 · Act I · un hiver complet, puis l'Acte II.** Eight storms, from Friday 17 December 1965, each played from 22:00 to 07:00 on a Montréal street that is different in every new game. Gérard Perron has a used pickup, a straight blade and six or seven clients. Their driveways have to be clear before people leave for work at 7. The city plow comes by around 3:30 and fills everything back in.
+**v0.17 · Act I · un hiver complet, puis l'Acte II.** Eight storms, from Friday 17 December 1965, each played from 22:00 to 07:00 on a Montréal street that is different in every new game. Gérard Perron has a used pickup, a straight blade and six or seven clients. Their driveways have to be clear before people leave for work at 7. The city plow comes by around 3:30 and fills everything back in.
 
 New in 0.16: you can see your driveways from the truck. Every contracted door has two reflector stakes at its mouth, orange when it's to do, yellow when it has snowed in again, green when it's clean. An arrow slides over the road into each door that needs you, and fades when you're on it. A counter at each edge of the screen says how many are waiting that way. In Act II, the doors you gave to your driver get stakes but no arrow and no count. Subtle by default, and "Alley indicator" in the options turns it all off.
 

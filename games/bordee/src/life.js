@@ -118,9 +118,9 @@ function lifeHorn() {
   // people get out of the way, and have opinions; cars ahead hurry up, a car nose to nose with you backs out
   let said = 0; const P = Truck, c = Math.cos(P.th), s = Math.sin(P.th), ahead = (x, y, r) => { const dx = x - P.x, dy = y - P.y, al = dx * c + dy * s, la = -dx * s + dy * c; return al > -70 && al < r && Math.abs(la) < 58; };
   for (const p of L.peds) { const Yp = p.y + yo(p.x), d = Math.hypot(p.x - P.x, Yp - P.y); if (d > 340 || p.party || p.anim === 'in') continue; const road = p.y > 173 && p.y < 355, way = ahead(p.x, Yp, 330);
-    if (road || way) { const n = p.y < 264; p.scY = n ? rn(155, 166) : rn(363, 374); p.sc = 3.5; if (p.shovel) p.sc = 2; if (!road) { p.scX = p.x + (p.x >= P.x ? 1 : -1) * 70; }  else p.scX = null; }
+    if (road || way) { const n = p.y < 264; p.scY = n ? rn(155, 166) : rn(363, 374); if (!(p.sc > 0)) rwCount('scoot'); p.sc = 3.5; if (p.shovel) p.sc = 2; if (!road) { p.scX = p.x + (p.x >= P.x ? 1 : -1) * 70; }  else p.scX = null; }
     if (!p.say && said < 3 && Math.random() < (road || way ? 0.75 : 0.3)) { said++; p.say = { s: shout('tasse'), t: 1.9 }; } }
-  for (const b of L.bikes) if (Math.hypot(b.x - P.x, b.y + yo(b.x) - P.y) < 340) { b.pull = 4; if (!b.say) b.say = { s: shout('tasse'), t: 1.9 }; }
+  for (const b of L.bikes) if (Math.hypot(b.x - P.x, b.y + yo(b.x) - P.y) < 340) { if (!(b.pull > 0)) rwCount('scoot'); b.pull = 4; if (!b.say) b.say = { s: shout('tasse'), t: 1.9 }; }
   for (const a of G.agents) if (a.kind === 'auto' && !a.drunk && !a.hold && ahead(a.x, a.y, 420)) { if (a.dir * c > 0) a.hurry = 5; else if (a.v < 0.6 && a.mode === 'go' && !a.slot) { a.mode = 'leave'; a.mt = 0; } }
   for (const a of G.agents) if (a.kind === 'bad' && Math.hypot(a.x - Truck.x, a.y - Truck.y) < 210) { a.honks++; if (a.honks >= 3 && !a.called) { a.called = true; toast(T('tMove'), 2.4); ped(L.party ? L.party.x : a.x, 152, [go(a.x, a.o < -30 ? 172 : 200), act(() => { freeBad(a); ach('tasse'); })], { run: true, hat: null, own: a, say: { s: 'J\'arrive, j\'arrive !', t: 2 } }); } else if (a.honks < 3) toast(T('tHonk') + ' ' + a.honks + '/3', 1.2); }
   if (L.party && L.party.on && Math.abs(L.party.x - Truck.x) < 330) { L.party.mad = 9; L.party.horn = (L.party.horn || 0) + 1; if (L.party.horn >= 5) ach('pooper'); }

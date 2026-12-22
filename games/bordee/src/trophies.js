@@ -20,10 +20,11 @@ const TROPHY = [
 const TID = Object.fromEntries(TROPHY.map((t, i) => [t[1], i])), Tr = { q: [], t: 0, night: { ends: [0, 0], passT: [], canT: [], rev: 0, turn: 0, spins: 0, parkT: 0, km: 0, m3: 0, horn: 0, th: null } };
 const trGot = () => Save.d.tr || (Save.d.tr = {}), trCnt = () => Save.d.cnt || (Save.d.cnt = {}), trN = () => TROPHY.filter((t) => trGot()[t[1]]).length;
 function ach(id) {
-  if (window.__notr || trGot()[id] || TID[id] == null) return; trGot()[id] = Date.now(); Tr.q.push(TID[id]); Tr.dirty = true;
+  if (window.__notr || trGot()[id] || TID[id] == null) return; trGot()[id] = Date.now(); Tr.q.push(TID[id]); Tr.dirty = true; if (G.state === 'play') Pace.got(1, 'trophée ' + id);
   if (id !== 'platine' && trN() === TROPHY.length - 1) ach('platine');
 }
-function bump(key, n = 1) { const C = trCnt(); C[key] = (C[key] || 0) + n; Tr.dirty = true; for (const t of TROPHY) if (t[4] === key && C[key] >= t[5]) ach(t[1]); }
+function bump(key, n = 1) {
+  rwCount(key, n); const C = trCnt(); C[key] = (C[key] || 0) + n; Tr.dirty = true; for (const t of TROPHY) if (t[4] === key && C[key] >= t[5]) ach(t[1]); }
 function trNight() { Tr.night = { ends: [0, 0], passT: [], canT: [], rev: 0, turn: 0, spins: 0, parkT: 0, km: 0, m3: 0, hits: 0, horn: trCnt().horns || 0, th: null }; }
 // paid for a pass: called from clientsCheck
 function trPass() { bump('passes'); const N = Tr.night, t = G.t; N.passT = N.passT.filter((q) => t - q < 90); N.passT.push(t); if (N.passT.length >= 3) ach('ligne3'); if (G.min > 525) ach('tard'); if (G.snowRate >= 3) ach('tempete'); if (G.min <= 120 && World.clients.filter((c) => c.everDone).length >= 3) ach('tot'); }
@@ -48,7 +49,7 @@ function trStep(dt) {   // what the truck does, once a frame
   if (Tr.dirty && (G.t | 0) % 5 === 0) { Tr.dirty = false; Save.store(); }
 }
 // ── the banner ──
-function trTick(dt) { if (Tr.cur == null) { if (Tr.q.length) { Tr.cur = Tr.q.shift(); Tr.t = 0; Save.store(); [523, 659, 784, 1047].forEach((f, i) => Audio.tone(f, 0.22, 'triangle', 0.14, 0, i * 0.09)); rumble(0.3, 0.6, 220); } return; } Tr.t += dt; if (Tr.t > (Tr.q.length > 2 ? 2 : 4)) Tr.cur = null; }
+function trTick(dt) { if (Tr.cur == null) { if (Tr.q.length && !Rw.cur && (G.state !== 'play' || G.t > (Tr.free || 0))) { Tr.cur = Tr.q.shift(); Tr.t = 0; Save.store(); [523, 659, 784, 1047].forEach((f, i) => Audio.tone(f, 0.22, 'triangle', 0.14, 0, i * 0.09)); rumble(0.3, 0.6, 220); } return; } Tr.t += dt; if (Tr.t > (Tr.q.length > 2 ? 2 : 4)) { Tr.cur = null; Tr.free = G.t + (G.state === 'play' ? 2.5 : 0); } }
 function medal(x, y, r, col, got, n) { ctx.save(); ctx.translate(x, y); ctx.fillStyle = got ? '#fff6d8' : '#26303d'; ctx.beginPath(); for (let k = 0; k < 24; k++) { const a = k / 24 * TAU, q = k % 2 ? r : r * 0.86; ctx.lineTo(Math.cos(a) * q, Math.sin(a) * q); } ctx.fill(); ctx.fillStyle = got ? col : '#1a222d'; ctx.beginPath(); ctx.arc(0, 0, r * 0.74, 0, TAU); ctx.fill(); if (got) { ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.beginPath(); ctx.arc(-r * 0.2, -r * 0.24, r * 0.34, 0, TAU); ctx.fill(); } ctx.restore(); txt(String(n), x, y + 1, r * 0.72, got ? '#1a1208' : '#5d6b7c', 'center', 900, MONO); }
 function trBanner() {
   if (Tr.cur == null || G.state === 'trophies') return; const t = TROPHY[Tr.cur], k = clamp(Math.min(Tr.t / 0.3, ((Tr.q.length > 2 ? 2 : 4) - Tr.t) / 0.3), 0, 1), w = 470, x = VW / 2 - w / 2 + 40, y = G.state === 'play' && !G.pause ? VH - 84 + (1 - k) * 100 : 66 - (1 - k) * 140; ctx.fillStyle = 'rgba(14,18,28,0.95)'; rrect(ctx, x, y, w, 62, 12); ctx.fill(); ctx.strokeStyle = TCAT[t[0]][1]; ctx.lineWidth = 2.5; ctx.stroke(); medal(x + 36, y + 31, 23, TCAT[t[0]][1], true, Tr.cur + 1);

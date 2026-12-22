@@ -132,7 +132,7 @@ function impact(hit, v, idx, scrape = false) {
   if (w.type === 'wall') Dmg.decals.push({ kind: 'crack', x: hit.x, y: hit.y, l: lvl, r: Math.random() * 1e6 | 0, side: o.side });
   // money and the book
   if (claim) { G.cash -= claim; G.st.claims += claim; G.st.claimsBy[w.type] = (G.st.claimsBy[w.type] || 0) + claim; }
-  G.st.hits++; if (!kiss) trHit(w.type, lvl, kmh); G.st.hitsBy[lvl]++; G.st.worst = Math.max(G.st.worst, kmh);
+  G.st.hits++; if (!kiss) { trHit(w.type, lvl, kmh); rwHit(lvl); } G.st.hitsBy[lvl]++; G.st.worst = Math.max(G.st.worst, kmh);
   G.st.log.push({ min: G.min, type: w.type, l: lvl, kmh, claim, part: main, scrape });
   // feel it
   const metal = METAL[w.type];
