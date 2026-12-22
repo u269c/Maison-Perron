@@ -2,7 +2,7 @@
 // ── BORDÉE · v0.1 · Les Productions Maison Perron ─────────────────────
 // Act I slice: the first storm of winter 1965–66, rue Masson, one pickup, twelve driveways.
 // Everything is drawn in code and every sound is synthesized live. One file, no dependencies.
-const VERSION = '0.10';
+const VERSION = '0.11';
 const VW = 960, VH = 540;                 // the screen, in game pixels
 const PXM = 16;                           // pixels per metre
 const CS = 2;                             // snow cell size in pixels (12.5 cm)
@@ -31,7 +31,7 @@ const TXT = {
     dashL: 'DASH', dash0: 'FORD 65', dash1: 'GRAPPE RADIALE',
     rOff: 'OFF', rSoft: 'SOFT', rStrong: 'FULL PIN', press: 'Pèse sur ✕',
     padOk: 'CONTROLLER OK', padNone: 'CONTROLLER : PÈSE SUR UN PITON', padFocus: 'CONTROLLER : CLIQUE DANS LA GAME D\'ABORD', padBlocked: 'CONTROLLER : BLOQUÉ PAR CETTE PAGE',
-    v01: 'v0.10 · Acte I · la première storm',
+    v01: 'v0.11 · Acte I · la première storm',
     introT: 'HIVER 1965–66',
     intro: ['Gérard Perron a 34 ans, un pick-up usagé, une blade droite pis {Nw} clients sur {st}.',
       'Il neige depuis le souper. Le monde part travailler à 7 h. Leurs driveways doivent être clean.',
@@ -60,7 +60,7 @@ const TXT = {
       s.broke ? 'La hose a lâché en plein milieu du shift.' : 'Le vieux pick-up a toughé la nuit.',
       'To be continued : le reste de l\'hiver.'],
     endNote: 'C\'est tout pour l\'Acte I so far. Le reste de l\'hiver s\'en vient.',
-    week: ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'], date: '17 déc. 1965', km: 'km/h', blade: 'BLADE', up: 'UP', down: 'DOWN',
+    week: ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'], date: '17 déc. 1965', date2: '18 déc. 1965', nap: 'Dormir dans le truck', napping: 'Zzz… le heater au boutte', rSide: 'Jobs à côté', sign1: 'Un voisin signe avec toi pour la prochaine storm !', signN: '{k} voisins signent pour la prochaine storm !', rdNet: 'Radio : pas de signal ici. Joue avec le fichier téléchargé, avec internet.', rdNone: 'rien que du static', rdClick: 'clique une fois dans la game', howRadK: 'Radio : V on/off · Z / X change de poste · C change de pays (Montréal, France, 日本…), en direct', howRadP: 'Radio : D-pad ↓ on/off · ← → change de poste · ↑ change de pays (Montréal, France, 日本…), en direct', picky: 'fancy', tPicky: ' : « Ça c\'est clean ! »', howPicky: '★ Client fancy : gratte jusqu\'à la ligne sur sa jauge, pis la passe paye le double.', tShove: 'La Ville te tasse, pis t\'envoie le bill !', jDone: 'Job faite', jFree: 'gaz gratis pour la nuit !', jGas: 'GAZ GRATIS', jDoor: ['Hey, tu ferais-tu la mienne ?', 'Mon gars m\'a lâché. T\'as-tu deux minutes ?', 'Cash, là, tout de suite !', 'J\'ai le dos fini. Tu me sauves la vie ?'], jStation: 'La station : cleane ma cour, ton gaz est gratis à soir', jLot: 'L\'épicier : faut que ma cour soit clean pour l\'ouverture', jHyd: 'La Ville : une borne-fontaine à dégager', km: 'km/h', blade: 'BLADE', up: 'UP', down: 'DOWN',
     names: ['Mme Gagnon', 'M. Tremblay', 'Les Lapointe', 'M. Roy', 'Mme Côté', 'M. Bouchard', 'Les Gauthier', 'M. Morin', 'Mme Lavoie', 'M. Fortin', 'Les Gagné', 'M. Ouellet'],
     near: '○ ', help: 'Pousser le char', fill: 'Faire le plein', shopN: ['ÉPICERIE', 'BARBIER', 'TAVERNE', 'PHARMACIE', 'CORDONNIER', 'CASSE-CROÛTE', 'QUINCAILLERIE', 'NETTOYEUR'],
     station: 'STATION-SERVICE', plainte: 'plainte',
@@ -73,7 +73,7 @@ const TXT = {
     hintPad: 'R2 gaz · ✕ blade · stick droit : angle · □ clients', hintKey: 'Flèches : drive · W/S : blade · A/D : angle · Q : clients', snd: '♪ Clique une fois dans la game pour le son', keys: '',
 };
 // on the keyboard the PlayStation signs turn into keys, and the text knows which street and how many doors
-const KEYN = { '✕': '[Espace]', '○': '[E]', '□': '[Q]', '△': '[F]' }, NW = ['zéro', 'une', 'deux', 'trois', 'quatre', 'cinq', 'six', 'sept', 'huit'];
+const KEYN = { '✕': '[Espace]', '○': '[E]', '□': '[Q]', '△': '[F]' }, NW = ['zéro', 'une', 'deux', 'trois', 'quatre', 'cinq', 'six', 'sept', 'huit', 'neuf', 'dix'];
 const kbz = (s) => Input.last === 'pad' ? s : s.replace(/[✕○□△]/g, (c) => KEYN[c]);
 const WORDS = { st: () => (World.name[0] === 'a' ? 'l\'' : 'la ') + World.name, Nw: () => NW[World.clients.length], N: () => World.clients.length, R: () => World.clients.length - 1 };
 const fillT = (v) => typeof v === 'string' ? kbz(v).replace(/\{(st|N|Nw|R)\}/g, (_, k) => WORDS[k]()) : Array.isArray(v) ? v.map(fillT) : v;
@@ -97,7 +97,7 @@ function dz(v) { const a = Math.abs(v); if (a < 0.12) return 0; const n = (a - 0
 function readInput() {
   const K = Input.keys;
   const S = { steer: 0, gas: 0, brake: 0, angle: null, angStep: 0 };
-  const raw = { x: false, o: false, sq: false, tri: false, opt: false, pad: false, up: false, down: false, left: false, right: false, l1: false, r1: false };
+  const raw = { x: false, o: false, sq: false, tri: false, opt: false, pad: false, up: false, down: false, left: false, right: false, l1: false, r1: false, rl: false, rr: false, ru: false, rd: false };
   // right hand on the arrows drives; left hand on WASD works the blade and the rest
   const now = performance.now(), kd = Math.min(0.05, (now - (Input.kt || now)) / 1000); Input.kt = now;
   const ramp = (k, to, up, dn) => { const v = Input[k] || 0, r = (Math.abs(to) > Math.abs(v) && to * v >= 0 ? up : dn) * kd; return Input[k] = Math.abs(to - v) <= r ? to : v + Math.sign(to - v) * r; };
@@ -107,6 +107,7 @@ function readInput() {
   const kw = !!K.KeyW, kz = !!K.KeyS; S.bl = kw && !Input.pw ? 1 : kz && !Input.ps ? -1 : 0; Input.pw = kw; Input.ps = kz;
   raw.x = !!(K.Space || K.Enter); raw.o = !!(K.KeyE || K.Backspace); raw.sq = !!(K.KeyQ || K.Tab); raw.tri = !!K.KeyF; raw.opt = !!(K.Escape || K.KeyP); raw.pad = !!K.KeyR;
   raw.up = !!(K.ArrowUp || kw); raw.down = !!(K.ArrowDown || kz); raw.left = !!(K.ArrowLeft || K.KeyA); raw.right = !!(K.ArrowRight || K.KeyD);
+  raw.rl = !!K.KeyZ; raw.rr = !!K.KeyX; raw.ru = !!K.KeyC; raw.rd = !!K.KeyV;
   let seen = false;
   for (const gp of getPads()) {
     seen = true; Input.padId = String(gp.id || '').toUpperCase().replace(/[^A-Z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 26);
@@ -118,7 +119,7 @@ function readInput() {
     S.angStep += (b(5) ? 1 : 0) - (b(4) ? 1 : 0);
     raw.x ||= b(0); raw.o ||= b(1); raw.sq ||= b(2); raw.tri ||= b(3); raw.opt ||= b(9); raw.pad ||= b(17) || b(8);
     raw.up ||= b(12) || (ax[1] || 0) < -0.6; raw.down ||= b(13) || (ax[1] || 0) > 0.6; raw.left ||= b(14) || (ax[0] || 0) < -0.6; raw.right ||= b(15) || (ax[0] || 0) > 0.6;
-    raw.l1 ||= b(4); raw.r1 ||= b(5);
+    raw.l1 ||= b(4); raw.r1 ||= b(5); raw.rl ||= b(14); raw.rr ||= b(15); raw.ru ||= b(12); raw.rd ||= b(13);
   }
   Input.padOn = seen; S.steer = clamp(S.steer, -1, 1);
   const E = {}; for (const k in raw) E[k] = raw[k] && !Input.prev[k];

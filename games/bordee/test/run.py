@@ -1,9 +1,6 @@
 import asyncio, sys, json
 from playwright.async_api import async_playwright
-import pathlib
-HERE = pathlib.Path(__file__).resolve().parent
-GAME = (HERE.parent / 'bordee.html').as_uri()   # build it first: python3 tools/build.py
-FILE = GAME
+FILE = 'file:///home/claude/bordee/out/bordee.html'
 INIT = """window.__flat = true; 
 window.__pad = { axes:[0,0,0,0], buttons: Array.from({length:18}, () => ({pressed:false, value:0})), connected:true, id:'DualSense Wireless Controller (STANDARD GAMEPAD)', mapping:'standard', vibrationActuator:null, index:0 };
 navigator.getGamepads = () => [window.__pad];
@@ -12,15 +9,14 @@ window.__ft = []; const _raf = window.requestAnimationFrame; let _l = performanc
 window.requestAnimationFrame = (f) => _raf((t) => { const n = performance.now(); __ft.push(n - _l); _l = n; f(t); });
 """
 async def main():
-    (HERE / 'shots').mkdir(exist_ok=True)
     async with async_playwright() as p:
-        b = await p.chromium.launch(channel='chrome', args=['--autoplay-policy=no-user-gesture-required'])
+        b = await p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--autoplay-policy=no-user-gesture-required'])
         pg = await b.new_page(viewport={'width': 960, 'height': 540})
         errs = []; pg.on('pageerror', lambda e: errs.append(str(e))); pg.on('console', lambda m: errs.append('console:' + m.text) if m.type == 'error' else None)
         await pg.add_init_script(INIT); await pg.goto(FILE); await pg.wait_for_timeout(1500)
         async def tap(i, ms=120):
             await pg.evaluate(f'__press({i},1)'); await pg.wait_for_timeout(ms); await pg.evaluate(f'__press({i},0)'); await pg.wait_for_timeout(ms)
-        async def shot(n): await pg.screenshot(path=str(HERE / 'shots' / f'{n}.png'))
+        async def shot(n): await pg.screenshot(path=f'/home/claude/bordee/test/{n}.png')
         await shot('01_title')
         await tap(0); await pg.wait_for_timeout(300); await shot('02_slots')
         await tap(0); await pg.wait_for_timeout(700); await shot('03_intro'); await tap(0); await pg.wait_for_timeout(2200); await shot('03b_howto'); await tap(0); await pg.wait_for_timeout(500)

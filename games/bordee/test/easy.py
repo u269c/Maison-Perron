@@ -1,9 +1,7 @@
 import asyncio, json
 from playwright.async_api import async_playwright
-import pathlib
-HERE = pathlib.Path(__file__).resolve().parent
-INIT = open(HERE / 'run.py').read().split('INIT = """')[1].split('"""')[0]
-SHOT = str(HERE / 'shots') + '/e_'; (HERE / 'shots').mkdir(exist_ok=True)
+INIT = open('/home/claude/bordee/test/run.py').read().split('INIT = """')[1].split('"""')[0]
+SHOT = '/home/claude/bordee/test/e_'
 FIND = """(() => {
   const W = World, carIn = (x0, x1, y0, y1) => W.cars.some(c => c.x < x1 && c.x + c.w > x0 && c.y < y1 && c.y + c.h > y0);
   const clear = (x) => !carIn(x - 30, x + 30, 174, 210) && !W.gaps.some(g => x > g.x - 30 && x < g.x + g.w + 30);
@@ -16,9 +14,9 @@ FIND = """(() => {
 })()"""
 async def main():
     async with async_playwright() as p:
-        b = await p.chromium.launch(channel='chrome'); pg = await b.new_page(viewport={'width': 960, 'height': 540}); errs = []
+        b = await p.chromium.launch(executable_path='/usr/bin/google-chrome'); pg = await b.new_page(viewport={'width': 960, 'height': 540}); errs = []
         pg.on('pageerror', lambda e: errs.append(str(e.stack)))
-        await pg.add_init_script(INIT); await pg.goto((HERE.parent / 'bordee.html').as_uri()); await pg.wait_for_timeout(1200)
+        await pg.add_init_script(INIT); await pg.goto('file:///home/claude/bordee/out/bordee.html'); await pg.wait_for_timeout(1200)
         async def fresh():
             await pg.evaluate("__reset(); __G.state='play'; __G.coach=null; __G.hint=0; Save.d.dynCam=false; __G.zoom=1; Save.d.easy=true"); await pg.wait_for_timeout(100)
         async def run(name, x, y, th, v, wait=450, down=False):

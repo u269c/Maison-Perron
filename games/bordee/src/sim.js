@@ -33,7 +33,7 @@ function initSnow(start) {
     const car = c.car && World.cars.find((k) => k.vertical && (k.y < 260) === (g.side === 'n') && k.x >= g.x && k.x < g.x + g.w);
     for (let cx = (g.x + 2) / CS | 0; cx < (g.x + g.w - 2) / CS; cx++) { const o = yo(cx * CS), a = car && g.side === 'n' ? car.y + car.h + 4 : y0 + o, b = car && g.side === 's' ? car.y - 4 : y1 + o; for (let cy = Math.max(1, a / CS | 0); cy < Math.min(GH - 1, b / CS); cy++) { const i = cy * GW + cx; if (!S.M[i]) c.cells.push(i); } }
     for (let cx = (g.x + 2) / CS | 0; cx < (g.x + g.w - 2) / CS; cx++) for (let cy = (m0 + yo(cx * CS)) / CS | 0; cy < (m1 + yo(cx * CS)) / CS; cy++) { const i = cy * GW + cx; if (!S.M[i]) c.mouthCells.push(i); }
-    c.state = 'todo'; c.everDone = false; c.compl = false; c.paid = false;
+    c.state = 'todo'; c.m = 1; c.pickN = 0; c.everDone = false; c.compl = false; c.paid = false;
   }
 }
 function fall(cm) { const S = Snow, D = S.D, M = S.M, TR = S.TR, k = cm * 150; for (let i = 0; i < D.length; i++) if (!M[i]) { D[i] += cm; if (TR[i]) TR[i] = Math.max(0, TR[i] - k); } for (const c of World.cars) c.fall += cm; }   // fresh snow fills the tire tracks: about 1,7 cm hides one
@@ -246,21 +246,41 @@ function updateTruck(dt, inp, gameMin) {
 function dropLoad() { const P = Truck; if (P.load <= 0.001) { P.load = 0; return; } const g = bladeGeom(P.x, P.y, P.th, P.ang, TRK.L / 2 + 15, 18.5); deposit(g.cx, g.cy, P.load, 14, 'p'); P.load = 0; }
 
 // ── other plows and vehicles: the city's plow, the sidewalk tractor, the milkman, a stuck car ──
+// can this machine roll from x0 to x1 at offset o without a wall, a car or somebody else in the way?
+function agentFits(a, o, x0, x1) {
+  const s = x1 > x0 ? 1 : -1; for (let x = x0; (x1 - x) * s >= 0; x += s * 8) { if (x < 4 || x > WW - 4) continue; const y = a.y0 + yo(x) + o; for (let k = -a.h / 2 - 5; k <= a.h / 2 + 5; k += 4) { const i = cellAt(x, y + k); if (i < 0 || Snow.M[i] === 1 || Snow.M[i] === 2 || (Snow.M[i] && a.kind === 'plow')) return false; }
+    for (const b of G.agents) if (b !== a && b.solid && Math.abs(b.x - x) < b.w / 2 && Math.abs(b.y - y) < (b.h + a.h) / 2) return false; }
+  return true;
+}
+// out of the line, past x, and back in: every offset in between has to be free while it swings out and swings back
+function agentDetour(a, o, x) {
+  const T = Math.abs(o) * 2 + a.w / 2 + 50, d = a.dir, p0 = a.x; if (!agentFits(a, o, a.x + d * (a.w / 2 + 20), x + d * T)) return false;
+  for (let k = 0; k <= 1.001; k += 0.2) if (!agentFits(a, o * k, p0, a.x + d * 60) || !agentFits(a, o * k, x - d * 20, x + d * T)) return false;
+  return true;
+}
 function agentStep(a, dt) {
   if (a.kind === 'plow' || a.kind === 'chen') {
-    const ahead = a.dir * (a.w / 2 + 14), fx = a.x + ahead; if (a.y0 == null) a.y0 = a.y;
-    const blockedByPlayer = !a.pass && Math.abs(fx - Truck.x) < a.w / 2 + 40 && Math.abs(a.y - Truck.y) < a.h / 2 + 24;
-    if (blockedByPlayer) {   // honk, and after three honks swing out around the truck
-      a.v = 0; a.honk -= dt;
-      if (a.honk <= 0) { a.honk = 1.4; a.honks = (a.honks || 0) + 1; Audio.tone(220, 0.4, 'sawtooth', 0.1); Audio.tone(277, 0.4, 'sawtooth', 0.08); if (a.honks >= 3) { const toRoad = a.y0 < (Y.r1 + Y.r2) / 2 ? 1 : -1; a.pass = { off: toRoad * (a.kind === 'plow' ? 60 : 64), until: Truck.x + a.dir * (TRK.L / 2 + 20 + a.w) }; a.honks = 0; } }
-      return;
+    if (a.y0 == null) { a.y0 = a.y; a.o = 0; a.y += yo(a.x); }
+    const P = Truck, m = a.mode || 'go', hx = Math.abs(Math.cos(P.th)) * 52 + Math.abs(Math.sin(P.th)) * 20, hy = Math.abs(Math.sin(P.th)) * 52 + Math.abs(Math.cos(P.th)) * 20;
+    const nose = a.w / 2 + 14, gap = (P.x - a.x) * a.dir - nose - hx, lat = Math.abs(P.y - a.y) - a.h / 2 - hy, past = (P.x - a.x) * a.dir < -a.w / 2 - hx, inWay = !past && lat < 2;
+    const horn = () => { Audio.tone(220, 0.4, 'sawtooth', 0.1); Audio.tone(277, 0.4, 'sawtooth', 0.08); };
+    let goal = a.goal || 0, vt = a.vmax; a.mt = (a.mt || 0) + dt; const set = (q) => { a.mode = q; a.mt = 0; };
+    if (m === 'go') { a.goal = goal = 0; if (inWay && gap < 60) { vt = Math.max(0, gap - 14) / 60 * a.vmax; if (gap < 24) { vt = 0; a.honk -= dt; if (a.honk <= 0) { a.honk = 1.3; a.honks = (a.honks || 0) + 1; horn(); if (a.honks > 2) { a.honks = 0; a.tries = a.tries || 0; set('back'); } } } } else if (!inWay) { a.honks = 0; if (past) a.tries = 0; } }
+    else if (m === 'back') {   // reverse to get an angle, beeping, then look for a way around
+      vt = -2.6; if ((a.mt * 1.6 | 0) !== ((a.mt - dt) * 1.6 | 0)) Audio.tone(980, 0.16, 'square', 0.035);
+      if (gap > 105 || a.mt > 4.5) { a.tries++; const need = (s) => P.y + s * (a.h / 2 + hy + 8) - (a.y0 + yo(P.x)), c = [need(-1), need(1)].sort((p, q) => Math.abs(p) - Math.abs(q)).find((o) => agentDetour(a, o, P.x + a.dir * (hx + a.w))); if (!inWay) set('go'); else if (c != null && a.tries < 3) { a.goal = goal = c; set('around'); } else { set('shove'); horn(); } }
+    } else if (m === 'around') { vt = a.vmax * 0.45; if (inWay && gap < 5) set(a.tries < 2 ? 'back' : 'shove'); else if (past) set('go'); }
+    else if (m === 'shove') {   // no room: the City has a schedule. It leans on you till you're out of the way, and you get the bill
+      vt = 2.6; if (past || lat > 6) set('go');
+      else if (gap < 1) { if (!a.billed) { a.billed = true; const w = blockedAt(P.x - a.dir * 6, P.y, P.th, P.ang); impact(w && w.kind === 'agent' ? w : { kind: 'agent', a, x: P.x - a.dir * hx, y: P.y, idx: Math.cos(P.th) * a.dir > 0 ? 10 : 12 }, 4.4, Math.cos(P.th) * a.dir > 0 ? 10 : 12); toast(T('tShove'), 3.4); }
+        const s = Math.sign(P.y - a.y) || 1; P.x += a.dir * (1 - gap); P.y += s * dt * 14; const a0 = a.solid; a.solid = false; const q = pushOut(P.x, P.y, P.th, P.ang, 70) || pushOut(P.x, P.y, P.th, P.ang, 190); a.solid = a0; if (q) { P.x = clamp(q[0], 60, WW - 60); P.y = q[1]; } P.v = 0; P.vh = P.th; P.prev = null; P.wp = null; P.trail = null; G.shake = Math.max(G.shake || 0, 2); rumble(0.4, 0.5, 90); if (P.x <= 61 || P.x >= WW - 61) a.done = true; }
     }
-    if (a.pass && (a.x - a.pass.until) * a.dir > 0) a.pass = null;
-    a.o = lerp(a.o || 0, a.pass ? a.pass.off : 0, clamp(dt * 2.2, 0, 1)); a.y = a.y0 + yo(a.x) + a.o; a.th = yoTh(a.x);   // follow the bend
-    a.v = Math.min(a.vmax * (a.pass ? 0.8 : 1), a.v + dt * 2.5); a.x += a.dir * a.v * dt * PXM;
+    if (a.mode === 'go' && Math.abs(a.o) > 1 && !agentFits(a, 0, a.x - a.dir * a.w / 2, a.x + a.dir * (a.w / 2 + 50)) && agentFits(a, a.o, a.x + a.dir * a.w / 2, a.x + a.dir * (a.w / 2 + 70))) goal = a.o;   // stay out until the way back in is free
+    a.v += clamp(vt - a.v, -dt * 7, dt * 2.5); const dx = a.v * dt * PXM, turn = clamp((goal - a.o) / 40, -1, 1) * 0.5; a.st = lerp(a.st || 0, a.v > 0.1 ? turn : 0, clamp(dt * 3, 0, 1));   // it steers: sideways only as far as it rolls forward
+    a.x += a.dir * dx; if (dx > 0) a.o += Math.tan(a.st) * dx; a.y = a.y0 + yo(a.x) + a.o; a.th = yoTh(a.x) + a.st * a.dir * 0.8;
     const th = (a.dir > 0 ? 0 : Math.PI) + a.th, geo = bladeGeom(a.x, a.y, th, a.ang, a.w / 2 + 10, a.half);
-    if (a.prev) { const r = sweep(a.prev, geo, a.kind === 'chen' ? 1.5 : 1.0, true); cast(geo, a.ang, a.v, r.m3, 'c'); }
-    a.prev = geo; wheelTracks(a, a.x, a.y, th, a.w, a.h, a.kind === 'chen' ? 3 : 2);
+    if (a.v > 0.05) { if (a.prev) { const r = sweep(a.prev, geo, a.kind === 'chen' ? 1.5 : 1.0, true); cast(geo, a.ang, a.v, r.m3, 'c'); } a.prev = geo; } else a.prev = null;
+    wheelTracks(a, a.x, a.y, th, a.w, a.h, a.kind === 'chen' ? 3 : 2);
     if (a.x < -200 || a.x > WW + 200) a.done = true;
   } else if (a.kind === 'stuck') {   // spinning on the spot: the rear wheels dig two ruts
     for (const sy of [-0.42, 0.42]) { const rx = a.x - a.w * 0.3, ry = a.y + sy * a.h; trackLine(rx - 10, ry, rx + 6, ry, 2.2); }

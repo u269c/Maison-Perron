@@ -12,7 +12,7 @@ const CARC = [[64, 168, 166], [222, 206, 168], [196, 110, 104], [138, 190, 150],
 function makeCarRec(x, y, w, h, dir, vertical = false) {
   const c = pick(CARC), roof = rnd() < 0.5 ? [232, 228, 214] : c.map((v) => v * 0.85);
   const r = { x, y, w, h, dir, vertical, col: c, roof, fall: 0, thrown: 0, compl: false, hit: false, id: World.cars.length, cells: 0, seed: ri(1, 1e6), tow: false };
-  r.spr = carSprite(r); r.cap = capSprite(r); return r;
+  r.spr = carSprite(r); r.cap = capSprite(r, 0); r.mound = capSprite(r, 9); return r;
 }
 // a 1960s car seen from above: long hood, fins, chrome bumpers, two-tone roof
 function carSprite(r) {
@@ -35,14 +35,24 @@ function carSprite(r) {
   if (!r.vertical) { if (r.dir < 0) { const [c2, x2] = mk(L, Wd); x2.translate(L, 0); x2.scale(-1, 1); x2.drawImage(c, 0, 0); return c2; } return c; }
   const [c3, x3] = mk(r.w, r.h); x3.translate(r.w / 2, r.h / 2); x3.rotate(r.dir > 0 ? -Math.PI / 2 : Math.PI / 2); x3.drawImage(c, -L / 2, -Wd / 2); return c3;
 }
-function capSprite(r) {   // the snow that lands on a car: roof, hood and trunk first, lumpy edges
-  const [c, x] = mk(r.w, r.h); const rr = mulberry(r.seed), id = x.createImageData(r.w, r.h), d = id.data;
-  for (let yy = 0; yy < r.h; yy++) for (let xx = 0; xx < r.w; xx++) {
-    const u = (xx + 0.5) / r.w * 2 - 1, v = (yy + 0.5) / r.h * 2 - 1, e = Math.max(Math.abs(u) ** 6, Math.abs(v) ** 6);
-    if (e > 0.78 + rr() * 0.2) continue; const i = (yy * r.w + xx) * 4, s = 228 + rr() * 22 | 0, sh = (u + v) > 0.6 ? 0.88 : 1;
-    d[i] = s * 0.97 * sh; d[i + 1] = s * 0.99 * sh; d[i + 2] = Math.min(255, s * 1.04 * sh); d[i + 3] = 255;
+// the snow on a parked car, as a lit heap: a low hood, a high roof, round corners, a blue shaded rim so it reads against the
+// street. pad 0 = what sits on the car; pad 9 = the whole thing gone under a mound, spilling past the bumpers
+function capSprite(r, pad) {
+  const w = r.w + pad * 2, h = r.h + pad * 2, [c, x] = mk(w, h), rr = mulberry(r.seed + pad), id = x.createImageData(w, h), d = id.data, H = new Float32Array(w * h), ph = [rr() * 6, rr() * 6, rr() * 6], along = r.vertical ? h : w, flip = r.dir < 0;
+  for (let yy = 0; yy < h; yy++) for (let xx = 0; xx < w; xx++) {
+    const ang = Math.atan2(yy - h / 2, xx - w / 2), wob = (Math.sin(ang * 5 + ph[0]) + Math.sin(ang * 9 + ph[1]) * 0.6) * (pad ? 1.5 : 0.5), R = pad ? 15 : 8, qx = Math.abs(xx + 0.5 - w / 2) - (w / 2 - 2 - R), qy = Math.abs(yy + 0.5 - h / 2) - (h / 2 - 2 - R);
+    const dist = R - Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) - Math.min(Math.max(qx, qy), 0) + wob; if (dist <= 0) continue;   // px inside a rounded box
+    let t = (r.vertical ? yy : xx) / along; if (flip) t = 1 - t; const roof = clamp(Math.min((t - 0.22) / 0.1, (0.64 - t) / 0.1), 0, 1), dome = 1 - Math.pow(1 - clamp(dist / (pad ? 17 : 9), 0, 1), 2);
+    H[yy * w + xx] = dome * (pad ? 11 + roof * 7 : 5 + roof * 4) + Math.sin(xx * 0.31 + ph[2]) * Math.sin(yy * 0.37 + ph[0]) * 0.6 + 0.01;
   }
-  x.putImageData(id, 0, 0); return c;
+  for (let yy = 0; yy < h; yy++) for (let xx = 0; xx < w; xx++) { const i = yy * w + xx, v = H[i]; if (!v) continue; const g = (a, b) => (a < 0 || b < 0 || a >= w || b >= h) ? 0 : H[b * w + a];
+    const rim = v < (pad ? 5 : 2.2) ? 0.62 : 1, l = rim * clamp(0.97 + ((v - g(xx - 1, yy)) + (v - g(xx, yy - 1)) - (v - g(xx + 1, yy)) - (v - g(xx, yy + 1))) * 0.1, 0.42, 1.12), n = rr() * 6 - 3, o = i * 4; d[o] = 236 * l * (l < 0.9 ? 0.93 : 1) + n; d[o + 1] = 242 * l + n; d[o + 2] = Math.min(255, 254 * (l * 0.86 + 0.14)) + n; d[o + 3] = 255; }
+  x.putImageData(id, 0, 0);
+  if (!pad) { x.globalCompositeOperation = 'destination-out'; const rw = Math.round(along * 0.58), gw = (r.vertical ? r.w : r.h) - 12; x.globalAlpha = 0.75; if (r.vertical) x.fillRect(6, flip ? h - rw - 5 : rw, gw, 5); else x.fillRect(flip ? w - rw - 5 : rw, 6, 5, gw); }   // the windshield shows through
+  else {   // a car is still in there: the windshield, the back window and a side of roof as soft hollows
+    const L = along - pad * 2, W2 = (r.vertical ? r.w : r.h), at = (u, len, v0, v1) => { u = flip ? 1 - u - len : u; const a = pad + u * L, b = pad + v0 * W2, e = (v1 - v0) * W2; if (r.vertical) x.fillRect(b, a, e, len * L); else x.fillRect(a, b, len * L, e); };
+    x.fillStyle = 'rgba(38,54,98,0.55)'; at(0.58, 0.07, 0.22, 0.78); x.fillStyle = 'rgba(38,54,98,0.4)'; at(0.22, 0.045, 0.26, 0.74); at(0.3, 0.26, 0.9, 0.98); x.fillStyle = 'rgba(255,255,255,0.35)'; at(0.3, 0.26, 0.2, 0.42); }
+  return c;
 }
 
 // ── baking ─────────────────────────────────────────────────────────────

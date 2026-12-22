@@ -4,9 +4,11 @@
 
 *Une compagnie de déneigement. Montréal, 1965 → 2040.*
 
-A retro top-down snow-removal career game in a single HTML file, played with a PlayStation controller. French first, English one click away.
+A retro top-down snow-removal career game in a single HTML file, played with a PlayStation controller. In Montréal Franglais.
 
-**v0.10 · Act I · la première bordée.** Winter 1965–66, Friday 17 December, 22:00 to 07:00 on a Montréal street that is different in every new game. Gérard Perron has a used pickup, a straight blade and six or seven clients. Their driveways have to be clear before people leave for work at 7. The city plow comes by around 3:30 and fills everything back in.
+**v0.11 · Act I · la première bordée.** Winter 1965–66, Friday 17 December, 22:00 to 07:00 on a Montréal street that is different in every new game. Gérard Perron has a used pickup, a straight blade and six or seven clients. Their driveways have to be clear before people leave for work at 7. The city plow comes by around 3:30 and fills everything back in.
+
+New in 0.11: something to do in the lulls. Neighbours wave from their door for a quick cash job (two of them sign one up as a client for the next storm), the station trades free gas for a cleared lot, there are empty lots and hydrants to clear, and stuck cars turn up at random. When every door is green and the snow has stopped you can sleep in the truck until the next burst. Every door has a snow gauge that is full exactly when it goes yellow, and one or two fancy clients pay double when you scrape down to their line. The truck radio plays live stations (Montréal, Québec and ten countries) through the free Radio Browser directory; it needs the internet and does not work inside a Claude artifact. Snowed-in cars are round mounds you can see. The city plow and the sidewalk tractors honk, back up and steer around you, or push through and bill you when there is no room. New tests: jobs.py, radio.py, gauge.py, cityplow.py.
 
 New in 0.10: a fairer night. Every pass pays 3 $, a green door at 7:00 pays 6 $ more and a yellow one 3 $; only doors you never cleared complain. The first storm is 12 cm in two bursts with a lull between; it grows to 17 and then 21 cm each time you finish a night in the black. A strip under the clock shows the snow, the city plow and 7:00. Gas is billed for what you burned, bumps under 11 km/h are free, and the hose no longer bursts on schedule in the first storm. test/balance.py plays whole nights at three skill levels and prints what they earn.
 

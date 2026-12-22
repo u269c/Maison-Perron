@@ -19,7 +19,7 @@ function bendShape(flat) {
   const k = Math.min(1, 28 / (m || 1), 0.085 / (sl || 1)); for (let x = 0; x <= WW; x++) YO[x] = 2 * Math.round(f[x - x % 2] * k / 2);
   return kind;
 }
-function layoutWorld(seed) {
+function layoutWorld(seed, extra = []) {
   rnd = mulberry(seed);
   const W = World; Object.assign(W, { seed, gaps: [], buildings: [], botRoofs: [], cars: [], poles: [], trees: [], hydrants: [], cans: [], clients: [], shops: [], cross: [], lots: [] });
   W.name = pick(STREETS); W.bend = bendShape(window.__flat); W.brick = [0, 1, 2, 3].map(() => pick(BRICK));
@@ -60,6 +60,8 @@ function layoutWorld(seed) {
   for (const L of W.lots) if (L.kind === 'lot') for (let i = 0; i < 2; i++) if (rnd() < 0.6) W.cars.push(makeCarRec(L.x + 10 + i * 38, L.side === 'n' ? 38 : 424, 30, 84, L.side === 'n' ? 1 : -1, true));
   W.cars.forEach((c, i) => { c.id = i; });
   for (let i = 0; i < 18; i++) { const side = rnd() < 0.5 ? 'n' : 's', px = ri(60, WW - 60); if (!near(px, side, 10)) W.cans.push({ x: px, y: side === 'n' ? 157 : 361, n: ri(1, 3), hit: false }); }
+  // neighbours who signed after a side job join the contract
+  W.extra = extra || []; for (const x of W.extra) { const q = W.gaps.find((a) => a.x === x && a.client == null); if (!q) continue; const k = W.clients.length; q.client = k; W.clients.push({ k, name: names[k] || 'M. Perreault', gap: q, state: 'todo', depth: 99, mouth: 99, everDone: false, compl: false, paid: false, car: false, cells: [], mouthCells: [] }); }
   W.stuckX = ri(1300, WW - 500); W.milkX = ri(900, WW - 500);
 }
 // slide every painted column by the bend, stretching the edge pixel into the hole it leaves
@@ -73,9 +75,9 @@ function shearBake() {
   const g = Bake.base.getContext('2d'), e = Bake.emis.getContext('2d');
   for (const q of World.cross) for (const y of [6, WH - 16]) { g.fillStyle = 'rgb(60,50,44)'; for (const px of [14, 56, 98]) g.fillRect(q.x + px, y - 2, 4, 14); for (let i = 0; i < q.w - 8; i += 12) { g.fillStyle = (i / 12) % 2 ? 'rgb(236,232,220)' : 'rgb(236,120,30)'; g.fillRect(q.x + 4 + i, y, 12, 7); } e.fillStyle = 'rgb(255,170,60)'; e.fillRect(q.x + 14, y - 5, 4, 4); e.fillRect(q.x + 98, y - 5, 4, 4); }
 }
-function loadStreet(seed) {
-  layoutWorld(seed);
-  if (Bake.seed !== seed) { bakeWorld(); shearBake(); Bake.seed = seed; }
+function loadStreet(seed, extra = []) {
+  layoutWorld(seed, extra); const key = seed + '|' + (extra || []).join();
+  if (Bake.seed !== key) { bakeWorld(); shearBake(); Bake.seed = key; }
   for (const k of ['poles', 'trees', 'hydrants', 'cans']) for (const o of World[k]) o.y += yo(o.x);
   for (const c of World.cars) c.y += yo(c.x + c.w / 2);
 }
