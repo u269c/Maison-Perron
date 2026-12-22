@@ -6,7 +6,9 @@
 
 A retro top-down snow-removal career game in a single HTML file, played with a PlayStation controller. In Montréal Franglais.
 
-**v0.12 · Act I · la première bordée.** Winter 1965–66, Friday 17 December, 22:00 to 07:00 on a Montréal street that is different in every new game. Gérard Perron has a used pickup, a straight blade and six or seven clients. Their driveways have to be clear before people leave for work at 7. The city plow comes by around 3:30 and fills everything back in.
+**v0.13 · Act I · la première bordée.** Winter 1965–66, Friday 17 December, 22:00 to 07:00 on a Montréal street that is different in every new game. Gérard Perron has a used pickup, a straight blade and six or seven clients. Their driveways have to be clear before people leave for work at 7. The city plow comes by around 3:30 and fills everything back in.
+
+New in 0.13: falling snow no longer comes down in rows. Every flake has its own size, speed, sway and starting point, wind gusts carry them, and how thick it falls follows the storm and eases in and out.
 
 New in 0.12: the game is now called La Grande Embordée (the folder, the file name and the saves keep the name bordee). The street is alive (src/life.js): folks walking home, dogs, a cyclist in the storm, people digging their car out, cars that drive by, park and leave, chicken deliveries, stores closing and the tavern emptying, lives behind the windows, a loud party with snowballs and badly parked cars you can honk away, a raccoon, and some nights a drunk driver, the crash and the police. Nobody on foot can be hurt, they jump. 99 trophies (src/trophies.js), on the title menu and in the pause menu. Gas to the floor and the wheel cranked in snow, blade up, makes a donut. The sidewalk tractors are patient and never bill you. New tests: life.py plays whole nights and checks every car, donut.py.
 

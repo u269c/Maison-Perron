@@ -255,8 +255,16 @@ function drawScene(withTruck = true) {
   if (withTruck && G.coach && G.coach.stage < 4) coachArrow(cam);
   for (const p of G.parts) if (p.kind === 'bang') { ctx.fillStyle = `rgba(255,90,70,${clamp(p.t, 0, 1)})`; ctx.font = '900 22px ' + UIF; ctx.textAlign = 'center'; ctx.fillText('!', p.x - cam, p.y - 6 - (1.6 - p.t) * 20); ctx.textAlign = 'left'; }
   // falling snow
-  const n = G.snowRate ? 260 : 30;
-  for (let i = 0; i < n; i++) { const s = i * 97.13, x = ((s * 13.7 + G.t * (18 + (i % 7) * 5) - G.camX * (0.6 + (i % 3) * 0.2)) % (VW + 20) + VW + 20) % (VW + 20) - 10, y = ((s * 7.3 + G.t * (40 + (i % 5) * 14)) % (VH + 10)); ctx.fillStyle = i % 4 ? 'rgba(235,240,252,0.75)' : 'rgba(255,255,255,0.95)'; ctx.fillRect(x | 0, y | 0, i % 9 ? 1 : 2, i % 9 ? 1 : 2); }
+  fallingSnow();
+}
+// every flake has its own size, speed, sway and, each time it comes back to the top, a new place to fall from; the wind gusts
+// carry them all, the near ones more. How thick it falls follows the storm and eases in and out
+const FLK = []; { const r = mulberry(1965); for (let i = 0; i < 720; i++) { const z = Math.pow(r(), 1.7); FLK.push({ x: r(), y: r(), z, v: (34 + z * 78) * (0.75 + r() * 0.5), a: (2 + r() * 9) * (0.6 + z), f: 0.5 + r() * 1.7, p: r() * TAU, k: r() * 1000, s: z > 0.8 ? 3 : z > 0.35 ? 2 : 1 }); } }
+function fallingSnow() {
+  const t = G.t, W = VW + 60, H = VH + 24, wind = t * 20 + 46 * Math.sin(t * 0.23) + 24 * Math.sin(t * 0.61 + 1.3) + 9 * Math.sin(t * 1.47 + 4);
+  const want = G.snowRate ? clamp(260 + G.snowRate * 130, 300, 720) : 26; G.flk = lerp(G.flk == null ? want : G.flk, want, 0.012); for (const [sz, o] of [[1, 0.65], [2, 0.8], [3, 0.95]]) { ctx.fillStyle = `rgba(240,244,254,${o})`; ctx.beginPath();   // one fill per size
+  for (let i = 0; i < G.flk; i++) { const q = FLK[i]; if (q.s !== sz) continue; const d = q.y * H + t * q.v, c = Math.floor(d / H), h = Math.sin(c * 127.1 + q.k * 311.7) * 43758.5453, x0 = (h - Math.floor(h)) * W;
+    const x = x0 + wind * (0.45 + q.z * 0.9) + Math.sin(t * q.f + q.p) * q.a - G.camX * (0.55 + q.z * 0.6); ctx.rect(((x % W) + W) % W - 30 | 0, d - c * H - 12 | 0, sz, sz); } ctx.fill(); }
 }
 function headCone(l, x, y, th, len, I) {
   l.save(); l.translate(x, y); l.rotate(th); const g = l.createRadialGradient(0, 0, 4, 0, 0, len); g.addColorStop(0, `rgba(255,244,214,${I})`); g.addColorStop(0.5, `rgba(200,190,160,${I * 0.5})`); g.addColorStop(1, 'rgba(0,0,0,0)');
