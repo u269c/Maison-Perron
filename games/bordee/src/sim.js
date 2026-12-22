@@ -281,8 +281,9 @@ function agentStep(a, dt) {
     }
     else if (m === 'leave') { vt = -3.4; if (Math.abs(a.x - Truck.x) > 1300) a.done = true; const rx = (P.x - a.x) * a.dir; if (rx < 0 && rx > -a.w / 2 - hx - 20 && Math.abs(P.y - a.y) < a.h / 2 + hy) vt = 0; }   // no way through: it backs all the way out
     // whoever is ahead in the same line comes first; after a while a car backs up and goes around, if there's room
-    if ((m === 'go' || m === 'around2') && !a.drunk) { let q = null; for (const b of G.agents) if (b !== a && b.solid) { const g = (b.x - a.x) * a.dir - (a.w + b.w) / 2 - (car ? 0 : 14); if (g > -30 && g < 140 && Math.abs(b.y - a.y) < (a.h + b.h) / 2 + 2 && (q == null || g < q)) q = g; }
+    if ((m === 'go' || m === 'around2' || (m === 'around' && car)) && !a.drunk) { let q = null; for (const b of G.agents) if (b !== a && b.solid) { const g = (b.x - a.x) * a.dir - (a.w + b.w) / 2 - (car ? 0 : 14); if (g > -30 && g < 140 && Math.abs(b.y - a.y) < (a.h + b.h) / 2 + 2 && (q == null || g < q)) q = g; }
       if (m === 'go') { if (q != null) vt = Math.min(vt, q < 46 ? 0 : a.vmax * (q - 40) / 70); if (q != null && a.v < 0.2) { a.waitT = (a.waitT || 0) + dt; if (car && a.waitT > 9) { a.waitT = 0; const b = agentDetourAny(a); if (b != null) { a.out = b; a.tries = 0; a.ph = 0; set('around2'); } else set('leave'); } } else a.waitT = 0; }
+      else if (m === 'around') { if (q != null && q < 14) { vt = 0; a.jam = (a.jam || 0) + dt; if (a.jam > 4) { a.jam = 0; set('leave'); } } }
       else if (!a.ph) { goal = a.o; vt = -2.4; if (q == null || q > 118 || a.mt > 7) { a.ph = 1; a.mt = 0; } }
       else { goal = a.goal = a.out; vt = a.vmax * 0.4; if ((q != null && q < 6) || (inWay && gap < 14)) vt = 0; if (a.mt > 5 && agentFits(a, 0, a.x - a.dir * a.w / 2, a.x + a.dir * 110)) set('go'); if (a.mt > 25) set('leave'); } }
     if (vt < 0) for (const b of G.agents) if (b !== a && b.solid) { const g = (a.x - b.x) * a.dir - (a.w + b.w) / 2; if (g > -40 && g < 34 && Math.abs(b.y - a.y) < (a.h + b.h) / 2 + 3) vt = 0; }   // somebody's bumper behind

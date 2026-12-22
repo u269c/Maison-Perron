@@ -14,6 +14,8 @@ function resetLife() {
   const B = World.buildings.filter((b) => !b.shop && b.w > 100 && b.x > 500 && b.x < WW - 600); if (B.length && Math.random() < 0.85) { const b = any(B), t = rn(55, 95); L.party = { b, x: b.x + b.w / 2, from: t, to: Math.min(262, t + rn(120, 160)), on: false }; }
   if (Math.random() < 0.85) L.drunkAt = rn(105, 205);
 }
+// shouts come out of a shuffled bag: you hear them all before one comes back
+const BAG = {}; function shout(k) { if (!BAG[k] || !BAG[k].length) BAG[k] = T(k).slice().sort(() => Math.random() - 0.5); return BAG[k].pop(); }
 // ── people: each one has a list of things to do ──
 function ped(x, y, q, o = {}) { const p = Object.assign({ x, y, q, sp: rn(17, 25), coat: any(COATS), hat: any(HATS), t: rn(0, 9), dv: 0, face: 1, white: 0 }, o); L.peds.push(p); return p; }
 const go = (x, y) => ({ go: [x, y] }), wait = (t, a) => ({ wait: t, anim: a }), act = (f) => ({ act: f });
@@ -37,9 +39,11 @@ function pedStep(p, dt) {
   // out of the way: people see a plow coming, and they jump
   const P = Truck, X = p.x, Yp = p.y + yo(p.x), c = Math.cos(P.th), s = Math.sin(P.th), dx = X - P.x, dy = Yp - P.y, al = dx * c + dy * s, la = -dx * s + dy * c, mv = P.v, front = 60 + Math.max(0, mv) * 11, back = -52 - Math.max(0, -mv) * 14;
   if (!p.ride && Math.abs(la) < 30 && al < front && al > back) {
-    const fast = Math.abs(mv) > 1.2; if (fast && p.dv <= 0 && al < 60 + mv * 7) { p.say = { s: any(T('heille')), t: 1.3 }; bump('dodge'); Audio.tone(rn(380, 560), 0.16, 'triangle', 0.05, 1.3); }
+    const fast = Math.abs(mv) > 1.2; if (fast && p.dv <= 0 && al < 60 + mv * 7) { p.say = { s: shout('heille'), t: 1.7 }; bump('dodge'); Audio.tone(rn(380, 560), 0.16, 'triangle', 0.05, 1.3); }
     if (fast) p.dv = 0.5; const sg = la >= 0 ? 1 : -1, v = fast ? 125 : 45; let nx = p.x - s * sg * v * dt, ny = p.y + c * sg * v * dt; if (ny < 151 || ny > 384) { ny = clamp(ny, 151, 384); nx += c * Math.sign(mv || 1) * Math.max(60, Math.abs(mv) * 17) * dt; } p.x = nx; p.y = ny; return;
   }
+  // honked at: off the road, or at least out of the headlights
+  if (p.sc > 0) { p.sc -= dt; const d = p.scY - p.y; p.anim = 'walk'; if (p.scX != null && Math.abs(p.scX - p.x) > 2) { p.face = Math.sign(p.scX - p.x); p.x += p.face * Math.min(Math.abs(p.scX - p.x), 85 * dt); return; } if (Math.abs(d) > 1.5) { p.y += Math.sign(d) * Math.min(Math.abs(d), 85 * dt); return; } if (p.sc > 0.1 && p.q[0] && p.q[0].go && p.q[0].go[1] > 176 !== p.scY > 260) return; }
   for (const a of G.agents) if ((a.kind === 'chen' || a.kind === 'plow' || a.kind === 'auto') && a.v > 0.5) { const ax = (p.x - a.x) * a.dir; if (ax > -a.w / 2 && ax < a.w / 2 + 46 && Math.abs(Yp - a.y) < a.h / 2 + 9 && a !== p.own) { p.y += (Yp > a.y ? 1 : -1) * 60 * dt; p.y = clamp(p.y, 151, 384); return; } }
   p.dv = Math.max(0, p.dv - dt);
   // a blade throwing snow buries whoever stands on the wrong side of it
@@ -111,6 +115,13 @@ function freeBad(a) { if (a.kind !== 'bad') return; Object.assign(a, { kind: 'au
 function lifeHorn() {
   bump('horns'); const t = G.t; L.hornL = (L.hornL || []).filter((q) => t - q < 10); L.hornL.push(t); if (L.hornL.length >= 10) ach('klaxon'); L.honked = true;
   if (L.coon && !L.coon.run && near2(L.coon.x, L.coon.y, 260)) { L.coon.run = true; ach('raton'); }
+  // people get out of the way, and have opinions; cars ahead hurry up, a car nose to nose with you backs out
+  let said = 0; const P = Truck, c = Math.cos(P.th), s = Math.sin(P.th), ahead = (x, y, r) => { const dx = x - P.x, dy = y - P.y, al = dx * c + dy * s, la = -dx * s + dy * c; return al > -70 && al < r && Math.abs(la) < 58; };
+  for (const p of L.peds) { const Yp = p.y + yo(p.x), d = Math.hypot(p.x - P.x, Yp - P.y); if (d > 340 || p.party || p.anim === 'in') continue; const road = p.y > 173 && p.y < 355, way = ahead(p.x, Yp, 330);
+    if (road || way) { const n = p.y < 264; p.scY = n ? rn(155, 166) : rn(363, 374); p.sc = 3.5; if (p.shovel) p.sc = 2; if (!road) { p.scX = p.x + (p.x >= P.x ? 1 : -1) * 70; }  else p.scX = null; }
+    if (!p.say && said < 3 && Math.random() < (road || way ? 0.75 : 0.3)) { said++; p.say = { s: shout('tasse'), t: 1.9 }; } }
+  for (const b of L.bikes) if (Math.hypot(b.x - P.x, b.y + yo(b.x) - P.y) < 340) { b.pull = 4; if (!b.say) b.say = { s: shout('tasse'), t: 1.9 }; }
+  for (const a of G.agents) if (a.kind === 'auto' && !a.drunk && !a.hold && ahead(a.x, a.y, 420)) { if (a.dir * c > 0) a.hurry = 5; else if (a.v < 0.6 && a.mode === 'go' && !a.slot) { a.mode = 'leave'; a.mt = 0; } }
   for (const a of G.agents) if (a.kind === 'bad' && Math.hypot(a.x - Truck.x, a.y - Truck.y) < 210) { a.honks++; if (a.honks >= 3 && !a.called) { a.called = true; toast(T('tMove'), 2.4); ped(L.party ? L.party.x : a.x, 152, [go(a.x, a.o < -30 ? 172 : 200), act(() => { freeBad(a); ach('tasse'); })], { run: true, hat: null, own: a, say: { s: 'J\'arrive, j\'arrive !', t: 2 } }); } else if (a.honks < 3) toast(T('tHonk') + ' ' + a.honks + '/3', 1.2); }
   if (L.party && L.party.on && Math.abs(L.party.x - Truck.x) < 330) { L.party.mad = 9; L.party.horn = (L.party.horn || 0) + 1; if (L.party.horn >= 5) ach('pooper'); }
 }
@@ -133,7 +144,7 @@ function crash(a, car) {   // into a parked car, at a run
 function drunkHitsUs(a) { puff('glass', a.x + a.dir * 40, a.y, 14, 60, 0.8); Audio.crunch(2, 'car'); G.shake = 9; rumble(1, 1, 400); hurt(Math.cos(Truck.th) * a.dir > 0 ? 'body' : 'front', 0.12); G.cash += 15; G.st.tips += 15; toast(T('tDrunkUs') + ' +' + money(15), 4); ach('place'); }
 // ── the hook inside agentStep: what a car does beyond "drive on and don't touch the truck" ──
 function autoBrain(a, dt, vt) {
-  const P = Truck; if (a.hold) return 0;
+  const P = Truck; if (a.hold) return 0; if (a.hurry > 0) { a.hurry -= dt; if (vt > 1) vt *= 1.6; }
   if (a.drunk) { const c = L.wreck.car, D = (c.x + (a.dir > 0 ? 0 : c.w) - a.x) * a.dir - a.w / 2, off = c.y + 14 - a.y0 - yo(c.x + c.w / 2); a.wob = (a.wob || 0) + dt; a.tgt = D < Math.abs(off) * 2 + 60 ? off * 1.15 : Math.sin(a.wob * 2.1) * 20; if ((a.wob * 1.1 | 0) !== ((a.wob - dt) * 1.1 | 0) && Math.random() < 0.4) Audio.tone(300, 0.7, 'sawtooth', 0.05 * hearing(a.x));
     for (const [u, v] of [[a.w / 2 + 3, 0], [a.w / 2, -12], [a.w / 2, 12]]) { const i = cellAt(a.x + a.dir * u, a.y + v); if (i >= 0 && Snow.M[i] === 2) { crash(a, World.cars[Snow.CID[i]]); return 0; } if (i >= 0 && Snow.M[i] === 1) { crash(a, null); return 0; } }
     if (Math.abs((P.x - a.x) * a.dir - a.w / 2 - 30) < 22 && Math.abs(P.y - a.y) < 34) { drunkHitsUs(a); crash(a, null); return 0; } return a.vmax; }
@@ -163,8 +174,8 @@ function lifeStep(dt0) {
 }
 function bikeStep(b, dt) {
   b.t += dt; const P = Truck, X = b.x, Yb = b.y + yo(X), c = Math.cos(P.th), s = Math.sin(P.th), dx = X - P.x, dy = Yb - P.y, al = dx * c + dy * s, la = -dx * s + dy * c; let v = b.v;
-  if (Math.abs((P.x - X) * b.dir - 60) < 70 && Math.abs(Yb - P.y) < 34) { v *= 0.35; b.y += (Yb < P.y ? -1 : 1) * 40 * dt; if (Math.random() < dt * 1.6) { Audio.tone(1900, 0.18, 'sine', 0.07); Audio.tone(1900, 0.2, 'sine', 0.06, 0, 0.16); } } else b.y = lerp(b.y, b.y0, clamp(dt * 1.4, 0, 1));
-  if (Math.abs(la) < 28 && al < 64 + Math.max(0, P.v) * 10 && al > -54 + Math.min(0, P.v) * 12) { const g = la >= 0 ? 1 : -1; b.x -= s * g * 120 * dt; b.y += c * g * 120 * dt; if (!b.yell) { b.yell = true; b.say = { s: any(T('heille')), t: 1.4 }; bump('dodge'); } } b.y = clamp(b.y, 156, 380);
+  if (Math.abs((P.x - X) * b.dir - 60) < 70 && Math.abs(Yb - P.y) < 34) { v *= 0.35; b.y += (Yb < P.y ? -1 : 1) * 40 * dt; if (Math.random() < dt * 1.6) { Audio.tone(1900, 0.18, 'sine', 0.07); Audio.tone(1900, 0.2, 'sine', 0.06, 0, 0.16); } } else if (b.pull > 0) { b.pull -= dt; b.y = lerp(b.y, b.y0 < 264 ? 196 : 332, clamp(dt * 2.5, 0, 1)); } else b.y = lerp(b.y, b.y0, clamp(dt * 1.4, 0, 1));
+  if (Math.abs(la) < 28 && al < 64 + Math.max(0, P.v) * 10 && al > -54 + Math.min(0, P.v) * 12) { const g = la >= 0 ? 1 : -1; b.x -= s * g * 120 * dt; b.y += c * g * 120 * dt; if (!b.yell) { b.yell = true; b.say = { s: shout('heille'), t: 1.7 }; bump('dodge'); } } b.y = clamp(b.y, 156, 380);
   for (const a of G.agents) if (a.solid && Math.abs(a.x - b.x) < a.w / 2 + 26 && Math.abs(a.y - Yb) < a.h / 2 + 9) b.y += (Yb >= a.y ? 1 : -1) * 70 * dt;
   const x0 = b.x; b.x += b.dir * v * dt; if (near2(b.x, b.y, 120)) ach('cyclo'); trackLine(x0, Yb, b.x, b.y + yo(b.x), 0.6); if (b.say && (b.say.t -= dt) <= 0) b.say = null; if (b.x < -60 || b.x > WW + 60 || Math.abs(b.x - P.x) > 1600) b.gone = true;
 }
