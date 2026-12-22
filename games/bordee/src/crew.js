@@ -13,14 +13,15 @@ const GUYS = [
 const act2 = () => !!(cr() && cr().act === 2), guy = () => { const c = cr(); return c && c.crew ? GUYS[c.crew.id] : null; }, sideMax = () => act2() ? 14 : SIDE_MAX;
 const RED_COST = 6 * MECH;   // the old pickup, fixed from wreck to fine: six hours of a mechanic (game rule)
 function startAct2() {
-  const c = cr(); c.act = 2; c.red = { dmg: 0.1 }; c.asg = {}; c.crew = null; rollGuys(c); const F = freeGaps(), s = slot(); s.extra = s.extra || [];   // the news travels: three more doors
-  for (let k = 0; k < 3 && F.length && World.clients.length + k < sideMax(); k++) s.extra.push(F.splice(Math.random() * F.length | 0, 1)[0].x);
+  const c = cr(); c.act = 2; c.red = { dmg: 0.1 }; c.asg = {}; c.crew = null; rollGuys(c); const F = freeGaps(), s = slot(); s.extra = s.extra || []; c.actN = 0;   // the news travels: up to three more doors
+  for (let k = 0; k < 3 && F.length && World.clients.length + k < sideMax(); k++) c.actN++, s.extra.push(F.splice(Math.random() * F.length | 0, 1)[0].x);
   hubStreet(); splitDoors(); H.sel = GO; H.open = 'act'; H.cur = 0; H.msg = null; Save.store(); [392, 523, 659, 784].forEach((f, i) => Audio.tone(f, 0.4, 'triangle', 0.16, 0, i * 0.14));
 }
 function rollGuys(c) { const A = GUYS.map((_, i) => i).filter((i) => !c.crew || i !== c.crew.id); c.cand = []; while (c.cand.length < 3) c.cand.push(A.splice(Math.random() * A.length | 0, 1)[0]); }
 // the split: his half is the far end of the street, so you don't work on top of each other
 function splitDoors() { const c = cr(), D = World.clients.slice().sort((a, b) => a.gap.x - b.gap.x); c.asg = {}; D.slice(Math.ceil(D.length / 2)).forEach((q) => { c.asg[q.gap.x] = 1; }); }
-const his = (q) => !!(act2() && cr().crew && cr().asg[q.gap.x]);
+const gone = () => G.state === 'play' && G.crew && (G.crew.st === 'dead' || (G.crew.st === 'off' && G.crew.at >= 999));   // broke down or never came: his doors are yours again
+const his = (q) => !!(act2() && cr().crew && cr().asg[q.gap.x] && !gone());
 function hire(id) { const c = cr(); c.crew = { id, xp: 0, nights: 0 }; c.cand = c.cand.filter((i) => i !== id); H.msg = [GUYS[id].n + ' : « ' + any(['Quand est-ce qu\'on commence ?', 'Tu l\'regretteras pas.', 'Y chauffe-tu, au moins, ton truck ?']) + ' »', '−' + money(GUYS[id].wage) + ' la nuit']; Audio.ding(); Save.store(); }
 function fire() { const c = cr(), g = guy(); H.msg = [g.n + ' : « ' + any(['Ben, bonne chance avec tes chars.', 'J\'allais lâcher anyway.', 'Pas d\'rancune. Un peu, mettons.']) + ' »', '']; c.crew = null; rollGuys(c); Save.store(); }
 const lvlUp = (k) => { const c = cr(), g = guy(); return Math.min(5, g[k] + Math.floor((c.crew.xp || 0) / 40) * (k === 'f' ? 0 : 1)); };   // a point of speed and care every forty doors
@@ -32,8 +33,8 @@ function crewNight() {   // from careerNight
 }
 const LANES = (dir) => dir > 0 ? LANE_S : LANE_N, nrm = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 function crewSay(a, s, t = 2.6) { a.say = { s, t }; }
-function crewIn(a) { const dir = -1; Object.assign(a, { st: 'lane', dir, x: WW + 60, th: Math.PI, o: 0 }); a.y = LANES(dir) + yo(WW); G.agents.push(a); a.wage = a.g.wage; }
-function crewStart(a) { const m = G.min; if (a.st !== 'off') return; if (m >= a.at) crewIn(a); else if (!a.told && m > 6 && a.why) { a.told = true; toast(a.why === 'broke' ? 'Le vieux rouge part pas. Faut passer au garage.' : a.g.n + (a.why === 'late' ? ' est en retard.' : ' est pas rentré.'), 4); } }
+function crewIn(a) { const dir = -1; Object.assign(a, { done: false, st: 'lane', dir, x: WW + 60, th: Math.PI, o: 0 }); a.y = LANES(dir) + yo(WW); G.agents.push(a); a.wage = a.g.wage; }
+function crewStart(a) { const m = G.min; if (a.st !== 'off' || (a.home && !crewPick(a))) return; if (m >= a.at) crewIn(a); else if (!a.told && m > 6 && a.why) { a.told = true; toast(a.why === 'broke' ? 'Le vieux rouge part pas. Ses portes te reviennent.' : a.g.n + (a.why === 'late' ? ' est en retard.' : ' est pas rentré. Ses portes te reviennent.'), 4); } }
 // a pose of his truck: does it touch you, or anybody else's car?
 function crewBlocked(a, x, y, th) {
   const c = Math.cos(th), s = Math.sin(th), inn = (px, py, m) => { const dx = px - x, dy = py - y, al = dx * c + dy * s, la = -dx * s + dy * c; return al > -44 - m && al < 54 + m && Math.abs(la) < 18 + m; };
@@ -52,11 +53,11 @@ function crewLine(q, off = 0) {   // the straight line he takes in a driveway: h
   G.agents = A; return r;
 }
 function crewMove(a, x, y, th, dt) {   // take the step unless somebody's in the way; honk, wait, and never drive through what's on screen
-  const b = crewBlocked(a, x, y, th); if (b && !(a.wait > 6 && (offView(a.x, 160) || b.kind === 'chen'))) { a.v = 0; a.wait = (a.wait || 0) + dt; if (b === 'you' && a.wait > 2 && !(a.hk > G.t)) { a.hk = G.t + 4; Audio.tone(300, 0.3, 'sawtooth', 0.06 * hearing(a.x)); crewSay(a, any(['Boss, tasse-toi !', 'J\'passe où, moé ?', 'Heille boss !', 'Après vous…'])); }
-    if (a.wait > 9 && b !== 'you') {   // he sorts it out himself: a honk for the ones who can move, a push for the one who can't
+  const b = crewBlocked(a, x, y, th); if (b && !(a.wait > 6 && (offView(a.x, 160) || b.kind === 'chen'))) { a.v = 0; a.wait = (a.wait || 0) + dt; a.jam = (a.jam || 0) + dt; if (b === 'you' && a.wait > 2 && !(a.hk > G.t)) { a.hk = G.t + 4; Audio.tone(300, 0.3, 'sawtooth', 0.06 * hearing(a.x)); crewSay(a, any(['Boss, tasse-toi !', 'J\'passe où, moé ?', 'Heille boss !', 'Après vous…'])); }
+    if (a.jam > 9 && b !== 'you') { a.jam = 0;   // he sorts it out himself: a honk for the ones who can move, a push for the one who can't
       if (b.kind === 'bad') { crewSay(a, 'Tasse ton char !'); Audio.tone(300, 0.4, 'sawtooth', 0.08 * hearing(a.x)); freeBad(b); a.wait = 0; } else if (b.kind === 'stuck') { crewSay(a, 'Envoye, pousse !'); b.done = true; a.wait = 0; } else if (b.kind === 'auto' && !b.drunk) { if (offView(b.x, 100)) b.done = true; else { b.mode = 'leave'; b.mt = 0; } a.wait = 4; } }
     return false; }
-  if (!b) a.wait = 0; a.x = x; a.y = y; a.th = nrm(th); return true;
+  if (!b) { a.wait = 0; a.jam = Math.max(0, (a.jam || 0) - dt * 0.7); } a.x = x; a.y = y; a.th = nrm(th); return true;
 }
 const near1 = (a, b, d) => a < b ? Math.min(b, a + d) : Math.max(b, a - d);
 function crewStep(a, dt0) {
@@ -69,7 +70,7 @@ function crewTick(a, dt) {
   if (a.st === 'idle') {   // parked in the last driveway he did, or at the curb, until something needs him
     a.v = 0; if (city || (a.cool || 0) > m) return; const p = crewPick(a); if (!p) return; a.q = p; a.tries = 0; if (a.inDoor) { if (p === a.inDoor) { a.st = 'in'; return; } a.st = 'out'; } else a.st = 'lane'; return; }
   if (a.st === 'lane') {
-    if (!q || (q.state === 'done' && q.m < 0.6)) { a.q = crewPick(a); if (!a.q) { a.v = 0; if (a.x > WW - 220) { crewMove(a, a.x - 60 * dt, LANES(-1) + yo(a.x - 60 * dt), Math.PI, dt); return; } a.st = 'idle'; a.inDoor = null; return; } a.tries = 0; return; }
+    if (!q || !his(q) || (q.state === 'done' && q.m < 0.6)) { a.q = crewPick(a); if (!a.q) { a.v = 0; if (a.x > WW - 220) { crewMove(a, a.x - 60 * dt, LANES(-1) + yo(a.x - 60 * dt), Math.PI, dt); return; } a.st = 'idle'; a.inDoor = null; return; } a.tries = 0; return; }
     if (a.lq !== q) { a.lq = q; a.line = crewLine(q); if (!a.line) { q.skipT = m + 90; a.q = null; return; } }
     const N = q.gap.side === 'n', X = q.gap.x + 28 + a.line.sx, R = 80, d = a.d || (a.d = X >= a.x ? 1 : -1), yT = N ? 288 : 240, pd = a.line.d || 0, sx = X - (pd || d) * R, rem = (sx - a.x) * d;
     if (pd && d !== pd) { if (rem < 3) { a.d = pd; return; } } else if (pd && rem < -120) { a.d = -pd; return; }
@@ -103,8 +104,8 @@ function crewTick(a, dt) {
   if (a.st === 'in2') { const p = crewPick(a); if (p && !city && !((a.cool || 0) > m)) { a.q = p; a.tries = 0; a.st = p === D ? 'in' : 'out'; return; } const y0 = (N ? 118 : 418) + yo(X), y = near1(a.y, y0, 2 * PXM * dt); a.v = 1; const A = G.agents; G.agents = []; const w = blockedAt(X, y, up, 0); G.agents = A; if (w || Math.abs(y - y0) < 0.5 || !crewMove(a, a.x, y, up, dt)) { a.v = 0; a.st = 'idle'; a.inDoor = D; if (a.fresh && Math.random() < 0.5) { a.fresh = false; crewSay(a, any(['C\'est clean, boss.', 'Une autre de faite.', 'Café ?', 'Envoye la neige !'])); } } return; }
   if (a.st === 'out') {   // back into the road, tail first, and straighten up towards the next door
     const yB = (N ? 251 : 277) + yo(X), R = 35; if (Math.abs(a.y - yB) > 0.5 && !a.turn) { a.v = -2.4; crewMove(a, a.x, near1(a.y, yB, 2.6 * sp * PXM * dt), up, dt); return; }
-    if (!a.turn) { a.turn = 1; a.u = 0; a.ax = a.x; a.ay = a.y; a.d = a.q ? (a.q.gap.x + 28 >= a.x ? 1 : -1) : 1; }
-    const du = 2 * sp * PXM * dt / (R * Math.PI / 2); if (a.un && a.u <= 0) { a.un = 0; a.turn = 0; a.d = -a.d; a.st = 'in2'; a.cool = m + 3; return; }
+    if (!a.turn) { a.turn = 1; a.u = 0; a.ax = a.x; a.ay = a.y; a.d = a.flip || (a.q ? (a.q.gap.x + 28 >= a.x ? 1 : -1) : 1); a.flip = 0; }
+    const du = 2 * sp * PXM * dt / (R * Math.PI / 2); if (a.un && a.u <= 0) { a.un = 0; a.turn = 0; a.flip = -a.d; a.st = 'in2'; a.cool = m + 3; return; }
     const u = clamp(a.u + (a.un ? -du : du), 0, 1), k = u * Math.PI / 2, d = a.d; a.v = -2;   // reversing: the nose swings towards d, the tail goes the other way
     if (crewMove(a, a.ax - d * R * (1 - Math.cos(k)), a.ay - s * R * Math.sin(k), up - (d > 0 ? s : -s) * k, dt)) { a.u = u; if (u >= 1) { a.turn = 0; a.inDoor = null; a.st = 'lane'; a.th = d > 0 ? 0 : Math.PI; a.off = 0; } }
     else if (a.wait > 11) { a.wait = 0; a.un = !a.un; }
@@ -115,10 +116,10 @@ function crewShed(a, px) { if (a.load <= 0.02) { a.load = 0; return; } const x =
 function crewLuck(a, q) {   // he bumps things too, the careless ones more; and the old truck doesn't get younger
   const c = cr(), s = lvlUp('s'); a.dmg = Math.min(1, a.dmg + 0.006); if (easy()) return;
   if (Math.random() < (6 - s) * 0.011) { const big = Math.random() < 0.25, claim = big ? CLAIM.car[2] : CLAIM.car[1]; a.dmg = Math.min(1, a.dmg + (big ? 0.16 : 0.07)); G.cash -= claim; G.st.claims += claim; G.st.crewC = (G.st.crewC || 0) + claim; toast(a.g.n + ' a accroché un char. −' + money(claim), 3.4); crewSay(a, any(['Oups.', 'Y était là, lui ?', 'Ça paraît quasiment pas.']), 3.5); if (hearing(a.x) > 0.1) Audio.crunch(big ? 2 : 1, 'car'); }
-  if (a.dmg > 0.55 && Math.random() < (a.dmg - 0.5) * 0.12) { a.st = 'dead'; a.dmg = Math.max(a.dmg, 0.9); a.down = false; toast('Le vieux rouge a lâché. ' + a.g.n + ' rentre à pied.', 4.5); crewSay(a, 'Boss… a parle pus.', 5); a.smokeT = 1; const n = q.gap.side === 'n'; ped(a.x + 26, n ? 214 : 314, [wait(4, 'proud'), go(a.x + 90, n ? 166 : 364), go(a.x + 900, n ? 166 : 364)], { coat: a.g.coat }); }
+  if (a.dmg > 0.55 && Math.random() < (a.dmg - 0.5) * 0.12) { a.st = 'dead'; a.dmg = Math.max(a.dmg, 0.9); a.down = false; toast('Le vieux rouge a lâché. ' + a.g.n + ' rentre à pied : ses portes te reviennent.', 4.5); crewSay(a, 'Boss… a parle pus.', 5); a.smokeT = 1; const n = q.gap.side === 'n'; ped(a.x + 26, n ? 214 : 314, [wait(4, 'proud'), go(a.x + 90, n ? 166 : 364), go(a.x + 900, n ? 166 : 364)], { coat: a.g.coat }); }
 }
 function crewEnd() {   // from careerEnd: pay the man
-  const a = G.crew, c = cr(), s = G.st; if (!act2()) return 0; let net = 0; if (a) { c.red.dmg = easy() ? 0 : +a.dmg.toFixed(3); if (a.wage) { const w = easy() ? 0 : a.wage; G.cash -= w; s.wage = w; net -= w; c.crew.nights++; c.crew.xp = (c.crew.xp || 0) + a.doors; } } rollGuys(c); return net;
+  const a = G.crew, c = cr(), s = G.st; if (!act2()) return 0; let net = 0; if (a) { if (!easy()) c.red.dmg = +a.dmg.toFixed(3); if (a.wage) { const w = easy() ? 0 : a.wage; G.cash -= w; s.wage = w; net -= w; c.crew.nights++; c.crew.xp = (c.crew.xp || 0) + a.doors; } } rollGuys(c); return net;
 }
 
 // ── drawing ──

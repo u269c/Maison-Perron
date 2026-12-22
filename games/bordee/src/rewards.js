@@ -15,7 +15,7 @@ const Pace = { log: [], last: 0, asked: 0, got(size, what) { this.log.push([+G.t
   const c = cr(), n = c ? c.hist.length : 9, k = c ? c.k : 3; if (n === 0) return 50; if (n <= 2 || (act2() && c.crew && (c.crew.nights || 0) < 2)) return 110; return [110, 150, 190, 210, 190, 160, 120, 100][k % 8] * (G.lvl === 2 ? 0.8 : 1); } };
 function rwNight() {
   Object.assign(Rw, { pend: [], pops: [], coins: [], pills: [], cur: null, n: {}, chain: 0, best: 0, chainT: 0, recT: 0, flash: null, flashN: 0, extra: 0, grades: [0, 0, 0], card: 11, rev: 0, atDoor: null }); Object.assign(Pace, { log: [], last: G.t, asked: 0 });
-  const c = cr(), n = c ? c.hist.length : 0, r = mulberry(((slot() || {}).seed || 1) * 31 + n * 977 + 5), P = BETS.filter((b) => b[3] <= n && !(b[0] === 'fancy' && !World.clients.some((q) => q.picky && !his(q)))), used = {}; Rw.bets = [];
+  const c = cr(), n = c ? c.hist.length : 0, r = mulberry(((slot() || {}).seed || 1) * 31 + n * 977 + 5), P = BETS.filter((b) => b[3] <= n && !(b[0] === 'donut' && own('quatre')) && !(b[0] === 'fancy' && !World.clients.some((q) => q.picky && !his(q)))), used = {}; Rw.bets = [];
   while (Rw.bets.length < 3 && P.length) { const b = P.splice(r() * P.length | 0, 1)[0]; if (used[b[0]]) continue; used[b[0]] = 1; Rw.bets.push({ k: b[0], n: b[1], s: b[2], have: 0, st: 0 }); }
 }
 // anything countable comes through here (bump() calls it too)
@@ -34,7 +34,8 @@ const doorXY = (c) => [c.gap.x + 28, (c.gap.side === 'n' ? 206 : 322) + yo(c.gap
 // paid for a pass: the money flies now, the grade comes when you leave the door, so a second go along the edges counts
 function rwPass(c, pp) { const [x, y] = doorXY(c), n = Math.max(2, Math.min(7, Math.round(pp))); if (pp > 0) coins(x, y, n); Rw.pend.push({ c, best: c.m == null ? 1 : c.m, t: G.t }); Pace.got(0, 'pass'); if (G.min < 60) rwCount('early'); }
 function rwGrade(q) {
-  const g = gradeOf(q.best), [x, y] = doorXY(q.c), [s, col] = GRADES[g], c = cr(); Rw.grades[g]++; Rw.chain = Rw.chainT > 0 ? Rw.chain + 1 : 1; Rw.chainT = CHAIN_T; Rw.best = Math.max(Rw.best || 0, Rw.chain);
+  const g = q.end > 0.85 ? 0 : gradeOf(q.best),   // the best you got it, unless the pile fell back in the mouth
+     [x, y] = doorXY(q.c), [s, col] = GRADES[g], c = cr(); Rw.grades[g]++; Rw.chain = Rw.chainT > 0 ? Rw.chain + 1 : 1; Rw.chainT = CHAIN_T; Rw.best = Math.max(Rw.best || 0, Rw.chain);
   pop(x, y - 8, s, col, 22 + g * 4); if (Rw.chain > 1) pop(x, y + 20, '×' + Rw.chain, '#ff8a2a', 20); const up = Math.pow(2, Math.min(Rw.chain - 1, 8) * 2 / 12); for (let i = 0; i <= g; i++) Audio.tone([523, 659, 784][i] * up, 0.18, 'triangle', 0.1, 0, i * 0.08); rumble(0.1 + g * 0.1, 0.2, 90);
   if (c) c.xp = (c.xp || 0) + GRADES[g][2] + Math.min(5, Rw.chain - 1); Pace.got(g === 2 || Rw.chain >= 3 ? 1 : 0, s + ' ×' + Rw.chain);
   if (g >= 1) rwCount('clean'); if (g === 2) rwCount('asph'); if (Rw.chain === 3) rwCount('chain3'); if (Rw.chain === 5) rwCount('chain5');
@@ -46,7 +47,7 @@ function record(k, v, name, s, min) { const R = Save.d.pr || (Save.d.pr = {}), w
 function rwHit(lvl) { if (lvl >= 2 && Rw.chain > 1) { pop(Truck.x, Truck.y - 34, 'CHAÎNE CASSÉE', '#ff7a6a', 16); } if (lvl >= 2) { Rw.chain = 0; Rw.chainT = 0; } }
 // ── every frame of a night ──
 function rwStep(dt) {
-  const P = Truck; for (let i = Rw.pend.length - 1; i >= 0; i--) { const q = Rw.pend[i]; q.best = Math.min(q.best, q.c.m == null ? 1 : q.c.m); const [x, y] = doorXY(q.c); if (Math.hypot(P.x - x, P.y - y) > 135 || G.t - q.t > 25 || Rw.pend.length > i + 1) { Rw.pend.splice(i, 1); rwGrade(q); } }
+  const P = Truck; for (let i = Rw.pend.length - 1; i >= 0; i--) { const q = Rw.pend[i]; q.end = q.c.m == null ? 1 : q.c.m; q.best = Math.min(q.best, q.end); const [x, y] = doorXY(q.c); if (Math.hypot(P.x - x, P.y - y) > 135 || G.t - q.t > 60 || Rw.pend.length > i + 1) { Rw.pend.splice(i, 1); rwGrade(q); } }
   if (Rw.chainT > 0 && !Rw.pend.length && (Rw.chainT -= dt * (G.skip > 0 ? 0 : 1)) <= 0) Rw.chain = 0;
   if (P.v < -0.3) { Rw.rev -= P.v * dt; if (Rw.rev > 30) { Rw.rev = -1e9; rwCount('rev'); } } else if (P.v > 0.3 && Rw.rev > 0) Rw.rev = 0;
   if (!Rw.n.fast && P.v * 3.6 >= 45) rwCount('fast');
@@ -58,7 +59,7 @@ function rwStep(dt) {
 function offerSomething() {
   if (window.__calm && !window.__pace) return;
   const O = [], near = (A, r) => A.some((q) => Math.abs(q.x - Truck.x) < r), todo = World.clients.some((c) => c.state !== 'done' && !his(c));
-  if (todo) O.push(['clean', 95, 'une passe CLEAN ou mieux']); if (near(World.cans.filter((q) => !q.fly), 700)) O.push(['cans', 45, 'une poubelle dans les airs']); if (G.fell > 2) O.push(['donut', 50, 'un beigne']); if (L.peds.filter((p) => Math.abs(p.x - Truck.x) < 350).length > 1) O.push(['scoot', 30, 'tasse du monde au klaxon']);
+  if (todo) O.push(['clean', 95, 'une passe CLEAN ou mieux']); if (near(World.cans.filter((q) => !q.fly), 700)) O.push(['cans', 45, 'une poubelle dans les airs']); if (G.fell > 2 && Truck.drive !== 'awd') O.push(['donut', 50, 'un beigne']); if (L.peds.filter((p) => Math.abs(p.x - Truck.x) < 350).length > 1) O.push(['scoot', 30, 'tasse du monde au klaxon']);
   if (Rw.extra < 1 && !G.jobs.some((j) => j.state === 'open') && G.min < 460) O.push(['JOB']);
   const A = O.filter((o) => o[0] !== Rw.lastO), o = (A.length ? A : O)[Math.random() * (A.length || O.length) | 0]; if (!o) return; Rw.lastO = o[0]; if (o[0] === 'JOB') { Rw.extra++; offerDoor(); return; }
   Rw.flash = { k: o[0], t: o[1], t0: o[1], s: o[2] }; Rw.flashN++; Audio.tone(880, 0.09, 'square', 0.05); Audio.tone(1175, 0.12, 'square', 0.05, 0, 0.1);
@@ -79,7 +80,8 @@ function drawRewards() {   // over the HUD
   if (Rw.pulse > 0) { ctx.strokeStyle = `rgba(255,210,63,${Rw.pulse})`; ctx.lineWidth = 3; rrect(ctx, VW - 134, 10, 124, 44, 8); ctx.stroke(); }
   let y = 96; if (Rw.chain > 1 && Rw.chainT > 0) { ctx.globalAlpha = 0.9; panel(VW - 132, y, 120, 34, 0.8); txt('×' + Rw.chain, VW - 122, y + 15, 21, '#ff8a2a', 'left', 900); txt('de suite', VW - 22, y + 15, 13, '#f4f7fa', 'right', 800); ctx.fillStyle = '#26303d'; ctx.fillRect(VW - 122, y + 27, 100, 3); ctx.fillStyle = '#ff8a2a'; ctx.fillRect(VW - 122, y + 27, 100 * Rw.chainT / CHAIN_T, 3); ctx.globalAlpha = 1; y += 42; }
   if (Rw.flash) { const f = Rw.flash; ctx.font = '800 14px ' + UIF; const w = Math.max(150, ctx.measureText(f.s).width + 24); panel(VW - 12 - w, y, w, 48, 0.88); txt('DÉFI ÉCLAIR', VW - 2 - w, y + 14, 11, '#6fe0ff', 'left', 800, MONO); txt(f.s, VW - 2 - w, y + 31, 14, '#f4f7fa', 'left', 800); ctx.fillStyle = '#6fe0ff'; ctx.fillRect(VW - 2 - w, y + 42, (w - 20) * f.t / f.t0, 3); y += 56; }
-  if (Rw.card > 0 && !G.coach && !G.list && !G.pause) { ctx.globalAlpha = clamp(Rw.card, 0, 1); drawBets(VW - 312, y, 300); ctx.globalAlpha = 1; }
+  if (Rw.card > 0 && !G.coach && !G.list && !G.pause) { ctx.globalAlpha = clamp(Rw.card, 0, 1); drawBets(VW - 312, y, 300); ctx.globalAlpha = 1; y += 96; }
+  Rw.low = y;
   const p = Rw.cur; if (p && Tr.cur == null) { const k = clamp(Math.min(Rw.t / 0.2, ((p.size ? 3 : 1.7) - Rw.t) / 0.25), 0, 1); ctx.font = '900 17px ' + UIF; const wa = ctx.measureText(p.a).width; ctx.font = '700 14px ' + UIF; const w = wa + ctx.measureText(p.b).width + 52, x = VW / 2 + 40 - w / 2, yy = VH - 56 + (1 - k) * 60; ctx.fillStyle = 'rgba(14,18,28,0.92)'; rrect(ctx, x, yy, w, 36, 18); ctx.fill(); ctx.strokeStyle = p.col; ctx.lineWidth = 2; ctx.stroke(); txt(p.a, x + 18, yy + 19, 17, p.col, 'left', 900); txt(p.b, x + w - 18, yy + 19, 14, '#f4f7fa', 'right', 700); }
 }
 function drawBets(x, y, w) { panel(x, y, w, 88, 0.9); txt('LES PARIS DE MARCEL · ' + money(BET), x + 14, y + 16, 11.5, '#ffb84a', 'left', 800, MONO); Rw.bets.forEach((b, i) => { const yy = y + 36 + i * 19; ctx.strokeStyle = b.st ? '#7cf59a' : '#5d6b7c'; ctx.lineWidth = 2; ctx.strokeRect(x + 15, yy - 6, 11, 11); if (b.st) { ctx.fillStyle = '#7cf59a'; ctx.fillRect(x + 18, yy - 3, 5, 5); } txt(b.s, x + 35, yy, 13.5, b.st ? '#7cf59a' : '#f4f7fa', 'left', 700); if (b.n > 1 && !b.st) txt(b.have + '/' + b.n, x + w - 12, yy, 12, '#9aa6c8', 'right', 800, MONO); }); }

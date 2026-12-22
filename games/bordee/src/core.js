@@ -2,7 +2,7 @@
 // ── LA GRANDE EMBORDÉE · Les Productions Maison Perron ─────────────────────
 // Act I slice: the first storm of winter 1965–66, rue Masson, one pickup, twelve driveways.
 // Everything is drawn in code and every sound is synthesized live. One file, no dependencies.
-const VERSION = '0.17';
+const VERSION = '0.18';
 const VW = 960, VH = 540;                 // the screen, in game pixels
 const PXM = 16;                           // pixels per metre
 const CS = 2;                             // snow cell size in pixels (12.5 cm)
@@ -20,9 +20,11 @@ const MONO = 'ui-monospace, "SF Mono", Menlo, Consolas, monospace';
 
 // ── SAVE ──────────────────────────────────────────────────────────────
 const Save = { d: { rumble: 2, cur: 0, slots: [null, null, null] },   // three games; each one keeps its street (a seed), its nights and its best
-  load() { try { const s = JSON.parse(localStorage.getItem('bordee.v1') || 'null'), o = s || JSON.parse(localStorage.getItem('bordee.v0') || '{}'); if (s) Object.assign(this.d, s); else for (const k of ['rumble', 'dynCam', 'easy']) if (k in o) this.d[k] = o[k]; if (!Array.isArray(this.d.slots) || this.d.slots.length !== 3) this.d.slots = [null, null, null]; } catch (e) { /* private mode */ } },
+  load() { try { const s = JSON.parse(localStorage.getItem('bordee.v1') || 'null'), o = s || JSON.parse(localStorage.getItem('bordee.v0') || '{}'); if (s) Object.assign(this.d, s); else for (const k of ['rumble', 'dynCam', 'easy']) if (k in o) this.d[k] = o[k]; if (!Array.isArray(this.d.slots) || this.d.slots.length !== 3) this.d.slots = [null, null, null]; } catch (e) { try { const bad = localStorage.getItem('bordee.v1'); if (bad) localStorage.setItem('bordee.v1.bad', bad); } catch (_) { /* private mode */ } } },
   store() { try { localStorage.setItem('bordee.v1', JSON.stringify(this.d)); } catch (e) { /* full */ } } };
 Save.load();
+// another tab saved: take its version, but stay on your own slot. Last one to write used to wipe the other
+addEventListener('storage', (e) => { if (e.key !== 'bordee.v1' || !e.newValue) return; const cur = Save.d.cur; Save.load(); Save.d.cur = cur; });
 
 // ── WORDS (FR first, EN a toggle away) ─────────────────────────────────
 // One language, the city's: Franglais. No French or English version.
@@ -31,7 +33,7 @@ const TXT = {
     dashL: 'DASH', dash0: 'FORD 65', dash1: 'GRAPPE RADIALE',
     rOff: 'OFF', rSoft: 'SOFT', rStrong: 'FULL PIN', press: 'Pèse sur ✕',
     padOk: 'CONTROLLER OK', padNone: 'CONTROLLER : PÈSE SUR UN PITON', padFocus: 'CONTROLLER : CLIQUE DANS LA GAME D\'ABORD', padBlocked: 'CONTROLLER : BLOQUÉ PAR CETTE PAGE',
-    v01: 'v0.17 · Actes I pis II',
+    v01: 'v0.18 · Actes I pis II',
     introT: 'HIVER 1965–66',
     intro: ['Gérard Perron a 34 ans, un pick-up usagé, une blade droite pis {Nw} clients sur {st}.',
       'Il neige depuis le souper. Le monde part travailler à 7 h. Leurs driveways doivent être clean.',
@@ -55,9 +57,9 @@ const TXT = {
     rMaxLoad: 'Plus gros load', rHits: 'Accrochages', rLitres: 'Gaz brûlé', rTop: 'Top speed', rAngle: 'Angle moyen',
     cont: '✕ Continuer', again: '✕ Rejouer la nuit · ○ Menu',
     alm: (s) => [(s.k <= 1 ? 'Première' : s.k >= 8 ? 'Dernière' : s.k + 'e') + ` storm de l'hiver : ${s.fall} cm sur ${s.st}.`,
-      s.done === s.n ? 'Tous les driveways clean avant 7 h. Le monde est ben content.' : `${s.done} driveways sur ${s.n} faits à temps. ${s.n - s.done === 1 ? 'Un client pas content' : s.n - s.done + ' clients pas contents'} pantoute.`,
+      s.done === s.n ? 'Tous les driveways clean avant 7 h. Le monde est ben content.' : `${s.done} driveway${s.done > 1 ? 's' : ''} sur ${s.n} ${s.done > 1 ? 'verts' : 'vert'} à 7 h. ${s.late > 1 ? s.late + ' clients ont pelleté eux-mêmes.' : s.late ? 'Un client a pelleté lui-même.' : 'Les autres ont payé la moitié.'}`,
       s.compl ? `${s.compl} plainte${s.compl > 1 ? 's' : ''}. Ça va jaser sur la rue.` : 'Pas une maudite plainte. Ça va jaser de ça aussi.',
-      s.broke ? 'La hose a lâché en plein milieu du shift.' : 'Le vieux pick-up a toughé la nuit.',
+      s.broke ? 'La hose a lâché en plein milieu du shift.' : s.garage > 60 ? `${s.truck} est rentré ben magané. Le garagiste se frotte les mains.` : `${s.truck} a toughé la nuit.`,
       s.k >= 8 ? 'La neige va fondre. Y serait temps.' : 'Thérèse a gardé du café au chaud.'],
     endNote: 'C\'est tout pour l\'Acte I so far. Le reste de l\'hiver s\'en vient.',
     week: ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'], date: '17 déc. 1965', date2: '18 déc. 1965', nap: 'Dormir dans le truck', napping: 'Zzz… le heater au boutte', rSide: 'Jobs à côté', sign1: 'Un voisin signe avec toi pour la prochaine storm !', signN: '{k} voisins signent pour la prochaine storm !', rdNet: 'Radio : pas de signal ici. Joue avec le fichier téléchargé, avec internet.', rdNone: 'rien que du static', rdClick: 'clique une fois dans la game', howRadK: 'Radio : V on/off · Z / X change de poste · C change de pays (Montréal, France, 日本…), en direct', howRadP: 'Radio : D-pad ↓ on/off · ← → change de poste · ↑ change de pays (Montréal, France, 日本…), en direct', picky: 'fancy', tPicky: ' : « Ça c\'est clean ! »', howPicky: '★ Client fancy : gratte jusqu\'à la ligne sur sa jauge, pis la passe paye le double.', tShove: 'La Ville te tasse, pis t\'envoie le bill !', trT: 'TROPHÉES', donut: ['Un beigne !', 'Deux beignes !', 'LA TOUPIE !'], heille: ['Heille !', 'Woh !', 'Wô menute !', 'T\'es malade !', 'Attention !', 'Ayoye !', 'Es-tu tombé sur la tête ?', 'Woh les moteurs !', 'Wô bec !', 'R\'garde où tu vas !', 'Ôte-toi d\'là !', 'Maudit fou !', 'Espèce de cornichon !', 'Gros nono !', 'Grand niaiseux !', 'Tabarouette !', 'Tabarnouche !', 'Câline de bine !', 'Saperlipopette !', 'Mautadit !', 'Bout d\'viarge !', 'Torrieu !', 'Batinse !', 'Bonyenne !', 'Cré maudit !', 'Ben là là !', 'T\'as-tu ton permis ?', 'Yé où, ton permis ?', 'Apprends à chauffer !', 'Chauffard !', 'Les yeux, c\'est pour voir !', 'Mets tes lunettes !', 'C\'t un trottoir, ça !', 'Va jouer dans l\'trafic !', 'T\'es pas tout seul !', 'J\'ai failli mourir !', 'Mon cœur !', 'Mes bottes neuves !', 'Mon foulard !', 'Ma tuque !', 'Tu vas m\'tuer !', 'Slaque un peu !', 'Pogne pas les nerfs !', 'Capote pas !', 'Franchement !', 'Voyons, toé !', 'Ça va pas, non ?', 'T\'as l\'air fin, là !', 'Fais attention, épais !', 'Tête de pioche !', 'Tête d\'eau !', 'Pas d\'allure !', 'J\'vas l\'dire à ta mère !', 'J\'appelle la police !', 'J\'ai pris ta plaque !', 'Retourne à Laval !'], tasse: ['Correct, correct !', 'Les nerfs !', 'On t\'a entendu !', 'Y a du monde qui dort !', 'Oui, oui, j\'me tasse !', 'Minute, papillon !', 'Klaxonne pas après moé !', 'Ça va, ça va !', 'Deux secondes !', 'Bon, bon, bon…'], burr: ['Ben voyons donc !', 'Brrr !', 'Ah ben là !', 'Mon char !'], drunk: ['J\'ai rien bu !', 'Y était pas là, lui…', 'Chu correct, chu correct'], tCrash: 'BANG ! Un gars chaud vient de rentrer dans un char.', tDrunkUs: 'Le gars chaud te rentre dedans. Il paye cash, pas de police', tMove: 'Le gars s\'en vient tasser son char', tHonk: 'Mal parké ! Klaxonne', jDone: 'Job faite', jFree: 'gaz gratis pour la nuit !', jGas: 'GAZ GRATIS', jDoor: ['Hey, tu ferais-tu la mienne ?', 'Mon gars m\'a lâché. T\'as-tu deux minutes ?', 'Cash, là, tout de suite !', 'J\'ai le dos fini. Tu me sauves la vie ?'], jStation: 'La station : cleane ma cour, ton gaz est gratis à soir', jLot: 'L\'épicier : faut que ma cour soit clean pour l\'ouverture', jHyd: 'La Ville : une borne-fontaine à dégager', km: 'km/h', blade: 'BLADE', up: 'UP', down: 'DOWN',
@@ -117,7 +119,7 @@ function readInput() {
     S.steer += lx; S.gas = Math.max(S.gas, bv(7)); S.brake = Math.max(S.brake, bv(6));
     if (Math.abs(ax[2] || 0) > 0.2) S.angle = clamp(rx * 1.15, -1, 1);
     S.angStep += (b(5) ? 1 : 0) - (b(4) ? 1 : 0);
-    raw.x ||= b(0); raw.o ||= b(1); raw.sq ||= b(2); raw.tri ||= b(3); raw.opt ||= b(9); raw.pad ||= b(17) || b(8);
+    raw.x ||= b(0); raw.o ||= b(1); raw.sq ||= b(2); raw.tri ||= b(3); raw.opt ||= b(9); raw.pad ||= b(17) || (gp.buttons.length < 18 && b(8));   // the touchpad; Share only where there's no touchpad
     raw.up ||= b(12) || (ax[1] || 0) < -0.6; raw.down ||= b(13) || (ax[1] || 0) > 0.6; raw.left ||= b(14) || (ax[0] || 0) < -0.6; raw.right ||= b(15) || (ax[0] || 0) > 0.6;
     raw.l1 ||= b(4); raw.r1 ||= b(5); raw.rl ||= b(14); raw.rr ||= b(15); raw.ru ||= b(12); raw.rd ||= b(13);
   }

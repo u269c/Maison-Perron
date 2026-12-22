@@ -13,7 +13,7 @@ function addJob(j) { G.jobs.push(Object.assign({ state: 'open', t0: G.min, cov: 
 function offerDoor() {
   const used = G.jobs.map((j) => j.gap), free = World.gaps.filter((g) => g.client == null && !used.includes(g)); if (!free.length) return;
   const near = free.sort((a, b) => Math.abs(a.x - Truck.x) - Math.abs(b.x - Truck.x)).slice(0, 3), g = near[Math.random() * near.length | 0], n = g.side === 'n';
-  const names = TXT.names.filter((q) => !World.clients.some((c) => c.name === q) && !G.jobs.some((j) => j.name === q)), name = names[Math.random() * names.length | 0] || 'Un voisin';
+  const name = houseName(g.x);
   const cells = n ? cellsIn(g.x + 2, g.x + 54, 30, Y.face) : cellsIn(g.x + 2, g.x + 54, Y.bot, WH - 24), mouth = n ? cellsIn(g.x + 2, g.x + 54, Y.face, Y.r1) : cellsIn(g.x + 2, g.x + 54, Y.p2, Y.bot);
   if (covOf(cells) > 0.5) return; const pay = G.fell > 13 ? 7 : 5;
   addJob({ kind: 'door', gap: g, name, pay, cells, mouth, need: 0.6, until: G.min + 60, x: g.x + 28, y: (n ? Y.face - 44 : Y.bot + 44) + yo(g.x + 28), px: g.x - 9, py: (n ? Y.face + 8 : Y.bot - 12) + yo(g.x), box: [g.x + 2, n ? 32 : Y.bot + 2, 52, n ? Y.r1 - 34 : WH - 28 - Y.bot], say: name + ' : ' + T('jDoor')[Math.random() * T('jDoor').length | 0] + ' · ' + money(pay) });
@@ -46,7 +46,7 @@ function jobsStep(dt) {
 // every second door you do on the side, the last neighbour signs up for the next storm
 function signUps() { const s = slot(); G.signed = []; if (!s) return; s.side = (s.side || 0) + G.sideDoors.length; s.extra = s.extra || []; let due = Math.floor(s.side / 2) - (s.signedN || 0); for (const x of G.sideDoors.slice().reverse()) if (due > 0 && World.clients.length + G.signed.length < sideMax() && !s.extra.includes(x)) { due--; s.signedN = (s.signedN || 0) + 1; s.extra.push(x); G.signed.push(x); } }
 // ── a nap in the truck: straight to the next thing that matters ──
-function sleepTo() { const m = G.min, c = [...storm().b.map((q) => q[0]), 316, END_MIN - 1].filter((q) => q > m + 6); return Math.min(...c); }
+function sleepTo() { const m = G.min, c = [...storm().b.map((q) => q[0]), 316, END_MIN - 1].filter((q) => q > m + (q === 316 ? 0.5 : 6)); return Math.min(...c); }
 function canSleep() { return !G.snowRate && G.min > 5 && !(G.min > 316 && G.min < 364) && World.clients.every((c) => c.state === 'done') && !G.agents.some((a) => a.kind === 'plow'); }
 
 // ── drawing ──
@@ -86,5 +86,5 @@ function edgeTags() {
   if (doorsOn() && !(G.coach && G.coach.stage < 4)) for (const A of [L, R]) { const D = World.clients.filter((c) => c.state !== 'done' && !his(c) && (A === L ? scrX(c.gap.x + 28) < 10 : scrX(c.gap.x + 28) > VW - 10)); if (D.length) A.push([String(D.length), D.some((c) => c.state === 'refilled') ? '#ffd23f' : '#ff8a2a', true]); }   // how many of your doors are waiting that way
   if (G.coach && G.coach.stage < 4) put(World.clients[G.coach.k].gap.x + 28, '', '#ffd23f');
   for (const j of G.jobs) if (j.state === 'open') put(j.x, jobTag(j), jobCol(j)); for (const a of G.agents) if (a.kind === 'stuck' && !a.done) put(a.x, '!', '#ff8a7e'); if (G.crew && G.crew.st !== 'off') put(G.crew.x, G.crew.g.n, '#ff6a5a');
-  for (const [side, A] of [[-1, L], [1, R]]) A.slice(0, 5).forEach(([s, col, hs], i) => { ctx.font = '900 14px ' + UIF; const w = ctx.measureText(s).width + (hs ? 50 : 30), y = 176 + i * 32, x = side < 0 ? 8 : VW - 8 - w; ctx.globalAlpha = hs ? 0.6 : 1; ctx.fillStyle = 'rgba(10,16,28,0.85)'; rrect(ctx, x, y - 13, w, 26, 8); ctx.fill(); ctx.fillStyle = col; const ax = side < 0 ? x + 8 : x + w - 8; ctx.beginPath(); ctx.moveTo(ax, y); ctx.lineTo(ax - side * 9, y - 6); ctx.lineTo(ax - side * 9, y + 6); ctx.fill(); if (hs) house3(side < 0 ? x + 22 : x + 9, y - 9, col); if (s) txt(s, (side < 0 ? x + 21 : x + 9) + (hs ? 21 : 0), y + 1, 14, '#f4f7fa', 'left', 900);  ctx.globalAlpha = 1; });
+  for (const [side, A] of [[-1, L], [1, R]]) A.slice(0, 5).forEach(([s, col, hs], i) => { ctx.font = '900 14px ' + UIF; const w = ctx.measureText(s).width + (hs ? 50 : 30), y = (side > 0 ? Math.max(176, (Rw.low || 0) + 14) : 176) + i * 32, x = side < 0 ? 8 : VW - 8 - w; ctx.globalAlpha = hs ? 0.6 : 1; ctx.fillStyle = 'rgba(10,16,28,0.85)'; rrect(ctx, x, y - 13, w, 26, 8); ctx.fill(); ctx.fillStyle = col; const ax = side < 0 ? x + 8 : x + w - 8; ctx.beginPath(); ctx.moveTo(ax, y); ctx.lineTo(ax - side * 9, y - 6); ctx.lineTo(ax - side * 9, y + 6); ctx.fill(); if (hs) house3(side < 0 ? x + 22 : x + 9, y - 9, col); if (s) txt(s, (side < 0 ? x + 21 : x + 9) + (hs ? 21 : 0), y + 1, 14, '#f4f7fa', 'left', 900);  ctx.globalAlpha = 1; });
 }

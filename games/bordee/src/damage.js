@@ -33,10 +33,10 @@ const PARTS = {
 };
 const PART_KEYS = Object.keys(PARTS);
 // easy mode: the damage still shows, on the truck and on the street, but nothing costs money or reputation and the truck drives like new
-const easy = () => Save.d.easy === true;
+const easy = () => G.easyN != null ? G.easyN : Save.d.easy === true;   // a night keeps the mode it started with; the switch counts for the next one
 const NO_DMG = Object.fromEntries(Object.keys(PARTS).map((k) => [k, 0]));
 const dmgEff = () => easy() ? NO_DMG : Truck.dmg;
-const Dmg = { decals: [], ices: [], arcs: [], walls: new Map(), cool: new Map(), patched: false, said: {} };
+const Dmg = { decals: [], ices: [], arcs: [], walls: new Map(), cool: new Map(), kiss: new Map(), patched: false, said: {} };
 
 Object.assign(TXT, {
   kiss: 'Tap de bumper', lv: ['', 'Scratch', 'Bosse', 'Smashé !'],
@@ -73,7 +73,7 @@ Object.assign(Audio, {
 
 function dmgReset() {
   Truck.dmg = {}; for (const k of PART_KEYS) Truck.dmg[k] = 0; Truck.heat = 0; Truck.cooked = false; Truck.dents = []; Truck.gasNow = 0;
-  Dmg.decals = []; Dmg.ices = []; Dmg.arcs = []; Dmg.walls = new Map(); Dmg.cool = new Map(); Dmg.said = {};
+  Dmg.decals = []; Dmg.ices = []; Dmg.arcs = []; Dmg.walls = new Map(); Dmg.cool = new Map(); Dmg.kiss = new Map(); Dmg.said = {};
   for (const c of World.cans) { c.fly = null; c.hit = false; }
 }
 function say(key, d = 2.6) { if (Dmg.said[key]) return; Dmg.said[key] = true; toast(T(key), d); }
@@ -117,9 +117,10 @@ function puff(kind, x, y, n, sp, life, extra = {}) { for (let i = 0; i < n; i++)
 function impact(hit, v, idx, scrape = false) {
   const P = Truck, w = whatAt(hit), lvl = scrape ? 1 : lvlOf(v); if (!lvl) return;
   if (scrape) { const key = w.obj || w.type, last = Dmg.cool.get(key) || -9; if (G.t - last < 1.1) return; Dmg.cool.set(key, G.t); }
-  const kmh = v * 3.6, o = w.obj, prev = o ? (o.dmg || 0) : 0, tbl = CLAIM[w.type] || CLAIM.edge;
+  const kmh = v * 3.6, o = w.obj, prev = o && w.type !== 'own' ? (o.dmg || 0) : 0, tbl = CLAIM[w.type] || CLAIM.edge;
   const kiss = lvl === 1 && !scrape && v < 3.1;   // under 11 km/h it's chrome on chrome: a noise, a mark, no bill
-  let claim = 0; if (o && lvl > prev) { claim = easy() || kiss ? 0 : tbl[lvl] - tbl[prev]; if (!kiss) o.dmg = lvl; }
+  if (kiss) { const key = w.obj || w.type, last = Dmg.kiss.get(key) || -9; Dmg.kiss.set(key, G.t); if (G.t - last < 1.5) return; }
+  let claim = 0; if (o && lvl > prev) { claim = easy() || kiss ? 0 : tbl[lvl] - tbl[prev]; if (!kiss && w.type !== 'own') o.dmg = lvl; }
   // the truck's share, on the parts that touched
   const amt = (kiss ? 0.01 : [0, 0.05, 0.18, 0.45][lvl]) * (HARD[w.type] || 1) * (scrape ? 0.45 : 1); let main = null, mainA = 0;
   for (const [part, k] of zoneParts(idx)) { hurt(part, amt * k); if (amt * k > mainA) { mainA = amt * k; main = part; } }
@@ -132,8 +133,8 @@ function impact(hit, v, idx, scrape = false) {
   if (w.type === 'wall') Dmg.decals.push({ kind: 'crack', x: hit.x, y: hit.y, l: lvl, r: Math.random() * 1e6 | 0, side: o.side });
   // money and the book
   if (claim) { G.cash -= claim; G.st.claims += claim; G.st.claimsBy[w.type] = (G.st.claimsBy[w.type] || 0) + claim; }
-  G.st.hits++; if (!kiss) { trHit(w.type, lvl, kmh); rwHit(lvl); } G.st.hitsBy[lvl]++; G.st.worst = Math.max(G.st.worst, kmh);
-  G.st.log.push({ min: G.min, type: w.type, l: lvl, kmh, claim, part: main, scrape });
+  if (kiss) G.st.taps = (G.st.taps || 0) + 1; else { G.st.hits++; G.st.hitsBy[lvl]++; trHit(w.type, lvl, kmh); rwHit(lvl); } G.st.worst = Math.max(G.st.worst, kmh);
+  if (!kiss) G.st.log.push({ min: G.min, type: w.type, l: lvl, kmh, claim, part: main, scrape });
   // feel it
   const metal = METAL[w.type];
   puff(metal ? 'spark' : w.type === 'wall' ? 'dust' : w.type === 'tree' || w.type === 'pole' ? 'chip' : 'dust', hit.x, hit.y, 4 + lvl * 6, 30 + lvl * 30, 0.5);
@@ -150,7 +151,7 @@ function consequences(type, o, lvl, hit) {
     G.rep -= [0, 0.25, 0.5, 1][lvl];
     if (lvl === 3 && type === 'car') { say('tCarSmash', 3); G.st.compl++; G.st.complByCause.hit = (G.st.complByCause.hit || 0) + 1; Audio.glass(); }
     if (type === 'milk' && lvl >= 2) Dmg.decals.push({ kind: 'milk', x: hit.x, y: hit.y, l: lvl, r: Math.random() * 1e6 | 0 });
-  } else if (type === 'own') { o.dmg = 0; if (G.crew) { G.crew.dmg = Math.min(1, G.crew.dmg + [0, 0.02, 0.08, 0.2][lvl]); crewSay(G.crew, any(['BOSS !', 'Es-tu correct, boss ?', 'C\'est ton truck, moi j\'dis ça…']), 3); }
+  } else if (type === 'own') { if (G.crew) { G.crew.dmg = Math.min(1, G.crew.dmg + [0, 0.02, 0.08, 0.2][lvl]); crewSay(G.crew, any(['BOSS !', 'Es-tu correct, boss ?', 'C\'est ton truck, moi j\'dis ça…']), 3); }
   } else if (type === 'city') { G.rep -= 0.5 * lvl; }
   else if (type === 'pole') { if (lvl === 2) o.flick = true; if (lvl === 3) snapPole(o); }
   else if (type === 'hydrant') { if (lvl === 2) o.tilt = 0.5 * (Math.random() < 0.5 ? -1 : 1); if (lvl === 3) { o.sheared = true; Dmg.ices.push({ x: o.x, y: o.y, r: 6, max: 52, src: o }); say('tHydrant', 3.2); Audio.gush(); G.rep -= 0.5; } }
@@ -284,27 +285,28 @@ function truckIcon() {
   ctx.fillStyle = dmgCol(D.blade); ctx.fillRect(bx + 73, by - 4, 4, 32);
 }
 // the bill the garage will send, part by part
-function garage() { const D = Truck.dmg; return PART_KEYS.filter((k) => D[k] > 0.03).map((k) => { const p = PARTS[k], d = D[k]; return { k, d, cost: easy() || d < 0.12 ? 0 : Math.round(p.h * d * MECH + (d >= p.at ? p.part : 0)) }; }); }
+function garage() { const D = Truck.dmg; return PART_KEYS.filter((k) => D[k] > 0.03).map((k) => { const p = PARTS[k], d = D[k]; return { k, d, cost: easy() ? 0 : cr() ? Math.max(1, Math.round(p.h * d * MECH + (d >= p.at ? p.part : 0))) : d < 0.12 ? 0 : Math.round(p.h * d * MECH + (d >= p.at ? p.part : 0)) }; }); }
 const garageTotal = () => garage().reduce((a, g) => a + g.cost, 0);
 const truckCond = () => 1 - PART_KEYS.reduce((a, k) => a + Truck.dmg[k], 0) / PART_KEYS.length;
 
 function heatInput(inp) {
   const M = G.modal, P = Truck;
   const choose = (k) => {
-    if (k === 0) { G.skip = 15; G.skipWhy = T('h1')[0].slice(2) + '…'; P.heat = 0.15; }
-    else if (k === 1) { G.skip = 45; G.skipWhy = T('h2')[0].slice(2) + '…'; G.cash -= 22; G.st.repairs += 22; P.dmg.front = Math.min(P.dmg.front, 0.15); P.heat = 0; }
+    if (k === 0) { G.skip = 15; G.skipWhy = T('h1')[0].replace(/^\S+ /, '') + '…'; P.heat = 0.15; }
+    else if (k === 1) { G.skip = 45; G.skipWhy = T('h2')[0].replace(/^\S+ /, '') + '…'; bill(22); P.dmg.front = Math.min(P.dmg.front, 0.15); P.heat = 0; }
     else { P.cooked = true; P.dmg.engine = Math.max(P.dmg.engine, 0.6); P.heat = 1; setTimeout(() => toast(T('tCooked'), 2.6), 200); Audio.thump(1); Audio.sub(50, 30, 0.7, 0.9); }
     G.modal = null; Audio.blip();
   };
+  if (!M.t0) M.t0 = G.t; if (G.t - M.t0 < 0.4) return;   // a thumb still on the blade button doesn't get to choose
   if (inp.e.up) M.sel = (M.sel + 2) % 3; if (inp.e.down) M.sel = (M.sel + 1) % 3;
-  if (inp.e.x) choose(Input.last === 'pad' ? 0 : M.sel); else if (inp.e.o) choose(1); else if (inp.e.sq) choose(2);
+  if (inp.e.x) choose(M.sel); else if (inp.e.o) choose(1); else if (inp.e.sq) choose(2);
 }
 // the knock log and the garage estimate, for the pause menu and the report
 function carnetPanel(x, y, w, h) {
   panel(x, y, w, h, 0.97); txt(T('carnet'), x + 24, y + 26, 15, '#ffd23f', 'left', 800, MONO);
   const L = G.st.log.slice(-13), cw = w * 0.56;
   if (!L.length) txt(T('noHits'), x + 24, y + 64, 16, '#9aa6c8');
-  L.forEach((e, i) => { const yy = y + 60 + i * 24; txt(clock(e.min), x + 24, yy, 14, '#9aa6c8', 'left', 700, MONO); txt(T('lv')[e.l].replace(' !', '').replace('!', ''), x + 96, yy, 14, ['', '#ffd23f', '#ff9a4a', '#ff5a4a'][e.l], 'left', 800); txt(T('what')[e.type], x + 186, yy, 14, '#f4f7fa'); txt(Math.round(e.kmh) + ' km/h', x + cw - 74, yy, 14, '#9aa6c8', 'right', 700, MONO); txt(e.claim ? money(-e.claim) : '', x + cw - 4, yy, 14, '#ff8a7e', 'right', 800, MONO); });
+  L.forEach((e, i) => { const yy = y + 60 + i * 24; txt(clock(e.min), x + 24, yy, 14, '#9aa6c8', 'left', 700, MONO); txt(T('lv')[e.l].replace(' !', '').replace('!', ''), x + 96, yy, 14, ['', '#ffd23f', '#ff9a4a', '#ff5a4a'][e.l], 'left', 800); txtFit(T('what')[e.type], x + 176, yy, 14, '#f4f7fa', cw - 86 - 66 - 176); txt(Math.round(e.kmh) + ' km/h', x + cw - 86, yy, 14, '#9aa6c8', 'right', 700, MONO); txt(e.claim ? money(-e.claim) : '', x + cw - 4, yy, 14, '#ff8a7e', 'right', 800, MONO); });
   const gx = x + cw + 20; ctx.fillStyle = '#3d4a58'; ctx.fillRect(gx - 10, y + 44, 2, h - 70);
   txt(T('truckT'), gx, y + 26, 13, '#ffd23f', 'left', 800, MONO);
   const D = Truck.dmg, G2 = Object.fromEntries(garage().map((g) => [g.k, g.cost]));

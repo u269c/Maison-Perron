@@ -19,6 +19,12 @@ function bendShape(flat) {
   const k = Math.min(1, 28 / (m || 1), 0.085 / (sl || 1)); for (let x = 0; x <= WW; x++) YO[x] = 2 * Math.round(f[x - x % 2] * k / 2);
   return kind;
 }
+const MORE_NAMES = ['M. Perreault', 'Mme Dubé', 'Les Bergeron', 'M. Cyr', 'Mme Thibault', 'M. Gervais', 'Les Paquette', 'M. Dion', 'Mme Rancourt', 'Les Lemieux', 'M. Savoie', 'Mme Hébert', 'Les Charron', 'M. Pinsonneault', 'Mme Lachance', 'M. Brisebois'];
+// a neighbour's name belongs to the house, for the whole career
+function houseName(x) {
+  const s = typeof slot === 'function' ? slot() : null, N = s ? s.names || (s.names = {}) : {}; if (N[x]) return N[x];
+  const base = World.names0 || [], used = new Set([...base, ...Object.values(N)]), P = [...TXT.names, ...MORE_NAMES], F = P.filter((n) => !used.has(n)), A = F.length ? F : MORE_NAMES; return N[x] = A[(x * 7919 >>> 0) % A.length];
+}
 function layoutWorld(seed, extra = []) {
   rnd = mulberry(seed);
   const W = World; Object.assign(W, { seed, gaps: [], buildings: [], botRoofs: [], cars: [], poles: [], trees: [], hydrants: [], cans: [], clients: [], shops: [], cross: [], lots: [] });
@@ -34,7 +40,7 @@ function layoutWorld(seed, extra = []) {
   const N = rnd() < 0.5 ? 6 : 7, gn = W.gaps.filter((g) => g.side === 'n'), gs = W.gaps.filter((g) => g.side === 's'), shuf = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = ri(0, i);[a[i], a[j]] = [a[j], a[i]]; } return a; };
   const first = gn[0], cs = [first, ...shuf(gn.slice(1)).slice(0, 2)], need = shuf([...gs, ...gn.filter((g) => !cs.includes(g))]), sFirst = need.filter((g) => g.side === 's').slice(0, 3);
   cs.push(...sFirst); for (const g of need) if (cs.length < N && !cs.includes(g)) cs.push(g);
-  const names = shuf(TXT.names); [first, ...cs.filter((g) => g !== first).sort((a, b) => a.x - b.x)].forEach((g, k) => { g.client = k; W.clients.push({ k, name: names[k], gap: g, state: 'todo', depth: 99, mouth: 99, everDone: false, compl: false, paid: false, car: k > 0 && rnd() < 0.45, cells: [], mouthCells: [] }); });
+  const names = shuf(TXT.names); W.names0 = names.slice(0, cs.length); [first, ...cs.filter((g) => g !== first).sort((a, b) => a.x - b.x)].forEach((g, k) => { g.client = k; W.clients.push({ k, name: names[k], gap: g, state: 'todo', depth: 99, mouth: 99, everDone: false, compl: false, paid: false, car: k > 0 && rnd() < 0.45, cells: [], mouthCells: [] }); });
   // the rows of houses between all that
   let si = ri(0, 7);
   const row = (side, f) => { let x = -20; const segs = []; for (const [a, b] of occ[side].slice().sort((p, q) => p[0] - q[0])) { segs.push([x, a]); x = b; } segs.push([x, WW + 20]); for (const [a, b] of segs) { let p = a; while (p < b - 4) { let w = Math.min(b - p, side === 'n' ? ri(104, 150) : ri(110, 170)); if (b - (p + w) < 60) w = b - p; f(p, w); p += w; } } };
@@ -61,7 +67,7 @@ function layoutWorld(seed, extra = []) {
   W.cars.forEach((c, i) => { c.id = i; });
   for (let i = 0; i < 18; i++) { const side = rnd() < 0.5 ? 'n' : 's', px = ri(60, WW - 60); if (!near(px, side, 10)) W.cans.push({ x: px, y: side === 'n' ? 157 : 361, n: ri(1, 3), hit: false }); }
   // neighbours who signed after a side job join the contract
-  W.extra = extra || []; for (const x of W.extra) { const q = W.gaps.find((a) => a.x === x && a.client == null); if (!q) continue; const k = W.clients.length; q.client = k; W.clients.push({ k, name: names[k] || ['M. Perreault', 'Mme Dubé', 'Les Bergeron', 'M. Cyr'][(k - names.length) % 4], gap: q, state: 'todo', depth: 99, mouth: 99, everDone: false, compl: false, paid: false, car: false, cells: [], mouthCells: [] }); }
+  W.extra = extra || []; for (const x of W.extra) { const q = W.gaps.find((a) => a.x === x && a.client == null); if (!q) continue; const k = W.clients.length; q.client = k; W.clients.push({ k, name: houseName(x), gap: q, state: 'todo', depth: 99, mouth: 99, everDone: false, compl: false, paid: false, car: false, cells: [], mouthCells: [] }); }
   W.stuckX = ri(1300, WW - 500); W.milkX = ri(900, WW - 500);
 }
 // slide every painted column by the bend, stretching the edge pixel into the hole it leaves
