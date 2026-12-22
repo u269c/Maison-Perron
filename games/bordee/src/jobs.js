@@ -67,9 +67,23 @@ function drawJobs(cam) {
 }
 // what's off screen gets a small arrow at the edge, in screen space so the zoom never hides it
 function scrX(wx) { const z = G.zt ? G.zt.z : 1, cx = G.zt ? G.zt.cx : VW / 2; return (wx - G.camX - cx) * z + VW / 2; }
+// ── your driveways, on the street itself ──
+// Every contracted door has its two reflector stakes at the mouth, like the real ones: orange = to do, yellow = snowed in again,
+// green = clean. While there's work, an arrow slides over the ROAD into the mouth. Nothing is ever drawn on a wall or in the driveway
+const doorCol = (c) => c.state === 'done' ? (c.m > 0.75 ? '#ffe27a' : '#7cf59a') : c.state === 'refilled' ? '#ffd23f' : '#ff8a2a';
+function drawDoors(cam) {
+  for (const c of World.clients) {
+    const g = c.gap, x0 = g.x - cam, N = g.side === 'n', mine = !his(c), col = doorCol(c), todo = c.state !== 'done', X = g.x + 28; if (x0 < -90 || x0 > VW + 40) continue;
+    for (const dx of [-5, 57]) { const x = Math.round(x0 + dx), y = Math.round((N ? 176 : 354) + yo(g.x + dx)); ctx.fillStyle = 'rgba(8,12,30,0.45)'; ctx.fillRect(x + 1, y - 1, 7, 2); ctx.fillStyle = '#e8622a'; ctx.fillRect(x, y - 19, 3, 19); ctx.globalAlpha = 0.28 + (todo ? 0.14 * Math.sin(G.t * 4) : 0); ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x + 1.5, y - 18, 9, 0, TAU); ctx.fill(); ctx.globalAlpha = 1; ctx.fillRect(x - 1, y - 22, 5, 8); ctx.fillStyle = '#fff'; ctx.fillRect(x, y - 21, 2, 2); }
+    if (!todo || !mine || (G.coach && G.coach.stage < 4 && G.coach.k === c.k)) continue;
+    const d = Math.hypot(X - Truck.x, (N ? 214 : 314) + yo(X) - Truck.y), a = clamp((d - 34) / 40, 0, 1) * (d < 420 ? 1 : 0.6); if (a <= 0) continue;   // gone once you're on it
+    const s = N ? -1 : 1, slide = (G.t * 1.3 % 1) * 9, y = (N ? 232 : 296) + yo(X) + s * slide, x = x0 + 28; ctx.globalAlpha = a; for (const [q, w] of [['rgba(10,14,26,0.75)', 9], [col, 5]]) { ctx.strokeStyle = q; ctx.lineWidth = w; ctx.lineJoin = ctx.lineCap = 'round'; ctx.beginPath(); for (const k of [0, 11]) { ctx.moveTo(x - 13, y - s * (k + 9)); ctx.lineTo(x, y - s * k); ctx.lineTo(x + 13, y - s * (k + 9)); } ctx.stroke(); } ctx.globalAlpha = 1;
+  }
+}
 function edgeTags() {
   const L = [], R = []; const put = (wx, s, col) => { const x = scrX(wx); if (x < 10) L.push([s, col]); else if (x > VW - 10) R.push([s, col]); };
+  if (!(G.coach && G.coach.stage < 4)) for (const A of [L, R]) { const D = World.clients.filter((c) => c.state !== 'done' && !his(c) && (A === L ? scrX(c.gap.x + 28) < 10 : scrX(c.gap.x + 28) > VW - 10)); if (D.length) A.push([String(D.length), D.some((c) => c.state === 'refilled') ? '#ffd23f' : '#ff8a2a', true]); }   // how many of your doors are waiting that way
   if (G.coach && G.coach.stage < 4) put(World.clients[G.coach.k].gap.x + 28, '', '#ffd23f');
   for (const j of G.jobs) if (j.state === 'open') put(j.x, jobTag(j), jobCol(j)); for (const a of G.agents) if (a.kind === 'stuck' && !a.done) put(a.x, '!', '#ff8a7e'); if (G.crew && G.crew.st !== 'off') put(G.crew.x, G.crew.g.n, '#ff6a5a');
-  for (const [side, A] of [[-1, L], [1, R]]) A.slice(0, 5).forEach(([s, col], i) => { ctx.font = '900 14px ' + UIF; const w = ctx.measureText(s).width + 30, y = 176 + i * 32, x = side < 0 ? 8 : VW - 8 - w; ctx.fillStyle = 'rgba(10,16,28,0.85)'; rrect(ctx, x, y - 13, w, 26, 8); ctx.fill(); ctx.fillStyle = col; const ax = side < 0 ? x + 8 : x + w - 8; ctx.beginPath(); ctx.moveTo(ax, y); ctx.lineTo(ax - side * 9, y - 6); ctx.lineTo(ax - side * 9, y + 6); ctx.fill(); if (s) txt(s, side < 0 ? x + 21 : x + 9, y + 1, 14, '#f4f7fa', 'left', 900); });
+  for (const [side, A] of [[-1, L], [1, R]]) A.slice(0, 5).forEach(([s, col, hs], i) => { ctx.font = '900 14px ' + UIF; const w = ctx.measureText(s).width + (hs ? 50 : 30), y = 176 + i * 32, x = side < 0 ? 8 : VW - 8 - w; ctx.fillStyle = 'rgba(10,16,28,0.85)'; rrect(ctx, x, y - 13, w, 26, 8); ctx.fill(); ctx.fillStyle = col; const ax = side < 0 ? x + 8 : x + w - 8; ctx.beginPath(); ctx.moveTo(ax, y); ctx.lineTo(ax - side * 9, y - 6); ctx.lineTo(ax - side * 9, y + 6); ctx.fill(); if (hs) house3(side < 0 ? x + 22 : x + 9, y - 9, col); if (s) txt(s, (side < 0 ? x + 21 : x + 9) + (hs ? 21 : 0), y + 1, 14, '#f4f7fa', 'left', 900); });
 }

@@ -257,7 +257,7 @@ function drawScene(withTruck = true) {
   ctx.globalCompositeOperation = 'multiply'; ctx.drawImage(LC, 0, 0); ctx.globalCompositeOperation = 'source-over';
   ctx.drawImage(Bake.emis, cam, 0, VW, VH, 0, 0, VW, VH); drawWindows(cam);
   if (withTruck) truckEmis(cam);
-  drawDamageGlow(cam); if (withTruck) drawJobs(cam);
+  drawDamageGlow(cam); if (withTruck) { drawDoors(cam); drawJobs(cam); }
   if (withTruck && G.coach && G.coach.stage < 4) coachArrow(cam);
   for (const p of G.parts) if (p.kind === 'bang') { ctx.fillStyle = `rgba(255,90,70,${clamp(p.t, 0, 1)})`; ctx.font = '900 22px ' + UIF; ctx.textAlign = 'center'; ctx.fillText('!', p.x - cam, p.y - 6 - (1.6 - p.t) * 20); ctx.textAlign = 'left'; }
   // falling snow
@@ -303,7 +303,7 @@ function truckEmis(cam) {
 // ── HUD and screens ────────────────────────────────────────────────────
 function panel(x, y, w, h, a = 0.86) { ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(x + 4, y + 4, w, h); ctx.fillStyle = `rgba(12,17,26,${a})`; ctx.fillRect(x, y, w, h); ctx.strokeStyle = 'rgb(244,247,250)'; ctx.lineWidth = 2; ctx.strokeRect(x + 1, y + 1, w - 2, h - 2); }
 function txt(s, x, y, size = 18, col = '#f4f7fa', align = 'left', w = 700, font = UIF) { ctx.font = `${w} ${size}px ${font}`; ctx.fillStyle = col; ctx.textAlign = align; ctx.textBaseline = 'middle'; ctx.fillText(s, x, y); ctx.textAlign = 'left'; }
-function house(x, y, st) { const col = { todo: '#8a96ad', done: '#7cf59a', refilled: '#ffc94a', late: '#ff6a5a' }[st]; ctx.fillStyle = col; ctx.fillRect(x, y + 6, 14, 10); ctx.beginPath(); ctx.moveTo(x - 2, y + 7); ctx.lineTo(x + 7, y); ctx.lineTo(x + 16, y + 7); ctx.fill(); ctx.fillStyle = '#0c111a'; ctx.fillRect(x + 5, y + 10, 4, 6); }
+function house(x, y, st) { const col = { todo: '#ff8a2a', done: '#7cf59a', refilled: '#ffc94a', late: '#ff6a5a' }[st]; ctx.fillStyle = col; ctx.fillRect(x, y + 6, 14, 10); ctx.beginPath(); ctx.moveTo(x - 2, y + 7); ctx.lineTo(x + 7, y); ctx.lineTo(x + 16, y + 7); ctx.fill(); ctx.fillStyle = '#0c111a'; ctx.fillRect(x + 5, y + 10, 4, 6); }
 // the night at a glance: when it snows, when the city plow comes, and where you are in it
 function forecast(x, y, w) {
   const X = (m) => x + clamp(m / END_MIN, 0, 1) * w; ctx.fillStyle = '#2a3440'; ctx.fillRect(x, y, w, 8);
