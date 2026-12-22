@@ -6,7 +6,11 @@
 
 A retro top-down snow-removal career game in a single HTML file, played with a PlayStation controller. In Montréal Franglais.
 
-**v0.13 · Act I · la première bordée.** Winter 1965–66, Friday 17 December, 22:00 to 07:00 on a Montréal street that is different in every new game. Gérard Perron has a used pickup, a straight blade and six or seven clients. Their driveways have to be clear before people leave for work at 7. The city plow comes by around 3:30 and fills everything back in.
+![La cuisine, between two storms](docs/screenshots/cuisine.png)
+
+**v0.14 · Act I · un hiver complet.** Eight storms, from Friday 17 December 1965, each played from 22:00 to 07:00 on a Montréal street that is different in every new game. Gérard Perron has a used pickup, a straight blade and six or seven clients. Their driveways have to be clear before people leave for work at 7. The city plow comes by around 3:30 and fills everything back in.
+
+New in 0.14: the career starts (src/career.js). A winter is eight storms, each with its date, size and bursts drawn from the game's seed. Between nights Gérard comes home to la cuisine: the garage (dents carry over until you pay for them), the catalogue (gear, up to a used 4×4), the phone (ask for a raise, or sell a flat rate for the rest of the winter), two or three free evenings, the ledger, and a small piece of news with a choice each morning. Clients have moods and leave at zero. Spring closes the winter and the next one starts with everything you own. Prices come from the Plowbook where it has one; the others are marked "game rule" in the source. test/career.py checks 800 winters, plays whole ones with a bot and tries the cheats.
 
 New in 0.13: falling snow no longer comes down in rows. Every flake has its own size, speed, sway and starting point, wind gusts carry them, and how thick it falls follows the storm and eases in and out. The horn clears the way: people leave the road or step aside, the cyclist pulls over, cars ahead hurry up and a car nose to nose with you backs out. 50 new shouts, drawn from a shuffled bag so none comes back before you've heard them all, and 10 comebacks for the horn (test/honk.py).
 

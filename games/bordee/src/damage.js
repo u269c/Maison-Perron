@@ -101,6 +101,7 @@ function zoneParts(idx) {
   return [['body', 1], ['steer', 0.15]];
 }
 function hurt(part, amt) {
+  if (part === 'blade' && own('couteau')) amt *= 0.5;
   const D = Truck.dmg, was = D[part]; D[part] = Math.min(1, D[part] + amt * (0.8 + Math.random() * 0.4));
   const crossed = (t) => was < t && D[part] >= t;
   if (easy()) { if ((part === 'lightL' || part === 'lightR') && crossed(0.5)) Audio.glass(); return; }
