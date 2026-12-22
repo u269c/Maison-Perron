@@ -1,8 +1,8 @@
 'use strict';
-// ── BORDÉE · v0.1 · Les Productions Maison Perron ─────────────────────
+// ── LA GRANDE EMBORDÉE · Les Productions Maison Perron ─────────────────────
 // Act I slice: the first storm of winter 1965–66, rue Masson, one pickup, twelve driveways.
 // Everything is drawn in code and every sound is synthesized live. One file, no dependencies.
-const VERSION = '0.11';
+const VERSION = '0.12';
 const VW = 960, VH = 540;                 // the screen, in game pixels
 const PXM = 16;                           // pixels per metre
 const CS = 2;                             // snow cell size in pixels (12.5 cm)
@@ -31,7 +31,7 @@ const TXT = {
     dashL: 'DASH', dash0: 'FORD 65', dash1: 'GRAPPE RADIALE',
     rOff: 'OFF', rSoft: 'SOFT', rStrong: 'FULL PIN', press: 'Pèse sur ✕',
     padOk: 'CONTROLLER OK', padNone: 'CONTROLLER : PÈSE SUR UN PITON', padFocus: 'CONTROLLER : CLIQUE DANS LA GAME D\'ABORD', padBlocked: 'CONTROLLER : BLOQUÉ PAR CETTE PAGE',
-    v01: 'v0.11 · Acte I · la première storm',
+    v01: 'v0.12 · Acte I · la première storm',
     introT: 'HIVER 1965–66',
     intro: ['Gérard Perron a 34 ans, un pick-up usagé, une blade droite pis {Nw} clients sur {st}.',
       'Il neige depuis le souper. Le monde part travailler à 7 h. Leurs driveways doivent être clean.',
@@ -60,7 +60,7 @@ const TXT = {
       s.broke ? 'La hose a lâché en plein milieu du shift.' : 'Le vieux pick-up a toughé la nuit.',
       'To be continued : le reste de l\'hiver.'],
     endNote: 'C\'est tout pour l\'Acte I so far. Le reste de l\'hiver s\'en vient.',
-    week: ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'], date: '17 déc. 1965', date2: '18 déc. 1965', nap: 'Dormir dans le truck', napping: 'Zzz… le heater au boutte', rSide: 'Jobs à côté', sign1: 'Un voisin signe avec toi pour la prochaine storm !', signN: '{k} voisins signent pour la prochaine storm !', rdNet: 'Radio : pas de signal ici. Joue avec le fichier téléchargé, avec internet.', rdNone: 'rien que du static', rdClick: 'clique une fois dans la game', howRadK: 'Radio : V on/off · Z / X change de poste · C change de pays (Montréal, France, 日本…), en direct', howRadP: 'Radio : D-pad ↓ on/off · ← → change de poste · ↑ change de pays (Montréal, France, 日本…), en direct', picky: 'fancy', tPicky: ' : « Ça c\'est clean ! »', howPicky: '★ Client fancy : gratte jusqu\'à la ligne sur sa jauge, pis la passe paye le double.', tShove: 'La Ville te tasse, pis t\'envoie le bill !', jDone: 'Job faite', jFree: 'gaz gratis pour la nuit !', jGas: 'GAZ GRATIS', jDoor: ['Hey, tu ferais-tu la mienne ?', 'Mon gars m\'a lâché. T\'as-tu deux minutes ?', 'Cash, là, tout de suite !', 'J\'ai le dos fini. Tu me sauves la vie ?'], jStation: 'La station : cleane ma cour, ton gaz est gratis à soir', jLot: 'L\'épicier : faut que ma cour soit clean pour l\'ouverture', jHyd: 'La Ville : une borne-fontaine à dégager', km: 'km/h', blade: 'BLADE', up: 'UP', down: 'DOWN',
+    week: ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'], date: '17 déc. 1965', date2: '18 déc. 1965', nap: 'Dormir dans le truck', napping: 'Zzz… le heater au boutte', rSide: 'Jobs à côté', sign1: 'Un voisin signe avec toi pour la prochaine storm !', signN: '{k} voisins signent pour la prochaine storm !', rdNet: 'Radio : pas de signal ici. Joue avec le fichier téléchargé, avec internet.', rdNone: 'rien que du static', rdClick: 'clique une fois dans la game', howRadK: 'Radio : V on/off · Z / X change de poste · C change de pays (Montréal, France, 日本…), en direct', howRadP: 'Radio : D-pad ↓ on/off · ← → change de poste · ↑ change de pays (Montréal, France, 日本…), en direct', picky: 'fancy', tPicky: ' : « Ça c\'est clean ! »', howPicky: '★ Client fancy : gratte jusqu\'à la ligne sur sa jauge, pis la passe paye le double.', tShove: 'La Ville te tasse, pis t\'envoie le bill !', trT: 'TROPHÉES', donut: ['Un beigne !', 'Deux beignes !', 'LA TOUPIE !'], heille: ['Heille !', 'Woh !', 'Wô menute !', 'T\'es malade !', 'Attention !', 'Ayoye !'], burr: ['Ben voyons donc !', 'Brrr !', 'Ah ben là !', 'Mon char !'], drunk: ['J\'ai rien bu !', 'Y était pas là, lui…', 'Chu correct, chu correct'], tCrash: 'BANG ! Un gars chaud vient de rentrer dans un char.', tDrunkUs: 'Le gars chaud te rentre dedans. Il paye cash, pas de police', tMove: 'Le gars s\'en vient tasser son char', tHonk: 'Mal parké ! Klaxonne', jDone: 'Job faite', jFree: 'gaz gratis pour la nuit !', jGas: 'GAZ GRATIS', jDoor: ['Hey, tu ferais-tu la mienne ?', 'Mon gars m\'a lâché. T\'as-tu deux minutes ?', 'Cash, là, tout de suite !', 'J\'ai le dos fini. Tu me sauves la vie ?'], jStation: 'La station : cleane ma cour, ton gaz est gratis à soir', jLot: 'L\'épicier : faut que ma cour soit clean pour l\'ouverture', jHyd: 'La Ville : une borne-fontaine à dégager', km: 'km/h', blade: 'BLADE', up: 'UP', down: 'DOWN',
     names: ['Mme Gagnon', 'M. Tremblay', 'Les Lapointe', 'M. Roy', 'Mme Côté', 'M. Bouchard', 'Les Gauthier', 'M. Morin', 'Mme Lavoie', 'M. Fortin', 'Les Gagné', 'M. Ouellet'],
     near: '○ ', help: 'Pousser le char', fill: 'Faire le plein', shopN: ['ÉPICERIE', 'BARBIER', 'TAVERNE', 'PHARMACIE', 'CORDONNIER', 'CASSE-CROÛTE', 'QUINCAILLERIE', 'NETTOYEUR'],
     station: 'STATION-SERVICE', plainte: 'plainte',

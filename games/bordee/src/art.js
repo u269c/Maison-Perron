@@ -58,6 +58,7 @@ function capSprite(r, pad) {
 // ── baking ─────────────────────────────────────────────────────────────
 const Bake = {};
 function bakeWorld() {
+  Bake.wins = []; Bake.doors = []; Bake.shops = [];
   const [base, b] = mk(WW, WH), [emis, e] = mk(WW, WH), [light, l] = mk(WW, WH), [over, o] = mk(WW, WH);
   Bake.base = base; Bake.emis = emis; Bake.light = light; Bake.over = over;
   rnd = mulberry(4242);
@@ -152,7 +153,7 @@ function facade(b, e, l, x, y, w, h, c, floors, shop, seed) {
       b.fillText(shop, x + w / 2, fy + 3); e.fillText(shop, x + w / 2, fy + 3); b.textAlign = e.textAlign = 'left';
       for (let i = x + 3; i < x + w - 3; i += 6) { F(i, fy + 14, 3, 4, [200, 50, 44]); F(i + 3, fy + 14, 3, 4, [240, 236, 226]); }
       snowline(b, x + 3, fy + 14, w - 6, 2, r);
-      const wy = fy + 19, wh = fh - 20; F(x + 5, wy, w - 10, wh, [244, 200, 124], e); F(x + 5, wy, w - 10, wh, [120, 100, 70]);
+      const wy = fy + 19, wh = fh - 20; Bake.shops.push({ name: shop, x, y: wy, w, h: wh }); F(x + 5, wy, w - 10, wh, [244, 200, 124], e); F(x + 5, wy, w - 10, wh, [120, 100, 70]);
       for (let i = x + 8; i < x + w - 10; i += 7) F(i, wy + wh - (3 + r() * (wh - 4) | 0), 4, 3 + r() * (wh - 6) | 0, pick([[190, 130, 80], [150, 104, 70], [210, 90, 70], [110, 150, 120]]), e);
       F(x + w / 2 - 6, wy, 12, wh + 1, [70, 46, 34]); F(x + w / 2 - 6, wy, 12, wh + 1, [70, 46, 34], e);
       lamp(l, x + w / 2, Y.face + 14, 64, [1, 0.82, 0.55], 0.5);
@@ -160,9 +161,10 @@ function facade(b, e, l, x, y, w, h, c, floors, shop, seed) {
     }
     for (let i = 0; i < nw; i++) {
       const cw = (w - 12) / nw | 0, wx = x + 6 + i * cw + ((cw - 12) / 2 | 0);
-      if (ground && i === (nw / 2 | 0)) { F(wx - 2, fy + 4, 16, fh - 3, [52, 34, 26]); F(wx, fy + 6, 12, fh - 5, [110, 64, 40]); F(wx + 2, fy + 8, 8, 6, [36, 52, 82]); F(wx - 3, y + h - 2, 18, 2, [240, 244, 250]); continue; }
+      if (ground && i === (nw / 2 | 0)) { Bake.doors.push(wx + 6); F(wx - 2, fy + 4, 16, fh - 3, [52, 34, 26]); F(wx, fy + 6, 12, fh - 5, [110, 64, 40]); F(wx + 2, fy + 8, 8, 6, [36, 52, 82]); F(wx - 3, y + h - 2, 18, 2, [240, 244, 250]); continue; }
       const wy = fy + 6, wh = fh - 14; F(wx - 2, wy - 2, 16, wh + 4, [222, 214, 196]);
-      if (r() < 0.42) {
+      const lit = r() < 0.42; Bake.wins.push({ x: wx, y: wy, h: wh, lit });
+      if (lit) {
         const cc = pick([[255, 214, 120], [255, 196, 110], [190, 220, 255], [255, 180, 150]]); F(wx, wy, 12, wh, cc, e); F(wx, wy, 12, wh, cc);
         const k = r(); if (k < 0.45) { const cu = pick([[190, 60, 50], [220, 200, 150], [90, 120, 170], [150, 110, 160]]).map((v) => v * 0.8); F(wx, wy, 3, wh, cu, e); F(wx + 9, wy, 3, wh, cu, e); }
         else if (k < 0.6) { F(wx + 2, wy + wh - 4, 4, 4, [60, 120, 60], e); }

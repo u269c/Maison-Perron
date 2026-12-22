@@ -1,7 +1,7 @@
 import asyncio, sys, json
 from playwright.async_api import async_playwright
 FILE = 'file:///home/claude/bordee/out/bordee.html'
-INIT = """window.__flat = true; 
+INIT = """window.__flat = true; window.__calm = true; 
 window.__pad = { axes:[0,0,0,0], buttons: Array.from({length:18}, () => ({pressed:false, value:0})), connected:true, id:'DualSense Wireless Controller (STANDARD GAMEPAD)', mapping:'standard', vibrationActuator:null, index:0 };
 navigator.getGamepads = () => [window.__pad];
 window.__press = (i, v=1) => { __pad.buttons[i].pressed = v > 0.5; __pad.buttons[i].value = v; };

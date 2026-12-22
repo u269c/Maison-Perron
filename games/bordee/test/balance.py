@@ -10,7 +10,7 @@ JS = """([lvl, lost, seed, hits]) => {
   window.__flat = false; if (!window.__up) { window.__up = update; update = () => {}; window.__ri = readInput; bakeWorld = () => {}; shearBake = () => {}; }
   const Z = { steer: 0, gas: 0, brake: 0, angle: 0, angStep: 0, e: {}, h: {} }; let inp = Z; readInput = () => inp;
   Save.d.easy = false; Save.d.cur = 0; Save.d.slots[0] = { seed, nights: 0, wins: lvl, best: null, coachDone: true }; resetNight(seed); G.state = 'play'; G.coach = null;
-  const dt = 1/30, P = Truck, R = mulberry(seed); let guard = 0, k = 0, cash0 = G.cash; const step = (i) => { inp = i; __up(dt); guard++; if (G.modal) { if (G.modal.kind === 'heat') { G.modal = null; P.heat = 0; } else { G.cash -= 4; G.st.repairs += 4; P.hose = 0.5; P.stress = 0; G.skip = 25; G.modal = null; } } };
+  const dt = 1/30, P = Truck, R = mulberry(seed); let guard = 0, k = 0, cash0 = G.cash; const step = (i) => { inp = i; for (const a of G.agents) a.billed = true; __up(dt); guard++; if (G.modal) { if (G.modal.kind === 'heat') { G.modal = null; P.heat = 0; } else { G.cash -= 4; G.st.repairs += 4; P.hose = 0.5; P.stress = 0; G.skip = 25; G.modal = null; } } };
   const park = () => { P.v = 0; P.prev = null; P.wp = null; P.trail = null; P.pin = null; P.down = false; P.load = 0; };
   const order = World.clients.slice().sort((a, b) => a.gap.x - b.gap.x); let dir = 1, at = 0;
   while (G.state === 'play' && guard < 40000) {

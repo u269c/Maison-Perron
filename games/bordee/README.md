@@ -1,12 +1,14 @@
-# Bordée
+# La Grande Embordée
 
-![Bordée title screen](docs/screenshots/title.png)
+![La Grande Embordée title screen](docs/screenshots/title.png)
 
 *Une compagnie de déneigement. Montréal, 1965 → 2040.*
 
 A retro top-down snow-removal career game in a single HTML file, played with a PlayStation controller. In Montréal Franglais.
 
-**v0.11 · Act I · la première bordée.** Winter 1965–66, Friday 17 December, 22:00 to 07:00 on a Montréal street that is different in every new game. Gérard Perron has a used pickup, a straight blade and six or seven clients. Their driveways have to be clear before people leave for work at 7. The city plow comes by around 3:30 and fills everything back in.
+**v0.12 · Act I · la première bordée.** Winter 1965–66, Friday 17 December, 22:00 to 07:00 on a Montréal street that is different in every new game. Gérard Perron has a used pickup, a straight blade and six or seven clients. Their driveways have to be clear before people leave for work at 7. The city plow comes by around 3:30 and fills everything back in.
+
+New in 0.12: the game is now called La Grande Embordée (the folder, the file name and the saves keep the name bordee). The street is alive (src/life.js): folks walking home, dogs, a cyclist in the storm, people digging their car out, cars that drive by, park and leave, chicken deliveries, stores closing and the tavern emptying, lives behind the windows, a loud party with snowballs and badly parked cars you can honk away, a raccoon, and some nights a drunk driver, the crash and the police. Nobody on foot can be hurt, they jump. 99 trophies (src/trophies.js), on the title menu and in the pause menu. Gas to the floor and the wheel cranked in snow, blade up, makes a donut. The sidewalk tractors are patient and never bill you. New tests: life.py plays whole nights and checks every car, donut.py.
 
 New in 0.11: something to do in the lulls. Neighbours wave from their door for a quick cash job (two of them sign one up as a client for the next storm), the station trades free gas for a cleared lot, there are empty lots and hydrants to clear, and stuck cars turn up at random. When every door is green and the snow has stopped you can sleep in the truck until the next burst. Every door has a snow gauge that is full exactly when it goes yellow, and one or two fancy clients pay double when you scrape down to their line. The truck radio plays live stations (Montréal, Québec and ten countries) through the free Radio Browser directory; it needs the internet and does not work inside a Claude artifact. Snowed-in cars are round mounds you can see. The city plow and the sidewalk tractors honk, back up and steer around you, or push through and bill you when there is no room. New tests: jobs.py, radio.py, gauge.py, cityplow.py.
 

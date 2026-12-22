@@ -130,7 +130,7 @@ function impact(hit, v, idx, scrape = false) {
   if (w.type === 'wall') Dmg.decals.push({ kind: 'crack', x: hit.x, y: hit.y, l: lvl, r: Math.random() * 1e6 | 0, side: o.side });
   // money and the book
   if (claim) { G.cash -= claim; G.st.claims += claim; G.st.claimsBy[w.type] = (G.st.claimsBy[w.type] || 0) + claim; }
-  G.st.hits++; G.st.hitsBy[lvl]++; G.st.worst = Math.max(G.st.worst, kmh);
+  G.st.hits++; if (!kiss) trHit(w.type, lvl, kmh); G.st.hitsBy[lvl]++; G.st.worst = Math.max(G.st.worst, kmh);
   G.st.log.push({ min: G.min, type: w.type, l: lvl, kmh, claim, part: main, scrape });
   // feel it
   const metal = METAL[w.type];
@@ -181,7 +181,7 @@ function cansStep(dt) {
     if (!c.fly && sp > 0.6 && Math.abs(c.x + c.n * 4 - P.x) < 70) {
       const pts = truckPts(P.x, P.y, P.th, P.ang); if (pts.some(([x, y]) => x > c.x - 3 && x < c.x + c.n * 8 + 3 && y > c.y - 3 && y < c.y + 12)) {
         c.fly = []; for (let k = 0; k < c.n; k++) { const a = P.th + (Math.random() - 0.5) * 1.6; c.fly.push({ x: c.x + k * 8, y: c.y, vx: Math.cos(a) * sp * PXM * (1 + Math.random() * 0.6), vy: Math.sin(a) * sp * PXM * (1 + Math.random() * 0.6) + (Math.random() - 0.5) * 60, r: Math.random() * TAU, vr: (Math.random() - 0.5) * 18, lid: Math.random() < 0.7 }); }
-        puff('trash', c.x + c.n * 4, c.y + 4, 14, sp * PXM * 0.7, 1.4); Audio.clang(); rumble(0.15, 0.3, 90); G.st.cans = (G.st.cans || 0) + c.n; if (Math.random() < 0.5) say('tCans', 1.6);
+        puff('trash', c.x + c.n * 4, c.y + 4, 14, sp * PXM * 0.7, 1.4); Audio.clang(); rumble(0.15, 0.3, 90); trCans(c.n); G.st.cans = (G.st.cans || 0) + c.n; if (Math.random() < 0.5) say('tCans', 1.6);
       }
     }
     if (c.fly) for (const f of c.fly) { f.x += f.vx * dt; f.y += f.vy * dt; f.r += f.vr * dt; const k = Math.pow(0.08, dt); f.vx *= k; f.vy *= k; f.vr *= k; f.y = clamp(f.y, Y.face + 2 + yo(f.x), Y.bot - 10 + yo(f.x)); }
@@ -200,7 +200,7 @@ function dmgTick(dt) {
   const P = Truck, D = P.dmg; cansStep(dt);
   if (!G.modal && !(G.skip > 0) && !easy()) {
     if (D.front > 0.2 && !P.cooked) P.heat = Math.min(1, P.heat + (D.front - 0.2) * 0.02 * (0.4 + P.gasNow + (P.down ? 0.3 : 0)) * dt);
-    if (P.heat >= 1 && !P.cooked) { G.modal = { kind: 'heat', sel: 0 }; P.v *= 0.3; Audio.hiss(); rumble(0.6, 0.3, 300); }
+    if (P.heat >= 1 && !P.cooked) { G.modal = { kind: 'heat', sel: 0 }; ach('bouille'); P.v *= 0.3; Audio.hiss(); rumble(0.6, 0.3, 300); }
   }
   if ((P.heat > 0.7 || P.cooked) && Math.random() < dt * 14) { const c = Math.cos(P.th), s = Math.sin(P.th); G.parts.push({ kind: 'steam', x: P.x + c * 36, y: P.y + s * 36, vx: c * 10 + (Math.random() - 0.5) * 16, vy: s * 10 - 14, t: 1.2, t0: 1.2 }); }
   for (const i of Dmg.ices) { if (i.r < i.max) i.r += dt * 2.2; if (i.src && Math.random() < 0.9) puff('water', i.src.x, i.src.y, 3, 90, 0.5);

@@ -37,7 +37,7 @@ function jobsStep(dt) {
   if ((G.t * 4 | 0) === ((G.t - dt) * 4 | 0)) return;
   for (const j of open) {
     j.cov = Math.min(covOf(j.cells) / j.need, j.mouth ? covOf(j.mouth) / 0.65 : 9);
-    if (j.cov >= 1) { j.state = 'done'; j.cov = 1; G.cash += j.pay; G.st.side += j.pay; G.st.sideN++; G.rep += 0.1; Audio.ding(); rumble(0.4, 0.5, 200);
+    if (j.cov >= 1) { j.state = 'done'; j.cov = 1; G.cash += j.pay; G.st.side += j.pay; G.st.sideN++; G.rep += 0.1; bump('side'); if (j.kind === 'hydrant') bump('hyd'); if (j.kind === 'station') ach('gazfree'); if (j.kind === 'lot') ach('lot'); Audio.ding(); rumble(0.4, 0.5, 200);
       if (j.kind === 'door') G.sideDoors.push(j.gap.x); if (j.kind === 'station') { G.st.freeGas = true; Truck.fuel = Truck.tank; }
       toast(T('jDone') + ' · ' + (j.kind === 'station' ? T('jFree') : '+' + money(j.pay)), 2.8); }
     else if (m > j.until && Math.abs(j.x - Truck.x) > 150) j.state = 'gone';   // they wait if you're on it
