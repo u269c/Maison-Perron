@@ -123,6 +123,23 @@ function densePen(x, y, th, ang) {
   for (const [px, py] of truckPts(x, y, th, ang)) chk(px, py);   // the collision points themselves too
   return n;
 }
+// push a pose out of whatever it overlaps, a half pixel at a time, never further than max; null when it can't be freed
+const PUSH = []; for (let k = 0; k < 16; k++) PUSH.push([Math.cos(k * TAU / 16), Math.sin(k * TAU / 16)]);
+function pushOut(x, y, th, ang, max) {
+  if (densePen(x, y, th, ang) === 0) return [x, y, th];
+  for (let r = 0.5; r <= max; r += 0.5) for (const [dx, dy] of PUSH) if (densePen(x + dx * r, y + dy * r, th, ang) === 0) return [x + dx * r, y + dy * r, th];
+  return null;
+}
+// pinned: something has blocked every move for a second while the player pushes, so walk back along the way we came in
+function unpin(dt, wants, blocked) {
+  const P = Truck, tr = P.trail || (P.trail = []), last = tr[tr.length - 1];
+  if (!P.pin || !wants || Math.hypot(P.x - P.pin[0], P.y - P.pin[1]) > 5) { P.pin = [P.x, P.y]; P.pinT = 0; }
+  if (blocked) P.pinT += dt;
+  else if (P.pinT === 0 && densePen(P.x, P.y, P.th, P.ang) === 0 && (!last || Math.hypot(P.x - last[0], P.y - last[1]) > 5 || Math.abs(P.th - last[2]) > 0.08)) { tr.push([P.x, P.y, P.th, P.ang]); if (tr.length > 24) tr.shift(); }
+  if (P.pinT < 1.1) return;
+  const x0 = P.x, y0 = P.y; P.pinT = 1.02;   // one step back every few frames until we're a few pixels clear
+  while (tr.length) { const q = tr.pop(); if (densePen(q[0], q[1], q[2], q[3]) > 0) continue; [P.x, P.y, P.th, P.ang] = q; P.vh = P.th; P.v = 0; P.prev = null; P.wp = null; if (Math.hypot(P.x - x0, P.y - y0) > 2) break; }
+}
 function updateTruck(dt, inp, gameMin) {
   const P = Truck, frozen = G.modal || G.skip > 0;
   // controls
@@ -147,7 +164,7 @@ function updateTruck(dt, inp, gameMin) {
   const fxv = Math.cos(P.th), fyv = Math.sin(P.th); let under = 0, cnt = 0;
   for (const [ox, oy] of [[0.3, 0.45], [0.3, -0.45], [-0.3, 0.45], [-0.3, -0.45]]) { const px = P.x + fxv * ox * TRK.L - fyv * oy * TRK.W, py = P.y + fyv * ox * TRK.L + fxv * oy * TRK.W, i = cellAt(px, py); if (i >= 0 && !Snow.M[i]) { under += Snow.D[i]; cnt++; Snow.D[i] = Math.max(Snow.D[i] * (1 - 0.35 * dt * Math.min(1, sp)), Math.min(Snow.D[i], 3)); Snow.DIRT[i] = Math.min(255, Snow.DIRT[i] + (sp > 1 ? 2 : 0)); } }
   under = cnt ? under / cnt : 0;
-  const drag = 0.2 + under * 0.026 + (P.down ? (P.load / P.cap) * 2.6 : 0) + 0.004 * P.v * P.v + Math.abs(P.slip || 0) * 3.5;   // sliding sideways scrubs speed
+  const drag = 0.2 + under * 0.026 + (P.down ? (P.load / P.cap) * (P.v < 0 || P.rev ? 0.9 : 1.25) : 0) + 0.004 * P.v * P.v + Math.abs(P.slip || 0) * 3.5;   // sliding sideways scrubs speed
   // grip: snow tires on a rear-wheel-drive 1965 pickup. A plowed street holds about 0.55 g, packed snow 0.28, the hydrant's ice 0.12.
   const mu0 = (ice ? 0.12 : lerp(0.55, 0.28, clamp(under / 6, 0, 1))) * (P.drive === 'awd' ? 1.15 : 1);
   const spin = clamp(gas * gas * clamp((0.62 - mu0) / 0.34, 0, 1) * (P.drive === 'awd' ? 0.35 : 1) * (sp < 5 ? 1 : 0.3), 0, 1);   // the rear wheels break loose on the gas
@@ -171,12 +188,13 @@ function updateTruck(dt, inp, gameMin) {
   const nx = P.x + Math.cos(P.vh) * P.v * dt * PXM, ny = P.y + Math.sin(P.vh) * P.v * dt * PXM;
   P.hitCool = Math.max(0, P.hitCool - dt);
   let hit = blockedAt(nx, ny, nth, P.ang), slid = false, frac = 0; const h0 = hit, v0 = Math.abs(P.v);
-  // already in contact: driving the other way from the push that got you there is always allowed, so you can back out of anything
-  if (hit && P.v !== 0 && Math.sign(P.v) !== P.hitSign && densePen(P.x, P.y, P.th, P.ang) > 0) hit = null;
-  if (hit && densePen(P.x, P.y, P.th, P.ang) === 0) P.hitSign = Math.sign(P.v) || P.hitSign;   // remember which way we were going when we first touched
+  if (!hit && densePen(nx, ny, nth, P.ang) > 0) { const q = pushOut(nx, ny, nth, P.ang, 3); if (q) { [P.x, P.y, P.th] = q; slid = true; } else hit = { kind: 'wall', x: nx, y: ny, idx: 0 }; }   // a corner poked in between two contact points
   if (hit) {   // can it slide along? only a glancing touch slides; head-on, it's a knock
     const want = v0 * dt * PXM; let best = null, bm = -1;
     for (const [tx, ty, tth] of [[nx, P.y, nth], [P.x, ny, nth], [nx, ny, P.th], [P.x, P.y, nth]]) if (!blockedAt(tx, ty, tth, P.ang)) { const m = Math.hypot(tx - P.x, ty - P.y) + (tth !== P.th ? 0.01 : 0); if (m > bm) { bm = m; best = [tx, ty, tth]; } }
+    if (best && densePen(best[0], best[1], best[2], P.ang) > 0) { best = null; bm = -1; }
+    // or: take the step, look at least 1.5 px ahead (the grid is 2 px), and let the wall push us off it
+    if (want > 1e-4 && bm < want * 0.55) { const L = Math.max(want, 1.5), k = L / want, ux = (nx - P.x) / want, uy = (ny - P.y) / want; for (const t of [nth, P.th]) { const q = pushOut(P.x + ux * L, P.y + uy * L, t, P.ang, L); if (!q) continue; const pr = (q[0] - P.x) * ux + (q[1] - P.y) * uy; if (pr > L * 0.35) { const f = 1 / k, c = [lerp(P.x, q[0], f), lerp(P.y, q[1], f), t]; const use = densePen(c[0], c[1], c[2], P.ang) === 0 ? c : v0 < 2 ? q : null; if (use && !blockedAt(use[0], use[1], use[2], P.ang)) { best = use; bm = want * clamp(pr / L, 0, 1); break; } } } }
     frac = want > 1e-4 ? clamp(bm / want, 0, 1) : 1;
     if (best && (frac >= 0.55 || v0 < LV[0])) { [P.x, P.y, P.th] = best; P.vh = P.th; P.v *= frac >= 0.55 ? Math.pow(0.4, dt) : 0.5; hit = null; slid = true; if (Math.random() < dt * 6) rumble(0.15, 0.05, 50); }
   }
@@ -185,7 +203,9 @@ function updateTruck(dt, inp, gameMin) {
     if (imp > LV[0] && P.hitCool <= 0) { P.hitCool = 0.6; impact(hit, imp, hit.idx); }
     else if (imp > 0.4 && P.hitCool <= 0) { P.hitCool = 0.4; Audio.thump(0.25); rumble(0.15, 0.2, 80); }
   } else if (!slid) { P.th = nth; P.x = nx; P.y = ny; }
-  if (slid && h0 && v0 > LV[1] && frac >= 0.55) impact(h0, v0, h0.idx, true);   // sliding along it at speed: a scrape
+  P.slideT = slid && h0 ? (P.slideT || 0) + dt : 0;
+  if (P.slideT > 0.06 && v0 > LV[1] && frac >= 0.55) impact(h0, v0, h0.idx, true);   // sliding along it at speed: a scrape
+  unpin(dt, !frozen && (gas > 0.2 || brake > 0.2), !!hit || slid);
   wheelTracks(P, P.x, P.y, P.th, TRK.L, TRK.W, 1.8);
   if (!hit) { const d = Math.abs(P.v) * dt; P.odo += d; G.st.km += d / 1000; if (P.down) { P.bladeOdo += d; G.st.bladeKm += d / 1000; } }
   // the blade

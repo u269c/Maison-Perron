@@ -6,7 +6,9 @@
 
 A retro top-down snow-removal career game in a single HTML file, played with a PlayStation controller. French first, English one click away.
 
-**v0.7 · Act I · la première bordée.** Winter 1965–66, Friday 17 December, 22:00 to 07:00 on rue Masson. Gérard Perron has a used pickup, a straight blade and twelve clients. Their driveways have to be clear before people leave for work at 7. The city plow comes by around 3:30 and fills everything back in.
+**v0.8 · Act I · la première bordée.** Winter 1965–66, Friday 17 December, 22:00 to 07:00 on rue Masson. Gérard Perron has a used pickup, a straight blade and twelve clients. Their driveways have to be clear before people leave for work at 7. The city plow comes by around 3:30 and fills everything back in.
+
+New in 0.8: the game speaks one language, Montréal Franglais. The truck can no longer drive through buildings: it is pushed off whatever it touches (test/walls.py drives 260 random runs at the walls). A full blade slows the truck to a crawl instead of stalling it. A second dash, the « grappe radiale », can be picked in Options or the pause menu.
 
 New in 0.7: a proper 1965 dash. Chrome-ringed dials for speed and blade angle, the blade seen from above with the snow it pushes, the load in m³, and a third dial for fuel and engine temperature with warning lamps that blink when either gets low or hot.
 

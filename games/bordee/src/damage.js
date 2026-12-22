@@ -37,31 +37,18 @@ const NO_DMG = Object.fromEntries(Object.keys(PARTS).map((k) => [k, 0]));
 const dmgEff = () => easy() ? NO_DMG : Truck.dmg;
 const Dmg = { decals: [], ices: [], arcs: [], walls: new Map(), cool: new Map(), patched: false, said: {} };
 
-Object.assign(TXT.fr, {
-  lv: ['', 'Accroché', 'Bosse', 'Gros coup !'],
-  what: { car: 'char', milk: 'camion de lait', city: 'machine de la Ville', pole: 'poteau', hydrant: 'borne-fontaine', wall: 'mur', pump: 'pompe à gaz', tree: 'arbre', edge: 'bordure' },
-  part: { blade: 'Lame (couteau)', mount: 'Châssis de lame', front: 'Radiateur', lightL: 'Phare gauche', lightR: 'Phare droit', steer: 'Direction', body: 'Carrosserie', engine: 'Moteur' },
-  tPoleSnap: 'Le poteau a cassé ! Hydro va facturer', tHydrant: 'Borne-fontaine arrachée ! Ça gèle partout', tLight: 'Un phare de pété',
-  tLeak: 'Le radiateur coule', tMount: 'Châssis de lame tordu : l\'angle bloque', tSteer: 'La direction tire à droite',
-  tEdge: 'Le couteau est croche : il laisse de la neige', tCarSmash: 'Char magané ! Le propriétaire est réveillé', tWallC: 'Le client a entendu le coup',
-  tCans: 'Les poubelles !', tPump: 'La pompe ! Le garagiste est pas content', tCooked: 'Le moteur a cuit',
-  hT: 'LE MOTEUR CHAUFFE', h: 'Le radiateur est vide. L\'aiguille est dans le rouge, ça boucane.',
-  h1: ['✕ Bourrer le radiateur de neige', '15 min · gratis · ça va recouler'], h2: ['○ Appeler le garagiste', 'il colmate le radiateur · 45 min · 22,00 $'], h3: ['□ Continuer pareil', 'le moteur va cuire · moins de jus, grosse facture'],
-  modeL: 'MODE', modeN: 'NORMAL', modeE: 'FACILE · SANS FRAIS', easyTag: 'facile', rGarage: 'Garage (devis)', rSlip: 'Plus gros dérapage', rHitsLv: 'Coups 1 · 2 · 3', rWorst: 'Pire coup', rTruck: 'État du camion', rTemp: 'Moteur', rHose: 'Hose',
-  carnet: 'CARNET DES COUPS', carnetK: '△ carnet des coups', truckT: 'LE CAMION · DEVIS DU GARAGE', noHits: 'Aucun coup. Beau travail.', page: '◀ ▶ page', ok: 'correct',
-});
-Object.assign(TXT.en, {
-  lv: ['', 'Scrape', 'Dent', 'Smash!'],
-  what: { car: 'car', milk: 'milk truck', city: 'city machine', pole: 'pole', hydrant: 'hydrant', wall: 'wall', pump: 'gas pump', tree: 'tree', edge: 'edge' },
-  part: { blade: 'Blade (cutting edge)', mount: 'Blade frame', front: 'Radiator', lightL: 'Left headlight', lightR: 'Right headlight', steer: 'Steering', body: 'Body', engine: 'Engine' },
-  tPoleSnap: 'Snapped the pole! Hydro will bill you', tHydrant: 'Hydrant sheared off! It\'s freezing over', tLight: 'A headlight is smashed',
-  tLeak: 'The radiator is leaking', tMount: 'Blade frame bent: the angle is stuck', tSteer: 'The steering pulls right',
-  tEdge: 'The cutting edge is bent: it leaves snow behind', tCarSmash: 'Wrecked a car! The owner is up', tWallC: 'The client heard that',
-  tCans: 'The garbage cans!', tPump: 'The pump! The station owner is not happy', tCooked: 'The engine cooked',
-  hT: 'THE ENGINE IS OVERHEATING', h: 'The radiator is dry. The needle is in the red and it\'s steaming.',
-  h1: ['✕ Pack the radiator with snow', '15 min · free · it will leak again'], h2: ['○ Call the mechanic', 'he patches the radiator · 45 min · $22.00'], h3: ['□ Keep going', 'the engine will cook · less power, big bill'],
-  modeL: 'MODE', modeN: 'NORMAL', modeE: 'EASY · NO COSTS', easyTag: 'easy', rGarage: 'Garage (estimate)', rSlip: 'Biggest slide', rHitsLv: 'Knocks 1 · 2 · 3', rWorst: 'Worst knock', rTruck: 'Truck condition', rTemp: 'Engine', rHose: 'Hose',
-  carnet: 'KNOCK LOG', carnetK: '△ knock log', truckT: 'THE TRUCK · GARAGE ESTIMATE', noHits: 'Not one knock. Nice work.', page: '◀ ▶ page', ok: 'fine',
+Object.assign(TXT, {
+  lv: ['', 'Scratch', 'Bosse', 'Smashé !'],
+  what: { car: 'char', milk: 'truck de lait', city: 'machine de la Ville', pole: 'poteau', hydrant: 'borne-fontaine', wall: 'mur', pump: 'pompe à gaz', tree: 'arbre', edge: 'bordure' },
+  part: { blade: 'Blade (cutting edge)', mount: 'Frame de la blade', front: 'Radiateur', lightL: 'Headlight gauche', lightR: 'Headlight droit', steer: 'Steering', body: 'Body', engine: 'Moteur' },
+  tPoleSnap: 'Le poteau a cassé ! Hydro va t\'envoyer le bill', tHydrant: 'Borne-fontaine arrachée ! Ça gèle partout', tLight: 'Un headlight de pété',
+  tLeak: 'Le radiateur leake', tMount: 'Frame de blade croche : l\'angle est jammé', tSteer: 'Le steering tire à droite',
+  tEdge: 'La cutting edge est croche : a laisse de la neige', tCarSmash: 'Char scrappé ! Le propriétaire est deboutte', tWallC: 'Le client a entendu le bang',
+  tCans: 'Les poubelles !', tPump: 'La pompe ! Le gars de la station est en maudit', tCooked: 'Le moteur a cuit',
+  hT: 'LE MOTEUR OVERHEAT', h: 'Le radiateur est à sec. L\'aiguille est dans le rouge, ça boucane.',
+  h1: ['✕ Bourrer le radiateur de neige', '15 min · gratis · ça va releaker'], h2: ['○ Caller le mécano', 'il patche le radiateur · 45 min · 22,00 $'], h3: ['□ Continuer pareil', 'le moteur va cuire · moins de power, gros bill'],
+  modeL: 'MODE', modeN: 'NORMAL', modeE: 'EASY · PAS DE BILLS', easyTag: 'easy', rGarage: 'Garage (estimé)', rSlip: 'Plus gros drift', rHitsLv: 'Hits 1 · 2 · 3', rWorst: 'Pire hit', rTruck: 'Shape du truck', rTemp: 'Moteur', rHose: 'Hose',
+  carnet: 'LE LOG DES HITS', carnetK: '△ log des hits', truckT: 'LE TRUCK · ESTIMÉ DU GARAGE', noHits: 'Pas un hit. Belle job.', page: '◀ ▶ page', ok: 'correct',
 });
 
 // ── sounds: thick and low, the way Francis likes his impacts ──

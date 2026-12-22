@@ -2,7 +2,7 @@
 // ── BORDÉE · v0.1 · Les Productions Maison Perron ─────────────────────
 // Act I slice: the first storm of winter 1965–66, rue Masson, one pickup, twelve driveways.
 // Everything is drawn in code and every sound is synthesized live. One file, no dependencies.
-const VERSION = '0.7';
+const VERSION = '0.8';
 const VW = 960, VH = 540;                 // the screen, in game pixels
 const PXM = 16;                           // pixels per metre
 const CS = 2;                             // snow cell size in pixels (12.5 cm)
@@ -19,100 +19,60 @@ const UIF = '"Trebuchet MS", "Segoe UI", system-ui, sans-serif';
 const MONO = 'ui-monospace, "SF Mono", Menlo, Consolas, monospace';
 
 // ── SAVE ──────────────────────────────────────────────────────────────
-const Save = { d: { lang: 'fr', rumble: 2, best: null, runs: 0, coachDone: false },
+const Save = { d: { rumble: 2, best: null, runs: 0, coachDone: false },
   load() { try { const s = JSON.parse(localStorage.getItem('bordee.v0') || '{}'); Object.assign(this.d, s); } catch (e) { /* private mode */ } },
   store() { try { localStorage.setItem('bordee.v0', JSON.stringify(this.d)); } catch (e) { /* full */ } } };
 Save.load();
 
 // ── WORDS (FR first, EN a toggle away) ─────────────────────────────────
+// One language, the city's: Franglais. No French or English version.
 const TXT = {
-  fr: {
-    sub: 'Une compagnie de déneigement. Montréal, 1965 → 2040.', start: 'COMMENCER', opts: 'OPTIONS', vib: 'VIBRATIONS DE LA MANETTE', lang: 'LANGUE : FRANÇAIS', ctl: 'COMMANDES', rumble: 'VIBRATIONS', camL: 'CAMÉRA', camDyn: 'DYNAMIQUE', camFix: 'FIXE',
-    rOff: 'NON', rSoft: 'DOUCES', rStrong: 'FORTES', press: 'Appuie sur ✕',
-    padOk: 'MANETTE OK', padNone: 'MANETTE : APPUIE SUR UN BOUTON', padFocus: 'MANETTE : CLIQUE DANS LE JEU D\'ABORD', padBlocked: 'MANETTE : BLOQUÉE PAR CETTE PAGE',
-    v01: 'v0.7 · Acte I · la première bordée',
+    sub: 'Une business de déneigement. Montréal, 1965 → 2040.', start: 'COMMENCER', opts: 'OPTIONS', vib: 'VIBRATIONS DU CONTROLLER', ctl: 'LES CONTROLS', rumble: 'VIBRATIONS', camL: 'CAMÉRA', camDyn: 'SMOOTH, ELLE ZOOME', camFix: 'FIXE',
+    dashL: 'DASH', dash0: 'FORD 65', dash1: 'GRAPPE RADIALE',
+    rOff: 'OFF', rSoft: 'SOFT', rStrong: 'FULL PIN', press: 'Pèse sur ✕',
+    padOk: 'CONTROLLER OK', padNone: 'CONTROLLER : PÈSE SUR UN PITON', padFocus: 'CONTROLLER : CLIQUE DANS LA GAME D\'ABORD', padBlocked: 'CONTROLLER : BLOQUÉ PAR CETTE PAGE',
+    v01: 'v0.8 · Acte I · la première storm',
     introT: 'HIVER 1965–66',
-    intro: ['Gérard Perron a 34 ans, un pick-up usagé, une lame droite et douze clients sur la rue Masson.',
-      'Il neige depuis le souper. Les gens partent travailler à 7 h. Leurs entrées doivent être faites.',
-      'La charrue de la Ville passe vers 3 h 30. Elle rebouche tout.'],
-    go: '✕ Au volant',
-    ctlT: 'LA MANETTE', c: [['Stick gauche', 'tourner'], ['R2 / L2', 'gaz / frein, recule à l\'arrêt'], ['Stick droit ou L1 / R1', 'angle de la lame'], ['✕', 'lame en haut / en bas'],
-      ['○', 'aider, faire le plein'], ['□', 'la liste des clients'], ['△', 'klaxon'], ['Touchpad', 'avance rapide ×4'], ['Options', 'pause']],
-    pause: 'PAUSE', resume: 'Reprendre', nerds: 'Stats for nerds', quit: 'Recommencer la nuit', back: '○ Retour',
-    clients: 'LES CLIENTS', done: 'fait', todo: 'à faire', refilled: 'rebouché', blocked: 'bloqué',
-    tCity: 'La charrue de la Ville passe. Tes entrées vont être rebouchées.', tCity2: 'Rebouché ! Repasse avant 7 h.',
-    tDone: 'Entrée faite', tCarSnow: 'Plainte : un char enterré', tHitCar: 'Accrochage ! Réclamation', tWall: 'Ouch.',
-    tStuck: 'Un char est pris dans la rue. ○ pour le pousser.', tPushed: 'Tu l\'as sorti de là. Pourboire', tMilk: 'Le laitier se stationne en double.',
-    tFuelLow: 'Réservoir presque vide. Station-service au bout de la rue.', tFuel: 'Le plein', tDry: 'Panne sèche. Le garagiste vient avec un bidon.',
-    tSnowStop: 'La neige arrête.', tSeven: '7 h. Les gens partent travailler.', tFast: 'Avance rapide', tForce: 'La lame force !', tNoBlade: 'Lame bloquée',
-    bT: 'BRIS ! LA HOSE A LÂCHÉ', b: 'La lame est tombée et remonte plus. Ça pisse l\'huile sur la neige.',
-    b1: ['✕ Patcher toi-même', '25 min · 4,00 $ · peut relâcher'], b2: ['○ Appeler le garagiste', 'du téléphone de la station · 45 min · 17,50 $'], b3: ['□ Finir comme ça', 'lame en bas, angle bloqué · pas de réparation'],
-    tPatched: 'Patché. Ça tient… pour l\'instant.', tFixed: 'Le garagiste a changé la hose.',
-    repT: 'RAPPORT DE LA NUIT', almT: 'L\'ALMANACH', almP: 'page 1 · hiver 1965–66',
-    rDone: 'Entrées faites', rPaid: 'Payé', rFuel: 'Essence', rRep: 'Réparations', rClaims: 'Réclamations', rTips: 'Pourboires', rNet: 'Net de la nuit',
-    rCompl: 'Plaintes', rRepu: 'Réputation', rSnow: 'Neige tombée', rMoved: 'Neige tassée', rKm: 'Km roulés', rBlade: 'Lame en bas', rCast: 'Plus long jet',
-    rMaxLoad: 'Plus gros bourrelet', rHits: 'Accrochages', rLitres: 'Essence brûlée', rTop: 'Vitesse max', rAngle: 'Angle moyen',
-    cont: '✕ Continuer', again: '✕ Rejouer la nuit · ○ Titre',
-    alm: (s) => [`Première bordée de l'hiver : ${s.fall} cm sur la rue Masson.`,
-      s.done === 12 ? 'Les douze entrées faites avant 7 h. Le monde est content.' : `${s.done} entrées sur 12 faites à temps. ${12 - s.done} clients pas contents.`,
-      s.compl ? `${s.compl} plainte${s.compl > 1 ? 's' : ''}. Ça va se savoir sur la rue.` : 'Pas une seule plainte. Ça va se savoir aussi.',
-      s.broke ? 'La hose a lâché en pleine nuit.' : 'Le vieux pick-up a tenu le coup.',
-      'À suivre : le reste de l\'hiver.'],
-    endNote: 'Fin de la version 0.1. Le reste de l\'hiver arrive dans la prochaine version.',
-    week: ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'], date: '17 déc. 1965', km: 'km/h', blade: 'LAME', up: 'HAUT', down: 'BAS',
+    intro: ['Gérard Perron a 34 ans, un pick-up usagé, une blade droite pis douze clients sur la rue Masson.',
+      'Il neige depuis le souper. Le monde part travailler à 7 h. Leurs driveways doivent être clean.',
+      'Le plow de la Ville passe vers 3 h 30. Y va toute reboucher ça.'],
+    go: '✕ Start le truck',
+    ctlT: 'LE CONTROLLER', c: [['Stick gauche', 'steerer'], ['R2 / L2', 'gaz / brake, pis reculer une fois stoppé'], ['Stick droit ou L1 / R1', 'l\'angle de la blade'], ['✕', 'blade up / down'],
+      ['○', 'donner un coup de main, faire le plein'], ['□', 'la liste des clients'], ['△', 'le horn'], ['Touchpad', 'fast-forward ×4'], ['Options', 'pause']],
+    pause: 'PAUSE', resume: 'Back au volant', nerds: 'Stats for nerds', quit: 'Recommencer la nuit', back: '○ Back',
+    clients: 'LES CLIENTS', done: 'clean', todo: 'à faire', refilled: 'rebouché', blocked: 'bloqué',
+    tCity: 'Le plow de la Ville s\'en vient. Tes driveways vont se faire reboucher.', tCity2: 'Rebouché ! Repasse avant 7 h.',
+    tDone: 'Driveway clean', tCarSnow: 'Plainte : un char enterré', tHitCar: 'Accrochage ! Claim', tWall: 'Ouch.',
+    tStuck: 'Un char est stuck dans la rue. ○ pour le pousser.', tPushed: 'Tu l\'as sorti de là. Tip', tMilk: 'Le milkman se parke en double.',
+    tFuelLow: 'La tank est quasiment vide. Station de gaz au bout de la rue.', tFuel: 'Tank pleine', tDry: 'Out of gas. Le mécano s\'en vient avec un bidon.',
+    tSnowStop: 'La neige a lâché.', tSeven: '7 h. Le monde part travailler.', tFast: 'Fast-forward', tForce: 'La blade force !', tNoBlade: 'Blade jammée',
+    bT: 'BREAKDOWN ! LA HOSE A LÂCHÉ', b: 'La blade est tombée pis a remonte pus. Ça pisse l\'huile sur la neige.',
+    b1: ['✕ Patcher ça toi-même', '25 min · 4,00 $ · peut relâcher'], b2: ['○ Caller le mécano', 'du téléphone de la station · 45 min · 17,50 $'], b3: ['□ Finir la run de même', 'blade down, angle jammé · pas de réparation'],
+    tPatched: 'Patché. Ça tient… for now.', tFixed: 'Le mécano a changé la hose.',
+    repT: 'LE REPORT DE LA NUIT', almT: 'L\'ALMANACH', almP: 'page 1 · hiver 1965–66',
+    rDone: 'Driveways clean', rPaid: 'Payé cash', rFuel: 'Gaz', rRep: 'Réparations', rClaims: 'Claims', rTips: 'Tips', rNet: 'Net de la nuit',
+    rCompl: 'Plaintes', rRepu: 'Réputation', rSnow: 'Neige tombée', rMoved: 'Neige tassée', rKm: 'Km roulés', rBlade: 'Blade down', rCast: 'Plus long cast',
+    rMaxLoad: 'Plus gros load', rHits: 'Accrochages', rLitres: 'Gaz brûlé', rTop: 'Top speed', rAngle: 'Angle moyen',
+    cont: '✕ Continuer', again: '✕ Rejouer la nuit · ○ Menu',
+    alm: (s) => [`Première storm de l'hiver : ${s.fall} cm sur la rue Masson.`,
+      s.done === 12 ? 'Les douze driveways clean avant 7 h. Le monde est ben content.' : `${s.done} driveways sur 12 faits à temps. ${12 - s.done} clients pas contents pantoute.`,
+      s.compl ? `${s.compl} plainte${s.compl > 1 ? 's' : ''}. Ça va jaser sur la rue.` : 'Pas une maudite plainte. Ça va jaser de ça aussi.',
+      s.broke ? 'La hose a lâché en plein milieu du shift.' : 'Le vieux pick-up a toughé la nuit.',
+      'To be continued : le reste de l\'hiver.'],
+    endNote: 'C\'est tout pour l\'Acte I so far. Le reste de l\'hiver s\'en vient.',
+    week: ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'], date: '17 déc. 1965', km: 'km/h', blade: 'BLADE', up: 'UP', down: 'DOWN',
     names: ['Mme Gagnon', 'M. Tremblay', 'Les Lapointe', 'M. Roy', 'Mme Côté', 'M. Bouchard', 'Les Gauthier', 'M. Morin', 'Mme Lavoie', 'M. Fortin', 'Les Gagné', 'M. Ouellet'],
     near: '○ ', help: 'Pousser le char', fill: 'Faire le plein', shopN: ['ÉPICERIE', 'BARBIER', 'TAVERNE', 'PHARMACIE', 'CORDONNIER', 'CASSE-CROÛTE', 'QUINCAILLERIE', 'NETTOYEUR'],
     station: 'STATION-SERVICE', plainte: 'plainte',
-    howT: 'COMMENT FAIRE UNE ENTRÉE', howGoal: 'Le but : 12 maisons vertes avant 7 h. Pas de neige sur les chars.', howHow: 'Comment faire',
-    how: [['Entre le nez en premier', 'lame en haut'], ['✕ baisse la lame', 'au fond de l\'entrée'], ['L2 : recule', 'la lame tire la neige jusque dans la rue'], ['✕ lève, pousse le tas', 'stick droit : angle · loin des chars']],
-    coach: ['Va à l\'entrée de {n}. Entre le nez en premier.', '✕ : baisse la lame au fond.', 'L2 : recule jusque dans la rue. La lame tire la neige.', '✕ : lève la lame. Le tas reste dans la rue.', 'Bravo ! Maison verte. Encore 11 · □ pour la liste.'],
-    coachK: ['Va à l\'entrée de {n}. Entre le nez en premier.', 'Espace : baisse la lame au fond.', '↓ : recule jusque dans la rue. La lame tire la neige.', 'Espace : lève la lame. Le tas reste dans la rue.', 'Bravo ! Maison verte. Encore 11 · Tab pour la liste.'],
-  },
-  en: {
-    sub: 'A snow removal company. Montreal, 1965 → 2040.', start: 'START', opts: 'OPTIONS', vib: 'CONTROLLER VIBRATION', lang: 'LANGUAGE: ENGLISH', ctl: 'CONTROLS', rumble: 'RUMBLE', camL: 'CAMERA', camDyn: 'DYNAMIC', camFix: 'FIXED',
-    rOff: 'OFF', rSoft: 'SOFT', rStrong: 'STRONG', press: 'Press ✕',
-    padOk: 'CONTROLLER OK', padNone: 'CONTROLLER: PRESS ANY BUTTON', padFocus: 'CONTROLLER: CLICK INSIDE THE GAME FIRST', padBlocked: 'CONTROLLER: BLOCKED BY THIS PAGE',
-    v01: 'v0.7 · Act I · the first storm',
-    introT: 'WINTER 1965–66',
-    intro: ['Gérard Perron is 34. He has a used pickup, a straight blade and twelve clients on rue Masson.',
-      'It has been snowing since supper. People leave for work at 7. Their driveways have to be done.',
-      'The city plow comes by around 3:30. It fills everything back in.'],
-    go: '✕ Drive',
-    ctlT: 'THE CONTROLLER', c: [['Left stick', 'steer'], ['R2 / L2', 'gas / brake, reverse when stopped'], ['Right stick or L1 / R1', 'blade angle'], ['✕', 'blade up / down'],
-      ['○', 'help out, fill up'], ['□', 'client list'], ['△', 'horn'], ['Touchpad', 'fast-forward ×4'], ['Options', 'pause']],
-    pause: 'PAUSED', resume: 'Resume', nerds: 'Stats for nerds', quit: 'Restart the night', back: '○ Back',
-    clients: 'CLIENTS', done: 'done', todo: 'to do', refilled: 'filled in', blocked: 'blocked',
-    tCity: 'The city plow is coming. Your driveways will be filled in.', tCity2: 'Filled in! Go back before 7.',
-    tDone: 'Driveway done', tCarSnow: 'Complaint: a car got buried', tHitCar: 'Fender bender! Claim', tWall: 'Ouch.',
-    tStuck: 'A car is stuck in the street. ○ to push it.', tPushed: 'You got him out. Tip', tMilk: 'The milkman double-parks.',
-    tFuelLow: 'Tank almost empty. Gas station at the end of the street.', tFuel: 'Filled up', tDry: 'Out of gas. The mechanic brings a can.',
-    tSnowStop: 'The snow stops.', tSeven: '7 a.m. People leave for work.', tFast: 'Fast-forward', tForce: 'The blade is straining!', tNoBlade: 'Blade stuck',
-    bT: 'BREAKDOWN! A HOSE BLEW', b: 'The blade dropped and won\'t lift. Hydraulic oil all over the snow.',
-    b1: ['✕ Patch it yourself', '25 min · $4.00 · may blow again'], b2: ['○ Call the mechanic', 'from the gas station phone · 45 min · $17.50'], b3: ['□ Finish like this', 'blade down, angle locked · no repair'],
-    tPatched: 'Patched. It holds… for now.', tFixed: 'The mechanic changed the hose.',
-    repT: 'THE NIGHT\'S REPORT', almT: 'THE ALMANAC', almP: 'page 1 · winter 1965–66',
-    rDone: 'Driveways done', rPaid: 'Paid', rFuel: 'Gas', rRep: 'Repairs', rClaims: 'Claims', rTips: 'Tips', rNet: 'Night\'s net',
-    rCompl: 'Complaints', rRepu: 'Reputation', rSnow: 'Snowfall', rMoved: 'Snow moved', rKm: 'Km driven', rBlade: 'Blade down', rCast: 'Longest throw',
-    rMaxLoad: 'Biggest load', rHits: 'Bumps', rLitres: 'Gas burned', rTop: 'Top speed', rAngle: 'Average angle',
-    cont: '✕ Continue', again: '✕ Play the night again · ○ Title',
-    alm: (s) => [`First storm of the winter: ${s.fall} cm on rue Masson.`,
-      s.done === 12 ? 'All twelve driveways done before 7. Everyone is happy.' : `${s.done} of 12 driveways done on time. ${12 - s.done} unhappy clients.`,
-      s.compl ? `${s.compl} complaint${s.compl > 1 ? 's' : ''}. Word gets around on the street.` : 'Not a single complaint. Word gets around too.',
-      s.broke ? 'A hose blew in the middle of the night.' : 'The old pickup held up.',
-      'To be continued: the rest of the winter.'],
-    endNote: 'End of version 0.1. The rest of the winter comes in the next version.',
-    week: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], date: 'Dec 17, 1965', km: 'km/h', blade: 'BLADE', up: 'UP', down: 'DOWN',
-    names: ['Mrs. Gagnon', 'Mr. Tremblay', 'The Lapointes', 'Mr. Roy', 'Mrs. Côté', 'Mr. Bouchard', 'The Gauthiers', 'Mr. Morin', 'Mrs. Lavoie', 'Mr. Fortin', 'The Gagnés', 'Mr. Ouellet'],
-    near: '○ ', help: 'Push the car', fill: 'Fill up', shopN: ['ÉPICERIE', 'BARBIER', 'TAVERNE', 'PHARMACIE', 'CORDONNIER', 'CASSE-CROÛTE', 'QUINCAILLERIE', 'NETTOYEUR'],
-    station: 'STATION-SERVICE', plainte: 'complaint',
-    howT: 'HOW TO DO A DRIVEWAY', howGoal: 'The goal: 12 green houses before 7 a.m. No snow on the cars.', howHow: 'How to',
-    how: [['Drive in nose first', 'blade up'], ['✕ drops the blade', 'at the back of the driveway'], ['L2: back out', 'the blade drags the snow into the street'], ['✕ lift, push the pile', 'right stick: angle · away from cars']],
-    coach: ['Go to {n}\'s driveway. Drive in nose first.', '✕: drop the blade at the back.', 'L2: back out into the street. The blade drags the snow.', '✕: lift the blade. The pile stays in the street.', 'Nice! Green house. 11 to go · □ for the list.'],
-    coachK: ['Go to {n}\'s driveway. Drive in nose first.', 'Space: drop the blade at the back.', '↓: back out into the street. The blade drags the snow.', 'Space: lift the blade. The pile stays in the street.', 'Nice! Green house. 11 to go · Tab for the list.'],
-  } };
-const T = (k) => TXT[Save.d.lang][k];
-const money = (v) => { if (Math.abs(v) < 0.005) v = 0; return Save.d.lang === 'fr' ? v.toFixed(2).replace('.', ',').replace('-', '−') + ' $' : (v < 0 ? '−$' : '$') + Math.abs(v).toFixed(2); };
-const num = (v, d = 0) => Save.d.lang === 'fr' ? v.toFixed(d).replace('.', ',') : v.toFixed(d);
+    howT: 'COMMENT CLEANER UN DRIVEWAY', howGoal: 'La game : 12 maisons vertes avant 7 h. Pas de neige sur les chars !', howHow: 'How to',
+    how: [['Rentre le nez first', 'blade up'], ['✕ : drop la blade', 'dans le fond du driveway'], ['L2 : recule', 'la blade tire la neige jusque dans la rue'], ['✕ lève, tasse le tas', 'stick droit : angle · loin des chars']],
+    coach: ['Va au driveway de {n}. Rentre le nez first.', '✕ : drop la blade dans le fond.', 'L2 : recule jusque dans la rue. La blade tire la neige.', '✕ : lève la blade. Le tas reste dans la rue.', 'Nice ! Maison verte. Encore 11 · □ pour la liste.'],
+    coachK: ['Va au driveway de {n}. Rentre le nez first.', 'Espace : drop la blade dans le fond.', '↓ : recule jusque dans la rue. La blade tire la neige.', 'Espace : lève la blade. Le tas reste dans la rue.', 'Nice ! Maison verte. Encore 11 · Tab pour la liste.'],
+    hintPad: 'R2 gaz · ✕ blade · stick droit : angle · □ clients', hintKey: '↑ gaz · ↓ brake · espace : blade · Q/E : angle · Tab : clients', snd: '♪ Clique une fois dans la game pour le son', best: 'Meilleure nuit : ', keys: 'Au clavier : flèches, espace, Q/E, F, Tab, H, T, Esc.',
+};
+const T = (k) => TXT[k];
+const money = (v) => { if (Math.abs(v) < 0.005) v = 0; return v.toFixed(2).replace('.', ',').replace('-', '−') + ' $'; };
+const num = (v, d = 0) => v.toFixed(d).replace('.', ',');
 
 // ── INPUT · PlayStation controller first ───────────────────────────────
 // Standard mapping: ✕0 ○1 □2 △3 L1 4 R1 5 L2 6 R2 7 Share 8 Options 9 L3 10 R3 11 D-pad 12-15 PS 16 Touchpad 17

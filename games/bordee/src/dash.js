@@ -30,6 +30,7 @@ function needle(x, y, a, len, col, w, tail) {
 }
 function dialHub(x, y, r) { ctx.fillStyle = '#4a515a'; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); ctx.fillStyle = '#e8ecf0'; ctx.beginPath(); ctx.arc(x - r * 0.25, y - r * 0.25, r * 0.45, 0, TAU); ctx.fill(); }
 function drawDash(dt = 1 / 60) {
+  if (dashStyle()) return drawRadial();
   const D = DASH, P = Truck; if (!D.L) dashBake();
   const N = D.n || (D.n = { v: 0, a: 0, f: 0, t: 0, l: 0 }), ease = (k, to, s) => { N[k] = lerp(N[k], to, s); return N[k]; };   // needles have a little weight
   const load = clamp(P.load / P.cap, 0, 1), fuel = clamp(P.fuel / P.tank, 0, 1), heat = P.cooked ? 1 : P.heat || 0, dead = P.hose === 0;
@@ -55,4 +56,36 @@ function drawDash(dt = 1 / 60) {
   pumpIcon(ctx, D.fx - 11, D.fy + 29, fuel < 0.15 ? (blink ? '#ffb02a' : '#5a4420') : '#6a7688'); thermoIcon(ctx, D.fx + 11, D.fy + 29, !easy() && heat > 0.7 ? (blink ? '#ff4a3a' : '#5a2420') : '#6a7688');
   // the hurt truck, just above the dash, only once something is damaged
   fadeFor('icon', D.x, D.y - 58, 118, 48); truckIcon(); ctx.globalAlpha = 1;
+}
+// ── the other dash: one round cluster. Outside: gas and heat. Ring: speed, with the load in its gap. Middle: your truck, its bruises, its blade ──
+const RAD = { x: 104, y: VH - 104, r: 70, c: null };
+const dashStyle = () => Save.d.dash === 1 ? 1 : 0, dashLabel = () => T('dashL') + ' : ' + T(dashStyle() ? 'dash1' : 'dash0');
+function arcV(g, x, y, r, a0, a1, w, col) { if (Math.abs(a1 - a0) < 0.002) return; g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.arc(x, y, r, a0, a1, a1 < a0); g.stroke(); }
+const LO0 = Math.PI * 0.68, LO1 = Math.PI * 0.32, GA0 = Math.PI * 0.64, GA1 = Math.PI * 1.02, HE0 = Math.PI * 0.36, HE1 = -Math.PI * 0.02;
+function radialBake() {
+  const R = RAD, m = 104, [cv2, g] = mk(m * 2, m * 2), r = R.r;
+  g.shadowBlur = 14; g.shadowColor = 'rgba(0,0,0,0.75)'; g.shadowOffsetY = 4; const f = g.createRadialGradient(m - 20, m - 28, 6, m, m, r + 6); f.addColorStop(0, '#1f2836'); f.addColorStop(1, '#0b0f17'); g.fillStyle = f; g.beginPath(); g.arc(m, m, r + 6, 0, TAU); g.fill(); g.shadowBlur = 0; g.shadowColor = 'transparent'; g.shadowOffsetY = 0;
+  const c = g.createLinearGradient(m - r, m - r, m + r, m + r); c.addColorStop(0, '#fdfdfd'); c.addColorStop(0.3, '#8a939d'); c.addColorStop(0.5, '#eef2f6'); c.addColorStop(1, '#79828c'); g.strokeStyle = c; g.lineWidth = 3; g.beginPath(); g.arc(m, m, r + 4, 0, TAU); g.stroke();
+  arcV(g, m, m, r - 8, SPD0, SPD1, 9, '#1c2636'); arcV(g, m, m, r - 8, LO0, LO1, 9, '#1c2636'); arcV(g, m, m, r - 24, UPA - BLMAX, UPA + BLMAX, 5, '#2c3442');
+  dialTicks(g, m, m, r - 14, SPD0, SPD1, 8, 5, 2);
+  arcV(g, m, m, r + 14, GA0, GA1, 9, 'rgba(8,12,20,0.75)'); arcV(g, m, m, r + 14, HE0, HE1, 9, 'rgba(8,12,20,0.75)'); arcV(g, m, m, r + 14, GA0, GA1, 5, '#2a3446'); arcV(g, m, m, r + 14, HE0, HE1, 5, '#2a3446');
+  R.c = cv2;
+}
+function drawRadial() {
+  const R = RAD, P = Truck, D = P.dmg, { x, y, r } = R; if (!R.c) radialBake();
+  const N = R.n || (R.n = { v: 0, a: 0, f: 1, t: 0, l: 0 }), ease = (k, to, s) => { N[k] = lerp(N[k], to, s); return N[k]; };
+  const load = clamp(P.load / P.cap, 0, 1), fuel = clamp(P.fuel / P.tank, 0, 1), heat = easy() ? 0 : P.cooked ? 1 : P.heat || 0, dead = P.hose === 0, blink = Math.sin(G.t * 8) > 0, kmh = Math.abs(P.v) * 3.6;
+  fadeFor('blade', x - 92, y - 92, 184, 196); ctx.drawImage(R.c, x - 104, y - 104);
+  const k = clamp(ease('v', kmh, 0.25) / 80, 0, 1); arcV(ctx, x, y, r - 8, SPD0, lerp(SPD0, SPD1, k), 9, k < 0.35 ? '#3ec8ff' : k < 0.6 ? '#7cf59a' : '#ff8a5a');
+  arcV(ctx, x, y, r - 8, LO0, lerp(LO0, LO1, ease('l', load, 0.2)), 9, load > 0.85 ? '#ff8a7a' : '#eef4ff');
+  const a = ease('a', P.ang, 0.35), col = dead ? '#ff5a4a' : P.down ? '#ffd23f' : '#8a96a8';
+  arcV(ctx, x, y, r - 24, UPA, UPA + a, 5, col); ctx.fillStyle = '#e8edf2'; ctx.fillRect(x - 1, y - r + 20, 2, 8);
+  // the truck, nose up, painted by its bruises
+  const q = (d) => d < 0.12 ? '#66758a' : dmgCol(d), b = (c, dx, dy, w, h) => { ctx.fillStyle = c; ctx.fillRect(x + dx, y + dy, w, h); };
+  b(q(D.steer), -11, -8, 22, 7); b(q(D.body), -8, -14, 16, 36); b('#0c111a', -6, -1, 12, 6); b('#2a3242', -6, 7, 12, 13); b(q(D.engine), -5, -11, 10, 8); b(q(D.front), -8, -16, 16, 3); b(D.lightL >= 0.5 ? '#ff5a4a' : '#fff2b0', -8, -18, 4, 2); b(D.lightR >= 0.5 ? '#ff5a4a' : '#fff2b0', 4, -18, 4, 2); b(q(D.mount), -2, -22, 4, 5);
+  ctx.save(); ctx.translate(x, y - 25); ctx.rotate(a); if (load > 0.02) { ctx.fillStyle = '#eef4ff'; ctx.beginPath(); ctx.ellipse(0, -2, 13, 2 + load * 8, 0, Math.PI, 0); ctx.fill(); } ctx.fillStyle = col; ctx.fillRect(-15, -2, 30, 4); if (D.blade >= 0.12) { ctx.fillStyle = dmgCol(D.blade); ctx.fillRect(-6, -2, 12, 4); } ctx.restore();
+  txt(num(kmh), x, y + 34, 21, '#f4f7fa', 'center', 900, MONO); txt('km/h', x, y + 48, 9, '#8a96a8', 'center', 800);
+  // gas climbs on the left, heat on the right
+  arcV(ctx, x, y, r + 14, GA0, lerp(GA0, GA1, ease('f', fuel, 0.08)), 5, fuel < 0.15 ? (blink ? '#ff6a5a' : '#7a3028') : '#ffd23f'); arcV(ctx, x, y, r + 14, HE0, lerp(HE0, HE1, ease('t', 0.2 + heat * 0.8, 0.08)), 5, heat > 0.7 ? (blink ? '#ff5a4a' : '#7a2820') : '#7cc0ff');
+  pumpIcon(ctx, x - 48, y + 84, fuel < 0.15 ? '#ff6a5a' : '#ffd23f'); thermoIcon(ctx, x + 47, y + 84, heat > 0.7 ? '#ff5a4a' : '#7cc0ff'); ctx.globalAlpha = 1;
 }

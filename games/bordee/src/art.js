@@ -20,7 +20,7 @@ function layoutWorld() {
   const cuts = [...W.gaps.filter((g) => g.side === 'n').map((g) => [g.x, g.x + g.w]), [W.station.x, W.station.x + W.station.w]].sort((a, b) => a[0] - b[0]);
   let x = -20, ci = 0, si = 0;
   const segs = []; for (const [a, b] of cuts) { segs.push([x, a]); x = b; } segs.push([x, WW + 20]);
-  for (const [a, b] of segs) { let p = a; while (p < b - 20) { let w = Math.min(b - p, ri(104, 150)); if (b - (p + w) < 60) w = b - p; const shop = rnd() < 0.34 ? TXT.fr.shopN[(si++) % TXT.fr.shopN.length] : null; W.buildings.push({ x: p, w, c: pick(BRICK), floors: 3, shop, seed: ri(1, 1e6) }); p += w; } }
+  for (const [a, b] of segs) { let p = a; while (p < b - 20) { let w = Math.min(b - p, ri(104, 150)); if (b - (p + w) < 60) w = b - p; const shop = rnd() < 0.34 ? TXT.shopN[(si++) % TXT.shopN.length] : null; W.buildings.push({ x: p, w, c: pick(BRICK), floors: 3, shop, seed: ri(1, 1e6) }); p += w; } }
   const bcuts = W.gaps.filter((g) => g.side === 's').map((g) => [g.x, g.x + g.w]); x = -20; const bsegs = []; for (const [a, b] of bcuts) { bsegs.push([x, a]); x = b; } bsegs.push([x, WW + 20]);
   for (const [a, b] of bsegs) { let p = a; while (p < b - 20) { let w = Math.min(b - p, ri(110, 170)); if (b - (p + w) < 60) w = b - p; W.botRoofs.push({ x: p, w, seed: ri(1, 1e6) }); p += w; } }
   // street furniture

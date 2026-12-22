@@ -3,7 +3,7 @@ root = pathlib.Path(__file__).resolve().parent.parent
 src = root / 'src'
 js = '\n'.join((src / f).read_text() for f in ['core.js', 'art.js', 'sim.js', 'damage.js', 'dash.js', 'game.js'])
 html = f'''<!doctype html>
-<html lang="fr">
+<html lang="fr-CA">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">

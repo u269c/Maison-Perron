@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr">
+<html lang="fr-CA">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -18,7 +18,7 @@ canvas{image-rendering:pixelated;image-rendering:crisp-edges;display:block}
 // ── BORDÉE · v0.1 · Les Productions Maison Perron ─────────────────────
 // Act I slice: the first storm of winter 1965–66, rue Masson, one pickup, twelve driveways.
 // Everything is drawn in code and every sound is synthesized live. One file, no dependencies.
-const VERSION = '0.7';
+const VERSION = '0.8';
 const VW = 960, VH = 540;                 // the screen, in game pixels
 const PXM = 16;                           // pixels per metre
 const CS = 2;                             // snow cell size in pixels (12.5 cm)
@@ -35,100 +35,60 @@ const UIF = '"Trebuchet MS", "Segoe UI", system-ui, sans-serif';
 const MONO = 'ui-monospace, "SF Mono", Menlo, Consolas, monospace';
 
 // ── SAVE ──────────────────────────────────────────────────────────────
-const Save = { d: { lang: 'fr', rumble: 2, best: null, runs: 0, coachDone: false },
+const Save = { d: { rumble: 2, best: null, runs: 0, coachDone: false },
   load() { try { const s = JSON.parse(localStorage.getItem('bordee.v0') || '{}'); Object.assign(this.d, s); } catch (e) { /* private mode */ } },
   store() { try { localStorage.setItem('bordee.v0', JSON.stringify(this.d)); } catch (e) { /* full */ } } };
 Save.load();
 
 // ── WORDS (FR first, EN a toggle away) ─────────────────────────────────
+// One language, the city's: Franglais. No French or English version.
 const TXT = {
-  fr: {
-    sub: 'Une compagnie de déneigement. Montréal, 1965 → 2040.', start: 'COMMENCER', opts: 'OPTIONS', vib: 'VIBRATIONS DE LA MANETTE', lang: 'LANGUE : FRANÇAIS', ctl: 'COMMANDES', rumble: 'VIBRATIONS', camL: 'CAMÉRA', camDyn: 'DYNAMIQUE', camFix: 'FIXE',
-    rOff: 'NON', rSoft: 'DOUCES', rStrong: 'FORTES', press: 'Appuie sur ✕',
-    padOk: 'MANETTE OK', padNone: 'MANETTE : APPUIE SUR UN BOUTON', padFocus: 'MANETTE : CLIQUE DANS LE JEU D\'ABORD', padBlocked: 'MANETTE : BLOQUÉE PAR CETTE PAGE',
-    v01: 'v0.7 · Acte I · la première bordée',
+    sub: 'Une business de déneigement. Montréal, 1965 → 2040.', start: 'COMMENCER', opts: 'OPTIONS', vib: 'VIBRATIONS DU CONTROLLER', ctl: 'LES CONTROLS', rumble: 'VIBRATIONS', camL: 'CAMÉRA', camDyn: 'SMOOTH, ELLE ZOOME', camFix: 'FIXE',
+    dashL: 'DASH', dash0: 'FORD 65', dash1: 'GRAPPE RADIALE',
+    rOff: 'OFF', rSoft: 'SOFT', rStrong: 'FULL PIN', press: 'Pèse sur ✕',
+    padOk: 'CONTROLLER OK', padNone: 'CONTROLLER : PÈSE SUR UN PITON', padFocus: 'CONTROLLER : CLIQUE DANS LA GAME D\'ABORD', padBlocked: 'CONTROLLER : BLOQUÉ PAR CETTE PAGE',
+    v01: 'v0.8 · Acte I · la première storm',
     introT: 'HIVER 1965–66',
-    intro: ['Gérard Perron a 34 ans, un pick-up usagé, une lame droite et douze clients sur la rue Masson.',
-      'Il neige depuis le souper. Les gens partent travailler à 7 h. Leurs entrées doivent être faites.',
-      'La charrue de la Ville passe vers 3 h 30. Elle rebouche tout.'],
-    go: '✕ Au volant',
-    ctlT: 'LA MANETTE', c: [['Stick gauche', 'tourner'], ['R2 / L2', 'gaz / frein, recule à l\'arrêt'], ['Stick droit ou L1 / R1', 'angle de la lame'], ['✕', 'lame en haut / en bas'],
-      ['○', 'aider, faire le plein'], ['□', 'la liste des clients'], ['△', 'klaxon'], ['Touchpad', 'avance rapide ×4'], ['Options', 'pause']],
-    pause: 'PAUSE', resume: 'Reprendre', nerds: 'Stats for nerds', quit: 'Recommencer la nuit', back: '○ Retour',
-    clients: 'LES CLIENTS', done: 'fait', todo: 'à faire', refilled: 'rebouché', blocked: 'bloqué',
-    tCity: 'La charrue de la Ville passe. Tes entrées vont être rebouchées.', tCity2: 'Rebouché ! Repasse avant 7 h.',
-    tDone: 'Entrée faite', tCarSnow: 'Plainte : un char enterré', tHitCar: 'Accrochage ! Réclamation', tWall: 'Ouch.',
-    tStuck: 'Un char est pris dans la rue. ○ pour le pousser.', tPushed: 'Tu l\'as sorti de là. Pourboire', tMilk: 'Le laitier se stationne en double.',
-    tFuelLow: 'Réservoir presque vide. Station-service au bout de la rue.', tFuel: 'Le plein', tDry: 'Panne sèche. Le garagiste vient avec un bidon.',
-    tSnowStop: 'La neige arrête.', tSeven: '7 h. Les gens partent travailler.', tFast: 'Avance rapide', tForce: 'La lame force !', tNoBlade: 'Lame bloquée',
-    bT: 'BRIS ! LA HOSE A LÂCHÉ', b: 'La lame est tombée et remonte plus. Ça pisse l\'huile sur la neige.',
-    b1: ['✕ Patcher toi-même', '25 min · 4,00 $ · peut relâcher'], b2: ['○ Appeler le garagiste', 'du téléphone de la station · 45 min · 17,50 $'], b3: ['□ Finir comme ça', 'lame en bas, angle bloqué · pas de réparation'],
-    tPatched: 'Patché. Ça tient… pour l\'instant.', tFixed: 'Le garagiste a changé la hose.',
-    repT: 'RAPPORT DE LA NUIT', almT: 'L\'ALMANACH', almP: 'page 1 · hiver 1965–66',
-    rDone: 'Entrées faites', rPaid: 'Payé', rFuel: 'Essence', rRep: 'Réparations', rClaims: 'Réclamations', rTips: 'Pourboires', rNet: 'Net de la nuit',
-    rCompl: 'Plaintes', rRepu: 'Réputation', rSnow: 'Neige tombée', rMoved: 'Neige tassée', rKm: 'Km roulés', rBlade: 'Lame en bas', rCast: 'Plus long jet',
-    rMaxLoad: 'Plus gros bourrelet', rHits: 'Accrochages', rLitres: 'Essence brûlée', rTop: 'Vitesse max', rAngle: 'Angle moyen',
-    cont: '✕ Continuer', again: '✕ Rejouer la nuit · ○ Titre',
-    alm: (s) => [`Première bordée de l'hiver : ${s.fall} cm sur la rue Masson.`,
-      s.done === 12 ? 'Les douze entrées faites avant 7 h. Le monde est content.' : `${s.done} entrées sur 12 faites à temps. ${12 - s.done} clients pas contents.`,
-      s.compl ? `${s.compl} plainte${s.compl > 1 ? 's' : ''}. Ça va se savoir sur la rue.` : 'Pas une seule plainte. Ça va se savoir aussi.',
-      s.broke ? 'La hose a lâché en pleine nuit.' : 'Le vieux pick-up a tenu le coup.',
-      'À suivre : le reste de l\'hiver.'],
-    endNote: 'Fin de la version 0.1. Le reste de l\'hiver arrive dans la prochaine version.',
-    week: ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'], date: '17 déc. 1965', km: 'km/h', blade: 'LAME', up: 'HAUT', down: 'BAS',
+    intro: ['Gérard Perron a 34 ans, un pick-up usagé, une blade droite pis douze clients sur la rue Masson.',
+      'Il neige depuis le souper. Le monde part travailler à 7 h. Leurs driveways doivent être clean.',
+      'Le plow de la Ville passe vers 3 h 30. Y va toute reboucher ça.'],
+    go: '✕ Start le truck',
+    ctlT: 'LE CONTROLLER', c: [['Stick gauche', 'steerer'], ['R2 / L2', 'gaz / brake, pis reculer une fois stoppé'], ['Stick droit ou L1 / R1', 'l\'angle de la blade'], ['✕', 'blade up / down'],
+      ['○', 'donner un coup de main, faire le plein'], ['□', 'la liste des clients'], ['△', 'le horn'], ['Touchpad', 'fast-forward ×4'], ['Options', 'pause']],
+    pause: 'PAUSE', resume: 'Back au volant', nerds: 'Stats for nerds', quit: 'Recommencer la nuit', back: '○ Back',
+    clients: 'LES CLIENTS', done: 'clean', todo: 'à faire', refilled: 'rebouché', blocked: 'bloqué',
+    tCity: 'Le plow de la Ville s\'en vient. Tes driveways vont se faire reboucher.', tCity2: 'Rebouché ! Repasse avant 7 h.',
+    tDone: 'Driveway clean', tCarSnow: 'Plainte : un char enterré', tHitCar: 'Accrochage ! Claim', tWall: 'Ouch.',
+    tStuck: 'Un char est stuck dans la rue. ○ pour le pousser.', tPushed: 'Tu l\'as sorti de là. Tip', tMilk: 'Le milkman se parke en double.',
+    tFuelLow: 'La tank est quasiment vide. Station de gaz au bout de la rue.', tFuel: 'Tank pleine', tDry: 'Out of gas. Le mécano s\'en vient avec un bidon.',
+    tSnowStop: 'La neige a lâché.', tSeven: '7 h. Le monde part travailler.', tFast: 'Fast-forward', tForce: 'La blade force !', tNoBlade: 'Blade jammée',
+    bT: 'BREAKDOWN ! LA HOSE A LÂCHÉ', b: 'La blade est tombée pis a remonte pus. Ça pisse l\'huile sur la neige.',
+    b1: ['✕ Patcher ça toi-même', '25 min · 4,00 $ · peut relâcher'], b2: ['○ Caller le mécano', 'du téléphone de la station · 45 min · 17,50 $'], b3: ['□ Finir la run de même', 'blade down, angle jammé · pas de réparation'],
+    tPatched: 'Patché. Ça tient… for now.', tFixed: 'Le mécano a changé la hose.',
+    repT: 'LE REPORT DE LA NUIT', almT: 'L\'ALMANACH', almP: 'page 1 · hiver 1965–66',
+    rDone: 'Driveways clean', rPaid: 'Payé cash', rFuel: 'Gaz', rRep: 'Réparations', rClaims: 'Claims', rTips: 'Tips', rNet: 'Net de la nuit',
+    rCompl: 'Plaintes', rRepu: 'Réputation', rSnow: 'Neige tombée', rMoved: 'Neige tassée', rKm: 'Km roulés', rBlade: 'Blade down', rCast: 'Plus long cast',
+    rMaxLoad: 'Plus gros load', rHits: 'Accrochages', rLitres: 'Gaz brûlé', rTop: 'Top speed', rAngle: 'Angle moyen',
+    cont: '✕ Continuer', again: '✕ Rejouer la nuit · ○ Menu',
+    alm: (s) => [`Première storm de l'hiver : ${s.fall} cm sur la rue Masson.`,
+      s.done === 12 ? 'Les douze driveways clean avant 7 h. Le monde est ben content.' : `${s.done} driveways sur 12 faits à temps. ${12 - s.done} clients pas contents pantoute.`,
+      s.compl ? `${s.compl} plainte${s.compl > 1 ? 's' : ''}. Ça va jaser sur la rue.` : 'Pas une maudite plainte. Ça va jaser de ça aussi.',
+      s.broke ? 'La hose a lâché en plein milieu du shift.' : 'Le vieux pick-up a toughé la nuit.',
+      'To be continued : le reste de l\'hiver.'],
+    endNote: 'C\'est tout pour l\'Acte I so far. Le reste de l\'hiver s\'en vient.',
+    week: ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'], date: '17 déc. 1965', km: 'km/h', blade: 'BLADE', up: 'UP', down: 'DOWN',
     names: ['Mme Gagnon', 'M. Tremblay', 'Les Lapointe', 'M. Roy', 'Mme Côté', 'M. Bouchard', 'Les Gauthier', 'M. Morin', 'Mme Lavoie', 'M. Fortin', 'Les Gagné', 'M. Ouellet'],
     near: '○ ', help: 'Pousser le char', fill: 'Faire le plein', shopN: ['ÉPICERIE', 'BARBIER', 'TAVERNE', 'PHARMACIE', 'CORDONNIER', 'CASSE-CROÛTE', 'QUINCAILLERIE', 'NETTOYEUR'],
     station: 'STATION-SERVICE', plainte: 'plainte',
-    howT: 'COMMENT FAIRE UNE ENTRÉE', howGoal: 'Le but : 12 maisons vertes avant 7 h. Pas de neige sur les chars.', howHow: 'Comment faire',
-    how: [['Entre le nez en premier', 'lame en haut'], ['✕ baisse la lame', 'au fond de l\'entrée'], ['L2 : recule', 'la lame tire la neige jusque dans la rue'], ['✕ lève, pousse le tas', 'stick droit : angle · loin des chars']],
-    coach: ['Va à l\'entrée de {n}. Entre le nez en premier.', '✕ : baisse la lame au fond.', 'L2 : recule jusque dans la rue. La lame tire la neige.', '✕ : lève la lame. Le tas reste dans la rue.', 'Bravo ! Maison verte. Encore 11 · □ pour la liste.'],
-    coachK: ['Va à l\'entrée de {n}. Entre le nez en premier.', 'Espace : baisse la lame au fond.', '↓ : recule jusque dans la rue. La lame tire la neige.', 'Espace : lève la lame. Le tas reste dans la rue.', 'Bravo ! Maison verte. Encore 11 · Tab pour la liste.'],
-  },
-  en: {
-    sub: 'A snow removal company. Montreal, 1965 → 2040.', start: 'START', opts: 'OPTIONS', vib: 'CONTROLLER VIBRATION', lang: 'LANGUAGE: ENGLISH', ctl: 'CONTROLS', rumble: 'RUMBLE', camL: 'CAMERA', camDyn: 'DYNAMIC', camFix: 'FIXED',
-    rOff: 'OFF', rSoft: 'SOFT', rStrong: 'STRONG', press: 'Press ✕',
-    padOk: 'CONTROLLER OK', padNone: 'CONTROLLER: PRESS ANY BUTTON', padFocus: 'CONTROLLER: CLICK INSIDE THE GAME FIRST', padBlocked: 'CONTROLLER: BLOCKED BY THIS PAGE',
-    v01: 'v0.7 · Act I · the first storm',
-    introT: 'WINTER 1965–66',
-    intro: ['Gérard Perron is 34. He has a used pickup, a straight blade and twelve clients on rue Masson.',
-      'It has been snowing since supper. People leave for work at 7. Their driveways have to be done.',
-      'The city plow comes by around 3:30. It fills everything back in.'],
-    go: '✕ Drive',
-    ctlT: 'THE CONTROLLER', c: [['Left stick', 'steer'], ['R2 / L2', 'gas / brake, reverse when stopped'], ['Right stick or L1 / R1', 'blade angle'], ['✕', 'blade up / down'],
-      ['○', 'help out, fill up'], ['□', 'client list'], ['△', 'horn'], ['Touchpad', 'fast-forward ×4'], ['Options', 'pause']],
-    pause: 'PAUSED', resume: 'Resume', nerds: 'Stats for nerds', quit: 'Restart the night', back: '○ Back',
-    clients: 'CLIENTS', done: 'done', todo: 'to do', refilled: 'filled in', blocked: 'blocked',
-    tCity: 'The city plow is coming. Your driveways will be filled in.', tCity2: 'Filled in! Go back before 7.',
-    tDone: 'Driveway done', tCarSnow: 'Complaint: a car got buried', tHitCar: 'Fender bender! Claim', tWall: 'Ouch.',
-    tStuck: 'A car is stuck in the street. ○ to push it.', tPushed: 'You got him out. Tip', tMilk: 'The milkman double-parks.',
-    tFuelLow: 'Tank almost empty. Gas station at the end of the street.', tFuel: 'Filled up', tDry: 'Out of gas. The mechanic brings a can.',
-    tSnowStop: 'The snow stops.', tSeven: '7 a.m. People leave for work.', tFast: 'Fast-forward', tForce: 'The blade is straining!', tNoBlade: 'Blade stuck',
-    bT: 'BREAKDOWN! A HOSE BLEW', b: 'The blade dropped and won\'t lift. Hydraulic oil all over the snow.',
-    b1: ['✕ Patch it yourself', '25 min · $4.00 · may blow again'], b2: ['○ Call the mechanic', 'from the gas station phone · 45 min · $17.50'], b3: ['□ Finish like this', 'blade down, angle locked · no repair'],
-    tPatched: 'Patched. It holds… for now.', tFixed: 'The mechanic changed the hose.',
-    repT: 'THE NIGHT\'S REPORT', almT: 'THE ALMANAC', almP: 'page 1 · winter 1965–66',
-    rDone: 'Driveways done', rPaid: 'Paid', rFuel: 'Gas', rRep: 'Repairs', rClaims: 'Claims', rTips: 'Tips', rNet: 'Night\'s net',
-    rCompl: 'Complaints', rRepu: 'Reputation', rSnow: 'Snowfall', rMoved: 'Snow moved', rKm: 'Km driven', rBlade: 'Blade down', rCast: 'Longest throw',
-    rMaxLoad: 'Biggest load', rHits: 'Bumps', rLitres: 'Gas burned', rTop: 'Top speed', rAngle: 'Average angle',
-    cont: '✕ Continue', again: '✕ Play the night again · ○ Title',
-    alm: (s) => [`First storm of the winter: ${s.fall} cm on rue Masson.`,
-      s.done === 12 ? 'All twelve driveways done before 7. Everyone is happy.' : `${s.done} of 12 driveways done on time. ${12 - s.done} unhappy clients.`,
-      s.compl ? `${s.compl} complaint${s.compl > 1 ? 's' : ''}. Word gets around on the street.` : 'Not a single complaint. Word gets around too.',
-      s.broke ? 'A hose blew in the middle of the night.' : 'The old pickup held up.',
-      'To be continued: the rest of the winter.'],
-    endNote: 'End of version 0.1. The rest of the winter comes in the next version.',
-    week: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], date: 'Dec 17, 1965', km: 'km/h', blade: 'BLADE', up: 'UP', down: 'DOWN',
-    names: ['Mrs. Gagnon', 'Mr. Tremblay', 'The Lapointes', 'Mr. Roy', 'Mrs. Côté', 'Mr. Bouchard', 'The Gauthiers', 'Mr. Morin', 'Mrs. Lavoie', 'Mr. Fortin', 'The Gagnés', 'Mr. Ouellet'],
-    near: '○ ', help: 'Push the car', fill: 'Fill up', shopN: ['ÉPICERIE', 'BARBIER', 'TAVERNE', 'PHARMACIE', 'CORDONNIER', 'CASSE-CROÛTE', 'QUINCAILLERIE', 'NETTOYEUR'],
-    station: 'STATION-SERVICE', plainte: 'complaint',
-    howT: 'HOW TO DO A DRIVEWAY', howGoal: 'The goal: 12 green houses before 7 a.m. No snow on the cars.', howHow: 'How to',
-    how: [['Drive in nose first', 'blade up'], ['✕ drops the blade', 'at the back of the driveway'], ['L2: back out', 'the blade drags the snow into the street'], ['✕ lift, push the pile', 'right stick: angle · away from cars']],
-    coach: ['Go to {n}\'s driveway. Drive in nose first.', '✕: drop the blade at the back.', 'L2: back out into the street. The blade drags the snow.', '✕: lift the blade. The pile stays in the street.', 'Nice! Green house. 11 to go · □ for the list.'],
-    coachK: ['Go to {n}\'s driveway. Drive in nose first.', 'Space: drop the blade at the back.', '↓: back out into the street. The blade drags the snow.', 'Space: lift the blade. The pile stays in the street.', 'Nice! Green house. 11 to go · Tab for the list.'],
-  } };
-const T = (k) => TXT[Save.d.lang][k];
-const money = (v) => { if (Math.abs(v) < 0.005) v = 0; return Save.d.lang === 'fr' ? v.toFixed(2).replace('.', ',').replace('-', '−') + ' $' : (v < 0 ? '−$' : '$') + Math.abs(v).toFixed(2); };
-const num = (v, d = 0) => Save.d.lang === 'fr' ? v.toFixed(d).replace('.', ',') : v.toFixed(d);
+    howT: 'COMMENT CLEANER UN DRIVEWAY', howGoal: 'La game : 12 maisons vertes avant 7 h. Pas de neige sur les chars !', howHow: 'How to',
+    how: [['Rentre le nez first', 'blade up'], ['✕ : drop la blade', 'dans le fond du driveway'], ['L2 : recule', 'la blade tire la neige jusque dans la rue'], ['✕ lève, tasse le tas', 'stick droit : angle · loin des chars']],
+    coach: ['Va au driveway de {n}. Rentre le nez first.', '✕ : drop la blade dans le fond.', 'L2 : recule jusque dans la rue. La blade tire la neige.', '✕ : lève la blade. Le tas reste dans la rue.', 'Nice ! Maison verte. Encore 11 · □ pour la liste.'],
+    coachK: ['Va au driveway de {n}. Rentre le nez first.', 'Espace : drop la blade dans le fond.', '↓ : recule jusque dans la rue. La blade tire la neige.', 'Espace : lève la blade. Le tas reste dans la rue.', 'Nice ! Maison verte. Encore 11 · Tab pour la liste.'],
+    hintPad: 'R2 gaz · ✕ blade · stick droit : angle · □ clients', hintKey: '↑ gaz · ↓ brake · espace : blade · Q/E : angle · Tab : clients', snd: '♪ Clique une fois dans la game pour le son', best: 'Meilleure nuit : ', keys: 'Au clavier : flèches, espace, Q/E, F, Tab, H, T, Esc.',
+};
+const T = (k) => TXT[k];
+const money = (v) => { if (Math.abs(v) < 0.005) v = 0; return v.toFixed(2).replace('.', ',').replace('-', '−') + ' $'; };
+const num = (v, d = 0) => v.toFixed(d).replace('.', ',');
 
 // ── INPUT · PlayStation controller first ───────────────────────────────
 // Standard mapping: ✕0 ○1 □2 △3 L1 4 R1 5 L2 6 R2 7 Share 8 Options 9 L3 10 R3 11 D-pad 12-15 PS 16 Touchpad 17
@@ -265,7 +225,7 @@ function layoutWorld() {
   const cuts = [...W.gaps.filter((g) => g.side === 'n').map((g) => [g.x, g.x + g.w]), [W.station.x, W.station.x + W.station.w]].sort((a, b) => a[0] - b[0]);
   let x = -20, ci = 0, si = 0;
   const segs = []; for (const [a, b] of cuts) { segs.push([x, a]); x = b; } segs.push([x, WW + 20]);
-  for (const [a, b] of segs) { let p = a; while (p < b - 20) { let w = Math.min(b - p, ri(104, 150)); if (b - (p + w) < 60) w = b - p; const shop = rnd() < 0.34 ? TXT.fr.shopN[(si++) % TXT.fr.shopN.length] : null; W.buildings.push({ x: p, w, c: pick(BRICK), floors: 3, shop, seed: ri(1, 1e6) }); p += w; } }
+  for (const [a, b] of segs) { let p = a; while (p < b - 20) { let w = Math.min(b - p, ri(104, 150)); if (b - (p + w) < 60) w = b - p; const shop = rnd() < 0.34 ? TXT.shopN[(si++) % TXT.shopN.length] : null; W.buildings.push({ x: p, w, c: pick(BRICK), floors: 3, shop, seed: ri(1, 1e6) }); p += w; } }
   const bcuts = W.gaps.filter((g) => g.side === 's').map((g) => [g.x, g.x + g.w]); x = -20; const bsegs = []; for (const [a, b] of bcuts) { bsegs.push([x, a]); x = b; } bsegs.push([x, WW + 20]);
   for (const [a, b] of bsegs) { let p = a; while (p < b - 20) { let w = Math.min(b - p, ri(110, 170)); if (b - (p + w) < 60) w = b - p; W.botRoofs.push({ x: p, w, seed: ri(1, 1e6) }); p += w; } }
   // street furniture
@@ -626,6 +586,23 @@ function densePen(x, y, th, ang) {
   for (const [px, py] of truckPts(x, y, th, ang)) chk(px, py);   // the collision points themselves too
   return n;
 }
+// push a pose out of whatever it overlaps, a half pixel at a time, never further than max; null when it can't be freed
+const PUSH = []; for (let k = 0; k < 16; k++) PUSH.push([Math.cos(k * TAU / 16), Math.sin(k * TAU / 16)]);
+function pushOut(x, y, th, ang, max) {
+  if (densePen(x, y, th, ang) === 0) return [x, y, th];
+  for (let r = 0.5; r <= max; r += 0.5) for (const [dx, dy] of PUSH) if (densePen(x + dx * r, y + dy * r, th, ang) === 0) return [x + dx * r, y + dy * r, th];
+  return null;
+}
+// pinned: something has blocked every move for a second while the player pushes, so walk back along the way we came in
+function unpin(dt, wants, blocked) {
+  const P = Truck, tr = P.trail || (P.trail = []), last = tr[tr.length - 1];
+  if (!P.pin || !wants || Math.hypot(P.x - P.pin[0], P.y - P.pin[1]) > 5) { P.pin = [P.x, P.y]; P.pinT = 0; }
+  if (blocked) P.pinT += dt;
+  else if (P.pinT === 0 && densePen(P.x, P.y, P.th, P.ang) === 0 && (!last || Math.hypot(P.x - last[0], P.y - last[1]) > 5 || Math.abs(P.th - last[2]) > 0.08)) { tr.push([P.x, P.y, P.th, P.ang]); if (tr.length > 24) tr.shift(); }
+  if (P.pinT < 1.1) return;
+  const x0 = P.x, y0 = P.y; P.pinT = 1.02;   // one step back every few frames until we're a few pixels clear
+  while (tr.length) { const q = tr.pop(); if (densePen(q[0], q[1], q[2], q[3]) > 0) continue; [P.x, P.y, P.th, P.ang] = q; P.vh = P.th; P.v = 0; P.prev = null; P.wp = null; if (Math.hypot(P.x - x0, P.y - y0) > 2) break; }
+}
 function updateTruck(dt, inp, gameMin) {
   const P = Truck, frozen = G.modal || G.skip > 0;
   // controls
@@ -650,7 +627,7 @@ function updateTruck(dt, inp, gameMin) {
   const fxv = Math.cos(P.th), fyv = Math.sin(P.th); let under = 0, cnt = 0;
   for (const [ox, oy] of [[0.3, 0.45], [0.3, -0.45], [-0.3, 0.45], [-0.3, -0.45]]) { const px = P.x + fxv * ox * TRK.L - fyv * oy * TRK.W, py = P.y + fyv * ox * TRK.L + fxv * oy * TRK.W, i = cellAt(px, py); if (i >= 0 && !Snow.M[i]) { under += Snow.D[i]; cnt++; Snow.D[i] = Math.max(Snow.D[i] * (1 - 0.35 * dt * Math.min(1, sp)), Math.min(Snow.D[i], 3)); Snow.DIRT[i] = Math.min(255, Snow.DIRT[i] + (sp > 1 ? 2 : 0)); } }
   under = cnt ? under / cnt : 0;
-  const drag = 0.2 + under * 0.026 + (P.down ? (P.load / P.cap) * 2.6 : 0) + 0.004 * P.v * P.v + Math.abs(P.slip || 0) * 3.5;   // sliding sideways scrubs speed
+  const drag = 0.2 + under * 0.026 + (P.down ? (P.load / P.cap) * (P.v < 0 || P.rev ? 0.9 : 1.25) : 0) + 0.004 * P.v * P.v + Math.abs(P.slip || 0) * 3.5;   // sliding sideways scrubs speed
   // grip: snow tires on a rear-wheel-drive 1965 pickup. A plowed street holds about 0.55 g, packed snow 0.28, the hydrant's ice 0.12.
   const mu0 = (ice ? 0.12 : lerp(0.55, 0.28, clamp(under / 6, 0, 1))) * (P.drive === 'awd' ? 1.15 : 1);
   const spin = clamp(gas * gas * clamp((0.62 - mu0) / 0.34, 0, 1) * (P.drive === 'awd' ? 0.35 : 1) * (sp < 5 ? 1 : 0.3), 0, 1);   // the rear wheels break loose on the gas
@@ -674,12 +651,13 @@ function updateTruck(dt, inp, gameMin) {
   const nx = P.x + Math.cos(P.vh) * P.v * dt * PXM, ny = P.y + Math.sin(P.vh) * P.v * dt * PXM;
   P.hitCool = Math.max(0, P.hitCool - dt);
   let hit = blockedAt(nx, ny, nth, P.ang), slid = false, frac = 0; const h0 = hit, v0 = Math.abs(P.v);
-  // already in contact: driving the other way from the push that got you there is always allowed, so you can back out of anything
-  if (hit && P.v !== 0 && Math.sign(P.v) !== P.hitSign && densePen(P.x, P.y, P.th, P.ang) > 0) hit = null;
-  if (hit && densePen(P.x, P.y, P.th, P.ang) === 0) P.hitSign = Math.sign(P.v) || P.hitSign;   // remember which way we were going when we first touched
+  if (!hit && densePen(nx, ny, nth, P.ang) > 0) { const q = pushOut(nx, ny, nth, P.ang, 3); if (q) { [P.x, P.y, P.th] = q; slid = true; } else hit = { kind: 'wall', x: nx, y: ny, idx: 0 }; }   // a corner poked in between two contact points
   if (hit) {   // can it slide along? only a glancing touch slides; head-on, it's a knock
     const want = v0 * dt * PXM; let best = null, bm = -1;
     for (const [tx, ty, tth] of [[nx, P.y, nth], [P.x, ny, nth], [nx, ny, P.th], [P.x, P.y, nth]]) if (!blockedAt(tx, ty, tth, P.ang)) { const m = Math.hypot(tx - P.x, ty - P.y) + (tth !== P.th ? 0.01 : 0); if (m > bm) { bm = m; best = [tx, ty, tth]; } }
+    if (best && densePen(best[0], best[1], best[2], P.ang) > 0) { best = null; bm = -1; }
+    // or: take the step, look at least 1.5 px ahead (the grid is 2 px), and let the wall push us off it
+    if (want > 1e-4 && bm < want * 0.55) { const L = Math.max(want, 1.5), k = L / want, ux = (nx - P.x) / want, uy = (ny - P.y) / want; for (const t of [nth, P.th]) { const q = pushOut(P.x + ux * L, P.y + uy * L, t, P.ang, L); if (!q) continue; const pr = (q[0] - P.x) * ux + (q[1] - P.y) * uy; if (pr > L * 0.35) { const f = 1 / k, c = [lerp(P.x, q[0], f), lerp(P.y, q[1], f), t]; const use = densePen(c[0], c[1], c[2], P.ang) === 0 ? c : v0 < 2 ? q : null; if (use && !blockedAt(use[0], use[1], use[2], P.ang)) { best = use; bm = want * clamp(pr / L, 0, 1); break; } } } }
     frac = want > 1e-4 ? clamp(bm / want, 0, 1) : 1;
     if (best && (frac >= 0.55 || v0 < LV[0])) { [P.x, P.y, P.th] = best; P.vh = P.th; P.v *= frac >= 0.55 ? Math.pow(0.4, dt) : 0.5; hit = null; slid = true; if (Math.random() < dt * 6) rumble(0.15, 0.05, 50); }
   }
@@ -688,7 +666,9 @@ function updateTruck(dt, inp, gameMin) {
     if (imp > LV[0] && P.hitCool <= 0) { P.hitCool = 0.6; impact(hit, imp, hit.idx); }
     else if (imp > 0.4 && P.hitCool <= 0) { P.hitCool = 0.4; Audio.thump(0.25); rumble(0.15, 0.2, 80); }
   } else if (!slid) { P.th = nth; P.x = nx; P.y = ny; }
-  if (slid && h0 && v0 > LV[1] && frac >= 0.55) impact(h0, v0, h0.idx, true);   // sliding along it at speed: a scrape
+  P.slideT = slid && h0 ? (P.slideT || 0) + dt : 0;
+  if (P.slideT > 0.06 && v0 > LV[1] && frac >= 0.55) impact(h0, v0, h0.idx, true);   // sliding along it at speed: a scrape
+  unpin(dt, !frozen && (gas > 0.2 || brake > 0.2), !!hit || slid);
   wheelTracks(P, P.x, P.y, P.th, TRK.L, TRK.W, 1.8);
   if (!hit) { const d = Math.abs(P.v) * dt; P.odo += d; G.st.km += d / 1000; if (P.down) { P.bladeOdo += d; G.st.bladeKm += d / 1000; } }
   // the blade
@@ -785,31 +765,18 @@ const NO_DMG = Object.fromEntries(Object.keys(PARTS).map((k) => [k, 0]));
 const dmgEff = () => easy() ? NO_DMG : Truck.dmg;
 const Dmg = { decals: [], ices: [], arcs: [], walls: new Map(), cool: new Map(), patched: false, said: {} };
 
-Object.assign(TXT.fr, {
-  lv: ['', 'Accroché', 'Bosse', 'Gros coup !'],
-  what: { car: 'char', milk: 'camion de lait', city: 'machine de la Ville', pole: 'poteau', hydrant: 'borne-fontaine', wall: 'mur', pump: 'pompe à gaz', tree: 'arbre', edge: 'bordure' },
-  part: { blade: 'Lame (couteau)', mount: 'Châssis de lame', front: 'Radiateur', lightL: 'Phare gauche', lightR: 'Phare droit', steer: 'Direction', body: 'Carrosserie', engine: 'Moteur' },
-  tPoleSnap: 'Le poteau a cassé ! Hydro va facturer', tHydrant: 'Borne-fontaine arrachée ! Ça gèle partout', tLight: 'Un phare de pété',
-  tLeak: 'Le radiateur coule', tMount: 'Châssis de lame tordu : l\'angle bloque', tSteer: 'La direction tire à droite',
-  tEdge: 'Le couteau est croche : il laisse de la neige', tCarSmash: 'Char magané ! Le propriétaire est réveillé', tWallC: 'Le client a entendu le coup',
-  tCans: 'Les poubelles !', tPump: 'La pompe ! Le garagiste est pas content', tCooked: 'Le moteur a cuit',
-  hT: 'LE MOTEUR CHAUFFE', h: 'Le radiateur est vide. L\'aiguille est dans le rouge, ça boucane.',
-  h1: ['✕ Bourrer le radiateur de neige', '15 min · gratis · ça va recouler'], h2: ['○ Appeler le garagiste', 'il colmate le radiateur · 45 min · 22,00 $'], h3: ['□ Continuer pareil', 'le moteur va cuire · moins de jus, grosse facture'],
-  modeL: 'MODE', modeN: 'NORMAL', modeE: 'FACILE · SANS FRAIS', easyTag: 'facile', rGarage: 'Garage (devis)', rSlip: 'Plus gros dérapage', rHitsLv: 'Coups 1 · 2 · 3', rWorst: 'Pire coup', rTruck: 'État du camion', rTemp: 'Moteur', rHose: 'Hose',
-  carnet: 'CARNET DES COUPS', carnetK: '△ carnet des coups', truckT: 'LE CAMION · DEVIS DU GARAGE', noHits: 'Aucun coup. Beau travail.', page: '◀ ▶ page', ok: 'correct',
-});
-Object.assign(TXT.en, {
-  lv: ['', 'Scrape', 'Dent', 'Smash!'],
-  what: { car: 'car', milk: 'milk truck', city: 'city machine', pole: 'pole', hydrant: 'hydrant', wall: 'wall', pump: 'gas pump', tree: 'tree', edge: 'edge' },
-  part: { blade: 'Blade (cutting edge)', mount: 'Blade frame', front: 'Radiator', lightL: 'Left headlight', lightR: 'Right headlight', steer: 'Steering', body: 'Body', engine: 'Engine' },
-  tPoleSnap: 'Snapped the pole! Hydro will bill you', tHydrant: 'Hydrant sheared off! It\'s freezing over', tLight: 'A headlight is smashed',
-  tLeak: 'The radiator is leaking', tMount: 'Blade frame bent: the angle is stuck', tSteer: 'The steering pulls right',
-  tEdge: 'The cutting edge is bent: it leaves snow behind', tCarSmash: 'Wrecked a car! The owner is up', tWallC: 'The client heard that',
-  tCans: 'The garbage cans!', tPump: 'The pump! The station owner is not happy', tCooked: 'The engine cooked',
-  hT: 'THE ENGINE IS OVERHEATING', h: 'The radiator is dry. The needle is in the red and it\'s steaming.',
-  h1: ['✕ Pack the radiator with snow', '15 min · free · it will leak again'], h2: ['○ Call the mechanic', 'he patches the radiator · 45 min · $22.00'], h3: ['□ Keep going', 'the engine will cook · less power, big bill'],
-  modeL: 'MODE', modeN: 'NORMAL', modeE: 'EASY · NO COSTS', easyTag: 'easy', rGarage: 'Garage (estimate)', rSlip: 'Biggest slide', rHitsLv: 'Knocks 1 · 2 · 3', rWorst: 'Worst knock', rTruck: 'Truck condition', rTemp: 'Engine', rHose: 'Hose',
-  carnet: 'KNOCK LOG', carnetK: '△ knock log', truckT: 'THE TRUCK · GARAGE ESTIMATE', noHits: 'Not one knock. Nice work.', page: '◀ ▶ page', ok: 'fine',
+Object.assign(TXT, {
+  lv: ['', 'Scratch', 'Bosse', 'Smashé !'],
+  what: { car: 'char', milk: 'truck de lait', city: 'machine de la Ville', pole: 'poteau', hydrant: 'borne-fontaine', wall: 'mur', pump: 'pompe à gaz', tree: 'arbre', edge: 'bordure' },
+  part: { blade: 'Blade (cutting edge)', mount: 'Frame de la blade', front: 'Radiateur', lightL: 'Headlight gauche', lightR: 'Headlight droit', steer: 'Steering', body: 'Body', engine: 'Moteur' },
+  tPoleSnap: 'Le poteau a cassé ! Hydro va t\'envoyer le bill', tHydrant: 'Borne-fontaine arrachée ! Ça gèle partout', tLight: 'Un headlight de pété',
+  tLeak: 'Le radiateur leake', tMount: 'Frame de blade croche : l\'angle est jammé', tSteer: 'Le steering tire à droite',
+  tEdge: 'La cutting edge est croche : a laisse de la neige', tCarSmash: 'Char scrappé ! Le propriétaire est deboutte', tWallC: 'Le client a entendu le bang',
+  tCans: 'Les poubelles !', tPump: 'La pompe ! Le gars de la station est en maudit', tCooked: 'Le moteur a cuit',
+  hT: 'LE MOTEUR OVERHEAT', h: 'Le radiateur est à sec. L\'aiguille est dans le rouge, ça boucane.',
+  h1: ['✕ Bourrer le radiateur de neige', '15 min · gratis · ça va releaker'], h2: ['○ Caller le mécano', 'il patche le radiateur · 45 min · 22,00 $'], h3: ['□ Continuer pareil', 'le moteur va cuire · moins de power, gros bill'],
+  modeL: 'MODE', modeN: 'NORMAL', modeE: 'EASY · PAS DE BILLS', easyTag: 'easy', rGarage: 'Garage (estimé)', rSlip: 'Plus gros drift', rHitsLv: 'Hits 1 · 2 · 3', rWorst: 'Pire hit', rTruck: 'Shape du truck', rTemp: 'Moteur', rHose: 'Hose',
+  carnet: 'LE LOG DES HITS', carnetK: '△ log des hits', truckT: 'LE TRUCK · ESTIMÉ DU GARAGE', noHits: 'Pas un hit. Belle job.', page: '◀ ▶ page', ok: 'correct',
 });
 
 // ── sounds: thick and low, the way Francis likes his impacts ──
@@ -1102,6 +1069,7 @@ function needle(x, y, a, len, col, w, tail) {
 }
 function dialHub(x, y, r) { ctx.fillStyle = '#4a515a'; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); ctx.fillStyle = '#e8ecf0'; ctx.beginPath(); ctx.arc(x - r * 0.25, y - r * 0.25, r * 0.45, 0, TAU); ctx.fill(); }
 function drawDash(dt = 1 / 60) {
+  if (dashStyle()) return drawRadial();
   const D = DASH, P = Truck; if (!D.L) dashBake();
   const N = D.n || (D.n = { v: 0, a: 0, f: 0, t: 0, l: 0 }), ease = (k, to, s) => { N[k] = lerp(N[k], to, s); return N[k]; };   // needles have a little weight
   const load = clamp(P.load / P.cap, 0, 1), fuel = clamp(P.fuel / P.tank, 0, 1), heat = P.cooked ? 1 : P.heat || 0, dead = P.hose === 0;
@@ -1128,6 +1096,38 @@ function drawDash(dt = 1 / 60) {
   // the hurt truck, just above the dash, only once something is damaged
   fadeFor('icon', D.x, D.y - 58, 118, 48); truckIcon(); ctx.globalAlpha = 1;
 }
+// ── the other dash: one round cluster. Outside: gas and heat. Ring: speed, with the load in its gap. Middle: your truck, its bruises, its blade ──
+const RAD = { x: 104, y: VH - 104, r: 70, c: null };
+const dashStyle = () => Save.d.dash === 1 ? 1 : 0, dashLabel = () => T('dashL') + ' : ' + T(dashStyle() ? 'dash1' : 'dash0');
+function arcV(g, x, y, r, a0, a1, w, col) { if (Math.abs(a1 - a0) < 0.002) return; g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.arc(x, y, r, a0, a1, a1 < a0); g.stroke(); }
+const LO0 = Math.PI * 0.68, LO1 = Math.PI * 0.32, GA0 = Math.PI * 0.64, GA1 = Math.PI * 1.02, HE0 = Math.PI * 0.36, HE1 = -Math.PI * 0.02;
+function radialBake() {
+  const R = RAD, m = 104, [cv2, g] = mk(m * 2, m * 2), r = R.r;
+  g.shadowBlur = 14; g.shadowColor = 'rgba(0,0,0,0.75)'; g.shadowOffsetY = 4; const f = g.createRadialGradient(m - 20, m - 28, 6, m, m, r + 6); f.addColorStop(0, '#1f2836'); f.addColorStop(1, '#0b0f17'); g.fillStyle = f; g.beginPath(); g.arc(m, m, r + 6, 0, TAU); g.fill(); g.shadowBlur = 0; g.shadowColor = 'transparent'; g.shadowOffsetY = 0;
+  const c = g.createLinearGradient(m - r, m - r, m + r, m + r); c.addColorStop(0, '#fdfdfd'); c.addColorStop(0.3, '#8a939d'); c.addColorStop(0.5, '#eef2f6'); c.addColorStop(1, '#79828c'); g.strokeStyle = c; g.lineWidth = 3; g.beginPath(); g.arc(m, m, r + 4, 0, TAU); g.stroke();
+  arcV(g, m, m, r - 8, SPD0, SPD1, 9, '#1c2636'); arcV(g, m, m, r - 8, LO0, LO1, 9, '#1c2636'); arcV(g, m, m, r - 24, UPA - BLMAX, UPA + BLMAX, 5, '#2c3442');
+  dialTicks(g, m, m, r - 14, SPD0, SPD1, 8, 5, 2);
+  arcV(g, m, m, r + 14, GA0, GA1, 9, 'rgba(8,12,20,0.75)'); arcV(g, m, m, r + 14, HE0, HE1, 9, 'rgba(8,12,20,0.75)'); arcV(g, m, m, r + 14, GA0, GA1, 5, '#2a3446'); arcV(g, m, m, r + 14, HE0, HE1, 5, '#2a3446');
+  R.c = cv2;
+}
+function drawRadial() {
+  const R = RAD, P = Truck, D = P.dmg, { x, y, r } = R; if (!R.c) radialBake();
+  const N = R.n || (R.n = { v: 0, a: 0, f: 1, t: 0, l: 0 }), ease = (k, to, s) => { N[k] = lerp(N[k], to, s); return N[k]; };
+  const load = clamp(P.load / P.cap, 0, 1), fuel = clamp(P.fuel / P.tank, 0, 1), heat = easy() ? 0 : P.cooked ? 1 : P.heat || 0, dead = P.hose === 0, blink = Math.sin(G.t * 8) > 0, kmh = Math.abs(P.v) * 3.6;
+  fadeFor('blade', x - 92, y - 92, 184, 196); ctx.drawImage(R.c, x - 104, y - 104);
+  const k = clamp(ease('v', kmh, 0.25) / 80, 0, 1); arcV(ctx, x, y, r - 8, SPD0, lerp(SPD0, SPD1, k), 9, k < 0.35 ? '#3ec8ff' : k < 0.6 ? '#7cf59a' : '#ff8a5a');
+  arcV(ctx, x, y, r - 8, LO0, lerp(LO0, LO1, ease('l', load, 0.2)), 9, load > 0.85 ? '#ff8a7a' : '#eef4ff');
+  const a = ease('a', P.ang, 0.35), col = dead ? '#ff5a4a' : P.down ? '#ffd23f' : '#8a96a8';
+  arcV(ctx, x, y, r - 24, UPA, UPA + a, 5, col); ctx.fillStyle = '#e8edf2'; ctx.fillRect(x - 1, y - r + 20, 2, 8);
+  // the truck, nose up, painted by its bruises
+  const q = (d) => d < 0.12 ? '#66758a' : dmgCol(d), b = (c, dx, dy, w, h) => { ctx.fillStyle = c; ctx.fillRect(x + dx, y + dy, w, h); };
+  b(q(D.steer), -11, -8, 22, 7); b(q(D.body), -8, -14, 16, 36); b('#0c111a', -6, -1, 12, 6); b('#2a3242', -6, 7, 12, 13); b(q(D.engine), -5, -11, 10, 8); b(q(D.front), -8, -16, 16, 3); b(D.lightL >= 0.5 ? '#ff5a4a' : '#fff2b0', -8, -18, 4, 2); b(D.lightR >= 0.5 ? '#ff5a4a' : '#fff2b0', 4, -18, 4, 2); b(q(D.mount), -2, -22, 4, 5);
+  ctx.save(); ctx.translate(x, y - 25); ctx.rotate(a); if (load > 0.02) { ctx.fillStyle = '#eef4ff'; ctx.beginPath(); ctx.ellipse(0, -2, 13, 2 + load * 8, 0, Math.PI, 0); ctx.fill(); } ctx.fillStyle = col; ctx.fillRect(-15, -2, 30, 4); if (D.blade >= 0.12) { ctx.fillStyle = dmgCol(D.blade); ctx.fillRect(-6, -2, 12, 4); } ctx.restore();
+  txt(num(kmh), x, y + 34, 21, '#f4f7fa', 'center', 900, MONO); txt('km/h', x, y + 48, 9, '#8a96a8', 'center', 800);
+  // gas climbs on the left, heat on the right
+  arcV(ctx, x, y, r + 14, GA0, lerp(GA0, GA1, ease('f', fuel, 0.08)), 5, fuel < 0.15 ? (blink ? '#ff6a5a' : '#7a3028') : '#ffd23f'); arcV(ctx, x, y, r + 14, HE0, lerp(HE0, HE1, ease('t', 0.2 + heat * 0.8, 0.08)), 5, heat > 0.7 ? (blink ? '#ff5a4a' : '#7a2820') : '#7cc0ff');
+  pumpIcon(ctx, x - 48, y + 84, fuel < 0.15 ? '#ff6a5a' : '#ffd23f'); thermoIcon(ctx, x + 47, y + 84, heat > 0.7 ? '#ff5a4a' : '#7cc0ff'); ctx.globalAlpha = 1;
+}
 
 // ── GAME ──────────────────────────────────────────────────────────────
 const cv = document.getElementById('c'), ctx = cv.getContext('2d'); ctx.imageSmoothingEnabled = false;
@@ -1143,13 +1143,13 @@ const START_MIN = 22 * 60, END_MIN = 540, SNOW_END = 300, RATE = 3.0;   // 22:00
 function newStats() { return { moved: 0, km: 0, bladeKm: 0, castMax: 0, maxLoad: 0, hits: 0, claims: 0, litres: 0, top: 0, angSum: 0, angT: 0, carsBuried: 0, compl: 0, tips: 0, fuelCost: 0, repairs: 0, paid: 0, done: 0, complByCause: { car: 0, late: 0 }, doneTimes: [], hitsBy: [0, 0, 0, 0], worst: 0, claimsBy: {}, log: [], cans: 0 }; }
 function resetNight() {
   layoutWorld(); initSnow(6);
-  Object.assign(Truck, { x: 150, y: LANE_S, th: 0, v: 0, steer: 0, ang: 0.45, down: false, load: 0, prev: null, wp: null, vh: null, slip: 0, spin: 0, drive: 'rwd', hitSign: 0, fuel: 34, hose: 1, beacon: 0, hitCool: 0, odo: 0, bladeOdo: 0, stress: 0, rev: false });
+  Object.assign(Truck, { x: 150, y: LANE_S, th: 0, v: 0, steer: 0, ang: 0.45, down: false, load: 0, prev: null, wp: null, vh: null, slip: 0, spin: 0, drive: 'rwd', trail: null, pin: null, pinT: 0, fuel: 34, hose: 1, beacon: 0, hitCool: 0, odo: 0, bladeOdo: 0, stress: 0, rev: false });
   Object.assign(G, { min: 0, speed: 1, fast: false, skip: 0, modal: null, pause: null, list: false, cash: 18, rep: 3, toasts: [], agents: [], parts: [], fallAcc: 0, fell: 6, ev: {}, st: newStats(), broke: false, hint: 22, camX: 0, endT: 0, lead: 0, zoom: 1, coach: Save.d.coachDone ? null : { k: 0, stage: 0, t: 0 }, carnet: false });
   dmgReset();
 }
 function toast(s, d = 2.2) { if (G.toasts.length && G.toasts[G.toasts.length - 1].s === s) return; G.toasts.push({ s, t: d }); if (G.toasts.length > 3) G.toasts.shift(); }
 function complain(cause, x, y) { G.st.compl++; G.st.complByCause[cause] = (G.st.complByCause[cause] || 0) + 1; G.rep -= 0.25; Audio.bad(); rumble(0.2, 0.6, 200); if (cause === 'car') toast(T('tCarSnow'), 2.6); G.parts.push({ kind: 'bang', x, y, t: 1.6 }); }
-const clock = (m) => { const t = (START_MIN + m) % 1440, h = t / 60 | 0, mm = t % 60 | 0; return (h < 10 ? '0' : '') + h + (Save.d.lang === 'fr' ? ' h ' : ':') + (mm < 10 ? '0' : '') + mm; };
+const clock = (m) => { const t = (START_MIN + m) % 1440, h = t / 60 | 0, mm = t % 60 | 0; return (h < 10 ? '0' : '') + h + ' h ' + (mm < 10 ? '0' : '') + mm; };
 
 // ── events through the night ───────────────────────────────────────────
 function events() {
@@ -1253,7 +1253,7 @@ function update(dt) {
   G.parts = G.parts.filter((p) => p.t > 0).slice(-400);
   G.lead = lerp(G.lead || 0, clamp(Math.cos(P.th) * P.v * 14, -200, 200), clamp(dt * 1.2, 0, 1)); G.camX = lerp(G.camX, clamp(P.x - VW / 2 + G.lead, 0, WW - VW), clamp(dt * 4, 0, 1)); G.shake *= Math.pow(0.02, dt);
 }
-const TITLE_ITEMS = ['start', 'lang', 'rumble', 'cam', 'mode'];   // Commencer, then Options
+const TITLE_ITEMS = ['start', 'dash', 'rumble', 'cam', 'mode'];   // Commencer, then Options
 const TITLE_Y = [250, 334, 368, 402, 436];
 const modeLabel = () => T('modeL') + ' : ' + (easy() ? T('modeE') : T('modeN'));
 const dynCam = () => Save.d.dynCam !== false;
@@ -1261,11 +1261,11 @@ const camLabel = () => T('camL') + ' : ' + (dynCam() ? T('camDyn') : T('camFix')
 function titleInput(inp) {
   if (inp.e.up) { G.sel = (G.sel + TITLE_ITEMS.length - 1) % TITLE_ITEMS.length; Audio.blip(); } if (inp.e.down) { G.sel = (G.sel + 1) % TITLE_ITEMS.length; Audio.blip(); }
   const it = TITLE_ITEMS[G.sel];
-  if (inp.e.x || ((inp.e.left || inp.e.right) && (it === 'lang' || it === 'rumble' || it === 'cam' || it === 'mode'))) {
+  if (inp.e.x || ((inp.e.left || inp.e.right) && (it === 'dash' || it === 'rumble' || it === 'cam' || it === 'mode'))) {
     Audio.wake(); Audio.musicOn = true; Audio.blip();
     if (it === 'start' && inp.e.x) { resetNight(); G.state = 'intro'; }
     else if (it === 'ctl' && inp.e.x) { G.state = 'controls'; G.ctlFrom = 'title'; }
-    else if (it === 'lang') { Save.d.lang = Save.d.lang === 'fr' ? 'en' : 'fr'; Save.store(); }
+    else if (it === 'dash') { Save.d.dash = 1 - dashStyle(); Save.store(); }
     else if (it === 'rumble') { Save.d.rumble = (Save.d.rumble + (inp.e.left ? 2 : 1)) % 3; Save.store(); rumble(0.5, 0.8, 200); }
     else if (it === 'cam') { Save.d.dynCam = !dynCam(); Save.store(); }
     else if (it === 'mode') { Save.d.easy = !easy(); Save.store(); }
@@ -1273,13 +1273,13 @@ function titleInput(inp) {
   G.camX = (Math.sin(G.t * 0.05) * 0.5 + 0.5) * (WW - VW);
 }
 function pauseInput(inp) {
-  const P = G.pause, n = 7;
+  const P = G.pause, n = 8;
   if (P.nerds) { if (inp.e.left || inp.e.right) { P.page = 1 - (P.page || 0); Audio.blip(); } else if (inp.e.o || inp.e.x || inp.e.opt) { P.nerds = false; Audio.blip(); } return; }
   if (inp.e.up) P.sel = (P.sel + n - 1) % n; if (inp.e.down) P.sel = (P.sel + 1) % n;
   if (inp.e.opt || inp.e.o) { G.pause = null; return; }
-  if (inp.e.x || ((inp.e.left || inp.e.right) && (P.sel === 3 || P.sel === 4 || P.sel === 5))) {
+  if (inp.e.x || ((inp.e.left || inp.e.right) && (P.sel >= 3 && P.sel <= 6))) {
     Audio.blip();
-    if (P.sel === 0) G.pause = null; else if (P.sel === 1) { G.pause = null; G.state = 'howto'; G.howT = 0; G.howFrom = 'pause'; } else if (P.sel === 2) P.nerds = true; else if (P.sel === 3) { Save.d.rumble = (Save.d.rumble + 1) % 3; Save.store(); rumble(0.5, 0.8, 200); } else if (P.sel === 4) { Save.d.dynCam = !dynCam(); Save.store(); } else if (P.sel === 5) { Save.d.easy = !easy(); Save.store(); }
+    if (P.sel === 0) G.pause = null; else if (P.sel === 1) { G.pause = null; G.state = 'howto'; G.howT = 0; G.howFrom = 'pause'; } else if (P.sel === 2) P.nerds = true; else if (P.sel === 3) { Save.d.rumble = (Save.d.rumble + 1) % 3; Save.store(); rumble(0.5, 0.8, 200); } else if (P.sel === 4) { Save.d.dynCam = !dynCam(); Save.store(); } else if (P.sel === 5) { Save.d.easy = !easy(); Save.store(); } else if (P.sel === 6) { Save.d.dash = 1 - dashStyle(); Save.store(); }
     else { resetNight(); G.state = 'intro'; G.pause = null; }
   }
   Audio.engine(true, 0.02, 0); Audio.blade(0, 0, 0.2); Audio.tires(0);
@@ -1391,8 +1391,8 @@ function hud() {
   if (G.prompt) { ctx.font = '800 17px ' + UIF; const w = ctx.measureText(G.prompt.s).width + 20, x = clamp(G.prompt.x - G.camX - w / 2, 8, VW - w - 8); panel(x, G.prompt.y - 28, w, 28, 0.92); txt(G.prompt.s, x + w / 2, G.prompt.y - 14, 17, '#ffd23f', 'center', 800); }
   ctx.globalAlpha = 1; fadeFor('coach', 324, VH - 78, 492, 64);
   if (G.coach) coachDraw();
-  else if (G.hint > 0 && Input.last === 'pad') { const s = Save.d.lang === 'fr' ? 'R2 gaz · ✕ lame · stick droit : angle · □ clients' : 'R2 gas · ✕ blade · right stick: angle · □ clients'; ctx.globalAlpha = clamp(G.hint / 3, 0, 1); ctx.font = '700 17px ' + UIF; const w = ctx.measureText(s).width + 24; panel(570 - w / 2, VH - 52, w, 34, 0.85); txt(s, 570, VH - 35, 17, '#f4f7fa', 'center'); ctx.globalAlpha = 1; }
-  else if (G.hint > 0) { const s = Save.d.lang === 'fr' ? '↑ gaz · ↓ frein · espace : lame · Q/E : angle · Tab : clients' : '↑ gas · ↓ brake · space: blade · Q/E: angle · Tab: clients'; ctx.globalAlpha = clamp(G.hint / 3, 0, 1); ctx.font = '700 17px ' + UIF; const w = ctx.measureText(s).width + 24; panel(570 - w / 2, VH - 52, w, 34, 0.85); txt(s, 570, VH - 35, 17, '#f4f7fa', 'center'); ctx.globalAlpha = 1; }
+  else if (G.hint > 0 && Input.last === 'pad') { const s = T('hintPad'); ctx.globalAlpha = clamp(G.hint / 3, 0, 1); ctx.font = '700 17px ' + UIF; const w = ctx.measureText(s).width + 24; panel(570 - w / 2, VH - 52, w, 34, 0.85); txt(s, 570, VH - 35, 17, '#f4f7fa', 'center'); ctx.globalAlpha = 1; }
+  else if (G.hint > 0) { const s = T('hintKey'); ctx.globalAlpha = clamp(G.hint / 3, 0, 1); ctx.font = '700 17px ' + UIF; const w = ctx.measureText(s).width + 24; panel(570 - w / 2, VH - 52, w, 34, 0.85); txt(s, 570, VH - 35, 17, '#f4f7fa', 'center'); ctx.globalAlpha = 1; }
   ctx.globalAlpha = 1;
   if (G.skip > 0) { ctx.fillStyle = 'rgba(6,10,20,0.55)'; ctx.fillRect(0, 0, VW, VH); txt(G.skipWhy, VW / 2, VH / 2, 26, '#f4f7fa', 'center', 800); txt(clock(G.min), VW / 2, VH / 2 + 36, 22, '#ffd23f', 'center', 800, MONO); }
   if (G.list) clientList();
@@ -1419,9 +1419,9 @@ function breakdownPanel() {
 function pausePanel() {
   ctx.fillStyle = 'rgba(6,10,20,0.6)'; ctx.fillRect(0, 0, VW, VH);
   if (G.pause.nerds) return nerdsPanel();
-  panel(290, 100, 380, 350, 0.96); txt(T('pause'), 314, 128, 16, '#ffd23f', 'left', 800, MONO);
+  panel(270, 40, 420, 360, 0.96); txt(T('pause'), 294, 68, 16, '#ffd23f', 'left', 800, MONO);
   const rl = [T('rOff'), T('rSoft'), T('rStrong')][Save.d.rumble];
-  [T('resume'), T('howHow'), T('nerds'), T('rumble') + ' : ' + rl, camLabel(), modeLabel(), T('quit')].forEach((s, i) => { const on = G.pause.sel === i; txt((on ? '▶ ' : '  ') + s, 314, 166 + i * 40, 20, on ? '#ffd23f' : '#f4f7fa', 'left', 800); });
+  [T('resume'), T('howHow'), T('nerds'), T('rumble') + ' : ' + rl, camLabel(), modeLabel(), dashLabel(), T('quit')].forEach((s, i) => { const on = G.pause.sel === i; txt((on ? '▶ ' : '  ') + s, 294, 106 + i * 38, 20, on ? '#ffd23f' : '#f4f7fa', 'left', 800); });
 }
 function nerdRows() {
   const s = G.st, P = Truck;
@@ -1440,13 +1440,13 @@ function titleScreen() {
   ctx.fillStyle = '#f4f8ff'; ctx.fillText('BORDÉE', 48, 157); ctx.fillStyle = '#c8d6f0'; ctx.fillText('BORDÉE', 48, 159); ctx.fillStyle = '#ff8a2a'; ctx.fillText('BORDÉE', 48, 164);
   ctx.save(); ctx.beginPath(); ctx.rect(0, 0, VW, 96); ctx.clip(); ctx.fillStyle = '#ffb060'; ctx.fillText('BORDÉE', 48, 164); ctx.restore();
   txt(T('sub'), 52, 196, 20, '#ffd23f', 'left', 700);
-  TITLE_ITEMS.forEach((it, i) => { const on = G.sel === i; const s = it === 'start' ? T('start') : it === 'lang' ? T('lang') : it === 'cam' ? camLabel() : it === 'mode' ? modeLabel() : T('vib') + ' : ' + [T('rOff'), T('rSoft'), T('rStrong')][Save.d.rumble], y = TITLE_Y[i];
+  TITLE_ITEMS.forEach((it, i) => { const on = G.sel === i; const s = it === 'start' ? T('start') : it === 'dash' ? dashLabel() : it === 'cam' ? camLabel() : it === 'mode' ? modeLabel() : T('vib') + ' : ' + [T('rOff'), T('rSoft'), T('rStrong')][Save.d.rumble], y = TITLE_Y[i];
     if (i === 1) txt(T('opts'), 64, 300, 15, '#ffd23f', 'left', 800, MONO);
     if (on) { ctx.fillStyle = '#ff8a2a'; ctx.fillRect(52, y - 16, 480, 32); } txt((on ? '▶ ' : '   ') + s, 64, y, i ? 18 : 22, on ? '#1a0d08' : '#f4f7fa', 'left', 800, MONO); });
   const [ps, pc] = padStatus(); txt(ps, 52, VH - 54, 15, pc, 'left', 800, MONO);
-  if (!Audio.ac || Audio.ac.state !== 'running') txt(Save.d.lang === 'fr' ? '♪ Clique une fois dans le jeu pour le son' : '♪ Click the game once for sound', VW - 24, VH - 54, 14, '#ffd27a', 'right', 700, MONO);
+  if (!Audio.ac || Audio.ac.state !== 'running') txt(T('snd'), VW - 24, VH - 54, 14, '#ffd27a', 'right', 700, MONO);
   txt('LES PRODUCTIONS MAISON PERRON · ' + T('v01'), 52, VH - 28, 13, '#9aa6c8', 'left', 700, MONO);
-  if (Save.d.best) txt((Save.d.lang === 'fr' ? 'Meilleure nuit : ' : 'Best night: ') + money(Save.d.best.net) + ' · ' + Save.d.best.done + '/12', VW - 24, VH - 28, 13, '#9aa6c8', 'right', 700, MONO);
+  if (Save.d.best) txt(T('best') + money(Save.d.best.net) + ' · ' + Save.d.best.done + '/12', VW - 24, VH - 28, 13, '#9aa6c8', 'right', 700, MONO);
 }
 function controlsScreen() {
   ctx.fillStyle = '#0b1220'; ctx.fillRect(0, 0, VW, VH); txt(T('ctlT'), 60, 60, 18, '#ffd23f', 'left', 800, MONO);
@@ -1457,7 +1457,7 @@ function controlsScreen() {
   btn(cx + 120, cy - 10, '✕', '#9ab8ff'); btn(cx + 146, cy - 34, '○', '#ff8a8a'); btn(cx + 94, cy - 34, '□', '#ff9ad6'); btn(cx + 120, cy - 58, '△', '#7cf59a');
   ctx.fillStyle = '#20242c'; ctx.fillRect(cx - 132, cy - 44, 12, 34); ctx.fillRect(cx - 143, cy - 33, 34, 12);
   T('c').forEach(([a, b], i) => { txt(a, 470, 120 + i * 40, 18, '#ffd23f', 'left', 800); txt(b, 690, 120 + i * 40, 17, '#f4f7fa'); });
-  txt(Save.d.lang === 'fr' ? 'Au clavier : flèches, espace, Q/E, F, Tab, H, T, Échap.' : 'Keyboard: arrows, space, Q/E, F, Tab, H, T, Esc.', 60, VH - 60, 14, '#9aa6c8');
+  txt(T('keys'), 60, VH - 60, 14, '#9aa6c8');
   txt(T('back').replace('○', '✕ / ○'), VW - 60, VH - 30, 15, '#9aa6c8', 'right');
 }
 function introScreen() {
