@@ -47,6 +47,7 @@ Games still being built. They are playable (online too, updated with every push)
 | | Game | What it is | Plays with | Languages |
 |---|---|---|---|---|
 | <img src="games/battle-planet-zenzizenzix/docs/screenshots/thumb.png" width="120" alt="Battle Planet ZenzizenziX: Marge lands her Big Bertha finisher on the Havre docks"> | **[Battle Planet ZenzizenziX](games/battle-planet-zenzizenzix)**<br>▶ [`battle-planet-zenzizenzix.html`](games/battle-planet-zenzizenzix/battle-planet-zenzizenzix.html) · [play online](https://u269c.github.io/Maison-Perron/games/battle-planet-zenzizenzix/battle-planet-zenzizenzix.html) | Two-player co-op brawler in a comic-book print look, each planet in its own print style. Twelve retired warriors, a story whose dialogue changes with every pair and every game, triple combos with named finishers, breakables to throw or charge into, status effects, friendly fire on. Solo, the computer plays your partner and takes orders. Four worlds of eight are playable: Havre, De Soif (the barman Oscar GrosVerres), Bouldaire (the hairdresser Calve-Hair, then the chase up the cranes after Madame Metal Face) and Zombimare (the marsh, the cemetery and the church of Prêtre-o-Dame). | Gamepads; 1–2 players | FR · EN |
+| <img src="games/bordee/docs/screenshots/thumb.png" width="120" alt="La Grande Embordée: the 1965 pickup plows rue Masson at night"> | **[La Grande Embordée](games/bordee)**<br>▶ [`bordee.html`](games/bordee/bordee.html) · [play online](https://u269c.github.io/Maison-Perron/games/bordee/bordee.html) | Top-down snow-removal career game, from 1965 to 2040. Version 0.12 is Act I, the first storm of winter 1965–66: an old pickup, a straight blade and six or seven driveways to clear before 7 a.m., on a street generated for every new game. The snow really moves: the blade's angle decides how much slides off and speed how far it flies, too little angle piles it up in front, and snow thrown on a parked car means a complaint. The city plow comes by at 3:30 and fills the driveways back in. Knocks have three levels and everything on the street can be hit, from cars and poles to hydrants and garbage cans. Back-drag the driveways, push a stuck car, refuel, decide what to do when a hydraulic hose bursts, then read the night's stats and the first page of the family almanac. Numbers from the game's research dossier, taken back to 1965 prices. | PS controller (keyboard works) | FR · EN |
 
 ## What's in this repository
 
@@ -62,6 +63,7 @@ Maison-Perron/
     ├── blocsauteur/          blocsauteur.html, concept art, screenshot, Playwright tests
     ├── kick-la-banane/       kick-la-banane.html, docs/DESIGN.md, screenshots
     ├── mort-aux-trousses/    index.html (the game), docs/DESIGN.md, screenshots
+    ├── bordee/               work in progress: bordee.html, src/ (modules), tools/build.py, test/ (Playwright, a fake DualSense)
     ├── battle-planet-zenzizenzix/  work in progress: battle-planet-zenzizenzix.html, src/ (modules + build.py), mocks/, docs/PLAN.md
     ├── mine-moule/           mine-moule.html, music demo, docs/ (design plan, playtest report)
     ├── perrocles/            perrocles.html, source/ (modules + build.py), tools/sim (playtest bots), docs/DESIGN.md
@@ -150,8 +152,8 @@ git log --follow -- games/kick-la-banane/kick-la-banane.html
   screen scaling, input, saves, translations, the main loop) into reusable code without
   giving up the one-file rule. Each game would still ship as a single HTML file.
 - **New games in the works** (also on the launcher, under *En préparation*):
-  - a **snow-plow company sim**: start by clearing one small town's streets, grow into fleets
-    across the country;
+  - **[La Grande Embordée](games/bordee)**: the snow-removal company sim, from one pickup in 1965
+    to fleets across the country, over 75 winters and three generations. Act I is playable;
   - **[Battle Planet ZenzizenziX](games/battle-planet-zenzizenzix)**: a two-player co-op brawler
     in the spirit of Battletoads. Two retired warriors chase the evil Lord Villen-Hüüs across
     eight planets, then fight their way home through a reversed hard mode. See its
