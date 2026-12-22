@@ -59,7 +59,7 @@ function drawDash(dt = 1 / 60) {
 }
 // ── the other dash: one round cluster. Outside: gas and heat. Ring: speed, with the load in its gap. Middle: your truck, its bruises, its blade ──
 const RAD = { x: 104, y: VH - 104, r: 70, c: null };
-const dashStyle = () => Save.d.dash === 1 ? 1 : 0, dashLabel = () => T('dashL') + ' : ' + T(dashStyle() ? 'dash1' : 'dash0');
+const dashStyle = () => Save.d.dash === 0 ? 0 : 1, dashLabel = () => T('dashL') + ' : ' + T(dashStyle() ? 'dash1' : 'dash0');
 function arcV(g, x, y, r, a0, a1, w, col) { if (Math.abs(a1 - a0) < 0.002) return; g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.arc(x, y, r, a0, a1, a1 < a0); g.stroke(); }
 const LO0 = Math.PI * 0.68, LO1 = Math.PI * 0.32, GA0 = Math.PI * 0.64, GA1 = Math.PI * 1.02, HE0 = Math.PI * 0.36, HE1 = -Math.PI * 0.02;
 function radialBake() {

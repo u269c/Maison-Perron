@@ -7,47 +7,6 @@ const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; 
 const rgb = (c, k = 1) => `rgb(${clamp(Math.round(c[0] * k), 0, 255)},${clamp(Math.round(c[1] * k), 0, 255)},${clamp(Math.round(c[2] * k), 0, 255)})`;
 const World = { gaps: [], buildings: [], botRoofs: [], cars: [], poles: [], trees: [], hydrants: [], cans: [], clients: [], station: null, shops: [] };
 
-function layoutWorld() {
-  rnd = mulberry(1965);
-  const W = World; W.gaps = []; W.buildings = []; W.botRoofs = []; W.cars = []; W.poles = []; W.trees = []; W.hydrants = []; W.cans = []; W.clients = []; W.shops = [];
-  const topX = [250, 610, 930, 1330, 1700, 2150, 2570, 3450], botX = [420, 800, 1180, 1560, 1960, 2420, 2880, 3320];
-  topX.forEach((x) => W.gaps.push({ x, w: 56, side: 'n' })); botX.forEach((x) => W.gaps.push({ x, w: 56, side: 's' }));
-  W.station = { x: 2960, w: 200 };
-  // twelve clients: six on each side
-  const cl = [0, 1, 3, 4, 6, 7, 8, 9, 11, 12, 13, 15];
-  cl.forEach((gi, k) => { const g = W.gaps[gi]; g.client = k; W.clients.push({ k, gap: g, state: 'todo', depth: 99, mouth: 99, everDone: false, compl: false, paid: false, car: rnd() < 0.45, cells: [], mouthCells: [] }); });
-  // north row of buildings, broken by the gaps and the station
-  const cuts = [...W.gaps.filter((g) => g.side === 'n').map((g) => [g.x, g.x + g.w]), [W.station.x, W.station.x + W.station.w]].sort((a, b) => a[0] - b[0]);
-  let x = -20, ci = 0, si = 0;
-  const segs = []; for (const [a, b] of cuts) { segs.push([x, a]); x = b; } segs.push([x, WW + 20]);
-  for (const [a, b] of segs) { let p = a; while (p < b - 20) { let w = Math.min(b - p, ri(104, 150)); if (b - (p + w) < 60) w = b - p; const shop = rnd() < 0.34 ? TXT.shopN[(si++) % TXT.shopN.length] : null; W.buildings.push({ x: p, w, c: pick(BRICK), floors: 3, shop, seed: ri(1, 1e6) }); p += w; } }
-  const bcuts = W.gaps.filter((g) => g.side === 's').map((g) => [g.x, g.x + g.w]); x = -20; const bsegs = []; for (const [a, b] of bcuts) { bsegs.push([x, a]); x = b; } bsegs.push([x, WW + 20]);
-  for (const [a, b] of bsegs) { let p = a; while (p < b - 20) { let w = Math.min(b - p, ri(110, 170)); if (b - (p + w) < 60) w = b - p; W.botRoofs.push({ x: p, w, seed: ri(1, 1e6) }); p += w; } }
-  // street furniture
-  const offGap = (px, side) => { for (const g of W.gaps) if (g.side === side && px > g.x - 12 && px < g.x + g.w + 12) return px - g.x < g.w / 2 ? g.x - 12 : g.x + g.w + 12; return px; };
-  for (let px = 120; px < WW; px += 250) W.poles.push({ x: offGap(px, 'n'), y: 171, side: 'n' });
-  for (let px = 240; px < WW; px += 250) W.poles.push({ x: offGap(px, 's'), y: 357, side: 's' });
-  W.hydrants.push({ x: 760, y: 168 }, { x: 2390, y: 168 }, { x: 1400, y: 360 }, { x: 3200, y: 360 });
-  const nearGap = (px, side, m = 34) => W.gaps.some((g) => g.side === side && px > g.x - m && px < g.x + g.w + m) || (side === 'n' && px > W.station.x - m && px < W.station.x + W.station.w + m);
-  for (let px = 60; px < WW; px += ri(150, 260)) { if (!nearGap(px, 'n', 20) && !W.poles.some((p) => Math.abs(p.x - px) < 30)) W.trees.push({ x: px, y: 170, r: ri(26, 34), seed: ri(1, 1e6) }); }
-  for (let px = 150; px < WW; px += ri(170, 280)) { if (!nearGap(px, 's', 20) && !W.poles.some((p) => Math.abs(p.x - px) < 30)) W.trees.push({ x: px, y: 358, r: ri(24, 32), seed: ri(1, 1e6) }); }
-  // parked cars, both sides, never across a driveway (well, almost never) or on a hydrant
-  for (const [side, yc, dir] of [['n', 190, -1], ['s', 338, 1]]) {
-    let px = ri(10, 40);
-    while (px < WW - 60) {
-      const len = ri(80, 92);
-      const blocked = nearGap(px + len / 2, side, len / 2 + 6) || W.hydrants.some((h) => (side === 'n' ? h.y < 200 : h.y > 300) && Math.abs(h.x - (px + len / 2)) < len / 2 + 24);
-      if (!blocked && rnd() < 0.86) W.cars.push(makeCarRec(px, yc - 14, len, 28, dir));
-      px += len + ri(6, 26);
-    }
-  }
-  // one car blocking half a client's driveway: Montreal
-  const vic = W.clients[7].gap; W.cars.push(makeCarRec(vic.x + 46, 338 - 14, 84, 28, 1));   // 46 px of the mouth left: a tight squeeze
-  // client cars parked deep in their driveways
-  for (const c of W.clients) if (c.car) { const g = c.gap; const yy = g.side === 'n' ? 40 : 420; W.cars.push(makeCarRec(g.x + 13, yy, 30, 84, g.side === 'n' ? 1 : -1, true)); }
-  // metal garbage cans at the curb
-  for (let i = 0; i < 18; i++) { const side = rnd() < 0.5 ? 'n' : 's', px = ri(60, WW - 60); if (nearGap(px, side, 10)) continue; W.cans.push({ x: px, y: side === 'n' ? 157 : 361, n: ri(1, 3), hit: false }); }
-}
 const BRICK = [[142, 62, 48], [120, 54, 44], [156, 84, 58], [98, 66, 60], [168, 120, 84], [110, 48, 40], [134, 96, 78], [150, 70, 52]];
 const CARC = [[64, 168, 166], [222, 206, 168], [196, 110, 104], [138, 190, 150], [120, 36, 44], [30, 32, 36], [118, 160, 206], [190, 176, 140], [70, 90, 140], [210, 210, 204], [150, 60, 40]];
 function makeCarRec(x, y, w, h, dir, vertical = false) {
@@ -113,6 +72,10 @@ function bakeWorld() {
     F(g.x - 2, g.side === 'n' ? 26 : WH - 26, g.w + 4, 3, [238, 243, 250]);
     if (g.client != null) { const px = g.side === 'n' ? g.x - 5 : g.x - 5, py = g.side === 'n' ? Y.face - 16 : Y.bot + 8; F(px, py, 4, 4, [255, 214, 120], e); lamp(l, px + 2, py + 2, 26, [1, 0.8, 0.45], 0.55); }
   }
+  // cross streets, parks, empty lots
+  for (const q of World.cross) { noiseFill(q.x, 0, q.w, WH, [58, 60, 66], 0.22); F(q.x, 0, 3, Y.p1, [150, 150, 152]); F(q.x + q.w - 3, 0, 3, Y.p1, [150, 150, 152]); F(q.x, Y.p2, 3, WH - Y.p2, [150, 150, 152]); F(q.x + q.w - 3, Y.p2, 3, WH - Y.p2, [150, 150, 152]); }
+  for (const q of World.lots) { const n = q.side === 'n', y0 = n ? 30 : Y.bot, h = n ? Y.face - 30 : WH - 24 - Y.bot, pk = q.kind === 'parc'; noiseFill(q.x, y0, q.w, h, pk ? [74, 82, 66] : [66, 66, 70], 0.2); roof(b, e, l, q.x, n ? 0 : WH - 24, q.w, n ? 30 : 24, n, q.x); F(q.x, y0, 2, h, [96, 62, 52]); F(q.x + q.w - 2, y0, 2, h, [96, 62, 52]);
+    if (pk) { lamp(l, q.x + q.w / 2, y0 + h / 2, 90, [1, 0.86, 0.6], 0.5); F(q.x + q.w / 2 - 2, y0 + h / 2 - 2, 4, 4, [255, 236, 180], e); for (const bx of [0.3, 0.7]) F(q.x + q.w * bx - 11, y0 + h / 2 + 8, 22, 6, [110, 76, 50]); } else for (let k = 12; k < q.w - 12; k += 38) F(q.x + k, n ? y0 + 6 : y0 + h - 92, 2, 86, [190, 190, 186]); }
   // the service station
   const S = World.station; noiseFill(S.x, 30, S.w, Y.face - 30, [150, 150, 152], 0.1);
   noiseFill(S.x, 0, S.w, 30, [196, 202, 216], 0.07); F(S.x, 26, S.w, 4, [92, 86, 84]); for (let px = S.x + 8; px < S.x + S.w - 8; px += 24) F(px, 4, 14, 2, [150, 156, 170]);   // the snowy roof of the garage behind the pumps

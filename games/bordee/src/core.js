@@ -2,7 +2,7 @@
 // ── BORDÉE · v0.1 · Les Productions Maison Perron ─────────────────────
 // Act I slice: the first storm of winter 1965–66, rue Masson, one pickup, twelve driveways.
 // Everything is drawn in code and every sound is synthesized live. One file, no dependencies.
-const VERSION = '0.8';
+const VERSION = '0.9';
 const VW = 960, VH = 540;                 // the screen, in game pixels
 const PXM = 16;                           // pixels per metre
 const CS = 2;                             // snow cell size in pixels (12.5 cm)
@@ -19,9 +19,9 @@ const UIF = '"Trebuchet MS", "Segoe UI", system-ui, sans-serif';
 const MONO = 'ui-monospace, "SF Mono", Menlo, Consolas, monospace';
 
 // ── SAVE ──────────────────────────────────────────────────────────────
-const Save = { d: { rumble: 2, best: null, runs: 0, coachDone: false },
-  load() { try { const s = JSON.parse(localStorage.getItem('bordee.v0') || '{}'); Object.assign(this.d, s); } catch (e) { /* private mode */ } },
-  store() { try { localStorage.setItem('bordee.v0', JSON.stringify(this.d)); } catch (e) { /* full */ } } };
+const Save = { d: { rumble: 2, cur: 0, slots: [null, null, null] },   // three games; each one keeps its street (a seed), its nights and its best
+  load() { try { const s = JSON.parse(localStorage.getItem('bordee.v1') || 'null'), o = s || JSON.parse(localStorage.getItem('bordee.v0') || '{}'); if (s) Object.assign(this.d, s); else for (const k of ['rumble', 'dynCam', 'easy']) if (k in o) this.d[k] = o[k]; if (!Array.isArray(this.d.slots) || this.d.slots.length !== 3) this.d.slots = [null, null, null]; } catch (e) { /* private mode */ } },
+  store() { try { localStorage.setItem('bordee.v1', JSON.stringify(this.d)); } catch (e) { /* full */ } } };
 Save.load();
 
 // ── WORDS (FR first, EN a toggle away) ─────────────────────────────────
@@ -31,15 +31,15 @@ const TXT = {
     dashL: 'DASH', dash0: 'FORD 65', dash1: 'GRAPPE RADIALE',
     rOff: 'OFF', rSoft: 'SOFT', rStrong: 'FULL PIN', press: 'Pèse sur ✕',
     padOk: 'CONTROLLER OK', padNone: 'CONTROLLER : PÈSE SUR UN PITON', padFocus: 'CONTROLLER : CLIQUE DANS LA GAME D\'ABORD', padBlocked: 'CONTROLLER : BLOQUÉ PAR CETTE PAGE',
-    v01: 'v0.8 · Acte I · la première storm',
+    v01: 'v0.9 · Acte I · la première storm',
     introT: 'HIVER 1965–66',
-    intro: ['Gérard Perron a 34 ans, un pick-up usagé, une blade droite pis douze clients sur la rue Masson.',
+    intro: ['Gérard Perron a 34 ans, un pick-up usagé, une blade droite pis {Nw} clients sur {st}.',
       'Il neige depuis le souper. Le monde part travailler à 7 h. Leurs driveways doivent être clean.',
       'Le plow de la Ville passe vers 3 h 30. Y va toute reboucher ça.'],
     go: '✕ Start le truck',
     ctlT: 'LE CONTROLLER', c: [['Stick gauche', 'steerer'], ['R2 / L2', 'gaz / brake, pis reculer une fois stoppé'], ['Stick droit ou L1 / R1', 'l\'angle de la blade'], ['✕', 'blade up / down'],
       ['○', 'donner un coup de main, faire le plein'], ['□', 'la liste des clients'], ['△', 'le horn'], ['Touchpad', 'fast-forward ×4'], ['Options', 'pause']],
-    pause: 'PAUSE', resume: 'Back au volant', nerds: 'Stats for nerds', quit: 'Recommencer la nuit', back: '○ Back',
+    pause: 'PAUSE', resume: 'Back au volant', nerds: 'Stats for nerds', quit: 'Recommencer la nuit', toMenu: 'Menu principal', slotT: 'CHOISIS TA GAME', slotNew: 'NOUVELLE GAME', slotNew2: 'une rue toute neuve, juste pour toi', slotN: 'Clients', slotP: 'Nuits jouées', slotB: 'Meilleure nuit', slotWipe: 'Scrapper cette game pis repartir sur une nouvelle rue ?', slotK1: '✕ Starter la game · ○ Back', slotK2: '✕ Jouer · □ Repartir à neuf · ○ Back', slotK3: '✕ Oui, scrappe ça · ○ Non', back: '○ Back',
     clients: 'LES CLIENTS', done: 'clean', todo: 'à faire', refilled: 'rebouché', blocked: 'bloqué',
     tCity: 'Le plow de la Ville s\'en vient. Tes driveways vont se faire reboucher.', tCity2: 'Rebouché ! Repasse avant 7 h.',
     tDone: 'Driveway clean', tCarSnow: 'Plainte : un char enterré', tHitCar: 'Accrochage ! Claim', tWall: 'Ouch.',
@@ -54,8 +54,8 @@ const TXT = {
     rCompl: 'Plaintes', rRepu: 'Réputation', rSnow: 'Neige tombée', rMoved: 'Neige tassée', rKm: 'Km roulés', rBlade: 'Blade down', rCast: 'Plus long cast',
     rMaxLoad: 'Plus gros load', rHits: 'Accrochages', rLitres: 'Gaz brûlé', rTop: 'Top speed', rAngle: 'Angle moyen',
     cont: '✕ Continuer', again: '✕ Rejouer la nuit · ○ Menu',
-    alm: (s) => [`Première storm de l'hiver : ${s.fall} cm sur la rue Masson.`,
-      s.done === 12 ? 'Les douze driveways clean avant 7 h. Le monde est ben content.' : `${s.done} driveways sur 12 faits à temps. ${12 - s.done} clients pas contents pantoute.`,
+    alm: (s) => [`Première storm de l'hiver : ${s.fall} cm sur ${s.st}.`,
+      s.done === s.n ? 'Tous les driveways clean avant 7 h. Le monde est ben content.' : `${s.done} driveways sur ${s.n} faits à temps. ${s.n - s.done === 1 ? 'Un client pas content' : s.n - s.done + ' clients pas contents'} pantoute.`,
       s.compl ? `${s.compl} plainte${s.compl > 1 ? 's' : ''}. Ça va jaser sur la rue.` : 'Pas une maudite plainte. Ça va jaser de ça aussi.',
       s.broke ? 'La hose a lâché en plein milieu du shift.' : 'Le vieux pick-up a toughé la nuit.',
       'To be continued : le reste de l\'hiver.'],
@@ -64,20 +64,27 @@ const TXT = {
     names: ['Mme Gagnon', 'M. Tremblay', 'Les Lapointe', 'M. Roy', 'Mme Côté', 'M. Bouchard', 'Les Gauthier', 'M. Morin', 'Mme Lavoie', 'M. Fortin', 'Les Gagné', 'M. Ouellet'],
     near: '○ ', help: 'Pousser le char', fill: 'Faire le plein', shopN: ['ÉPICERIE', 'BARBIER', 'TAVERNE', 'PHARMACIE', 'CORDONNIER', 'CASSE-CROÛTE', 'QUINCAILLERIE', 'NETTOYEUR'],
     station: 'STATION-SERVICE', plainte: 'plainte',
-    howT: 'COMMENT CLEANER UN DRIVEWAY', howGoal: 'La game : 12 maisons vertes avant 7 h. Pas de neige sur les chars !', howHow: 'How to',
+    howT: 'COMMENT CLEANER UN DRIVEWAY', howGoal: 'La game : {N} maisons vertes avant 7 h. Pas de neige sur les chars !', howHow: 'How to',
     how: [['Rentre le nez first', 'blade up'], ['✕ : drop la blade', 'dans le fond du driveway'], ['L2 : recule', 'la blade tire la neige jusque dans la rue'], ['✕ lève, tasse le tas', 'stick droit : angle · loin des chars']],
-    coach: ['Va au driveway de {n}. Rentre le nez first.', '✕ : drop la blade dans le fond.', 'L2 : recule jusque dans la rue. La blade tire la neige.', '✕ : lève la blade. Le tas reste dans la rue.', 'Nice ! Maison verte. Encore 11 · □ pour la liste.'],
-    coachK: ['Va au driveway de {n}. Rentre le nez first.', 'Espace : drop la blade dans le fond.', '↓ : recule jusque dans la rue. La blade tire la neige.', 'Espace : lève la blade. Le tas reste dans la rue.', 'Nice ! Maison verte. Encore 11 · Tab pour la liste.'],
-    hintPad: 'R2 gaz · ✕ blade · stick droit : angle · □ clients', hintKey: '↑ gaz · ↓ brake · espace : blade · Q/E : angle · Tab : clients', snd: '♪ Clique une fois dans la game pour le son', best: 'Meilleure nuit : ', keys: 'Au clavier : flèches, espace, Q/E, F, Tab, H, T, Esc.',
+    coach: ['Va au driveway de {n}. Rentre le nez first.', '✕ : drop la blade dans le fond.', 'L2 : recule jusque dans la rue. La blade tire la neige.', '✕ : lève la blade. Le tas reste dans la rue.', 'Nice ! Maison verte. Encore {R} · □ pour la liste.'],
+    coachK: ['Va au driveway de {n}. Rentre le nez first, avec les flèches.', 'S : drop la blade dans le fond.', '↓ : recule jusque dans la rue. La blade tire la neige.', 'W : lève la blade. Le tas reste dans la rue.', 'Nice ! Maison verte. Encore {R} · Q pour la liste.'],
+    howK: [['Rentre le nez first', 'flèches · blade up'], ['S : drop la blade', 'dans le fond du driveway'], ['↓ : recule', 'la blade tire la neige jusque dans la rue'], ['W lève, tasse le tas', 'A / D : angle · loin des chars']],
+    howKeys: 'Flèches : steerer, gaz, brake · W/S : blade up/down · A/D : angle · E : action · Q : clients · F : horn · R : fast-forward · Esc : pause', howPad: 'R2 gaz · L2 brake · ✕ blade · stick droit : angle · ○ action · □ clients · △ horn · Touchpad : fast-forward · Options : pause',
+    hintPad: 'R2 gaz · ✕ blade · stick droit : angle · □ clients', hintKey: 'Flèches : drive · W/S : blade · A/D : angle · Q : clients', snd: '♪ Clique une fois dans la game pour le son', keys: '',
 };
-const T = (k) => TXT[k];
+// on the keyboard the PlayStation signs turn into keys, and the text knows which street and how many doors
+const KEYN = { '✕': '[Espace]', '○': '[E]', '□': '[Q]', '△': '[F]' }, NW = ['zéro', 'une', 'deux', 'trois', 'quatre', 'cinq', 'six', 'sept', 'huit'];
+const kbz = (s) => Input.last === 'pad' ? s : s.replace(/[✕○□△]/g, (c) => KEYN[c]);
+const WORDS = { st: () => (World.name[0] === 'a' ? 'l\'' : 'la ') + World.name, Nw: () => NW[World.clients.length], N: () => World.clients.length, R: () => World.clients.length - 1 };
+const fillT = (v) => typeof v === 'string' ? kbz(v).replace(/\{(st|N|Nw|R)\}/g, (_, k) => WORDS[k]()) : Array.isArray(v) ? v.map(fillT) : v;
+const T = (k) => fillT(TXT[k]);
 const money = (v) => { if (Math.abs(v) < 0.005) v = 0; return v.toFixed(2).replace('.', ',').replace('-', '−') + ' $'; };
 const num = (v, d = 0) => v.toFixed(d).replace('.', ',');
 
 // ── INPUT · PlayStation controller first ───────────────────────────────
 // Standard mapping: ✕0 ○1 □2 △3 L1 4 R1 5 L2 6 R2 7 Share 8 Options 9 L3 10 R3 11 D-pad 12-15 PS 16 Touchpad 17
 const Input = { keys: {}, prev: {}, padOn: false, padId: '', err: '', last: 'kb' };
-addEventListener('keydown', (e) => { Input.keys[e.code] = true; if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Tab'].includes(e.code)) e.preventDefault(); Audio.wake(); });
+addEventListener('keydown', (e) => { Input.keys[e.code] = true; Input.last = 'kb'; if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Tab'].includes(e.code)) e.preventDefault(); Audio.wake(); });
 addEventListener('keyup', (e) => { Input.keys[e.code] = false; });
 addEventListener('blur', () => { Input.keys = {}; });
 function getPads() {
@@ -91,12 +98,15 @@ function readInput() {
   const K = Input.keys;
   const S = { steer: 0, gas: 0, brake: 0, angle: null, angStep: 0 };
   const raw = { x: false, o: false, sq: false, tri: false, opt: false, pad: false, up: false, down: false, left: false, right: false, l1: false, r1: false };
-  S.steer = (K.ArrowRight || K.KeyD ? 1 : 0) - (K.ArrowLeft || K.KeyA ? 1 : 0);
-  S.gas = K.ArrowUp || K.KeyW ? 1 : 0; S.brake = K.ArrowDown || K.KeyS ? 1 : 0;
-  S.angStep = (K.KeyE ? 1 : 0) - (K.KeyQ ? 1 : 0);
-  raw.x = !!(K.Space || K.Enter); raw.o = !!(K.KeyF || K.Backspace); raw.sq = !!K.Tab; raw.tri = !!K.KeyH; raw.opt = !!(K.Escape || K.KeyP); raw.pad = !!K.KeyT;
-  raw.up = !!(K.ArrowUp || K.KeyW); raw.down = !!(K.ArrowDown || K.KeyS); raw.left = !!(K.ArrowLeft || K.KeyA); raw.right = !!(K.ArrowRight || K.KeyD);
-  raw.l1 = !!K.KeyQ; raw.r1 = !!K.KeyE;
+  // right hand on the arrows drives; left hand on WASD works the blade and the rest
+  const now = performance.now(), kd = Math.min(0.05, (now - (Input.kt || now)) / 1000); Input.kt = now;
+  const ramp = (k, to, up, dn) => { const v = Input[k] || 0, r = (Math.abs(to) > Math.abs(v) && to * v >= 0 ? up : dn) * kd; return Input[k] = Math.abs(to - v) <= r ? to : v + Math.sign(to - v) * r; };
+  S.steer = ramp('ks', (K.ArrowRight ? 1 : 0) - (K.ArrowLeft ? 1 : 0), 3.6, 8);   // a tap nudges, holding turns the wheel all the way
+  const kg = Input.kg || 0; S.gas = ramp('kg', K.ArrowUp ? 1 : 0, kg < 0.7 ? 5 : 0.5, 9); S.brake = ramp('kb', K.ArrowDown ? 1 : 0, 5, 12);   // eases in, so the tires don't spin at every start
+  S.angStep = (K.KeyD ? 1 : 0) - (K.KeyA ? 1 : 0);
+  const kw = !!K.KeyW, kz = !!K.KeyS; S.bl = kw && !Input.pw ? 1 : kz && !Input.ps ? -1 : 0; Input.pw = kw; Input.ps = kz;
+  raw.x = !!(K.Space || K.Enter); raw.o = !!(K.KeyE || K.Backspace); raw.sq = !!(K.KeyQ || K.Tab); raw.tri = !!K.KeyF; raw.opt = !!(K.Escape || K.KeyP); raw.pad = !!K.KeyR;
+  raw.up = !!(K.ArrowUp || kw); raw.down = !!(K.ArrowDown || kz); raw.left = !!(K.ArrowLeft || K.KeyA); raw.right = !!(K.ArrowRight || K.KeyD);
   let seen = false;
   for (const gp of getPads()) {
     seen = true; Input.padId = String(gp.id || '').toUpperCase().replace(/[^A-Z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 26);

@@ -71,7 +71,6 @@ Object.assign(Audio, {
 });
 
 function dmgReset() {
-  if (Dmg.patched) { bakeWorld(); Dmg.patched = false; }
   Truck.dmg = {}; for (const k of PART_KEYS) Truck.dmg[k] = 0; Truck.heat = 0; Truck.cooked = false; Truck.dents = []; Truck.gasNow = 0;
   Dmg.decals = []; Dmg.ices = []; Dmg.arcs = []; Dmg.walls = new Map(); Dmg.cool = new Map(); Dmg.said = {};
   for (const c of World.cans) { c.fly = null; c.hit = false; }
@@ -87,8 +86,8 @@ function whatAt(hit) {
   let o = near(World.poles, 10); if (o) return { type: 'pole', obj: o };
   o = near(World.hydrants, 10); if (o) return { type: 'hydrant', obj: o };
   o = near(World.trees, 10); if (o) return { type: 'tree', obj: o };
-  const S = World.station; if (hit.x > S.x + 56 && hit.x < S.x + 146 && hit.y > 90 && hit.y < 120) { if (!S.pump) S.pump = { x: hit.x, y: hit.y, dmg: 0 }; return { type: 'pump', obj: S.pump }; }
-  const side = hit.y < (Y.r1 + Y.r2) / 2 ? 'n' : 's', key = side + Math.round(hit.x / 48);
+  const S = World.station; if (hit.x > S.x + 56 && hit.x < S.x + 146 && hit.y - yo(hit.x) > 90 && hit.y - yo(hit.x) < 120) { if (!S.pump) S.pump = { x: hit.x, y: hit.y, dmg: 0 }; return { type: 'pump', obj: S.pump }; }
+  const side = hit.y - yo(hit.x) < (Y.r1 + Y.r2) / 2 ? 'n' : 's', key = side + Math.round(hit.x / 48);
   if (!Dmg.walls.has(key)) Dmg.walls.set(key, { x: hit.x, y: hit.y, side, dmg: 0, client: World.clients.find((c) => c.gap.side === side && hit.x > c.gap.x - 34 && hit.x < c.gap.x + c.gap.w + 34) });
   return { type: 'wall', obj: Dmg.walls.get(key) };
 }
@@ -184,7 +183,7 @@ function cansStep(dt) {
         puff('trash', c.x + c.n * 4, c.y + 4, 14, sp * PXM * 0.7, 1.4); Audio.clang(); rumble(0.15, 0.3, 90); G.st.cans = (G.st.cans || 0) + c.n; if (Math.random() < 0.5) say('tCans', 1.6);
       }
     }
-    if (c.fly) for (const f of c.fly) { f.x += f.vx * dt; f.y += f.vy * dt; f.r += f.vr * dt; const k = Math.pow(0.08, dt); f.vx *= k; f.vy *= k; f.vr *= k; f.y = clamp(f.y, Y.face + 2, Y.bot - 10); }
+    if (c.fly) for (const f of c.fly) { f.x += f.vx * dt; f.y += f.vy * dt; f.r += f.vr * dt; const k = Math.pow(0.08, dt); f.vx *= k; f.vy *= k; f.vr *= k; f.y = clamp(f.y, Y.face + 2 + yo(f.x), Y.bot - 10 + yo(f.x)); }
   }
 }
 function drawCans(cam) {

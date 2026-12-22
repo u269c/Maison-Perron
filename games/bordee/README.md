@@ -6,7 +6,9 @@
 
 A retro top-down snow-removal career game in a single HTML file, played with a PlayStation controller. French first, English one click away.
 
-**v0.8 · Act I · la première bordée.** Winter 1965–66, Friday 17 December, 22:00 to 07:00 on rue Masson. Gérard Perron has a used pickup, a straight blade and twelve clients. Their driveways have to be clear before people leave for work at 7. The city plow comes by around 3:30 and fills everything back in.
+**v0.9 · Act I · la première bordée.** Winter 1965–66, Friday 17 December, 22:00 to 07:00 on a Montréal street that is different in every new game. Gérard Perron has a used pickup, a straight blade and six or seven clients. Their driveways have to be clear before people leave for work at 7. The city plow comes by around 3:30 and fills everything back in.
+
+New in 0.9: every new game gets its own street (src/street.js): the bend, cross streets, parks, empty lots, the gas station, driveways and parking all come from a seed. The first contract is six or seven doors. Three save slots, each with its own street, nights and best night. The grappe radiale is the default dash. New keyboard layout: arrows steer, gas and brake; W/S lift and drop the blade, A/D angle it, E acts, Q lists the clients, F honks, R fast-forwards, Esc pauses.
 
 New in 0.8: the game speaks one language, Montréal Franglais. The truck can no longer drive through buildings: it is pushed off whatever it touches (test/walls.py drives 260 random runs at the walls). A full blade slows the truck to a crawl instead of stalling it. A second dash, the « grappe radiale », can be picked in Options or the pause menu.
 
@@ -32,12 +34,12 @@ Open `bordee.html` in Chrome, click inside the game once (for sound), then press
 |---|---|---|
 | Steer | left stick | ← → |
 | Gas / brake, reverse when stopped | R2 / L2 | ↑ / ↓ |
-| Blade angle | right stick, or L1 / R1 | Q / E |
-| Blade up / down | ✕ | Space |
-| Help out, fill up | ○ | F |
-| Client list | □ | Tab |
-| Horn | △ | H |
-| Fast-forward ×4 | touchpad | T |
+| Blade angle | right stick, or L1 / R1 | A / D |
+| Blade up / down | ✕ | W / S (Space toggles) |
+| Help out, fill up | ○ | E |
+| Client list | □ | Q or Tab |
+| Horn | △ | F |
+| Fast-forward ×4 | touchpad | R |
 | Pause, stats for nerds, rumble | Options | Esc |
 
 **How to do a driveway:** drive in nose first with the blade up, drop the blade at the back and reverse out: the blade drags the snow into the street. Lift it, then push the pile away with some angle. Straight blade pushing piles up in front and strains the hydraulics.
@@ -71,7 +73,7 @@ The game you play is `bordee.html`, one self-contained file. It is built from th
 ```
 bordee/
 ├── bordee.html        the game (built: do not edit by hand)
-├── src/core.js        words FR/EN, the PS controller and keyboard, rumble, synthesized sound
+├── src/core.js        words (Franglais), the three save slots, the PS controller and keyboard, rumble, synthesized sound
 ├── src/art.js         the street's layout and everything drawn in code: facades, roofs, 1960s cars, the pickup
 ├── src/sim.js         the snow grid, the blade, the truck's physics, the other plows
 ├── src/game.js        the night's events, clients, HUD, screens, the main loop
