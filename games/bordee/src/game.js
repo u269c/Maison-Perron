@@ -79,7 +79,7 @@ function clientsCheck() {
     const was = c.state === 'done', lo = c.car ? 0.1 : 0, ok = was ? c.cov > 0.45 - lo && c.mcov > 0.5 : c.cov >= 0.6 - lo && c.mcov >= 0.65; c.ok = ok;   // a little slack once done, so it doesn't flicker
     if (ok && c.state !== 'done') { const first = !c.everDone; c.state = 'done'; c.everDone = true; Audio.ding(); 
       // a pass is paid once per snowfall: at least 1.5 cm more on the ground, or the city plow came by, since the last one
-      if (first || G.fell - c.fellAt >= 1.5 || (G.ev.cityE && !c.city)) { c.fellAt = G.fell; c.city = !!G.ev.cityE; c.passes = (c.passes || 0) + 1; const pp = passPay(c); G.cash += pp; G.st.paid += pp; G.st.passes++; trPass(); toast(T('tDone') + ' · ' + c.name + (c.forf ? ' · forfait' : ' · +' + money(pp)), 2.2); }
+      if (first || G.fell - c.fellAt >= 1.5 || (G.ev.cityE && !c.city)) { c.fellAt = G.fell; c.city = !!G.ev.cityE; c.passes = (c.passes || 0) + 1; const pp = passPay(c); G.cash += pp; G.st.paid += pp; G.st.passes++; if (G.crew && G.crew.st !== 'off' && G.crew.st !== 'dead' && (G.crew.q === c || G.crew.inDoor === c)) G.st.crewP = (G.st.crewP || 0) + 1; trPass(); toast(T('tDone') + ' · ' + c.name + (c.forf ? ' · forfait' : ' · +' + money(pp)), 2.2); }
       if (first) G.st.doneTimes.push(G.min); }
     // picky ones: 3 $ more for the pass when the gauge gets down to their line
     if (c.picky && c.ok && c.m <= PICKY && (c.pickN || 0) < (c.passes || 0)) { c.pickN = c.passes; G.cash += PASS; G.st.paid += PASS; G.st.picky++; bump('fancy'); Audio.ding(); toast(c.name + T('tPicky') + ' · +' + money(PASS), 2.6); }
@@ -95,7 +95,7 @@ function endNight() {
   const sl = slot() || {}, s = G.st; sl.nights = (sl.nights || 0) + 1; const net = nightNet(s);
   if (!easy() && (!sl.best || net > sl.best.net)) sl.best = { net, done: s.done, n: World.clients.length }; G.up = !easy() && net > 0 && level() < 2; if (!easy() && net > 0) sl.wins = (sl.wins || 0) + 1; Save.store(); trEnd(net); careerEnd(net);
 }
-const nightNet = (s) => s.paid + s.side + s.tips - s.fuelCost - s.repairs - s.claims - (s.garage != null ? s.garage : Math.max(0, garageTotal() - (G.gar0 || 0)));
+const nightNet = (s) => s.paid + s.side + s.tips - s.fuelCost - s.repairs - s.claims - (s.wage || 0) - (s.garage != null ? s.garage : Math.max(0, garageTotal() - (G.gar0 || 0)));
 function interact(inp) {
   const P = Truck; G.prompt = null; if (G.modal || G.skip > 0) return;
   const stuck = G.agents.find((a) => a.kind === 'stuck' && !a.done && Math.hypot(a.x - P.x, a.y - P.y) < 120);
@@ -142,6 +142,7 @@ function update(dt) {
   if (G.pause) return pauseInput(inp);
   if (inp.e.opt) { G.pause = { sel: 0, nerds: false }; Audio.blip(); return; }
   if (G.modal) { breakdownInput(inp); Audio.tires(0); Audio.engine(true, 0.05, 0); Audio.blade(0, 0, G.snowRate ? 1 : 0.3); return; }
+  if (G.list && act2() && cr().crew) { dispatchInput(inp); Audio.tires(0); Audio.engine(true, 0.05, 0); Audio.blade(0, 0, 0.2); return; }
   if (inp.e.sq) { G.list = !G.list; Audio.blip(); }
   if (inp.e.tri) { Audio.horn(); lifeHorn(); rumble(0.15, 0, 80); }
   Radio.knob(inp.e);
@@ -154,7 +155,7 @@ function update(dt) {
   G.agents = G.agents.filter((a) => !a.done);
   relax(Truck.x - 420, Truck.x + 420); for (const a of G.agents) if (a.kind === 'plow' || a.kind === 'chen') relax(a.x - 260, a.x + 260);
   if ((G.t * 4 | 0) !== ((G.t - dt) * 4 | 0)) clientsCheck();
-  interact(inp); events(); jobsStep(dt); lifeStep(dt); trStep(dt); coachStep(dt); dmgTick(dt); zoomStep(dt);
+  if (G.crew) crewStart(G.crew); interact(inp); events(); jobsStep(dt); lifeStep(dt); trStep(dt); coachStep(dt); dmgTick(dt); zoomStep(dt);
   for (const ts of G.toasts) ts.t -= dt; G.toasts = G.toasts.filter((x) => x.t > 0);
   // spray from the trailing end of the blade
   const P = Truck;
@@ -236,6 +237,7 @@ function drawScene(withTruck = true) {
       ctx.fillStyle = 'rgba(10,14,30,0.35)'; ctx.fillRect(-a.w / 2 + 4, -a.h / 2 + 4, a.w, a.h); ctx.drawImage(sp, -a.w / 2, -a.h / 2);
       ctx.translate(a.w / 2 + 10, 0); ctx.rotate(a.dir < 0 ? -a.ang : a.ang); ctx.fillStyle = a.kind === 'plow' ? 'rgb(240,160,30)' : 'rgb(200,200,206)'; ctx.fillRect(-3, -a.half, 5, a.half * 2); ctx.fillStyle = 'rgb(255,220,120)'; ctx.fillRect(1, -a.half, 1, a.half * 2); ctx.restore();
     } else if (a.kind === 'stuck') { ctx.fillStyle = 'rgba(10,14,30,0.35)'; ctx.fillRect(x - a.w / 2 + 3, a.y - a.h / 2 + 3, a.w, a.h); ctx.drawImage(a.spr, x - a.w / 2, a.y - a.h / 2); if (Math.random() < 0.5) G.parts.push({ kind: 'puff', x: a.x - a.w / 2 - 4, y: a.y + (Math.random() - 0.5) * 10, vx: -20 - Math.random() * 30, vy: (Math.random() - 0.5) * 20, t: 0.6 }); }
+    else if (a.kind === 'crew') drawCrew(a, cam);
     else if (a.kind === 'milk') { ctx.fillStyle = 'rgba(10,14,30,0.35)'; ctx.fillRect(x - a.w / 2 + 3, a.y - a.h / 2 + 3, a.w, a.h); ctx.save(); ctx.translate(x, a.y); ctx.scale(-1, 1); ctx.drawImage(MILKC, -a.w / 2, -a.h / 2); ctx.restore(); }
     else if (a.kind === 'auto' || a.kind === 'wreck' || a.kind === 'bad') { ctx.save(); ctx.translate(x, a.y); ctx.rotate(a.th || 0); ctx.fillStyle = 'rgba(8,12,34,0.4)'; rrect(ctx, -a.w / 2 + 2, -a.h / 2 + 3, a.w + 2, a.h + 2, 6); ctx.fill(); ctx.drawImage(a.spr, -a.w / 2, -a.h / 2); ctx.restore(); if (a.kind === 'wreck' && Math.random() < 0.3) G.parts.push({ kind: 'puff', x: a.x + a.dir * 34, y: a.y, vx: rn(-8, 8), vy: -18, t: 0.9 }); }
     if (a.marks) drawCarMarks(Object.assign({ y: a.y - a.h / 2 }, a), x - a.w / 2);
@@ -317,7 +319,7 @@ function hud() {
   fadeFor('clock', 12, 12, 232, 116);
   panel(12, 12, 232, 116); forecast(26, 94, 204); txt(clock(G.min), 26, 34, 26, '#f4f7fa', 'left', 800, MONO); txt((G.date ? G.date[G.min >= 120 ? 1 : 0] : G.min >= 120 ? T('week')[6] + ' ' + T('date2') : T('week')[5] + ' ' + T('date')) + (easy() ? ' · ' + T('easyTag') : ''), 26, 56, 13, easy() ? '#7cf59a' : '#9aa6c8');
   if (G.fast) txt('▶▶', 214, 34, 16, '#ffd23f');
-  World.clients.forEach((c, k) => { house(24 + k * 18, 65, c.state); snowBar(24 + k * 18, 84, 14, 5, c); });
+  World.clients.forEach((c, k) => { const hw = Math.min(18, 206 / World.clients.length), hx = 24 + k * hw; house(hx, 65, c.state); snowBar(hx, 84, Math.min(14, hw - 1), 5, c); if (his(c)) { ctx.fillStyle = '#ff4a44'; ctx.fillRect(hx + 4, 74, 6, 6); } });
   // the door you're at: its gauge, big
   { let b = null, bd = 150; for (const c of World.clients) { const d = Math.hypot(c.gap.x + 28 - Truck.x, (c.gap.side === 'n' ? 150 : 390) + yo(c.gap.x + 28) - Truck.y); if (d < bd) { bd = d; b = c; } } if (b) { fadeFor('door', 12, 132, 232, 30); panel(12, 132, 232, 30); txt((b.picky ? '★ ' : '') + b.name, 24, 147, 13, b.picky ? '#ffb84a' : '#f4f7fa'); snowBar(126, 142, 106, 11, b); ctx.globalAlpha = 1; } else ctx.globalAlpha = 1; }
   fadeFor('cash', VW - 132, 12, 120, 40); panel(VW - 132, 12, 120, 40); txt(money(G.cash), VW - 22, 32, 20, G.cash < 0 ? '#ff6a5a' : '#7cf59a', 'right', 800, MONO); ctx.globalAlpha = 1;
@@ -339,15 +341,18 @@ function hud() {
 function clientList() {
   panel(160, 80, 640, 390, 0.95); txt(T('clients'), 184, 106, 15, '#ffd23f', 'left', 800, MONO);
   const two = World.clients.length > 7;
-  World.clients.forEach((c, k) => { const col = two && k > 4 ? 1 : 0, row = col ? k - 5 : k, x = 184 + col * 304, y = (two ? 142 : 136) + row * (two ? 41 : 30), col2 = c.state === 'done' ? '#7cf59a' : c.state === 'refilled' ? '#ffc94a' : '#9aa6c8', st = T(c.state === 'done' ? 'done' : c.state === 'refilled' ? 'refilled' : 'todo');
-    house(x, y - 8, c.state); txt(c.name, x + 26, y, two ? 15 : 17); const star = c.picky ? '★ ' + T('picky') : '';
+  const half = Math.ceil(World.clients.length / 2), rh = two ? Math.min(41, 206 / half) : 30, disp = act2() && cr().crew;
+  World.clients.forEach((c, k) => { const col = two && k >= half ? 1 : 0, row = col ? k - half : k, x = 184 + col * 304, y = (two ? 140 : 136) + row * rh, col2 = c.state === 'done' ? '#7cf59a' : c.state === 'refilled' ? '#ffc94a' : '#9aa6c8', st = T(c.state === 'done' ? 'done' : c.state === 'refilled' ? 'refilled' : 'todo');
+    if (disp && k === (G.dsel || 0)) { ctx.fillStyle = 'rgba(255,138,42,0.2)'; rrect(ctx, x - 6, y - 12, two ? 300 : 604, two ? Math.min(35, rh - 1) : 26, 6); ctx.fill(); ctx.strokeStyle = '#ff8a2a'; ctx.lineWidth = 2; ctx.stroke(); }
+    house(x, y - 8, c.state); txt(c.name, x + 26, y, two ? 15 : 17); const star = c.picky ? '★ ' + T('picky') : ''; if (two) whoTag(c, x + 150, y); else whoTag(c, x + 236, y);
     if (two) { txt(star ? star : st, x + 288, y, 13, star ? '#ffb84a' : col2, 'right'); snowBar(x + 26, y + 13, 262, 9, c); }
     else { if (star) txt(star, x + 176, y, 13, '#ffb84a'); snowBar(x + 290, y - 6, 206, 12, c); txt(st, x + 592, y, 15, col2, 'right'); } });
   // the street in one line: clients, you, the station
   ctx.fillStyle = '#1c2530'; ctx.fillRect(184, 352, 592, 74); streetMap(shapeOf(), 184, 352, 592, 74, World.clients.map((c) => c.state));
   for (const j of G.jobs) if (j.state === 'open') { ctx.fillStyle = jobCol(j); ctx.beginPath(); ctx.arc(184 + j.x / WW * 592, 389 + yo(j.x) * 0.42 + (j.y < 270 ? -17 : 17), 4, 0, TAU); ctx.fill(); }
   ctx.fillStyle = '#ff8a2a'; const tx = 184 + Truck.x / WW * 592; ctx.beginPath(); ctx.arc(tx, 389 + yo(Truck.x) * 0.42, 5, 0, TAU); ctx.fill();
-  txt(World.name, 776, 106, 15, '#9aa6c8', 'right'); txt(kbz('□ ') + 'Back', 776, 446, 14, '#9aa6c8', 'right');
+  txt(World.name, 776, 106, 15, '#9aa6c8', 'right'); if (G.crew && G.crew.st !== 'off') { ctx.fillStyle = '#ff4a44'; const cx = 184 + clamp(G.crew.x, 0, WW) / WW * 592; ctx.beginPath(); ctx.arc(cx, 389 + yo(G.crew.x) * 0.42, 5, 0, TAU); ctx.fill(); }
+  txt(kbz(disp ? '✕ toi / ' + guy().n + ' · △ moitié-moitié · □ Back' : '□ Back'), 776, 446, 14, '#9aa6c8', 'right');
 }
 function breakdownPanel() {
   ctx.fillStyle = 'rgba(6,10,20,0.5)'; ctx.fillRect(0, 0, VW, VH); panel(230, 120, 500, 300, 0.96); ctx.strokeStyle = '#ff6a5a'; ctx.strokeRect(231, 121, 498, 298);
@@ -440,8 +445,8 @@ function reportScreen() {
   const s = G.st; panel(40, 40, VW - 80, VH - 80, 0.96); txt(T('repT') + ' · ' + (G.date ? G.date[0] : T('date')) + (easy() ? ' · ' + T('easyTag').toUpperCase() : ''), 66, 70, 17, '#ffd23f', 'left', 800, MONO);
   const net = nightNet(s);
   const neg = (v) => v > 0.004 ? money(-v) : money(0), pos = (v) => v > 0.004 ? '+' + money(v) : money(0);
-  const L = [[T('rDone'), s.done + ' / ' + World.clients.length, s.done === World.clients.length ? '#7cf59a' : '#f4f7fa'], [T('rPasses') + (s.half ? ' · ' + s.half + ' ' + T('rHalf') : ''), String(s.passes)], [T('rPaid'), pos(s.paid)], [T('rSide') + (s.sideN ? ' · ' + s.sideN : ''), pos(s.side)], [T('rTips'), pos(s.tips)], [T('rFuel'), neg(s.fuelCost)], [T('rRep'), neg(s.repairs)], [T('rClaims'), neg(s.claims)], [T('rGarage'), neg(s.garage || 0)], [T('rNet'), money(net), net >= 0 ? '#7cf59a' : '#ff6a5a'], [T('rCompl'), String(s.compl), s.compl ? '#ff8a7e' : '#7cf59a'], [T('rRepu'), '★'.repeat(Math.round(G.rep)) + '☆'.repeat(5 - Math.round(G.rep))]];
-  L.forEach(([a, b, c], i) => { txt(a, 66, 104 + i * 28, 18, '#9aa6c8'); txt(b, 440, 104 + i * 28, 19, c || '#f4f7fa', 'right', 800, MONO); });
+  const L = [[T('rDone'), s.done + ' / ' + World.clients.length, s.done === World.clients.length ? '#7cf59a' : '#f4f7fa'], [T('rPasses') + (s.half ? ' · ' + s.half + ' ' + T('rHalf') : ''), String(s.passes)], [T('rPaid'), pos(s.paid)], [T('rSide') + (s.sideN ? ' · ' + s.sideN : ''), pos(s.side)], [T('rTips'), pos(s.tips)], [T('rFuel'), neg(s.fuelCost)], [T('rRep'), neg(s.repairs)], [T('rClaims'), neg(s.claims)], ...(s.wage ? [['Paye de ' + (guy() ? guy().n : '') + ' · ' + (s.crewP || 0) + (s.crewP > 1 ? ' passes' : ' passe'), neg(s.wage)]] : []), [T('rGarage'), neg(s.garage || 0)], [T('rNet'), money(net), net >= 0 ? '#7cf59a' : '#ff6a5a'], [T('rCompl'), String(s.compl), s.compl ? '#ff8a7e' : '#7cf59a'], [T('rRepu'), '★'.repeat(Math.round(G.rep)) + '☆'.repeat(5 - Math.round(G.rep))]];
+  L.forEach(([a, b, c], i) => { const ry = 104 + i * (L.length > 12 ? 25.5 : 28); txt(a, 66, ry, 18, '#9aa6c8'); txt(b, 440, ry, 19, c || '#f4f7fa', 'right', 800, MONO); });
   ctx.fillStyle = '#3d4a58'; ctx.fillRect(470, 96, 2, 320);
   txt('STATS FOR NERDS', 496, 104, 14, '#ffd23f', 'left', 800, MONO); nerdRows().forEach(([a, b], i) => { txt(a, 496, 130 + i * 21, 14, '#9aa6c8'); txt(b, VW - 66, 130 + i * 21, 14, '#f4f7fa', 'right', 800, MONO); });
   if (G.signed && G.signed.length) txt(T(G.signed.length > 1 ? 'signN' : 'sign1').replace('{k}', G.signed.length), 66, VH - 86, 15, '#ffb84a', 'left', 800);

@@ -41,14 +41,14 @@ function planWinter(c, seed) {
 function careerNight() {   // called at the end of resetNight, once the street is there
   const c = cr(); G.date = null; if (!c) return; const p = c.plan[c.k] || c.plan[0], P = Truck; G.date = [dateS(dayAt(c, p.d)), dateS(dayAt(c, p.d, 1))];
   G.cash = c.cash; G.rep = c.rep; if (!easy()) { for (const k of PART_KEYS) P.dmg[k] = c.dmg[k] || 0; P.hose = own('hose') ? 1 : c.hose; }
-  G.gar0 = garageTotal(); P.drive = own('quatre') ? 'awd' : 'rwd'; P.cap = own('ailes') ? 2.7 : 2.0; paintTruck(); for (const q of World.clients) { q.raise = c.raise[q.gap.x] || 0; q.forf = c.forf[q.gap.x] || 0; }
+  crewNight(); G.gar0 = garageTotal(); P.drive = own('quatre') ? 'awd' : 'rwd'; P.cap = own('ailes') ? 2.7 : 2.0; paintTruck(); for (const q of World.clients) { q.raise = c.raise[q.gap.x] || 0; q.forf = c.forf[q.gap.x] || 0; }
 }
 function dropLost() { const c = cr(); if (!c || !c.lost.length) return; World.clients = World.clients.filter((q) => { const gone = c.lost.includes(q.gap.x); if (gone) q.gap.client = null; return !gone; }); World.clients.forEach((q, k) => { q.k = k; q.gap.client = k; }); }
 const grip = () => cr() ? (own('pneus') ? 1.25 : 1) * (own('sable') ? 1.07 : 1) : 1;
 function paintTruck() { const four = own('quatre'); if (paintTruck.now === four) return; paintTruck.now = four; TRUCKC = four ? truckSprite([46, 98, 68], [214, 210, 188]) : truckSprite(); if (TRUCK3) { const x = TRUCK3.getContext('2d'); x.clearRect(0, 0, TRUCK3.width, TRUCK3.height); x.drawImage(TRUCKC, 0, 0, TRUCK3.width, TRUCK3.height); } }
 function careerEnd(net) {   // called at the end of endNight
   const c = cr(); G.left = []; if (!c) return; const s = G.st, P = Truck, p = c.plan[c.k]; c.lost = c.lost.filter((x) => !(G.signed || []).includes(x));
-  if (c.rest) { const t = s.done; G.cash += t; s.tips += t; c.rest = false; net += t; }
+  net += crewEnd(); if (c.rest) { const t = s.done; G.cash += t; s.tips += t; c.rest = false; net += t; }
   for (const q of World.clients) { const x = q.gap.x, m = c.mood[x] == null ? 3 : c.mood[x]; let n = m + (q.ok ? 1 : q.everDone ? 0 : -2); if (q.picky && q.ok && q.passes && q.pickN === q.passes) n++;
     if (q.forf && !q.everDone && !easy()) { const v = FORF(x); G.cash -= v; s.claims += v; net -= v; } c.mood[x] = clamp(n, 0, 5); if (n <= 0 && !easy() && World.clients.length - G.left.length > 4) { G.left.push(q.name); c.lost.push(x); if (q.forf) { const v = (STORMS_N - 1 - c.k) * FORF(x); G.cash -= v; s.claims += v; net -= v; } delete c.mood[x]; delete c.forf[x]; delete c.raise[x]; const S = slot(); if (S.extra) S.extra = S.extra.filter((e) => e !== x); } }
   c.cash = +G.cash.toFixed(2); c.rep = G.rep; for (const k of PART_KEYS) c.dmg[k] = easy() ? 0 : +P.dmg[k].toFixed(3); c.hose = P.hose > 0 ? P.hose : 0.6;
@@ -64,7 +64,7 @@ const canPay = (v) => cr().cash >= v;
 function pay(v) { const c = cr(); c.cash = +(c.cash - v).toFixed(2); Save.store(); }
 // ── the evenings ──
 const freeGaps = () => { const c = cr(), s = slot(); return World.gaps.filter((g) => g.client == null && !(s.extra || []).includes(g.x) && !c.lost.includes(g.x)); };
-const doorOdds = () => World.clients.length + ((slot().extra || []).filter((x) => !World.clients.some((q) => q.gap.x === x)).length) >= SIDE_MAX || !freeGaps().length ? 0 : clamp(0.25 + cr().rep * 0.1, 0.25, 0.75);
+const doorOdds = () => World.clients.length + ((slot().extra || []).filter((x) => !World.clients.some((q) => q.gap.x === x)).length) >= sideMax() || !freeGaps().length ? 0 : clamp(0.25 + cr().rep * 0.1 + (act2() ? 0.15 : 0), 0.25, 0.9);
 function evening(k) {
   const c = cr(); if (c.eve <= 0) return Audio.bad();
   if (k === 'toit') { pay(-12.5); H.msg = ['Le toit est clean. T\'as le dos en compote.', '+12,50 $']; }
@@ -101,30 +101,34 @@ const H = { sel: 5, open: null, cur: 0, msg: null, sure: null, t: 0 };
 const SPOTS = [
   { k: 'cal', name: 'Les soirées', x: 52, y: 92, w: 122, h: 134 }, { k: 'phone', name: 'Le téléphone', x: 206, y: 128, w: 70, h: 116 }, { k: 'garage', name: 'Le garage', x: 322, y: 84, w: 300, h: 168 },
   { k: 'cata', name: 'Le catalogue', x: 356, y: 362, w: 124, h: 64 }, { k: 'livre', name: 'Le livre', x: 520, y: 356, w: 130, h: 70 }, { k: 'go', name: 'Les clés', x: 786, y: 146, w: 84, h: 92 },
+  { k: 'crew', name: 'L\'équipe', x: 886, y: 142, w: 66, h: 120, act: 2 },
 ];
 function hubStreet() { loadStreet(slot().seed, slot().extra || []); dropLost(); }
-function openHub() { hubStreet(); paintTruck(); G.state = 'hub'; Object.assign(H, { sel: 5, open: null, cur: 0, msg: null, sure: null }); if (cr().news && !cr().news.r) { H.open = 'news'; } Audio.musicOn = true; Audio.engine(false, 0, 0); Audio.blade(0, 0, 0); Audio.tires(0); }
+const GO = SPOTS.findIndex((s) => s.k === 'go'), spots = () => SPOTS.filter((s) => !s.act || (cr().act || 1) >= s.act);
+function openHub() { hubStreet(); paintTruck(); G.state = 'hub'; Object.assign(H, { sel: 5, open: null, cur: 0, msg: null, sure: null }); H.sel = GO; if (cr().news && !cr().news.r) { H.open = 'news'; } if (own('quatre') && !cr().act) startAct2(); Audio.musicOn = true; Audio.engine(false, 0, 0); Audio.blade(0, 0, 0); Audio.tires(0); }
 function startNight() { Save.store(); resetNight(slot().seed); G.state = 'play'; G.hint = 8; Audio.musicOn = false; const p = cr().plan[cr().k]; toast(dateS(dayAt(cr(), p.d), true) + ' · ' + p.cm + ' cm', 4); }
 function hubRows() {   // what the open panel lists
   const c = cr();
   if (H.open === 'garage') { const g = carGarage().sort((a, b) => b.cost - a.cost), all = g.reduce((a, q) => a + q.cost, 0), R = g.map((q) => ({ name: partName(q.k), right: money(q.cost), bar: q.d, on: canPay(q.cost), desc: q.part ? 'Faut changer la pièce (' + money(q.part) + ') pis la poser.' : 'De la main-d\'œuvre, c\'est toute.', act: () => { pay(q.cost); c.dmg[q.k] = 0; Audio.clang(); } })); if (g.length > 1) R.unshift({ name: 'Tout réparer', right: money(all), on: canPay(all), desc: 'Le garage au coin s\'occupe de tout. Prêt pour la prochaine storm.', act: () => { pay(all); c.dmg = {}; Audio.clang(); } }); if (c.hose < 1 && !own('hose')) R.push({ name: 'la hose (patchée)', right: money(17.5), on: canPay(17.5), desc: 'Le tape tient… for now.', act: () => { pay(17.5); c.hose = 1; Audio.clang(); } }); return R; }
-  if (H.open === 'cata') return GEAR.map((q) => ({ name: q.name, right: own(q.k) ? '✓' : money(q.cost), done: own(q.k), on: !own(q.k) && canPay(q.cost), desc: q.desc, act: () => { pay(q.cost); c.up[q.k] = true; if (q.k === 'hose') c.hose = 1; if (q.k === 'quatre') { c.dmg = {}; paintTruck(); } H.msg = q.k === 'quatre' ? ['Y est à toi. Louise a déjà choisi son nom : « Ti-Vert ».', '4×4'] : null; Audio.ding(); Save.store(); } }));
+  if (H.open === 'cata') return GEAR.map((q) => ({ name: q.name, right: own(q.k) ? '✓' : money(q.cost), done: own(q.k), on: !own(q.k) && canPay(q.cost), desc: q.desc, act: () => { pay(q.cost); c.up[q.k] = true; if (q.k === 'hose') c.hose = 1; if (q.k === 'quatre') { c.dmg = {}; paintTruck(); } H.msg = null; Audio.ding(); Save.store(); if (q.k === 'quatre' && !c.act) startAct2(); } }));
   if (H.open === 'cal') return EVES.map((q) => ({ name: q.name, right: q.right(), on: c.eve > 0, desc: q.desc, act: () => evening(q.k) }));
+  if (H.open === 'crew') return crewRows();
   if (H.open === 'phone') return World.clients.map((q) => ({ q, on: true, act: () => askForf(q) }));
   return [];
 }
 function hubInput(inp) {
   const c = cr(), e = inp.e; H.t += 1 / 60;
   if (H.open === 'news') { const N = NEWS[c.news.i]; if (c.news.r) { if (e.x || e.o) { H.open = null; Audio.blip(); } return; } if (e.left || e.right || e.up || e.down) { H.cur = 1 - (H.cur > 0 ? 1 : 0); Audio.blip(); } if (e.x) { c.news.r = (H.cur ? N.b : N.a)[1](); H.cur = 0; Audio.ding(); Save.store(); } return; }
+  if (H.open === 'act') { if (e.x) { H.open = c.news && !c.news.r ? 'news' : 'crew'; H.cur = 0; Audio.blip(); } return; }
   if (H.open) {
     if (H.open === 'livre') { if (e.left || e.right) { H.page = 1 - (H.page || 0); Audio.blip(); } if (e.o || e.x) { H.open = null; Audio.blip(); } return; }
     const R = hubRows(), n = R.length; if (n) { if (e.up) { H.cur = (H.cur + n - 1) % n; H.sure = null; Audio.blip(); } if (e.down) { H.cur = (H.cur + 1) % n; H.sure = null; Audio.blip(); } H.cur = Math.min(H.cur, n - 1); }
     if (e.o) { H.open = null; H.msg = null; H.sure = null; Audio.blip(); return; } if (e.sq && H.open === 'phone' && R[H.cur]) { H.sure = null; return askRaise(R[H.cur].q); }
-    if (e.x && n) { const r = R[H.cur]; if (r.on) { if (H.open !== 'phone') H.msg = null; r.act(); H.cur = Math.min(H.cur, Math.max(0, hubRows().length - 1)); } else Audio.bad(); } return;
+    if (e.x && n) { const r = R[H.cur]; if (r.on) { if (H.open !== 'phone' && H.open !== 'crew') H.msg = null; r.act(); H.cur = Math.min(H.cur, Math.max(0, hubRows().length - 1)); } else Audio.bad(); } return;
   }
-  const n = SPOTS.length; if (e.left || e.up) { H.sel = (H.sel + n - 1) % n; Audio.blip(); } if (e.right || e.down) { H.sel = (H.sel + 1) % n; Audio.blip(); }
+  const SP = spots(), n = SP.length; if (e.left || e.up) { H.sel = (H.sel + n - 1) % n; Audio.blip(); } if (e.right || e.down) { H.sel = (H.sel + 1) % n; Audio.blip(); }
   if (e.o || e.opt) { Save.store(); resetNight(); G.state = 'title'; G.sel = 0; Audio.blip(); return; }
-  if (e.x) { const k = SPOTS[H.sel].k; Audio.blip(); if (k === 'go') return startNight(); H.open = k; H.cur = 0; H.msg = null; }
+  if (e.x) { const k = SP[H.sel].k; Audio.blip(); if (k === 'go') return startNight(); H.open = k; H.cur = 0; H.msg = null; }
 }
 // ── drawing: the kitchen, at half size and doubled, like everything else in 1965 ──
 let KITC = null;
@@ -167,7 +171,8 @@ function hubScreen() {
   { const x = 736, y = 356, f = clamp(c.cash / 930, 0, 1); ctx.fillStyle = 'rgba(210,230,240,0.45)'; rrect(ctx, x, y, 44, 58, 8); ctx.fill(); ctx.fillStyle = '#5a9a5a'; const h = own('quatre') ? 50 : 50 * f; ctx.fillRect(x + 4, y + 54 - h, 36, h); ctx.fillStyle = '#7cc07c'; for (let k = 0; k < h - 3; k += 7) ctx.fillRect(x + 6 + (k * 5 % 9), y + 52 - k, 22, 2); ctx.strokeStyle = '#eaf4fa'; ctx.lineWidth = 2; rrect(ctx, x, y, 44, 58, 8); ctx.stroke(); ctx.fillStyle = '#c0a050'; ctx.fillRect(x + 2, y - 7, 40, 8); }
   // keys on the hook
   ctx.fillStyle = '#d8b04a'; ctx.fillRect(824, 196, 5, 22); ctx.beginPath(); ctx.arc(826, 192, 8, 0, TAU); ctx.fill();
-  if (!H.open) SPOTS.forEach((s, i) => { const on = i === H.sel, a = on ? 1 : 0.35; ctx.globalAlpha = a; ctx.strokeStyle = on ? '#ff8a2a' : '#fff'; ctx.lineWidth = on ? 4 : 2; rrect(ctx, s.x, s.y, s.w, s.h, 8); ctx.stroke(); ctx.globalAlpha = 1; if (on) { const nm = s.k === 'go' && end ? 'L\'été' : s.name, badge = s.k === 'cal' ? ' · ' + c.eve : s.k === 'garage' && carGarage().length ? ' · ' + carGarage().length : ''; ctx.font = '900 20px ' + UIF; const w = ctx.measureText(nm + badge).width + 28, x = clamp(s.x + s.w / 2 - w / 2, 8, VW - w - 8), y = s.y + s.h + 6 > 470 ? s.y - 38 : s.y + s.h + 6; ctx.fillStyle = '#ff8a2a'; rrect(ctx, x, y, w, 32, 8); ctx.fill(); txt(nm + badge, x + w / 2, y + 17, 20, '#1a0d08', 'center', 900); } });
+  if (c.act === 2) { ctx.fillStyle = '#fbf7ea'; ctx.fillRect(894, 190, 50, 44); if (c.crew) { ctx.fillStyle = rgb(guy().coat); ctx.fillRect(908, 214, 22, 18); ctx.fillStyle = 'rgb(236,196,160)'; ctx.fillRect(912, 200, 14, 15); ctx.fillStyle = 'rgb(70,46,30)'; ctx.fillRect(911, 197, 16, 6); } else txt('?', 919, 214, 28, '#c8323a', 'center', 900); }
+  if (!H.open) spots().forEach((s, i) => { const on = i === H.sel, a = on ? 1 : 0.35; ctx.globalAlpha = a; ctx.strokeStyle = on ? '#ff8a2a' : '#fff'; ctx.lineWidth = on ? 4 : 2; rrect(ctx, s.x, s.y, s.w, s.h, 8); ctx.stroke(); ctx.globalAlpha = 1; if (on) { const nm = s.k === 'go' && end ? 'L\'été' : s.name, badge = s.k === 'crew' ? c.crew ? '' : ' · engage !' : s.k === 'cal' ? ' · ' + c.eve : s.k === 'garage' && carGarage().length ? ' · ' + carGarage().length : ''; ctx.font = '900 20px ' + UIF; const w = ctx.measureText(nm + badge).width + 28, x = clamp(s.x + s.w / 2 - w / 2, 8, VW - w - 8), y = s.y + s.h + 6 > 470 ? s.y - 38 : s.y + s.h + 6; ctx.fillStyle = '#ff8a2a'; rrect(ctx, x, y, w, 32, 8); ctx.fill(); txt(nm + badge, x + w / 2, y + 17, 20, '#1a0d08', 'center', 900); } });
   // top: what you have; bottom: what's coming
   panel(12, 12, VW - 24, 46, 0.9); txt('LA CUISINE', 28, 36, 18, '#ffd23f', 'left', 800, MONO); txt('hiver ' + wName(c), 160, 36, 15, '#9aa6c8'); txt(money(c.cash), VW - 30, 36, 22, c.cash < 0 ? '#ff6a5a' : '#7cf59a', 'right', 800, MONO);
   if (!own('quatre')) { ctx.fillStyle = '#26303d'; ctx.fillRect(470, 30, 190, 10); ctx.fillStyle = '#5ac07a'; ctx.fillRect(470, 30, 190 * clamp(c.cash / 930, 0, 1), 10); txt('4×4', 460, 36, 14, '#9aa6c8', 'right', 800); }
@@ -179,18 +184,20 @@ function hearts(x, y, m) { for (let k = 0; k < 5; k++) txt('♥', x + k * 14, y,
 function hubPanel() {
   const c = cr(), k = H.open; ctx.fillStyle = 'rgba(6,8,16,0.45)'; ctx.fillRect(0, 62, VW, VH - 62);
   if (k === 'news') { const N = NEWS[c.news.i]; parchment(200, 120, 560, 300); txt('À MATIN', 230, 156, 20, '#5a2a14', 'left', 900, MONO); const y = wrapTxt(c.news.r || N.t, 230, 196, 500, 20, '#2a1a10'); if (c.news.r) txt(kbz('✕ Bon'), 730, 388, 18, '#8a3a1a', 'right', 900); else [N.a, N.b].forEach((q, i) => { const on = (H.cur > 0 ? 1 : 0) === i, x = 230 + i * 254; ctx.fillStyle = on ? '#8a3a1a' : 'rgba(138,90,42,0.18)'; rrect(ctx, x, 350, 244, 44, 8); ctx.fill(); txt(q[0], x + 122, 373, 17, on ? '#fff2d8' : '#5a2a14', 'center', 900); }); return; }
+  if (k === 'act') { parchment(180, 90, 600, 380); txt('ACTE II', 216, 134, 30, '#8a3a1a', 'left', 900, MONO); txt('Deux trucks, une paire de bras', 216, 170, 19, '#5a2a14', 'left', 800); if (!REDC) REDC = truckSprite(); ctx.drawImage(TRUCKC, 560, 104, 168, 76); ctx.drawImage(REDC, 560, 182, 168, 76); let y = 216; for (const l of ['Le 4×4 est à toi. Louise a déjà choisi son nom : « Ti-Vert ».', 'Le vieux rouge, lui, roule encore. Y manque juste quelqu\'un dedans.', 'La nouvelle a fait le tour : trois voisins de plus ont signé.', 'Engage un gars, pis séparez-vous la rue. La nuit, ' + kbz('□') + ' pour décider qui fait quoi.']) y = wrapTxt(l, 216, y, y < 250 ? 330 : 520, 17, '#2a1a10') + 28; txt(kbz('✕ Trouver quelqu\'un'), 744, 440, 18, '#8a3a1a', 'right', 900); return; }
   if (k === 'livre') return ledger();
-  const R = hubRows(), T0 = { garage: 'LE GARAGE', cata: 'LE CATALOGUE', cal: 'LES SOIRÉES', phone: 'LE TÉLÉPHONE' }[k]; panel(110, 74, 740, 440, 0.97); txt(T0, 134, 102, 18, '#ffd23f', 'left', 800, MONO);
+  const R = hubRows(), T0 = { garage: 'LE GARAGE', cata: 'LE CATALOGUE', cal: 'LES SOIRÉES', phone: 'LE TÉLÉPHONE', crew: 'L\'ÉQUIPE' }[k]; panel(110, 74, 740, 440, 0.97); txt(T0, 134, 102, 18, '#ffd23f', 'left', 800, MONO);
   if (k === 'cal') { for (let i = 0; i < (c.eveN || 2); i++) { ctx.fillStyle = i < c.eve ? '#ffd98a' : '#26303d'; ctx.beginPath(); ctx.arc(812 - i * 26, 102, 9, 0, TAU); ctx.fill(); if (i < c.eve) { ctx.fillStyle = '#0c111a'; ctx.beginPath(); ctx.arc(816 - i * 26, 99, 8, 0, TAU); ctx.fill(); } } }
   if (!R.length) txt(k === 'garage' ? 'Le truck est en parfait état. Touche du bois.' : '—', 480, 260, 20, '#9aa6c8', 'center');
   const ph = k === 'phone', rh = ph ? Math.min(40, 300 / R.length) : 42;
   if (ph) txt('la passe', 520, 126, 12, '#9aa6c8', 'right', 800);
   R.forEach((q, i) => { const y = (ph ? 148 : 142) + i * rh, on = i === H.cur; if (on) { ctx.fillStyle = 'rgba(255,138,42,0.16)'; rrect(ctx, 126, y - rh / 2 + 1, 708, rh - 2, 7); ctx.fill(); ctx.strokeStyle = '#ff8a2a'; ctx.lineWidth = 2; ctx.stroke(); }
     if (ph) { const x = q.q.gap.x, f = c.forf[x], r = c.raise[x] || 0; txt(q.q.name + (q.q.picky ? ' ★' : ''), 140, y + 1, 17, '#f4f7fa', 'left', 800); hearts(330, y + 1, moodOf(q.q)); txt(f ? '—' : money(3 + r), 520, y + 1, 16, f ? '#5d6b7c' : r ? '#7cf59a' : '#c6d0de', 'right', 800, MONO); txt(f ? 'forfait payé' : H.sure === x ? 'sûr ? ' + money(forfPrice(q.q)) + ' pour ' + nightsLeft() + ' nuits' : 'forfait ' + money(forfPrice(q.q)), 822, y + 1, 15, f ? '#7cf59a' : H.sure === x ? '#ffd23f' : '#9aa6c8', 'right', 800); return; }
+    if (q.g) { crewCard(q, y, q.on); txt(q.right, 822, y + 1, 17, q.on ? '#ffd98a' : '#7d8a9b', 'right', 800, MONO); return; }
     txt(q.name, 140, y + 1, 18, q.done ? '#7cf59a' : q.on ? '#f4f7fa' : '#7d8a9b', 'left', 800); if (q.bar != null) { ctx.fillStyle = '#26303d'; ctx.fillRect(500, y - 4, 180, 9); ctx.fillStyle = dmgCol(q.bar); ctx.fillRect(500, y - 4, 180 * q.bar, 9); } txt(q.right, 822, y + 1, 17, q.done ? '#7cf59a' : q.on ? '#ffd98a' : '#7d8a9b', 'right', 800, MONO); });
   const r = R[H.cur]; ctx.fillStyle = '#3d4a58'; ctx.fillRect(134, 458, 692, 1);
   if (H.msg) { txt(H.msg[0], 134, 476, 15, '#ffe9b8', 'left', 800); txt(H.msg[1], 826, 476, 15, '#7cf59a', 'right', 800); } else if (ph && r) txt(c.forf[r.q.gap.x] ? 'Y a payé pour l\'hiver : pas de passe, pas de tip, mais tu rembourses ' + money(FORF(r.q.gap.x)) + ' par nuit manquée.' : 'Augmentation : ' + Math.round(raiseOdds(r.q) * 100) + ' % de chances. Le forfait, c\'est du cash tout de suite, mais tu manges les grosses storms.', 134, 476, 13.5, '#9aa6c8'); else if (r) txt(r.desc, 134, 476, 14.5, '#9aa6c8');
-  txt(kbz(ph ? '✕ forfait · □ demander une augmentation de 1 $ · ○ back' : k === 'cal' ? '✕ choisir · ○ back' : k === 'garage' ? '✕ réparer · ○ back' : '✕ acheter · ○ back'), 826, 500, 14, '#ffd23f', 'right', 800);
+  txt(kbz(ph ? '✕ forfait · □ demander une augmentation de 1 $ · ○ back' : k === 'cal' ? '✕ choisir · ○ back' : k === 'crew' ? '✕ choisir · ○ back' : k === 'garage' ? '✕ réparer · ○ back' : '✕ acheter · ○ back'), 826, 500, 14, '#ffd23f', 'right', 800);
 }
 function ledger() {
   const c = cr(); parchment(90, 70, 780, 446); txt('LE LIVRE', 120, 104, 20, '#5a2a14', 'left', 900, MONO); txt('hiver ' + wName(c), 840, 104, 15, '#8a5a2a', 'right', 700); const A = c.hist, Q = A.filter((h) => h.y === c.y), I = '#2a1a10', B = '#8a5a2a';
@@ -204,6 +211,6 @@ function ledger() {
 // ── the end of a winter ──
 function winterScreen() {
   const c = cr(), Q = c.hist.filter((h) => h.y === c.y), s = (k) => Q.reduce((a, q) => a + q[k], 0), net = s('net'), pc = s('done') / Math.max(1, s('n')); ctx.fillStyle = '#1a120c'; ctx.fillRect(0, 0, VW, VH); parchment(150, 40, 660, 440); txt('LE PRINTEMPS ' + (c.y + 1), 190, 88, 26, '#5a2a14', 'left', 900, MONO); ctx.fillStyle = '#8a5a2a'; ctx.fillRect(190, 110, 580, 2);
-  let y = 146; for (const l of [`Huit storms, ${s('cm')} cm. T'as tassé ${num(s('moved'), 0)} m³ de neige avec ${own('quatre') ? 'Ti-Vert' : 'le vieux pick-up'}.`, pc > 0.85 ? 'Le monde de la rue jure rien que par Perron.' : pc > 0.6 ? 'Un bon hiver. Pas parfait, mais les clients sont encore là.' : 'Un hiver tough. Les voisins ont pelleté plus souvent qu\'y voulaient.', net > 300 ? 'La jarre déborde. Thérèse a commencé à fermer la porte d\'armoire à clé.' : net > 0 ? 'Y reste de l\'argent dans la jarre. C\'est mieux qu\'un coup d\'pied.' : 'La jarre fait un drôle de bruit : a sonne vide.', c.fam >= 5 ? 'Louise connaît le nom de toutes les pièces du truck.' : 'Louise t\'a pas vu souvent, cet hiver.', own('quatre') ? 'Un deuxième truck, un gars à payer… ça commence à ressembler à une compagnie.' : 'Le 4×4 vert est encore à vendre chez Boileau.']) y = wrapTxt(l, 190, y, 580, 18, '#2a1a10') + 32;
+  let y = 146; for (const l of [`Huit storms, ${s('cm')} cm. T'as tassé ${num(s('moved'), 0)} m³ de neige avec ${own('quatre') ? 'Ti-Vert' : 'le vieux pick-up'}.`, pc > 0.85 ? 'Le monde de la rue jure rien que par Perron.' : pc > 0.6 ? 'Un bon hiver. Pas parfait, mais les clients sont encore là.' : 'Un hiver tough. Les voisins ont pelleté plus souvent qu\'y voulaient.', net > 300 ? 'La jarre déborde. Thérèse a commencé à fermer la porte d\'armoire à clé.' : net > 0 ? 'Y reste de l\'argent dans la jarre. C\'est mieux qu\'un coup d\'pied.' : 'La jarre fait un drôle de bruit : a sonne vide.', c.fam >= 5 ? 'Louise connaît le nom de toutes les pièces du truck.' : 'Louise t\'a pas vu souvent, cet hiver.', own('quatre') ? c.crew ? 'Toi, ' + guy().n + ', deux trucks. Ça commence à ressembler à une compagnie.' : 'Deux trucks, un seul chauffeur. Faudrait engager.' : 'Le 4×4 vert est encore à vendre chez Boileau.']) y = wrapTxt(l, 190, y, 580, 18, '#2a1a10') + 32;
   txt('Net de l\'hiver', 190, 432, 18, '#8a5a2a'); txt(money(net), 770, 432, 26, net >= 0 ? '#2a6a34' : '#a02a1a', 'right', 900, MONO); txt(kbz('✕ L\'hiver ' + (c.y + 1) + '–' + String(c.y + 2).slice(2)), VW / 2, 508, 19, '#ffd23f', 'center', 800);
 }

@@ -1,7 +1,7 @@
 import pathlib
 root = pathlib.Path(__file__).resolve().parent.parent
 src = root / 'src'
-js = '\n'.join((src / f).read_text() for f in ['core.js', 'art.js', 'street.js', 'sim.js', 'damage.js', 'dash.js', 'jobs.js', 'radio.js', 'life.js', 'trophies.js', 'career.js', 'game.js'])
+js = '\n'.join((src / f).read_text() for f in ['core.js', 'art.js', 'street.js', 'sim.js', 'damage.js', 'dash.js', 'jobs.js', 'radio.js', 'life.js', 'trophies.js', 'career.js', 'crew.js', 'game.js'])
 html = f'''<!doctype html>
 <html lang="fr-CA">
 <head>

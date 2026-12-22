@@ -262,6 +262,7 @@ function agentDetour(a, o, x) {
 }
 const agentDetourAny = (a) => { const s = a.y0 < 264 ? 1 : -1; for (const o of [s * 44, s * 58, -s * 30]) if (agentFits(a, o, a.x + a.dir * (a.w / 2 + 10), a.x + a.dir * (a.w * 2.2 + 90))) return o; return null; };   // around another car
 function agentStep(a, dt) {
+  if (a.kind === 'crew') return crewStep(a, dt * (G.fast ? 2 : 1));
   if (a.kind === 'plow' || a.kind === 'chen' || a.kind === 'auto') {
     const car = a.kind === 'auto';
     if (a.y0 == null) { a.y0 = a.y; a.o = 0; a.y += yo(a.x); }
@@ -289,7 +290,9 @@ function agentStep(a, dt) {
     if (vt < 0) for (const b of G.agents) if (b !== a && b.solid) { const g = (a.x - b.x) * a.dir - (a.w + b.w) / 2; if (g > -40 && g < 34 && Math.abs(b.y - a.y) < (a.h + b.h) / 2 + 3) vt = 0; }   // somebody's bumper behind
     if (car) { vt = m === 'go' || m === 'around2' ? autoBrain(a, dt, vt) : vt; if (vt && !a.drunk && !a.done) { const e = Math.sign(vt) * a.dir * (a.w / 2 + 5); if ([-17, 0, 17].some((k) => { const c = cellAt(a.x + e, a.y + k); return c >= 0 && Snow.M[c] === 2; }) && !(a.slot && m === 'go')) { vt = 0; a.jam = (a.jam || 0) + dt; if (a.jam > 3) { a.jam = 0; set(m === 'go' || m === 'around2' ? 'leave' : 'go'); } } } if (m === 'leave' && !vt && a.mt > 14) set('go'); }
     if (a.mode === 'go' && !a.tgt && !a.slow && !a.slot && Math.abs(a.o) > 1 && !agentFits(a, 0, a.x - a.dir * a.w / 2, a.x + a.dir * (a.w / 2 + 50)) && agentFits(a, a.o, a.x + a.dir * a.w / 2, a.x + a.dir * (a.w / 2 + 70))) goal = a.o;   // stay out until the way back in is free
-    a.v += clamp(vt - a.v, -dt * 7, dt * (a.v < 0 ? 9 : 2.5)); const dx = a.v * dt * PXM, turn = clamp((goal - a.o) / 40, -1, 1) * 0.5; a.st = lerp(a.st || 0, a.v > 0.1 ? turn : 0, clamp(dt * 3, 0, 1));   // it steers: sideways only as far as it rolls forward
+    a.v += clamp(vt - a.v, -dt * 7, dt * (a.v < 0 ? 9 : 2.5)); let dx = a.v * dt * PXM; const turn = clamp((goal - a.o) / 40, -1, 1) * 0.5; a.st = lerp(a.st || 0, a.v > 0.1 ? turn : 0, clamp(dt * 3, 0, 1));   // it steers: sideways only as far as it rolls forward
+    // the last word, whatever the plan was: no car rolls into the truck, and nothing backs into it. Only the City pushes, forward
+    if (dx < 0 || (car && !a.drunk && dx > 0)) { const tx = a.x + a.dir * dx, hitUs = (x, m) => truckPts(P.x, P.y, P.th, P.ang).some(([u, v]) => Math.abs(u - x) < a.w / 2 + m && Math.abs(v - a.y) < a.h / 2 + 4), m = dx < 0 ? 12 : 4; if (hitUs(tx, m) && Math.sign(P.x - a.x) === Math.sign(a.dir * dx)) { dx = 0; a.v = 0; a.jam = (a.jam || 0) + dt; if (dx === 0 && a.jam > 2.5) { a.jam = 0; set(m === 12 ? 'go' : 'leave'); } } }
     a.x += a.dir * dx; if (dx > 0) a.o += Math.tan(a.st) * dx; a.y = a.y0 + yo(a.x) + a.o; a.th = yoTh(a.x) + a.st * a.dir * 0.8;
     const th = (a.dir > 0 ? 0 : Math.PI) + a.th, geo = bladeGeom(a.x, a.y, th, a.ang, a.w / 2 + 10, a.half);
     if (a.v > 0.05) { if (a.prev && !car) { const r = sweep(a.prev, geo, a.kind === 'chen' ? 1.5 : 1.0, true); cast(geo, a.ang, a.v, r.m3, 'c'); } a.prev = geo; } else a.prev = null;

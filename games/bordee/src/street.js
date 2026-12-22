@@ -61,7 +61,7 @@ function layoutWorld(seed, extra = []) {
   W.cars.forEach((c, i) => { c.id = i; });
   for (let i = 0; i < 18; i++) { const side = rnd() < 0.5 ? 'n' : 's', px = ri(60, WW - 60); if (!near(px, side, 10)) W.cans.push({ x: px, y: side === 'n' ? 157 : 361, n: ri(1, 3), hit: false }); }
   // neighbours who signed after a side job join the contract
-  W.extra = extra || []; for (const x of W.extra) { const q = W.gaps.find((a) => a.x === x && a.client == null); if (!q) continue; const k = W.clients.length; q.client = k; W.clients.push({ k, name: names[k] || 'M. Perreault', gap: q, state: 'todo', depth: 99, mouth: 99, everDone: false, compl: false, paid: false, car: false, cells: [], mouthCells: [] }); }
+  W.extra = extra || []; for (const x of W.extra) { const q = W.gaps.find((a) => a.x === x && a.client == null); if (!q) continue; const k = W.clients.length; q.client = k; W.clients.push({ k, name: names[k] || ['M. Perreault', 'Mme Dubé', 'Les Bergeron', 'M. Cyr'][(k - names.length) % 4], gap: q, state: 'todo', depth: 99, mouth: 99, everDone: false, compl: false, paid: false, car: false, cells: [], mouthCells: [] }); }
   W.stuckX = ri(1300, WW - 500); W.milkX = ri(900, WW - 500);
 }
 // slide every painted column by the bend, stretching the edge pixel into the hole it leaves

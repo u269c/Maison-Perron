@@ -16,10 +16,11 @@ const CLAIM = {
   hydrant: [0, 0, 51, 305],     // reset C$500, sheared C$3,000 (Langley Township / ICBC); ÷9.84
   wall: [0, 0, 15, 60],         // brick, stairs, railings: game rule
   pump: [0, 0, 30, 150],        // the station's pump: game rule
+  own: [0, 0, 0, 0],            // your own second truck: no claim, but it's dented too
   tree: [0, 0, 0, 0], edge: [0, 0, 0, 0],
 };
-const HARD = { car: 0.6, milk: 0.8, city: 1.3, pole: 1.0, hydrant: 1.1, wall: 1.25, pump: 0.9, tree: 1.0, edge: 1.25 };
-const METAL = { car: 1, milk: 1, city: 1, hydrant: 1, pump: 1 };
+const HARD = { own: 0.7, car: 0.6, milk: 0.8, city: 1.3, pole: 1.0, hydrant: 1.1, wall: 1.25, pump: 0.9, tree: 1.0, edge: 1.25 };
+const METAL = { own: 1, car: 1, milk: 1, city: 1, hydrant: 1, pump: 1 };
 // the truck: repair hours at 100 %, part price, damage from which the part is replaced
 const PARTS = {
   blade: { h: 2, part: 73, at: 0.5 },     // new cutting edge: US$500 today (Plowbook) ×1.44 ÷9.84
@@ -39,7 +40,7 @@ const Dmg = { decals: [], ices: [], arcs: [], walls: new Map(), cool: new Map(),
 
 Object.assign(TXT, {
   kiss: 'Tap de bumper', lv: ['', 'Scratch', 'Bosse', 'Smashé !'],
-  what: { car: 'char', milk: 'truck de lait', city: 'machine de la Ville', pole: 'poteau', hydrant: 'borne-fontaine', wall: 'mur', pump: 'pompe à gaz', tree: 'arbre', edge: 'bordure' },
+  what: { own: 'ton autre truck', car: 'char', milk: 'truck de lait', city: 'machine de la Ville', pole: 'poteau', hydrant: 'borne-fontaine', wall: 'mur', pump: 'pompe à gaz', tree: 'arbre', edge: 'bordure' },
   part: { blade: 'Blade (cutting edge)', mount: 'Frame de la blade', front: 'Radiateur', lightL: 'Headlight gauche', lightR: 'Headlight droit', steer: 'Steering', body: 'Body', engine: 'Moteur' },
   tPoleSnap: 'Le poteau a cassé ! Hydro va t\'envoyer le bill', tHydrant: 'Borne-fontaine arrachée ! Ça gèle partout', tLight: 'Un headlight de pété',
   tLeak: 'Le radiateur leake', tMount: 'Frame de blade croche : l\'angle est jammé', tSteer: 'Le steering tire à droite',
@@ -80,7 +81,7 @@ function say(key, d = 2.6) { if (Dmg.said[key]) return; Dmg.said[key] = true; to
 // what did we hit, exactly?
 function whatAt(hit) {
   if (hit.kind === 'car') return { type: 'car', obj: hit.car };
-  if (hit.kind === 'agent') { const k = hit.a.kind; return { type: k === 'plow' || k === 'chen' ? 'city' : k === 'milk' ? 'milk' : 'car', obj: hit.a }; }
+  if (hit.kind === 'agent') { const k = hit.a.kind; return { type: k === 'crew' ? 'own' : k === 'plow' || k === 'chen' ? 'city' : k === 'milk' ? 'milk' : 'car', obj: hit.a }; }
   if (hit.kind === 'edge') return { type: 'edge' };
   const near = (arr, r) => { let b = null, bd = r; for (const o of arr) { const d = Math.hypot(o.x - hit.x, o.y - hit.y); if (d < bd) { bd = d; b = o; } } return b; };
   let o = near(World.poles, 10); if (o) return { type: 'pole', obj: o };
@@ -149,6 +150,7 @@ function consequences(type, o, lvl, hit) {
     G.rep -= [0, 0.25, 0.5, 1][lvl];
     if (lvl === 3 && type === 'car') { say('tCarSmash', 3); G.st.compl++; G.st.complByCause.hit = (G.st.complByCause.hit || 0) + 1; Audio.glass(); }
     if (type === 'milk' && lvl >= 2) Dmg.decals.push({ kind: 'milk', x: hit.x, y: hit.y, l: lvl, r: Math.random() * 1e6 | 0 });
+  } else if (type === 'own') { o.dmg = 0; if (G.crew) { G.crew.dmg = Math.min(1, G.crew.dmg + [0, 0.02, 0.08, 0.2][lvl]); crewSay(G.crew, any(['BOSS !', 'Es-tu correct, boss ?', 'C\'est ton truck, moi j\'dis ça…']), 3); }
   } else if (type === 'city') { G.rep -= 0.5 * lvl; }
   else if (type === 'pole') { if (lvl === 2) o.flick = true; if (lvl === 3) snapPole(o); }
   else if (type === 'hydrant') { if (lvl === 2) o.tilt = 0.5 * (Math.random() < 0.5 ? -1 : 1); if (lvl === 3) { o.sheared = true; Dmg.ices.push({ x: o.x, y: o.y, r: 6, max: 52, src: o }); say('tHydrant', 3.2); Audio.gush(); G.rep -= 0.5; } }

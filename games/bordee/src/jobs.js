@@ -44,7 +44,7 @@ function jobsStep(dt) {
   }
 }
 // every second door you do on the side, the last neighbour signs up for the next storm
-function signUps() { const s = slot(); G.signed = []; if (!s) return; s.side = (s.side || 0) + G.sideDoors.length; s.extra = s.extra || []; let due = Math.floor(s.side / 2) - (s.signedN || 0); for (const x of G.sideDoors.slice().reverse()) if (due > 0 && World.clients.length + G.signed.length < SIDE_MAX && !s.extra.includes(x)) { due--; s.signedN = (s.signedN || 0) + 1; s.extra.push(x); G.signed.push(x); } }
+function signUps() { const s = slot(); G.signed = []; if (!s) return; s.side = (s.side || 0) + G.sideDoors.length; s.extra = s.extra || []; let due = Math.floor(s.side / 2) - (s.signedN || 0); for (const x of G.sideDoors.slice().reverse()) if (due > 0 && World.clients.length + G.signed.length < sideMax() && !s.extra.includes(x)) { due--; s.signedN = (s.signedN || 0) + 1; s.extra.push(x); G.signed.push(x); } }
 // ── a nap in the truck: straight to the next thing that matters ──
 function sleepTo() { const m = G.min, c = [...storm().b.map((q) => q[0]), 316, END_MIN - 1].filter((q) => q > m + 6); return Math.min(...c); }
 function canSleep() { return !G.snowRate && G.min > 5 && !(G.min > 316 && G.min < 364) && World.clients.every((c) => c.state === 'done') && !G.agents.some((a) => a.kind === 'plow'); }
@@ -70,6 +70,6 @@ function scrX(wx) { const z = G.zt ? G.zt.z : 1, cx = G.zt ? G.zt.cx : VW / 2; r
 function edgeTags() {
   const L = [], R = []; const put = (wx, s, col) => { const x = scrX(wx); if (x < 10) L.push([s, col]); else if (x > VW - 10) R.push([s, col]); };
   if (G.coach && G.coach.stage < 4) put(World.clients[G.coach.k].gap.x + 28, '', '#ffd23f');
-  for (const j of G.jobs) if (j.state === 'open') put(j.x, jobTag(j), jobCol(j)); for (const a of G.agents) if (a.kind === 'stuck' && !a.done) put(a.x, '!', '#ff8a7e');
+  for (const j of G.jobs) if (j.state === 'open') put(j.x, jobTag(j), jobCol(j)); for (const a of G.agents) if (a.kind === 'stuck' && !a.done) put(a.x, '!', '#ff8a7e'); if (G.crew && G.crew.st !== 'off') put(G.crew.x, G.crew.g.n, '#ff6a5a');
   for (const [side, A] of [[-1, L], [1, R]]) A.slice(0, 5).forEach(([s, col], i) => { ctx.font = '900 14px ' + UIF; const w = ctx.measureText(s).width + 30, y = 176 + i * 32, x = side < 0 ? 8 : VW - 8 - w; ctx.fillStyle = 'rgba(10,16,28,0.85)'; rrect(ctx, x, y - 13, w, 26, 8); ctx.fill(); ctx.fillStyle = col; const ax = side < 0 ? x + 8 : x + w - 8; ctx.beginPath(); ctx.moveTo(ax, y); ctx.lineTo(ax - side * 9, y - 6); ctx.lineTo(ax - side * 9, y + 6); ctx.fill(); if (s) txt(s, side < 0 ? x + 21 : x + 9, y + 1, 14, '#f4f7fa', 'left', 900); });
 }
