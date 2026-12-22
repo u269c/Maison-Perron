@@ -165,8 +165,9 @@ function update(dt) {
   G.parts = G.parts.filter((p) => p.t > 0).slice(-400);
   G.lead = lerp(G.lead || 0, clamp(Math.cos(P.th) * P.v * 14, -200, 200), clamp(dt * 1.2, 0, 1)); G.camX = lerp(G.camX, clamp(P.x - VW / 2 + G.lead, 0, WW - VW), clamp(dt * 4, 0, 1)); G.shake *= Math.pow(0.02, dt);
 }
-const TITLE_ITEMS = ['start', 'ach', 'dash', 'rumble', 'cam', 'mode'];   // Commencer, then Options
-const TITLE_Y = [236, 272, 334, 368, 402, 436];
+const TITLE_ITEMS = ['start', 'ach', 'dash', 'rumble', 'cam', 'doors', 'mode'];   // Commencer, then Options
+const TITLE_Y = [236, 272, 333, 363, 393, 423, 453];
+const doorsOn = () => Save.d.doors !== false, doorsLabel = () => 'ALLEY INDICATOR : ' + (doorsOn() ? 'ON' : 'OFF');
 const modeLabel = () => T('modeL') + ' : ' + (easy() ? T('modeE') : T('modeN'));
 const dynCam = () => Save.d.dynCam !== false;
 const camLabel = () => T('camL') + ' : ' + (dynCam() ? T('camDyn') : T('camFix'));
@@ -174,26 +175,27 @@ function titleInput(inp) {
   if (Radio.on) Radio.off();
   if (inp.e.up) { G.sel = (G.sel + TITLE_ITEMS.length - 1) % TITLE_ITEMS.length; Audio.blip(); } if (inp.e.down) { G.sel = (G.sel + 1) % TITLE_ITEMS.length; Audio.blip(); }
   const it = TITLE_ITEMS[G.sel];
-  if (inp.e.x || ((inp.e.left || inp.e.right) && (it === 'dash' || it === 'rumble' || it === 'cam' || it === 'mode'))) {
+  if (inp.e.x || ((inp.e.left || inp.e.right) && (it === 'dash' || it === 'rumble' || it === 'cam' || it === 'doors' || it === 'mode'))) {
     Audio.wake(); Audio.musicOn = true; Audio.blip();
     if (it === 'start' && inp.e.x) openSlots(); else if (it === 'ach' && inp.e.x) openTrophies('title');
     else if (it === 'ctl' && inp.e.x) { G.state = 'controls'; G.ctlFrom = 'title'; }
     else if (it === 'dash') { Save.d.dash = 1 - dashStyle(); Save.store(); }
     else if (it === 'rumble') { Save.d.rumble = (Save.d.rumble + (inp.e.left ? 2 : 1)) % 3; Save.store(); rumble(0.5, 0.8, 200); }
+    else if (it === 'doors') { Save.d.doors = !doorsOn(); Save.store(); }
     else if (it === 'cam') { Save.d.dynCam = !dynCam(); Save.store(); }
     else if (it === 'mode') { Save.d.easy = !easy(); Save.store(); }
   }
   G.camX = (Math.sin(G.t * 0.05) * 0.5 + 0.5) * (WW - VW);
 }
 function pauseInput(inp) {
-  const P = G.pause, n = 10;
+  const P = G.pause, n = 11;
   if (P.nerds) { if (inp.e.left || inp.e.right) { P.page = 1 - (P.page || 0); Audio.blip(); } else if (inp.e.o || inp.e.x || inp.e.opt) { P.nerds = false; Audio.blip(); } return; }
   if (inp.e.up) P.sel = (P.sel + n - 1) % n; if (inp.e.down) P.sel = (P.sel + 1) % n;
   if (inp.e.opt || inp.e.o) { G.pause = null; return; }
-  if (inp.e.x || ((inp.e.left || inp.e.right) && (P.sel >= 3 && P.sel <= 6))) {
-    Audio.blip(); if (P.sel === 7) { openTrophies('pause'); return; }
+  if (inp.e.x || ((inp.e.left || inp.e.right) && (P.sel >= 3 && P.sel <= 7))) {
+    Audio.blip(); if (P.sel === 7) { Save.d.doors = !doorsOn(); Save.store(); return; } if (P.sel === 8) { openTrophies('pause'); return; }
     if (P.sel === 0) G.pause = null; else if (P.sel === 1) { G.pause = null; G.state = 'howto'; G.howT = 0; G.howFrom = 'pause'; } else if (P.sel === 2) P.nerds = true; else if (P.sel === 3) { Save.d.rumble = (Save.d.rumble + 1) % 3; Save.store(); rumble(0.5, 0.8, 200); } else if (P.sel === 4) { Save.d.dynCam = !dynCam(); Save.store(); } else if (P.sel === 5) { Save.d.easy = !easy(); Save.store(); } else if (P.sel === 6) { Save.d.dash = 1 - dashStyle(); Save.store(); }
-    else if (P.sel === 8) { resetNight(); G.state = cr() && cr().hist.length ? 'play' : 'intro'; G.pause = null; }
+    else if (P.sel === 9) { resetNight(); G.state = cr() && cr().hist.length ? 'play' : 'intro'; G.pause = null; }
     else { resetNight(); G.state = 'title'; G.sel = 0; Audio.musicOn = true; Audio.engine(false, 0, 0); Audio.blade(0, 0, 0); Audio.tires(0); return; }
   }
   Audio.engine(true, 0.02, 0); Audio.blade(0, 0, 0.2); Audio.tires(0);
@@ -365,7 +367,7 @@ function pausePanel() {
   if (G.pause.nerds) return nerdsPanel();
   panel(270, 40, 420, 400, 0.96); txt(T('pause'), 294, 68, 16, '#ffd23f', 'left', 800, MONO);
   const rl = [T('rOff'), T('rSoft'), T('rStrong')][Save.d.rumble];
-  [T('resume'), T('howHow'), T('nerds'), T('rumble') + ' : ' + rl, camLabel(), modeLabel(), dashLabel(), T('trT') + ' · ' + trN() + '/99', T('quit'), T('toMenu')].forEach((s, i) => { const on = G.pause.sel === i; txt((on ? '▶ ' : '  ') + s, 294, 104 + i * 35, 19, on ? '#ffd23f' : '#f4f7fa', 'left', 800); });
+  [T('resume'), T('howHow'), T('nerds'), T('rumble') + ' : ' + rl, camLabel(), modeLabel(), dashLabel(), doorsLabel(), T('trT') + ' · ' + trN() + '/99', T('quit'), T('toMenu')].forEach((s, i) => { const on = G.pause.sel === i; txt((on ? '▶ ' : '  ') + s, 294, 102 + i * 32, 18.5, on ? '#ffd23f' : '#f4f7fa', 'left', 800); });
 }
 function nerdRows() {
   const s = G.st, P = Truck;
@@ -383,7 +385,7 @@ function titleScreen() {
   ctx.textBaseline = 'alphabetic'; for (const [s, y, f, cl] of [['LA GRANDE', 66, 44, 0], ['EMBORDÉE', 168, 112, 112]]) { ctx.font = `900 ${f}px ${UIF}`; const k = f / 112, W = (c, dx, dy) => { ctx.fillStyle = c; ctx.fillText(s, 48 + dx * k, y + dy * k); };
     W('#1a0d08', 8, 8); W('#f4f8ff', 0, -7); W('#c8d6f0', 0, -5); W('#ff8a2a', 0, 0); if (cl) { ctx.save(); ctx.beginPath(); ctx.rect(0, 0, VW, cl); ctx.clip(); W('#ffb060', 0, 0); ctx.restore(); } }
   txt(T('sub'), 52, 196, 20, '#ffd23f', 'left', 700);
-  TITLE_ITEMS.forEach((it, i) => { const on = G.sel === i; const s = it === 'start' ? T('start') : it === 'ach' ? T('trT') + ' · ' + trN() + '/99' : it === 'dash' ? dashLabel() : it === 'cam' ? camLabel() : it === 'mode' ? modeLabel() : T('vib') + ' : ' + [T('rOff'), T('rSoft'), T('rStrong')][Save.d.rumble], y = TITLE_Y[i];
+  TITLE_ITEMS.forEach((it, i) => { const on = G.sel === i; const s = it === 'start' ? T('start') : it === 'ach' ? T('trT') + ' · ' + trN() + '/99' : it === 'dash' ? dashLabel() : it === 'cam' ? camLabel() : it === 'doors' ? doorsLabel() : it === 'mode' ? modeLabel() : T('vib') + ' : ' + [T('rOff'), T('rSoft'), T('rStrong')][Save.d.rumble], y = TITLE_Y[i];
     if (i === 2) txt(T('opts'), 64, 306, 15, '#ffd23f', 'left', 800, MONO);
     if (on) { ctx.fillStyle = '#ff8a2a'; ctx.fillRect(52, y - 16, 480, 32); } txt((on ? '▶ ' : '   ') + s, 64, y, i ? 18 : 22, on ? '#1a0d08' : '#f4f7fa', 'left', 800, MONO); });
   const [ps, pc] = padStatus(); txt(ps, 52, VH - 54, 15, pc, 'left', 800, MONO);
