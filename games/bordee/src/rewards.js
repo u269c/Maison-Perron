@@ -21,12 +21,10 @@ function rwNight() {
 // anything countable comes through here (bump() calls it too)
 function rwCount(key, v = 1) {
   if (G.state !== 'play') return; if (key === 'side' || key === 'pushed' || key === 'fancy' || key === 'donut') Pace.got(1, key); Rw.n[key] = (Rw.n[key] || 0) + v; for (const b of Rw.bets) if (b.k === key && !b.st) { b.have += v; if (b.have >= b.n) betWon(b); else pill('Marcel : ' + b.s, b.have + ' / ' + b.n, '#ffb84a', 0); }
-  const f = Rw.flash; if (f && f.k === key) { Rw.flash = null; G.cash += 1; G.st.bets = (G.st.bets || 0) + 1; pill('Défi éclair réussi !', '+' + money(1), '#6fe0ff', 1); jingle(1); coins(Truck.x, Truck.y, 3); }
+  const f = Rw.flash; if (f && f.k === key) { Rw.flash = null; G.cash += 1; G.st.bets = (G.st.bets || 0) + 1; say(any(['T\'es malade !', 'OK, OK. Une piastre.', 'J\'ai rien vu. Bon, un peu.', 'Encore ! Encore !', 'J\'vas l\'conter à taverne.', 'Maudit chanceux !']), { w: 'Marcel', v: '+' + money(1), d: 2.8 }); Pace.got(1, 'défi'); jingle(1); coins(Truck.x, Truck.y, 3); }
 }
 function betWon(b) { b.st = 1; G.cash += BET; G.st.bets = (G.st.bets || 0) + BET; pill('Marcel te doit ' + money(BET), b.s, '#ffb84a', 1); jingle(1); coins(Truck.x, Truck.y, 4); }
 const jingle = (k) => [[659, 880], [587, 784, 988], [523, 659, 784, 1047]][k].forEach((f, i) => Audio.tone(f, 0.16, 'triangle', 0.11, 0, i * 0.07));
-// a pill at the bottom of the screen; size 0 = just a note, 1 = small reward, 2 = medium
-function pill(a, b, col, size) { const i = Rw.pills.findIndex((p) => p.a === a); if (i >= 0) Rw.pills[i] = { a, b, col, size }; else Rw.pills.push({ a, b, col, size }); if (Rw.pills.length > 5) Rw.pills.splice(Rw.pills.findIndex((p) => p.size === 0) >= 0 ? Rw.pills.findIndex((p) => p.size === 0) : 0, 1); if (size) Pace.got(size, a); }
 function pop(x, y, s, col, sz) { Rw.pops.push({ x, y, s, col, sz, t: 0 }); }
 function coins(wx, wy, n) { for (let i = 0; i < n; i++) Rw.coins.push({ x: scrX(wx) + rn(-12, 12), y: scrY(wy) + rn(-10, 10), t: -i * 0.07 }); }
 const scrY = (wy) => { const t = G.zt; return t ? (wy - t.cy) * t.z + VH / 2 : wy; };
@@ -62,26 +60,16 @@ function offerSomething() {
   if (todo) O.push(['clean', 95, 'une passe CLEAN ou mieux']); if (near(World.cans.filter((q) => !q.fly), 700)) O.push(['cans', 45, 'une poubelle dans les airs']); if (G.fell > 2) O.push(['donut', 50, 'un beigne']); if (L.peds.filter((p) => Math.abs(p.x - Truck.x) < 350).length > 1) O.push(['scoot', 30, 'tasse du monde au klaxon']);
   if (Rw.extra < 1 && !G.jobs.some((j) => j.state === 'open') && G.min < 460) O.push(['JOB']);
   const A = O.filter((o) => o[0] !== Rw.lastO), o = (A.length ? A : O)[Math.random() * (A.length || O.length) | 0]; if (!o) return; Rw.lastO = o[0]; if (o[0] === 'JOB') { Rw.extra++; offerDoor(); return; }
-  Rw.flash = { k: o[0], t: o[1], t0: o[1], s: o[2] }; Rw.flashN++; Audio.tone(880, 0.09, 'square', 0.05); Audio.tone(1175, 0.12, 'square', 0.05, 0, 0.1);
+  Rw.flash = { k: o[0], t: o[1], t0: o[1], s: o[2] }; Rw.flashN++; Rw.flash.m = null; Audio.tone(880, 0.09, 'square', 0.05); Audio.tone(1175, 0.12, 'square', 0.05, 0, 0.1);
 }
 function rwEnd() {   // 7:00: the bets that needed the whole night
   while (Rw.pend.length) rwGrade(Rw.pend.shift()); const s = G.st, W = { 'END hits': !s.hits && s.passes > 0, 'END green': World.clients.every((c) => c.ok), 'END claims': !s.claims && s.passes > 0 }; for (const b of Rw.bets) if (!b.st && W[b.k]) { b.st = 1; G.cash += BET; s.bets = (s.bets || 0) + BET; Pace.got(1, b.s); }
 }
 // the pills take turns with the trophies: one thing at a time, with a breath in between
 function rwTick(dt) {
-  Rw.pulse = Math.max(0, Rw.pulse - dt * 3); if (Rw.cur) { Rw.t += dt; if (Rw.t > (Rw.cur.size ? 3 : 1.7)) { Rw.cur = null; Rw.free = G.t + 0.9; } } else if (Rw.pills.length && Tr.cur == null && G.t > (Rw.free || 0) && G.state === 'play') { Rw.cur = Rw.pills.shift(); Rw.t = 0; }
+  Rw.pulse = Math.max(0, Rw.pulse - dt * 3); 
   for (const p of Rw.pops) p.t += dt; Rw.pops = Rw.pops.filter((p) => p.t < 1.9);
   for (const c of Rw.coins) { c.t += dt * 1.5; if (c.t >= 1 && !c.d) { c.d = true; Rw.pulse = 1; Audio.tone(1568 + Math.random() * 300, 0.05, 'sine', 0.05); } } Rw.coins = Rw.coins.filter((c) => !c.d);
 }
 // ── drawing ──
 function drawPops(cam) { for (const p of Rw.pops) { const k = Math.min(1, p.t / 0.18), a = clamp((1.9 - p.t) / 0.6, 0, 1), z = p.sz * (p.t < 0.18 ? 0.5 + k * 0.75 : Math.max(1, 1.25 - (p.t - 0.18) * 2)), x = p.x - cam, y = p.y - p.t * 13; ctx.globalAlpha = a; ctx.font = `900 ${z}px ${UIF}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round'; ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(12,16,30,0.85)'; ctx.strokeText(p.s, x, y); ctx.fillStyle = p.col; ctx.fillText(p.s, x, y); ctx.textAlign = 'left'; ctx.globalAlpha = 1; } }
-function drawRewards() {   // over the HUD
-  for (const c of Rw.coins) { if (c.t < 0) continue; const u = c.t * c.t * (3 - 2 * c.t), x = lerp(c.x, VW - 40, u), y = lerp(c.y, 30, u) - Math.sin(u * Math.PI) * 46; ctx.fillStyle = '#8a5a10'; ctx.beginPath(); ctx.arc(x, y + 1, 6, 0, TAU); ctx.fill(); ctx.fillStyle = '#ffd23f'; ctx.beginPath(); ctx.ellipse(x, y, 2 + 3.4 * Math.abs(Math.cos(c.t * 11)), 5.4, 0, 0, TAU); ctx.fill(); }
-  if (Rw.pulse > 0) { ctx.strokeStyle = `rgba(255,210,63,${Rw.pulse})`; ctx.lineWidth = 3; rrect(ctx, VW - 134, 10, 124, 44, 8); ctx.stroke(); }
-  let y = 96; if (Rw.chain > 1 && Rw.chainT > 0) { ctx.globalAlpha = 0.9; panel(VW - 132, y, 120, 34, 0.8); txt('×' + Rw.chain, VW - 122, y + 15, 21, '#ff8a2a', 'left', 900); txt('de suite', VW - 22, y + 15, 13, '#f4f7fa', 'right', 800); ctx.fillStyle = '#26303d'; ctx.fillRect(VW - 122, y + 27, 100, 3); ctx.fillStyle = '#ff8a2a'; ctx.fillRect(VW - 122, y + 27, 100 * Rw.chainT / CHAIN_T, 3); ctx.globalAlpha = 1; y += 42; }
-  if (Rw.flash) { const f = Rw.flash; ctx.font = '800 14px ' + UIF; const w = Math.max(150, ctx.measureText(f.s).width + 24); panel(VW - 12 - w, y, w, 48, 0.88); txt('DÉFI ÉCLAIR', VW - 2 - w, y + 14, 11, '#6fe0ff', 'left', 800, MONO); txt(f.s, VW - 2 - w, y + 31, 14, '#f4f7fa', 'left', 800); ctx.fillStyle = '#6fe0ff'; ctx.fillRect(VW - 2 - w, y + 42, (w - 20) * f.t / f.t0, 3); y += 56; }
-  if (Rw.card > 0 && !G.coach && !G.list && !G.pause) { ctx.globalAlpha = clamp(Rw.card, 0, 1); drawBets(VW - 312, y, 300); ctx.globalAlpha = 1; y += 96; }
-  Rw.low = y;
-  const p = Rw.cur; if (p && Tr.cur == null) { const k = clamp(Math.min(Rw.t / 0.2, ((p.size ? 3 : 1.7) - Rw.t) / 0.25), 0, 1); ctx.font = '900 17px ' + UIF; const wa = ctx.measureText(p.a).width; ctx.font = '700 14px ' + UIF; const w = wa + ctx.measureText(p.b).width + 52, x = VW / 2 + 40 - w / 2, yy = VH - 56 + (1 - k) * 60; ctx.fillStyle = 'rgba(14,18,28,0.92)'; rrect(ctx, x, yy, w, 36, 18); ctx.fill(); ctx.strokeStyle = p.col; ctx.lineWidth = 2; ctx.stroke(); txt(p.a, x + 18, yy + 19, 17, p.col, 'left', 900); txt(p.b, x + w - 18, yy + 19, 14, '#f4f7fa', 'right', 700); }
-}
-function drawBets(x, y, w) { panel(x, y, w, 88, 0.9); txt('LES PARIS DE MARCEL · ' + money(BET), x + 14, y + 16, 11.5, '#ffb84a', 'left', 800, MONO); Rw.bets.forEach((b, i) => { const yy = y + 36 + i * 19; ctx.strokeStyle = b.st ? '#7cf59a' : '#5d6b7c'; ctx.lineWidth = 2; ctx.strokeRect(x + 15, yy - 6, 11, 11); if (b.st) { ctx.fillStyle = '#7cf59a'; ctx.fillRect(x + 18, yy - 3, 5, 5); } txt(b.s, x + 35, yy, 13.5, b.st ? '#7cf59a' : '#f4f7fa', 'left', 700); if (b.n > 1 && !b.st) txt(b.have + '/' + b.n, x + w - 12, yy, 12, '#9aa6c8', 'right', 800, MONO); }); }

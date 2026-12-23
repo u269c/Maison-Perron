@@ -9,7 +9,7 @@ function resetJobs() {
   const r = () => Math.random(); G.stuckT = [70 + r() * 50, 150, 215 + r() * 35, 372 + r() * 30, 462 + r() * 20].filter((_, i) => i === 1 || r() < 0.7);
 }
 const jobBusy = () => { const d = World.clients.filter((c) => c.state === 'done').length; return d / World.clients.length < 0.6 && G.snowRate > 0; };   // nobody bothers you while you're behind in a storm
-function addJob(j) { G.jobs.push(Object.assign({ state: 'open', t0: G.min, cov: 0 }, j)); Audio.ding(); rumble(0.2, 0.1, 90); toast(j.say, 4); }
+function addJob(j) { G.jobs.push(Object.assign({ state: 'open', t0: G.min, cov: 0 }, j)); Audio.ding(); rumble(0.2, 0.1, 90); say(j.say.replace(/^« | »$/g, ''), { w: 'voisin', d: 4, r: 3 }); }
 function offerDoor() {
   const used = G.jobs.map((j) => j.gap), free = World.gaps.filter((g) => g.client == null && !used.includes(g)); if (!free.length) return;
   const near = free.sort((a, b) => Math.abs(a.x - Truck.x) - Math.abs(b.x - Truck.x)).slice(0, 3), g = near[Math.random() * near.length | 0], n = g.side === 'n';

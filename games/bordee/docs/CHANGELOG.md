@@ -1,5 +1,28 @@
 # La Grande Embordée: what changed
 
+New in 0.20: The mornings, the night in metal, and a kitchen that's alive.
+
+7:00 (src/dawn.js)
+- The night ends on the street: the sun comes up, the church bell rings, and the doors that matter open. Clients come out, say something, and their money drops in the jar. One missed night from leaving, they tell you; when they go, they say why. About a hundred lines. ✕ skips.
+
+One page for the night (src/page.js)
+- Thérèse's book replaces the report and the almanac: one sentence says what decided the night, then the money, the jar before and after, the doors that changed, her words, tonight's trophies as bottle caps, and what Louise drew (13 crayon drawings). The full stats for nerds are one button away.
+
+The night (src/voice.js)
+- One enamel plate with the clock, the storm and the street: your doors, the truck, the City plow, side jobs, clients at risk. Each state of a house has its own shape, not only a colour.
+- One voice at a time, with a face: Marcel, the City, neighbours, your driver, trophies. Danger cuts in, old news is dropped.
+- The sky pales over the last hour.
+
+La cuisine (src/home.js, src/panels.js)
+- No bars and no loose numbers: the storm is on the calendar, the money is in the jar, somebody at the table says what matters.
+- It never stops: Thérèse cooks, writes and looks out, Louise draws, plays with her truck and runs to the window, Boule the cat sleeps, wanders and climbs on the table, Marcel drops by. In the window: neighbours, sleds, dogs, cars, a bird, smoke, a snowman that grows with every family supper. A Christmas tree in December. Every evening you spend moves the sun, and the clock.
+- Every panel is an object: address book with each client's face, words and last nights, illustrated catalogue, garage estimate with the broken parts circled, job applications.
+- The day the 4×4 comes home is a scene. Spring is Louise's school composition.
+- The kitchens of 1990 and 2015 are drawn and wait for their time.
+
+Five typefaces travel in the file (SIL Open Font License, see src/fonts/LICENSE.md), so the screens look the same on every computer.
+Fixed: a crash at the last door of the morning scene, found by the test drivers before release.
+
 New in 0.19: Francis's decisions after the thousand-night report, and a debug mode.
 
 Money

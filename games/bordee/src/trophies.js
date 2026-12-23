@@ -20,12 +20,12 @@ const TROPHY = [
 const TID = Object.fromEntries(TROPHY.map((t, i) => [t[1], i])), Tr = { q: [], t: 0, night: { ends: [0, 0], passT: [], canT: [], rev: 0, turn: 0, spins: 0, parkT: 0, km: 0, m3: 0, horn: 0, th: null } };
 const trGot = () => Save.d.tr || (Save.d.tr = {}), trCnt = () => Save.d.cnt || (Save.d.cnt = {}), trN = () => TROPHY.filter((t) => trGot()[t[1]]).length;
 function ach(id) {
-  if (window.__notr || trGot()[id] || TID[id] == null) return; trGot()[id] = Date.now(); Tr.q.push(TID[id]); Tr.dirty = true; if (G.state === 'play') Pace.got(1, 'trophée ' + id);
+  if (window.__notr || trGot()[id] || TID[id] == null) return; trGot()[id] = Date.now(); Tr.q.push(TID[id]); (Tr.tonight = Tr.tonight || []).push(TID[id]); Tr.dirty = true; if (G.state === 'play') Pace.got(1, 'trophée ' + id);
   if (id !== 'platine' && trN() === TROPHY.length - 1) ach('platine');
 }
 function bump(key, n = 1) {
   rwCount(key, n); const C = trCnt(); C[key] = (C[key] || 0) + n; Tr.dirty = true; for (const t of TROPHY) if (t[4] === key && C[key] >= t[5]) ach(t[1]); }
-function trNight() { Tr.night = { ends: [0, 0], passT: [], canT: [], rev: 0, turn: 0, spins: 0, parkT: 0, km: 0, m3: 0, hits: 0, horn: trCnt().horns || 0, th: null }; }
+function trNight() { Tr.tonight = []; Tr.night = { ends: [0, 0], passT: [], canT: [], rev: 0, turn: 0, spins: 0, parkT: 0, km: 0, m3: 0, hits: 0, horn: trCnt().horns || 0, th: null }; }
 // paid for a pass: called from clientsCheck
 function trPass() { bump('passes'); const N = Tr.night, t = G.t; N.passT = N.passT.filter((q) => t - q < 90); N.passT.push(t); if (N.passT.length >= 3) ach('ligne3'); if (G.min > 525) ach('tard'); if (G.snowRate >= 3) ach('tempete'); if (G.min <= 120 && World.clients.filter((c) => c.everDone).length >= 3) ach('tot'); }
 function trHit(type, lvl, kmh) { bump('hits'); if (kmh > 40) ach('crash'); if (lvl === 3) { if (type === 'car' || type === 'milk') ach('char3'); if (type === 'pole') ach('poteau'); if (type === 'hydrant') ach('geyser'); if (type === 'tree') ach('arbre'); } if (type === 'pump') ach('pompe'); if (type === 'milk') ach('renverse'); if (G.st.hits >= 6) ach('pinball'); const D = Truck.dmg; if (D.lightL >= 0.5 && D.lightR >= 0.5) ach('aveugle'); }
@@ -49,15 +49,14 @@ function trStep(dt) {   // what the truck does, once a frame
   if (Tr.dirty && (G.t | 0) % 5 === 0) { Tr.dirty = false; Save.store(); }
 }
 // ── the banner ──
-function trTick(dt) { if (G.state === 'trophies') return; if (Tr.cur == null) { if (Tr.q.length && !Rw.cur && !(G.state === 'play' && G.coach) && (G.state !== 'play' || G.t > (Tr.free || 0))) { Tr.cur = Tr.q.shift(); Tr.t = 0; Save.store(); [523, 659, 784, 1047].forEach((f, i) => Audio.tone(f, 0.22, 'triangle', 0.14, 0, i * 0.09)); rumble(0.3, 0.6, 220); } return; } Tr.t += dt; if (Tr.t > (Tr.q.length > 2 ? 2 : 4)) { Tr.cur = null; Tr.free = G.t + (G.state === 'play' ? 2.5 : 0); } }
+function trTick(dt) { if (G.state === 'trophies' || G.state === 'dawn') return; if (G.state === 'report') { if (Tr.q.length || Tr.cur != null) { if (Tr.q.length) [523, 659, 784, 1047].forEach((f, i) => Audio.tone(f, 0.22, 'triangle', 0.12, 0, i * 0.09)); Tr.q = []; Tr.cur = null; Save.store(); } return; } if (Tr.cur == null) { if (Tr.q.length && !(G.state === 'play' && Voice.cur) && !(G.state === 'play' && G.coach) && (G.state !== 'play' || G.t > (Tr.free || 0))) { Tr.cur = Tr.q.shift(); Tr.t = 0; Save.store(); [523, 659, 784, 1047].forEach((f, i) => Audio.tone(f, 0.22, 'triangle', 0.14, 0, i * 0.09)); rumble(0.3, 0.6, 220); } return; } Tr.t += dt; if (Tr.t > (Tr.q.length > 2 ? 2 : 4)) { Tr.cur = null; Tr.free = G.t + (G.state === 'play' ? 2.5 : 0); } }
 function medal(x, y, r, col, got, n) { ctx.save(); ctx.translate(x, y); ctx.fillStyle = got ? '#fff6d8' : '#26303d'; ctx.beginPath(); for (let k = 0; k < 24; k++) { const a = k / 24 * TAU, q = k % 2 ? r : r * 0.86; ctx.lineTo(Math.cos(a) * q, Math.sin(a) * q); } ctx.fill(); ctx.fillStyle = got ? col : '#1a222d'; ctx.beginPath(); ctx.arc(0, 0, r * 0.74, 0, TAU); ctx.fill(); if (got) { ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.beginPath(); ctx.arc(-r * 0.2, -r * 0.24, r * 0.34, 0, TAU); ctx.fill(); } ctx.restore(); txt(String(n), x, y + 1, r * 0.72, got ? '#1a1208' : '#5d6b7c', 'center', 900, MONO); }
 function trBanner() {
-  if (Tr.cur == null || G.state === 'trophies') return; const t = TROPHY[Tr.cur], k = clamp(Math.min(Tr.t / 0.3, ((Tr.q.length > 2 ? 2 : 4) - Tr.t) / 0.3), 0, 1), col = TCAT[t[0]][1];
+  if (Tr.cur == null || G.state === 'trophies' || G.state === 'dawn') return; const t = TROPHY[Tr.cur], k = clamp(Math.min(Tr.t / 0.3, ((Tr.q.length > 2 ? 2 : 4) - Tr.t) / 0.3), 0, 1), col = TCAT[t[0]][1];
   if (G.state !== 'play' || G.pause || G.modal) {   // over a panel: one thin line above its title
     const w = 560, x = VW / 2 - w / 2, y = 3 - (1 - k) * 44; ctx.fillStyle = 'rgba(14,18,28,0.97)'; rrect(ctx, x, y, w, 34, 10); ctx.fill(); ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.stroke(); medal(x + 22, y + 17, 14, col, true, Tr.cur + 1);
     txt(t[2], x + 44, y + 18, 16, '#fff6d8', 'left', 900); ctx.font = '900 16px ' + UIF; const tw = ctx.measureText(t[2]).width; txtFit(t[3], x + 56 + tw, y + 18, 13, '#b9c6d8', w - 130 - tw); txt(trN() + '/99', x + w - 12, y + 18, 13, '#ffd23f', 'right', 800, MONO); return; }
-  const w = 470, x = VW / 2 - w / 2 + 40, y = VH - 84 + (1 - k) * 100; ctx.fillStyle = 'rgba(14,18,28,0.95)'; rrect(ctx, x, y, w, 62, 12); ctx.fill(); ctx.strokeStyle = col; ctx.lineWidth = 2.5; ctx.stroke(); medal(x + 36, y + 31, 23, col, true, Tr.cur + 1);
-  txt(t[2], x + 70, y + 23, 20, '#fff6d8', 'left', 900); txt(t[3], x + 70, y + 45, 14, '#b9c6d8', 'left', 700); txt(trN() + '/99', x + w - 16, y + 23, 14, '#ffd23f', 'right', 800, MONO);
+// on the road it's in the voice's plate (voice.js)
 }
 // ── the shelf ──
 function openTrophies(from) { G.state = 'trophies'; G.trFrom = from; G.trSel = G.trSel || 0; Audio.blip(); }

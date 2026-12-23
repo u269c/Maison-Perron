@@ -1,7 +1,9 @@
 import pathlib
 root = pathlib.Path(__file__).resolve().parent.parent
 src = root / 'src'
-js = '\n'.join((src / f).read_text() for f in ['core.js', 'art.js', 'street.js', 'sim.js', 'damage.js', 'dash.js', 'jobs.js', 'radio.js', 'life.js', 'trophies.js', 'career.js', 'crew.js', 'rewards.js', 'story.js', 'night.js', 'debug.js', 'game.js'])
+js = '\n'.join((src / f).read_text() for f in ['core.js', 'art.js', 'ink.js', 'street.js', 'sim.js', 'damage.js', 'dash.js', 'jobs.js', 'radio.js', 'life.js', 'trophies.js', 'career.js', 'crew.js', 'rewards.js', 'story.js', 'night.js', 'dawn.js', 'page.js', 'voice.js', 'home.js', 'panels.js', 'debug.js', 'game.js'])
+import base64
+faces = '\n'.join('@font-face{font-family:"%s";src:url(data:font/woff2;base64,%s) format("woff2");font-weight:%s}' % (n, base64.b64encode((src / 'fonts' / (f + '.woff2')).read_bytes()).decode(), w) for n, f, w in [('Perron', 'ui', '100 900'), ('PerronMono', 'mo', '100 800'), ('Affiche', 'os', '200 700'), ('Therese', 'th', '400'), ('Louise', 'lo', '400')])
 html = f'''<!doctype html>
 <html lang="fr-CA">
 <head>
@@ -10,6 +12,8 @@ html = f'''<!doctype html>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>La Grande Embordée · Les Productions Maison Perron</title>
 <style>
+/* Inter, JetBrains Mono, Oswald, Playwrite CA, Patrick Hand: subsets, SIL Open Font License 1.1 */
+{faces}
 html,body{{margin:0;height:100%;background:#05070c;overflow:hidden}}
 body{{display:flex;align-items:center;justify-content:center}}
 canvas{{image-rendering:pixelated;image-rendering:crisp-edges;display:block}}
