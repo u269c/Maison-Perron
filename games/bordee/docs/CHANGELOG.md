@@ -1,5 +1,17 @@
 # La Grande Embordée: what changed
 
+New in 0.28: Every winter leaves a clipping on the fridge, and up to 2026 it's something that really happened here.
+
+- **The fridge.** This winter's clipping is pinned to it. Open it to read the news, what the family thought of it, and how the Canadiens did in the spring; go left to turn back through every winter you've lived, to 1965. 75 clippings with 45 small drawings. The paper yellows with age. From 2027 on the news is made up, and the fridge says so. Sources, and which facts still need one, are in `docs/HISTOIRE.md`.
+- **Clippings wait for the day.** If the news breaks in the middle of the winter (the torn roof in January 1999, the curfew in January 2021), last year's stays up until then.
+- **Hockey.** A pennant on the kitchen wall for each playoff spring, a small silver cup beside it when they win, flags on the cars from 1990. Real results from 1965 to 2026. A 25th Cup comes somewhere between 2029 and 2037; the year is different in every career.
+- **The street knows what year it is.** 27 passers-by with something to say about it: an Olympic torch runner who is late, a neighbour carrying a seat from the Forum, a man banging a pot in 2012, a dog named Halak.
+- **Four winters with an event.** The aftershock of 1988. March 13, 1989, at 2:44: the whole province goes dark and the sky turns green. Midnight on December 31, 1999. The curfew of January 2021, with nobody outside but you, the police and people walking dogs; rainbows in the windows all winter.
+- **Radio and kitchen lines** for every year.
+- Two trophies replaced (still 99): Le ciel vert, La mémoire du frigo.
+
+Tests: histoire.py 10 of 10; setup, coney, fleet, gens, office, qa18, prices and years clean; five nights played by a bot with no crash.
+
 New in 0.27: Act I is about machinery now: eight trucks, sixteen pieces, a garage where they move around, and a man from the Caisse who wants to know how you grow.
 
 - **Eight trucks, three sizes.** Le Rouge, plus seven to buy: a milk van that goes back and forth without stopping, a tiny army 4×4, a farm truck that holds its pace, a V8, Ti-Vert, a fire truck with its bell, and a three-ton that shoves through the City's windrow. Each one has its own size on the street, its own grip, push, turning circle, speed and toughness, and its own sprite.

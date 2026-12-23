@@ -59,6 +59,7 @@ const DBG = { on: false, open: false, tab: 0, cur: 0, sm: 0, god: false, info: t
       ['Péter la hose', '', () => { if (DBG.need()) { Truck.stress = 0; Truck.hose = 0; Truck.down = false; G.broke = true; G.modal = { kind: 'hose', sel: 0 }; DBG.open = false; } }],
       ['Incassable, tank pleine', () => DBG.god ? 'ON' : 'OFF', () => { DBG.god = !DBG.god; }, () => { DBG.god = !DBG.god; }],
       ['Le téléphone : driver absent', '', () => { if (!DBG.need()) return; if (!G.crew) return DBG.say('Ça prend un driver.'); G.crew.at = 999; G.crew.why = 'absent'; G.agents = G.agents.filter((a) => a !== G.crew); G.crew.st = 'off'; callUp('absent'); DBG.open = false; }],
+      ['Le ciel vert, 13 mars 1989', '2 h 40', () => { DBG.start({ y: 1988, k: 7, cash: 900, act: 2, doors: 9, night: 1 }); G.min = 279; }],
       ['Les dindes', '', () => { if (DBG.need()) { dindeStart(clamp(Truck.x + 330, 60, WW - 60), -1); DBG.open = false; } }],
       ['Le chantier qui travaille', '', () => { if (DBG.need()) { if (cr().fl) cr().fl.mir = 0; startMiracle(); if (MIR.on) { Truck.x = clamp(MIR.on.x - 260, 80, WW - 80); Truck.y = LANE_S + yo(Truck.x); } DBG.open = false; } }],
       ['Le téléphone : le réveillon', '', () => { if (DBG.need()) { callUp('noel'); DBG.open = false; } }],
