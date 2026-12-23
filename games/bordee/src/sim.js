@@ -263,6 +263,7 @@ function agentDetour(a, o, x) {
 }
 const agentDetourAny = (a) => { const s = a.y0 < 264 ? 1 : -1; for (const o of [s * 44, s * 58, -s * 30]) if (agentFits(a, o, a.x + a.dir * (a.w / 2 + 10), a.x + a.dir * (a.w * 2.2 + 90))) return o; return null; };   // around another car
 function agentStep(a, dt) {
+  if (a.kind === 'conv') { if (a.say && (a.say.t -= dt) <= 0) a.say = null; return; }
   if (a.kind === 'crew') return crewStep(a, G.skip > 0 ? dt * 50 / 7 : dt * (G.fast ? 2 : 1));   // a skipped hour is an hour of work for him too
   if (a.kind === 'plow' || a.kind === 'chen' || a.kind === 'auto') {
     const car = a.kind === 'auto';

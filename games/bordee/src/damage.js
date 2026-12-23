@@ -81,7 +81,7 @@ function say(key, d = 2.6) { if (Dmg.said[key]) return; Dmg.said[key] = true; to
 // what did we hit, exactly?
 function whatAt(hit) {
   if (hit.kind === 'car') return { type: 'car', obj: hit.car };
-  if (hit.kind === 'agent') { const k = hit.a.kind; return { type: k === 'crew' ? 'own' : k === 'plow' || k === 'chen' ? 'city' : k === 'milk' ? 'milk' : 'car', obj: hit.a }; }
+  if (hit.kind === 'agent') { const k = hit.a.kind; return { type: k === 'crew' || k === 'conv' ? 'own' : k === 'plow' || k === 'chen' ? 'city' : k === 'milk' ? 'milk' : 'car', obj: hit.a }; }
   if (hit.kind === 'edge') return { type: 'edge' };
   const near = (arr, r) => { let b = null, bd = r; for (const o of arr) { const d = Math.hypot(o.x - hit.x, o.y - hit.y); if (d < bd) { bd = d; b = o; } } return b; };
   let o = near(World.poles, 10); if (o) return { type: 'pole', obj: o };
@@ -152,7 +152,7 @@ function consequences(type, o, lvl, hit) {
     G.rep -= [0, 0.25, 0.5, 1][lvl];
     if (lvl === 3 && type === 'car') { say('tCarSmash', 3); G.st.compl++; G.st.complByCause.hit = (G.st.complByCause.hit || 0) + 1; Audio.glass(); }
     if (type === 'milk' && lvl >= 2) Dmg.decals.push({ kind: 'milk', x: hit.x, y: hit.y, l: lvl, r: Math.random() * 1e6 | 0 });
-  } else if (type === 'own') { if (G.crew) { G.crew.dmg = Math.min(1, G.crew.dmg + [0, 0.02, 0.08, 0.2][lvl]); crewSay(G.crew, any(['BOSS !', 'Es-tu correct, boss ?', 'C\'est ton truck, moi j\'dis ça…']), 3); }
+  } else if (type === 'own') { const own1 = crews().filter((a) => a.st !== 'off').sort((a, b) => Math.hypot(a.x - Truck.x, a.y - Truck.y) - Math.hypot(b.x - Truck.x, b.y - Truck.y))[0]; if (own1) { own1.dmg = Math.min(1, own1.dmg + [0, 0.02, 0.08, 0.2][lvl]); crewSay(own1, any(['BOSS !', 'Es-tu correct, boss ?', 'C\'est ton truck, moi j\'dis ça…']), 3); }
   } else if (type === 'city') { G.rep -= 0.5 * lvl; }
   else if (type === 'pole') { if (lvl === 2) o.flick = true; if (lvl === 3) snapPole(o); }
   else if (type === 'hydrant') { if (lvl === 2) o.tilt = 0.5 * (Math.random() < 0.5 ? -1 : 1); if (lvl === 3) { o.sheared = true; Dmg.ices.push({ x: o.x, y: o.y, r: 6, max: 52, src: o }); say('tHydrant', 3.2); Audio.gush(); G.rep -= 0.5; } }

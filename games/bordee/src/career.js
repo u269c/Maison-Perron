@@ -16,8 +16,10 @@ const EVES = [
   { k: 'toit', name: 'Pelleter un toit', desc: 'Cinq heures de pelle pour un voisin.', right: () => '+' + money(12.5) },          // five hours at today's $25/h
   { k: 'truck', name: 'Bricoler dans le garage', desc: 'Répare la pire pièce du truck. Tu payes juste la pièce, pas la main-d\'œuvre.', right: () => { const g = worst(); return g ? partName(g.k) + ' · ' + (g.part ? money(g.part) : 'gratis') : 'rien à faire'; } },
   { k: 'portes', name: 'Faire le tour des portes', desc: 'Une chance de signer un nouveau client. Sinon, ça fait toujours plaisir aux autres.', right: () => Math.round(doorOdds() * 100) + ' %' },
+  { k: 'charge', if: () => convOn(), name: 'Le chargement de la rue', desc: 'La Ville ramasse la neige à soir. T\'ouvres le chemin à la souffleuse. Trois ou quatre heures d\'ouvrage, une fois par storm.', right: () => 'jusqu\'à ' + money(CONV.pay + 40 - convCost()) },
   { k: 'souper', name: 'Souper en famille', desc: 'Du pâté chinois avec Thérèse pis Louise. Reposé, t\'es de bonne humeur : 1 $ de tip par driveway vert.', right: () => cr().rest ? 'reposé' : '♥' },
 ];
+const evesNow = () => EVES.filter((q) => !q.if || q.if());
 const cr = () => (slot() || {}).car || null, own = (k) => !!(cr() && cr().up[k]);
 const partName = (k) => ({ blade: 'la blade', mount: 'la frame', front: 'le radiateur', lightL: 'la lumière gauche', lightR: 'la lumière droite', steer: 'la direction', body: 'la carrosserie', engine: 'le moteur' })[k];
 const DAYS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'], DAY3 = ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'], MON = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juill.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
@@ -61,7 +63,7 @@ function careerEnd(net) {   // called at the end of endNight
   c.k++; c.asked = {}; const gap = c.k < STORMS_N ? c.plan[c.k].d - p.d : 0; c.eve = gap >= 9 ? 3 : 2; c.eveN = c.eve; if (c.k < STORMS_N) morning(c); else c.news = null; c.phase = 'hub'; Save.store(); return net;
 }
 function nextWinter() {
-  const c = cr(), R = { n: [], v: 0 }, F = {}; for (const q of World.clients) { const x = q.gap.x; if (c.forf[x] && renews(x) && !c.lost.includes(x)) { const v = Math.round(STORMS_N * FORF(x)); R.n.push(q.name); R.v += v; F[x] = v; } }
+  const c = cr(), R = { n: [], v: 0 }, F = {}; if (act2()) summerOver(c); for (const q of World.clients) { const x = q.gap.x; if (c.forf[x] && renews(x) && !c.lost.includes(x)) { const v = Math.round(STORMS_N * FORF(x)); R.n.push(q.name); R.v += v; F[x] = v; } }
   c.lostN = []; c.y++; c.k = 0; c.wn++; c.fw = 0; c.forf = F; c.grn = {}; c.rn = R.n.length ? R : null; c.up.sable = false; c.rest = false; c.asked = {}; c.eve = c.eveN = 3; for (const x in c.mood) c.mood[x] = Math.max(2, c.mood[x]); planWinter(c, slot().seed); c.cash = +(c.cash + R.v).toFixed(2); morning(c); Save.store();
 }
 
@@ -74,7 +76,7 @@ function pay(v) { const c = cr(); c.cash = +(c.cash - v).toFixed(2); Save.store(
 const freeGaps = () => { const c = cr(), s = slot(); return World.gaps.filter((g) => g.client == null && !(s.extra || []).includes(g.x) && !c.lost.includes(g.x)); };
 const doorOdds = () => World.clients.length + ((slot().extra || []).filter((x) => !World.clients.some((q) => q.gap.x === x)).length) >= sideMax() || !freeGaps().length ? 0 : clamp(0.25 + cr().rep * 0.1 + (act2() ? 0.15 : 0), 0.25, 0.9);
 function evening(k) {
-  const c = cr(); if (c.eve <= 0) return Audio.bad();
+  const c = cr(); if (c.eve <= 0) return Audio.bad(); if (k === 'charge') { H.open = null; return startConvoy(); }
   if (k === 'toit') { pay(-12.5); H.msg = ['Le toit est clean. T\'as le dos en compote.', '+12,50 $']; }
   else if (k === 'truck') { const g = worst(); if (!g) { H.msg = ['Y a rien de cassé. Profites-en !', '']; return Audio.bad(); } if (g.part > 0 && !canPay(g.part)) { H.msg = ['Y te manque le cash pour la pièce.', money(g.part)]; return Audio.bad(); } pay(g.part); c.dmg[g.k] = 0; H.msg = ['Tu répares ' + partName(g.k) + ' toi-même.', g.part ? '−' + money(g.part) : 'gratis']; Audio.clang(); }
   else if (k === 'portes') { const o = doorOdds(), F = freeGaps(); if (Math.random() < o) { const g = F[Math.random() * F.length | 0], s = slot(); s.extra = s.extra || []; s.extra.push(g.x); hubStreet(); const n = World.clients.find((q) => q.gap.x === g.x); H.msg = [(n ? n.name : 'Un voisin') + ' signe avec toi !', '+1 client']; ach('signe'); if (World.clients.length >= 10) ach('dix'); } else { for (const q of World.clients) c.mood[q.gap.x] = Math.min(5, (c.mood[q.gap.x] == null ? 3 : c.mood[q.gap.x]) + 1); H.msg = ['Pas de nouveau client, mais le monde t\'aime la face.', 'tous +♥']; } }
@@ -96,6 +98,7 @@ const H = { sel: 5, open: null, cur: 0, msg: null, sure: null, t: 0 };
 const SPOTS = [   // left to right, like the room
   { k: 'cal', name: 'Les soirées', x: 40, y: 52, w: 150, h: 188 }, { k: 'phone', name: 'Le téléphone', x: 196, y: 80, w: 90, h: 124 }, { k: 'garage', name: 'Le garage', x: 326, y: 68, w: 292, h: 168 },
   { k: 'cata', name: 'Le catalogue', x: 354, y: 346, w: 134, h: 78 }, { k: 'livre', name: 'Le livre de Thérèse', x: 526, y: 346, w: 142, h: 88 }, { k: 'go', name: 'Les clés', x: 800, y: 162, w: 52, h: 66 },
+  { k: 'marche', name: 'Les petites annonces', x: 240, y: 350, w: 110, h: 74, act: 2 },
   { k: 'crew', name: 'L\'équipe', x: 890, y: 118, w: 66, h: 66, act: 2 },
 ];
 function hubStreet() { loadStreet(slot().seed, slot().extra || []); dropLost(); const c = cr(), p = c && c.plan[Math.min(c.k, c.plan.length - 1)]; pickFancy(slot().seed, p ? p.z : 0); }
@@ -106,8 +109,8 @@ function hubRows() {   // what the open panel lists
   const c = cr();
   if (H.open === 'garage') { const g = carGarage().sort((a, b) => b.cost - a.cost), all = g.reduce((a, q) => a + q.cost, 0), R = g.map((q) => ({ name: partName(q.k), right: money(q.cost), bar: q.d, on: canPay(q.cost), desc: q.part ? 'Faut changer la pièce (' + money(q.part) + ') pis la poser.' : 'De la main-d\'œuvre, c\'est toute.', act: () => { pay(q.cost); c.dmg[q.k] = 0; Audio.clang(); } })); if (g.length > 1) R.unshift({ name: 'Tout réparer', right: money(all), on: canPay(all), desc: 'Le garage au coin s\'occupe de tout. Prêt pour la prochaine storm.', act: () => { pay(all); c.dmg = {}; Audio.clang(); } }); if (c.hose < 1 && !own('hose')) R.push({ name: 'la hose (patchée)', right: money(17.5), on: canPay(17.5), desc: 'Le tape tient… for now.', act: () => { pay(17.5); c.hose = 1; Audio.clang(); } }); return R; }
   if (H.open === 'cata') return gearNow().map((q) => ({ name: q.name, right: own(q.k) ? '✓' : money(q.cost), done: own(q.k), on: !own(q.k) && canPay(q.cost), desc: q.desc, act: () => { if (q.cost > 500 && H.sure !== q.k) { H.sure = q.k; H.msg = ['Tu vides la jarre pour vrai ?', kbz('✕ encore')]; return Audio.blip(); } H.sure = null; pay(q.cost); c.up[q.k] = true; if (q.k === 'hose') c.hose = 1; if (q.k === 'quatre') { c.dmg = {}; paintTruck(); } H.msg = null; Audio.ding(); Save.store(); if (q.k === 'quatre' && !c.act) startAct2(); } }));
-  if (H.open === 'cal') return EVES.map((q) => ({ name: q.name, right: q.right(), on: c.eve > 0, desc: q.desc, act: () => evening(q.k) }));
-  if (H.open === 'crew') return crewRows();
+  if (H.open === 'cal') return evesNow().map((q) => ({ k: q.k, name: q.name, right: q.right(), on: c.eve > 0, desc: q.desc, act: () => evening(q.k) }));
+  if (H.open === 'crew') return crewRows(); if (H.open === 'marche') return marketRows(); if (H.open === 'go') return goRows();
   if (H.open === 'phone') return World.clients.map((q) => ({ q, on: true, act: () => askForf(q) }));
   return [];
 }
@@ -119,15 +122,15 @@ function hubInput(inp) {
   if (H.open) {
     if (H.open === 'livre') { if (e.left || e.right) { H.page = 1 - (H.page || 0); Audio.blip(); } if (e.o || e.x) { H.open = null; Audio.blip(); } return; }
     const R = hubRows(), n = R.length; if (n) { if (e.up) { H.cur = (H.cur + n - 1) % n; H.sure = null; H.msg = null; Audio.blip(); } if (e.down) { H.cur = (H.cur + 1) % n; H.sure = null; H.msg = null; Audio.blip(); } H.cur = Math.min(H.cur, n - 1); }
-    if (e.o) { H.open = null; H.msg = null; H.sure = null; Audio.blip(); return; } if (e.sq && H.open === 'phone' && R[H.cur]) { H.sure = null; return askRaise(R[H.cur].q); }
-    if (e.x && n) { const r = R[H.cur]; if (r.on) { if (H.open !== 'phone' && H.open !== 'crew') H.msg = null; r.act(); H.cur = Math.min(H.cur, Math.max(0, hubRows().length - 1)); } else Audio.bad(); } return;
+    if (e.o) { H.open = null; H.msg = null; H.sure = null; Audio.blip(); return; } if (e.sq && H.open === 'phone' && R[H.cur]) { H.sure = null; return askRaise(R[H.cur].q); } if ((e.sq || e.tri) && n && R[H.cur][e.sq ? 'sq' : 'tri']) { H.sure = null; R[H.cur][e.sq ? 'sq' : 'tri'](); return; }
+    if (e.x && n) { const r = R[H.cur]; if (r.on) { if (H.open !== 'phone' && H.open !== 'crew' && H.open !== 'marche') H.msg = null; r.act(); if (G.state !== 'hub') return; H.cur = Math.min(H.cur, Math.max(0, hubRows().length - 1)); } else Audio.bad(); } return;
   }
-  const SP = spots(), n = SP.length; if (e.left) { H.sel = (H.sel + n - 1) % n; Audio.blip(); } if (e.right) { H.sel = (H.sel + 1) % n; Audio.blip(); }
-  { const k0 = SP[H.sel].k, to = e.down ? { cal: 'cata', phone: 'cata', garage: 'cata', go: 'livre', crew: 'livre' }[k0] : e.up ? { cata: 'garage', livre: 'garage' }[k0] : null; if (to) { H.sel = SP.findIndex((q) => q.k === to); Audio.blip(); } }
+  const SP = spots(), n = SP.length; if (e.left || e.right) { const O = SP.map((q, i) => i).sort((p, q) => SP[p].x - SP[q].x), k = O.indexOf(H.sel); H.sel = O[(k + (e.left ? n - 1 : 1)) % n]; Audio.blip(); }
+  { const k0 = SP[H.sel].k, to = e.down ? { cal: 'cata', phone: act2() ? 'marche' : 'cata', garage: 'cata', go: 'livre', crew: 'livre' }[k0] : e.up ? { cata: 'garage', livre: 'garage', marche: 'phone' }[k0] : null; if (to) { H.sel = SP.findIndex((q) => q.k === to); Audio.blip(); } }
   if (e.o) { if (H.sel !== GO) { H.sel = GO; Audio.blip(); } return; }
   if (e.opt) { Save.store(); resetNight(); G.state = 'title'; G.sel = 0; Audio.blip(); return; }
   if (e.left || e.right || e.up || e.down) H.sureGo = false;
-  if (e.x) { const k = SP[H.sel].k; Audio.blip(); if (k === 'go') { if (c.eve > 0 && c.eve === c.eveN && !H.sureGo) { H.sureGo = true; return; } H.sureGo = false; return startNight(); } H.open = k; H.cur = 0; H.msg = null; }
+  if (e.x) { const k = SP[H.sel].k; Audio.blip(); if (k === 'go') { if (c.eve > 0 && c.eve === c.eveN && !H.sureGo) { H.sureGo = true; return; } H.sureGo = false; if (act2() && (c.crew || c.crew2)) { H.open = 'go'; H.cur = 0; H.msg = null; return; } return startNight(); } H.open = k; H.cur = 0; H.msg = null; }
 }
 // the drawing lives in home.js (the room) and panels.js (what's on the table)
 // what moved in the jar between a night and the next one: gear, garage, roofs, forfaits, news

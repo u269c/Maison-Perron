@@ -72,13 +72,14 @@ function yearSnow(c, seed) {   // the shape of the winter was drawn; this gives 
 }
 // ── tools that arrive with their time (dollars of 1965; the CB, the phone, the GPS and the camera are game rules) ──
 const GEAR2 = [
+  { k: 'chauffe', y: 1965, act: 2, cost: 480, name: 'Un garage chauffé, rue d\'à côté', desc: 'Les trucks partent au premier coup, y rouillent deux fois moins vite, pis tes gars arrivent plus souvent.' },
   { k: 'cb', y: 1974, cost: 14, name: 'Un CB, canal 19', desc: 'Dix-quatre. Ton chauffeur sait où t\'es, tu sais où y est : y va plus vite.' },
   { k: 'lamev', y: 1988, cost: 146, name: 'Une lame en V', desc: 'A s\'ouvre pis a se referme. Un quart de plus de neige dans la blade.' },   // BOSS DXT US$10,200 today is far above; a used one, game rule
   { k: 'cell', y: 1995, cost: 24, name: 'Un téléphone cellulaire', desc: 'Gros comme une brique. Le remplaçant arrive tout de suite, pis les voisins appellent plus souvent.' },
   { k: 'gps', y: 2006, cost: 26, name: 'Un GPS', desc: 'Y voit le plow de la Ville deux rues d\'avance, pis ton chauffeur se perd pus.' },
   { k: 'cam', y: 2016, cost: 31, name: 'Une caméra de recul', desc: 'Des lignes de couleur dans l\'écran : tu sais où ton cul s\'en va.' },
 ];
-const gearNow = () => { const y = yearNow(); return [...GEAR, ...GEAR2.filter((g) => y >= g.y)]; };
+const gearNow = () => { const y = yearNow(); return [...GEAR, ...GEAR2.filter((g) => y >= g.y && (!g.act || act2()))]; };
 function camLines(cam) {   // where you'll be if you keep reversing like that
   const P = Truck; if (!own('cam') || P.v > 0.4 || (P.v > -0.05 && !P.rev)) return; const wb = TRK.L * 0.62, x = P.x - cam; ctx.save(); ctx.lineWidth = 2; for (const [s, w] of [[-1, 17], [1, 17]]) { let a = P.x, b = P.y, th = P.th; ctx.beginPath(); for (let i = 0; i < 22; i++) { const q = i / 21; ctx.strokeStyle = q < 0.3 ? 'rgba(255,90,74,.75)' : q < 0.62 ? 'rgba(255,210,63,.7)' : 'rgba(124,245,154,.65)'; const X = a - cam - Math.cos(th) * TRK.L / 2 - Math.sin(th) * w * s, Y1 = b - Math.sin(th) * TRK.L / 2 + Math.cos(th) * w * s; if (i) { ctx.lineTo(X, Y1); ctx.stroke(); ctx.beginPath(); } ctx.moveTo(X, Y1); a -= Math.cos(th) * 6; b -= Math.sin(th) * 6; th -= Math.tan(P.steer || 0) * 6 / wb; } } ctx.restore();
 }

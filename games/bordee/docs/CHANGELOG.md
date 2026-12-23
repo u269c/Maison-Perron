@@ -1,5 +1,28 @@
 # La Grande Embordée: what changed
 
+New in 0.22: The rest of Act II: a fleet, a convoy, summers, and nights off.
+
+The street with three trucks (src/crew.js, src/fleet.js)
+- A second hired driver, in a third truck. □ at night says who does which door: you, him, her, or a subcontractor. Each driver knows his limit.
+- Three subcontractors to call in the middle of a storm (R1 in the list): 5.60 to 8.90 $ an hour, three hours minimum, billed the next day. Pay them in 45 days twice and they stop answering.
+- Eighteen drivers instead of six, by era. The oldest ones retire.
+- "Les petites annonces", on the kitchen table: three used machines after every storm. Go and see one (an evening), haggle once, buy it blind if you dare. Trucks, a blower, ten-wheelers. You can sell yours.
+- A heated garage in the catalogue, an insurance man every fall, and a letter from a lawyer now and then.
+
+Le chargement (src/convoy.js)
+- After a storm of 12 cm or more, the City loads the street. Tow trucks take the last cars with the siren going, a blower eats the snow in its lane, ten-wheelers fill up beside it and leave for the quarry for 34 minutes. You bring it the snow from the curbs. The City pays by the share of the street you leave bare.
+
+L'été (src/summer.js)
+- Four months, seven ways to spend them: mowing, landscaping, fixing the trucks, signing neighbours, training the crew, the City's auction, two weeks at the lake. The back alley is alive: kids and a ball, a sprinkler, laundry, bicycles, the ice cream truck.
+- The first lawn of the summer is yours to cut, from above: stripes, flower beds, a pool, a dog, a gnome.
+
+Nights off
+- The keys now offer three ways to go: you drive, the crew goes without you, or the crew finishes the winter. That makes 75 winters possible.
+
+Trophies: nine of the 99 moved from Act I to these new parts. What you already earned stays in your save.
+Debug: three trucks, the convoy, the summer, the lawn, a second driver, the blower, "finish the winter without you".
+Tested: 15 new checks (test/fleet.py), the older ones, what hired drivers really clean (test/crewcal.py), and careers of 9 to 14 nights with two drivers.
+
 New in 0.21: The years. The game now runs on real winters, real prices, and a street that ages.
 
 Snow and money (src/years.js)

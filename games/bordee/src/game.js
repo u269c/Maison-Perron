@@ -17,7 +17,7 @@ function newStats() { return { moved: 0, km: 0, bladeKm: 0, castMax: 0, maxLoad:
 const slot = () => Save.d.slots[Save.d.cur] || null;
 const pickFancy = (sd, lvl) => { const R = mulberry(sd + 99), L = World.clients.filter((c) => c.k > 0 && !c.car); for (let n = lvl ? 2 : 1; n > 0 && L.length; n--) L.splice(R() * L.length | 0, 1)[0].picky = true; };
 function resetNight(seed) {
-  G.easyN = null;
+  G.easyN = null; G.conv = null; G.crewT = null;
   if (Dmg.patched) { Bake.seed = null; Dmg.patched = false; }   // a pole came down last night: repaint the street
   const sd = seed || World.seed || newSeed(), C = slot() && slot().seed === sd ? slot().car : null; G.storm = C ? C.plan[C.k] || C.plan[0] : null; G.lvl = C ? G.storm.z : level(); G.gar0 = 0;
   loadStreet(sd, slot() && slot().seed === sd ? slot().extra : []); if (C) dropLost(); resetJobs(); initSnow(storm().d0); resetLife(); trNight(); rwNight();
@@ -81,7 +81,7 @@ function clientsCheck() {
     c.hi = Math.max(c.hi || 0, c.m); const redo = ok && was && !c.forf && G.fell - c.fellAt >= 1.5 && c.hi - c.m > 0.12;   // cleaned again before it turned yellow: same pay
     if ((ok && !was) || redo) { const first = !c.everDone; c.state = 'done'; c.everDone = true; Audio.ding(); 
       // a pass is paid once per snowfall: at least 1.5 cm more on the ground, or the city plow came by, since the last one
-      if (first || G.fell - c.fellAt >= 1.5 || (G.ev.cityE && !c.city)) { c.fellAt = G.fell; c.hi = c.m; c.city = !!G.ev.cityE; c.passes = (c.passes || 0) + 1; const pp = passPay(c); G.cash += pp; G.st.paid += pp; G.st.passes++; if (G.crew && G.crew.st !== 'off' && G.crew.st !== 'dead' && (G.crew.q === c || G.crew.inDoor === c)) G.st.crewP = (G.st.crewP || 0) + 1; trPass(); if (!(G.crew && G.crew.st !== 'off' && (G.crew.q === c || G.crew.inDoor === c))) rwPass(c, pp); say(c.name + (c.forf ? ' · forfait' : ''), { r: 1, d: 1.8, v: c.forf ? '' : '+' + money(pp), key: 'done' }); }
+      if (first || G.fell - c.fellAt >= 1.5 || (G.ev.cityE && !c.city)) { c.fellAt = G.fell; c.hi = c.m; c.city = !!G.ev.cityE; c.passes = (c.passes || 0) + 1; const pp = passPay(c); G.cash += pp; G.st.paid += pp; G.st.passes++; if (crewAt(c)) G.st.crewP = (G.st.crewP || 0) + 1; else rwPass(c, pp); trPass(); say(c.name + (c.forf ? ' · forfait' : ''), { r: 1, d: 1.8, v: c.forf ? '' : '+' + money(pp), key: 'done' }); }
       if (first) G.st.doneTimes.push(G.min); }
     // picky ones: 3 $ more for the pass when the gauge gets down to their line
     if (c.picky && !c.forf && c.ok && c.m <= PICKY && (c.pickN || 0) < (c.passes || 0)) { c.pickN = c.passes; G.cash += FANCY; G.st.paid += FANCY; G.st.picky++; bump('fancy'); Audio.ding(); say(any(DAWN.pick), { w: 'Fancy', n: c.name + ' ★', v: '+' + money(FANCY), d: 2.8 }); }
@@ -100,7 +100,7 @@ function endNight() {
   if (!easy() && (!sl.best || net > sl.best.net)) sl.best = { net, done: s.done, n: World.clients.length }; G.up = !easy() && net > 0 && level() < 2; if (!easy() && net > 0) sl.wins = (sl.wins || 0) + 1; Save.store(); { const s0 = G.st.claims, w0 = G.st.wage || 0, n2 = careerEnd(net); trEnd(n2 == null ? net : n2);
     const lost = cr() ? cr().lost : [], back = Math.max(0, G.st.claims - s0 - (G.st.crewC0 || 0)), list = C0L.map((c, i) => { const m1 = lost.includes(c.gap.x) && (G.left || []).includes(c.name) ? 0 : cr() ? moodOf(c) : 3, m0 = M0[i], bye = (G.left || []).includes(c.name); return { c, n: c.name, v: V0[i], m0, m1, k: bye ? 'bye' : c.ok ? (c.picky && c.passes && c.pickN === c.passes ? 'pick' : c.forf ? 'forf' : 'hap') : c.everDone ? 'half' : m1 <= 2 && cr() && !easy() ? 'last' : 'red' }; });
     const v1 = list.reduce((a, d) => a + d.v, 0), jar1 = cr() ? cr().cash : G.cash, S1 = G.st; G.sum = { list, jar0, jar1, back }; G.trs = Tr.tonight || [];
-    if (!window.__nodawn) { G.state = 'dawn'; Truck.v = 0; Truck.steer = 0; dawnStart({ list, jar0: jar0 + S1.paid - v1 + S1.side + S1.tips + (S1.bets || 0), jar1, out: [['les passes', +(S1.paid - v1).toFixed(2)], ['jobs', S1.side], ['tips', S1.tips], ['Marcel', S1.bets || 0], ['gaz', -S1.fuelCost], [cr() && cr().crew && drv() ? drv().n : 'paye', -(S1.wage || 0)], ['réparations', -S1.repairs], ['chars accrochés', -(S1.claims - back)], ['forfaits rendus', -back]] }); } }
+    if (!window.__nodawn) { G.state = 'dawn'; Truck.v = 0; Truck.steer = 0; dawnStart({ list, jar0: jar0 + S1.paid - v1 + S1.side + S1.tips + (S1.bets || 0), jar1, out: [['les passes', +(S1.paid - v1).toFixed(2)], ['jobs', S1.side], ['tips', S1.tips], ['Marcel', S1.bets || 0], ['gaz', -S1.fuelCost], [payN(), -(S1.wage || 0)], ['réparations', -S1.repairs], ['chars accrochés', -(S1.claims - back)], ['forfaits rendus', -back]] }); } }
 }
 const nightNet = (s) => s.paid + s.side + s.tips + (s.bets || 0) - s.fuelCost - s.repairs - s.claims - (s.wage || 0) - (cr() ? 0 : garOwed(s));
 const garOwed = (s) => s.garage != null ? s.garage : Math.max(0, garageTotal() - (G.gar0 || 0));   // in a career it's a bill to come, not cash gone
@@ -142,7 +142,10 @@ function update(dt) {
   if (G.state !== G.lastS) { G.lastS = G.state; G.lastST = G.t; } if (G.t - G.lastST < ({ report: 0.7, winter: 0.8, hub: 0.4 }[G.state] || 0)) return;
   if (G.state === 'trophies') return trophiesInput(inp);
   if (G.state === 'hub') return hubInput(inp);
-  if (G.state === 'winter') { if (inp.e.x) { Audio.blip(); nextWinter(); openHub(); } return; }
+  if (G.state === 'winter') { if (inp.e.x) { Audio.blip(); if (act2()) startSummer(); else { nextWinter(); openHub(); } } return; }
+  if (G.state === 'ete') return summerInput(inp);
+  if (G.state === 'tonte') return mowStep(dt, inp);
+  if (G.state === 'convoi') { if (inp.e.x && G.t - G.lastST > 0.8) { Audio.blip(); resetNight(slot().seed); openHub(); } return; }
   if (G.state === 'title') return titleInput(inp);
   if (G.state === 'controls') { if (inp.e.x || inp.e.o) { G.state = G.ctlFrom || 'title'; Audio.blip(); } return; }
   if (G.state === 'intro') { if (inp.e.x) { G.state = 'howto'; G.howT = 0; G.howFrom = 'intro'; Audio.blip(); } return; }
@@ -155,8 +158,8 @@ function update(dt) {
   if (G.pause) { Pace.last += dt; Pace.asked += dt; return pauseInput(inp); }
   if (inp.e.opt) { Night.save(); G.pause = { sel: 0, nerds: false }; Audio.blip(); return; }
   if (G.modal) { breakdownInput(inp); Audio.tires(0); Audio.engine(true, 0.05, 0); Audio.blade(0, 0, G.snowRate ? 1 : 0.3); return; }
-  if (G.list && act2() && cr().crew) { dispatchInput(inp); Audio.tires(0); Audio.engine(true, 0.05, 0); Audio.blade(0, 0, 0.2); return; }
-  if (inp.e.sq) { G.list = !G.list; Audio.blip(); }
+  if (G.list && act2() && anyCrew()) { dispatchInput(inp); Audio.tires(0); Audio.engine(true, 0.05, 0); Audio.blade(0, 0, 0.2); return; }
+  if (inp.e.sq && !G.conv) { G.list = !G.list; Audio.blip(); }
   if (inp.e.tri) { Audio.horn(); lifeHorn(); rumble(0.15, 0, 80); }
   if (inp.e.lev && own('quatre')) { const two = Truck.drive === 'awd'; Truck.drive = two ? 'rwd' : 'awd'; cr().two = two; Audio.clang(); rumble(0.3, 0.4, 120); toast(two ? '2×4 : le cul est lousse. Beignes permis.' : '4×4 : les quatre roues tirent.', 2.2); }
   Radio.knob(inp.e);
@@ -168,8 +171,9 @@ function update(dt) {
   for (const a of G.agents) if (!a.done) agentStep(a, dt * (G.fast ? 2 : 1) + (G.skip > 0 ? dt * 6 : 0));
   G.agents = G.agents.filter((a) => !a.done);
   relax(Truck.x - 420, Truck.x + 420); for (const a of G.agents) if (a.kind === 'plow' || a.kind === 'chen') relax(a.x - 260, a.x + 260);
+  if (G.conv) { convStep(dt); if (!G.conv) return; lifeStep(dt); dmgTick(dt); zoomStep(dt); } else {
   if ((G.t * 4 | 0) !== ((G.t - dt) * 4 | 0)) clientsCheck();
-  Night.step(dt); if (G.crew) crewStart(G.crew); interact(inp, dt); events(dt); callsStep(); tipStep(dt); jobsStep(dt); lifeStep(dt); trStep(dt); rwStep(dt); coachStep(dt); dmgTick(dt); zoomStep(dt);
+  Night.step(dt); for (const a of crews()) withU(a.unit || 1, () => crewStart(a)); interact(inp, dt); events(dt); callsStep(); tipStep(dt); jobsStep(dt); lifeStep(dt); trStep(dt); rwStep(dt); coachStep(dt); dmgTick(dt); zoomStep(dt); }
   voiceStep(dt);
   // spray from the trailing end of the blade
   const P = Truck;
@@ -206,7 +210,7 @@ function pauseInput(inp) {
   const P = G.pause, n = 11;
   if (P.nerds) { if (inp.e.left || inp.e.right) { P.page = 1 - (P.page || 0); Audio.blip(); } else if (inp.e.o || inp.e.x || inp.e.opt) { P.nerds = false; Audio.blip(); } return; }
   if (inp.e.up || inp.e.down) P.sure = null; if (inp.e.up) P.sel = (P.sel + n - 1) % n; if (inp.e.down) P.sel = (P.sel + 1) % n;
-  if (inp.e.x && P.sel === 9 && !canRedo()) { Audio.bad(); return; }
+  if (inp.e.x && P.sel === 9 && (G.conv || !canRedo())) { Audio.bad(); return; }
   if (inp.e.x && P.sel === 10 && Night.save()) P.sure = 10;   // kept: nothing to ask
   if (inp.e.x && P.sel >= 9 && P.sure !== P.sel) { P.sure = P.sel; Audio.blip(); return; }   // a night is fifteen minutes: ask twice
   if (inp.e.opt || inp.e.o) { G.pause = null; return; }
@@ -257,12 +261,12 @@ function drawScene(withTruck = true) {
       ctx.fillStyle = 'rgba(10,14,30,0.35)'; ctx.fillRect(-a.w / 2 + 4, -a.h / 2 + 4, a.w, a.h); ctx.drawImage(sp, -a.w / 2, -a.h / 2);
       ctx.translate(a.w / 2 + 10, 0); ctx.rotate(a.dir < 0 ? -a.ang : a.ang); ctx.fillStyle = a.kind === 'plow' ? 'rgb(240,160,30)' : 'rgb(200,200,206)'; ctx.fillRect(-3, -a.half, 5, a.half * 2); ctx.fillStyle = 'rgb(255,220,120)'; ctx.fillRect(1, -a.half, 1, a.half * 2); ctx.restore();
     } else if (a.kind === 'stuck') { ctx.fillStyle = 'rgba(10,14,30,0.35)'; ctx.fillRect(x - a.w / 2 + 3, a.y - a.h / 2 + 3, a.w, a.h); ctx.drawImage(a.spr, x - a.w / 2, a.y - a.h / 2); if (Math.random() < 0.5) G.parts.push({ kind: 'puff', x: a.x - a.w / 2 - 4, y: a.y + (Math.random() - 0.5) * 10, vx: -20 - Math.random() * 30, vy: (Math.random() - 0.5) * 20, t: 0.6 }); }
-    else if (a.kind === 'crew') drawCrew(a, cam);
+    else if (a.kind === 'crew') drawCrew(a, cam); else if (a.kind === 'conv') drawConv(a, cam);
     else if (a.kind === 'milk') { ctx.fillStyle = 'rgba(10,14,30,0.35)'; ctx.fillRect(x - a.w / 2 + 3, a.y - a.h / 2 + 3, a.w, a.h); ctx.save(); ctx.translate(x, a.y); ctx.scale(-1, 1); ctx.drawImage(MILKC, -a.w / 2, -a.h / 2); ctx.restore(); }
     else if (a.kind === 'auto' || a.kind === 'wreck' || a.kind === 'bad') { ctx.save(); ctx.translate(x, a.y); ctx.rotate(a.th || 0); ctx.fillStyle = 'rgba(8,12,34,0.4)'; rrect(ctx, -a.w / 2 + 2, -a.h / 2 + 3, a.w + 2, a.h + 2, 6); ctx.fill(); ctx.drawImage(a.spr, -a.w / 2, -a.h / 2); ctx.restore(); if (a.kind === 'wreck' && Math.random() < 0.3) G.parts.push({ kind: 'puff', x: a.x + a.dir * 34, y: a.y, vx: rn(-8, 8), vy: -18, t: 0.9 }); }
     if (a.marks) drawCarMarks(Object.assign({ y: a.y - a.h / 2 }, a), x - a.w / 2);
   }
-  drawLife(cam);
+  convSigns(cam); drawLife(cam);
   if (withTruck) { if (G.state === 'play') camLines(cam); drawTruck(cam); }
   drawDamageParts(cam);
   for (const p of G.parts) { if (p.kind === 'spray') { ctx.fillStyle = 'rgba(244,248,255,0.95)'; ctx.fillRect(p.x - cam, p.y, 2, 2); } else if (p.kind === 'puff') { ctx.fillStyle = `rgba(200,200,210,${p.t})`; ctx.fillRect(p.x - cam, p.y, 3, 3); } }
@@ -335,7 +339,7 @@ function forecast(x, y, w) {
 function hud() {
   const P = Truck;
   hudTruckBox();
-  drawScreenSnow(); routePlate(); moneyPlate(); doorPlate(); if (!G.list) edgeTags(); Radio.draw(); drawDash(); rewardPlates(); voiceDraw();
+  drawScreenSnow(); if (G.conv) convHud(); else routePlate(); moneyPlate(); if (!G.conv) doorPlate(); if (!G.list) edgeTags(); Radio.draw(); drawDash(); rewardPlates(); voiceDraw();
   ctx.globalAlpha = 1;
   if (G.prompt) { ctx.font = '800 17px ' + UIF; const w = ctx.measureText(G.prompt.s).width + 20, x = clamp(G.prompt.x - G.camX - w / 2, 8, VW - w - 8); plate(x - 4, G.prompt.y - 32, w + 8, 34); txt(G.prompt.s, x + w / 2, G.prompt.y - 14, 17, '#ffd23f', 'center', 800); }
   ctx.globalAlpha = 1; fadeFor('coach', 324, VH - 78, 492, 64);
@@ -351,7 +355,7 @@ function hud() {
 function clientList() {
   panel(160, 80, 640, 390, 0.95); txt(T('clients'), 184, 106, 15, '#ffd23f', 'left', 800, MONO);
   const two = World.clients.length > 7;
-  const half = Math.ceil(World.clients.length / 2), rh = two ? Math.min(41, 206 / half) : 30, disp = act2() && cr().crew;
+  const half = Math.ceil(World.clients.length / 2), rh = two ? Math.min(41, 206 / half) : 30, disp = act2() && anyCrew();
   World.clients.forEach((c, k) => { const col = two && k >= half ? 1 : 0, row = col ? k - half : k, x = 184 + col * 304, y = (two ? 140 : 136) + row * rh, col2 = c.state === 'done' ? '#7cf59a' : c.state === 'refilled' ? '#ffc94a' : '#9aa6c8', st = T(c.state === 'done' ? 'done' : c.state === 'refilled' ? 'refilled' : 'todo');
     if (disp && k === (G.dsel || 0)) { ctx.fillStyle = 'rgba(255,138,42,0.2)'; rrect(ctx, x - 6, y - 12, two ? 300 : 604, two ? Math.min(35, rh - 1) : 26, 6); ctx.fill(); ctx.strokeStyle = '#ff8a2a'; ctx.lineWidth = 2; ctx.stroke(); }
     house(x, y - 8, c.state); txt(c.name, x + 26, y, two ? 15 : 17); const star = c.picky ? '★ ' + T('picky') : ''; if (two) whoTag(c, x + 150, y); else whoTag(c, x + 236, y);
@@ -361,16 +365,16 @@ function clientList() {
   ctx.fillStyle = '#1c2530'; ctx.fillRect(184, 352, 592, 74); streetMap(shapeOf(), 184, 352, 592, 74, World.clients.map((c) => c.state));
   for (const j of G.jobs) if (j.state === 'open') { ctx.fillStyle = jobCol(j); ctx.beginPath(); ctx.arc(184 + j.x / WW * 592, 389 + yo(j.x) * 0.42 + (j.y < 270 ? -17 : 17), 4, 0, TAU); ctx.fill(); }
   ctx.fillStyle = '#ff8a2a'; const tx = 184 + Truck.x / WW * 592; ctx.beginPath(); ctx.arc(tx, 389 + yo(Truck.x) * 0.42, 5, 0, TAU); ctx.fill();
-  txt(World.name, 776, 106, 15, '#9aa6c8', 'right'); if (G.crew && G.crew.st !== 'off') { ctx.fillStyle = '#ff4a44'; const cx = 184 + clamp(G.crew.x, 0, WW) / WW * 592; ctx.beginPath(); ctx.arc(cx, 389 + yo(G.crew.x) * 0.42, 5, 0, TAU); ctx.fill(); }
-  if (disp && G.listMsg && G.t - G.listMsg[1] < 3) txt(G.listMsg[0], 184, 446, 15, '#ffb84a', 'left', 800); else if (disp) txt(hisDoors().length + '/' + holdMax() + ' portes', 184, 446, 14, '#ff8a7e', 'left', 800); txt(kbz(disp ? '✕ toi / ' + drv().n + ' · △ split · □ Back' : '□ Back'), 776, 446, 14, '#9aa6c8', 'right');
+  txt(World.name, 776, 106, 15, '#9aa6c8', 'right'); for (const a of crews()) if (a.st !== 'off') { ctx.fillStyle = ['', '#ff4a44', '#6fa8ff', '#e0e0e6'][a.unit]; const cx = 184 + clamp(a.x, 0, WW) / WW * 592; ctx.beginPath(); ctx.arc(cx, 389 + yo(a.x) * 0.42, 5, 0, TAU); ctx.fill(); }
+  if (disp && G.listMsg && G.t - G.listMsg[1] < 3) txt(G.listMsg[0], 184, 446, 15, '#ffb84a', 'left', 800); else if (disp) { let X = 184; for (const u of [1, 2, 3]) if (u === 3 ? G.crew3 : cw(u)) withU(u, () => { const s = drv().n + ' ' + hisDoors().length + '/' + holdMax(); txt(s, X, 446, 13.5, ['', '#ff8a7e', '#8fc4ff', '#d8d8e0'][u], 'left', 800); X += ctx.measureText(s).width + 14; }); } txt(kbz(disp ? '✕ qui ?   △ split   ' + (G.crew3 ? '' : (Input.last === 'pad' ? 'R1' : 'C') + ' un sous-traitant   ') + '□ Back' : '□ Back'), 776, 446, 14, '#9aa6c8', 'right');
 }
 function callInput(inp) {
   const M = G.modal, n = M.O.length, pick1 = (k) => { G.modal = null; Audio.blip(); M.O[k][2](); }; if (!M.t0) M.t0 = G.t; if (G.t - M.t0 < 0.6) return;
-  if (inp.e.up) M.sel = (M.sel + n - 1) % n; if (inp.e.down) M.sel = (M.sel + 1) % n; if (inp.e.x) pick1(M.sel); else if (inp.e.o && n > 1) pick1(1);
+  if (inp.e.up) M.sel = (M.sel + n - 1) % n; if (inp.e.down) M.sel = (M.sel + 1) % n; if (inp.e.x) pick1(M.sel); else if (inp.e.o && n > 1) pick1(n - 1);
 }
 function callPanel() {
-  const M = G.modal; ctx.fillStyle = 'rgba(6,10,20,0.5)'; ctx.fillRect(0, 0, VW, VH); panel(210, 120, 540, 290, 0.96); ctx.strokeStyle = '#ffb84a'; ctx.strokeRect(211, 121, 538, 288); txt(CALLS[M.id].t(), 234, 148, 15, '#ffb84a', 'left', 800, MONO); wrapTxt(M.S, 234, 180, 492, 17, '#f4f7fa');
-  M.O.forEach((b, i) => { const y = 272 + i * 64, on = M.sel === i; ctx.fillStyle = on ? '#1f2c3a' : '#141c27'; ctx.fillRect(234, y, 492, 54); ctx.strokeStyle = on ? '#ffd23f' : '#3d4a58'; ctx.lineWidth = 2; ctx.strokeRect(235, y + 1, 490, 52); txt(kbz(on ? '✕ ' : i ? '○ ' : '   ') + b[0], 250, y + 18, 18, '#f4f7fa', 'left', 800); txtFit(b[1], 250, y + 39, 14, '#9aa6c8', 460); });
+  const M = G.modal; ctx.fillStyle = 'rgba(6,10,20,0.5)'; ctx.fillRect(0, 0, VW, VH); const nO = M.O.length, h0 = 162 + nO * 64 + (nO > 2 ? 4 : 0), dy = nO > 2 ? -62 : 0; ctx.save(); ctx.translate(0, dy); panel(210, 120, 540, h0, 0.96); ctx.strokeStyle = '#ffb84a'; ctx.strokeRect(211, 121, 538, h0 - 2); txt(CALLS[M.id].t(), 234, 148, 15, '#ffb84a', 'left', 800, MONO); wrapTxt(M.S, 234, 180, 492, 17, '#f4f7fa');
+  M.O.forEach((b, i) => { const y = 272 + i * 64, on = M.sel === i; ctx.fillStyle = on ? '#1f2c3a' : '#141c27'; ctx.fillRect(234, y, 492, 54); ctx.strokeStyle = on ? '#ffd23f' : '#3d4a58'; ctx.lineWidth = 2; ctx.strokeRect(235, y + 1, 490, 52); txt(kbz(on ? '✕ ' : i === nO - 1 ? '○ ' : '   ') + b[0], 250, y + 18, 18, '#f4f7fa', 'left', 800); txtFit(b[1], 250, y + 39, 14, '#9aa6c8', 460); }); ctx.restore();
 }
 function breakdownPanel() {
   if (G.modal.kind === 'call') return callPanel();
@@ -488,6 +492,9 @@ function render() {
   else if (G.state === 'trophies') trophiesScreen();
   else if (G.state === 'hub') hubScreen();
   else if (G.state === 'winter') winterScreen();
+  else if (G.state === 'ete') summerScreen();
+  else if (G.state === 'tonte') mowScreen();
+  else if (G.state === 'convoi') convScreen();
   else if (G.state === 'play') { zoomOn(); drawScene(true); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = false; hud(); }
   else if (G.state === 'dawn') dawnScreen();
   else if (G.state === 'report') pageScreen();

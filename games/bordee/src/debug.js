@@ -11,7 +11,7 @@ const DBG = { on: false, open: false, tab: 0, cur: 0, sm: 0, god: false, info: t
     for (let y = Math.max(1965, c.y - 1); y <= c.y; y++) for (let k = 0; k < (y < c.y ? STORMS_N : c.k); k++) c.hist.push({ y, k, d: (c.plan[k] || {}).d || k * 9, cm: 14, done: 5, n: World.clients.length, net: 40, cash: 40 * k, moved: 60, passes: 12, side: 1, hits: 1, L: 40, km: 1.4, top: 30 }); s.nights = c.hist.length;
     if (o.doors) { const F = freeGaps(); while (World.clients.length < o.doors && F.length) { s.extra.push(F.splice(Math.random() * F.length | 0, 1)[0].x); loadStreet(s.seed, s.extra); } }
     if (o.forf) World.clients.slice(0, o.forf).forEach((q) => { c.forf[q.gap.x] = 72; c.grn = c.grn || {}; c.grn[q.gap.x] = { n: c.k, g: c.k }; });
-    if (o.act >= 2) { c.up.quatre = true; c.act = 2; c.red = { dmg: 0.1 }; c.asg = {}; rollGuys(c); hubStreet(); if (o.crew != null) { hire(o.crew); H.msg = null; } }
+    if (o.act >= 2) { c.up.quatre = true; c.act = 2; c.red = { dmg: 0.1 }; c.asg = {}; rollGuys(c); hubStreet(); if (o.crew != null) { hire(o.crew); H.msg = null; } if (o.crew2 != null) { c.t3 = { n: 'le bleu', col: [58, 96, 160], dmg: 0.1 }; hire(o.crew2); splitDoors(); H.msg = null; } if (o.own) { c.blow = { dmg: 0.1 }; c.dix = { n: 2, dmg: 0.1 }; } }
     if (o.set) o.set(c, s); this.store();
     if (o.end) { G.state = 'winter'; hubStreet(); } else if (o.night) { startNight(); if (o.tuto) G.state = 'intro'; } else { if (c.k && !c.news) morning(c); openHub(); } this.open = false;
   },
@@ -28,6 +28,10 @@ const DBG = { on: false, open: false, tab: 0, cur: 0, sm: 0, god: false, info: t
       ['Le jour du 4×4', '1 000 $', () => DBG.start({ k: 6, cash: 1000 })],
       ['Acte II, premier driver', '', () => DBG.start({ y: 1966, k: 1, cash: 240, act: 2, doors: 10 })],
       ['Acte II, rue pleine, Lucille, tout le gear', '', () => DBG.start({ y: 1967, k: 3, cash: 700, act: 2, doors: 14, crew: 4, forf: 6, up: GEAR.map((q) => q.k) })],
+      ['Acte II, deux chauffeurs, trois trucks', '', () => DBG.start({ y: 1968, k: 2, cash: 900, act: 2, doors: 15, crew: 4, crew2: 2, up: ['pneus', 'ailes'] })],
+      ['Le chargement : le convoi', '', () => { DBG.start({ y: 1968, k: 3, cash: 900, act: 2, doors: 12, crew: 4, crew2: 2, own: 1 }); startConvoy(); DBG.open = false; }],
+      ['L\'été', '', () => { DBG.start({ y: 1968, k: 7, cash: 400, act: 2, doors: 12, crew: 4 }); cr().k = STORMS_N; startSummer(); DBG.open = false; }],
+      ['Le gazon', '', () => { DBG.start({ y: 1968, k: 7, cash: 400, act: 2, doors: 12, crew: 4 }); cr().k = STORMS_N; startSummer(); startMow(); DBG.open = false; }],
       ['4 mars 1971 : la tempête du siècle', '', () => DBG.start({ y: 1970, k: 7, cash: 300, leg: 1, night: 1 })],
       ['5 janvier 1998 : le verglas', '', () => DBG.start({ y: 1997, leg: 1, cash: 500, act: 2, doors: 10, crew: 4, up: ['cb', 'lamev', 'cell'], night: 1 })],
       ['Dans le trou', '−120 $', () => DBG.start({ k: 4, cash: -120, set: (c) => { c.deb = 0; } })],
@@ -55,6 +59,9 @@ const DBG = { on: false, open: false, tab: 0, cur: 0, sm: 0, god: false, info: t
       ['Tout le gear du catalogue', () => gearNow().filter((q) => own(q.k)).length + '/' + gearNow().length, () => { const all = gearNow().every((q) => own(q.k)); for (const q of gearNow()) if (q.k !== 'quatre') c.up[q.k] = !all; }],
       ['Une carte, dans la cuisine', () => all[DBG.card][0] + ' · ' + all[DBG.card][1], () => { const k = all[DBG.card][2]; if (!DBG.hub()) { c.k = Math.min(c.k, STORMS_N - 1); openHub(); } c.news = { ...k, r: null }; c.q = []; H.open = 'news'; H.cur = 0; H.nk = 0; DBG.open = false; }, (d, big) => { DBG.card = (DBG.card + d * (big ? 10 : 1) + all.length * 10) % all.length; }],
       ['Le driver', () => c.crew ? guy().n : c.act >= 2 ? 'personne' : 'Acte II', null, (d) => { if (!(c.act >= 2)) return DBG.say('Commence par l\'Acte II.'); const i = c.crew ? c.crew.id : -1; hire((i + d + GUYS.length) % GUYS.length); H.msg = null; }],
+      ['Le deuxième driver', () => c.crew2 ? GUYS[c.crew2.id].n : 'personne', null, (d) => { if (!(c.act >= 2) || !c.crew) return DBG.say('Ça prend un premier driver.'); c.t3 = c.t3 || { n: 'le bleu', col: [58, 96, 160], dmg: 0.1 }; const i = c.crew2 ? c.crew2.id : -1; let k = (i + d + GUYS.length) % GUYS.length; if (k === c.crew.id) k = (k + d + GUYS.length) % GUYS.length; c.crew2 = null; hire(k); H.msg = null; }],
+      ['La souffleuse pis deux dix-roues', () => c.blow && nDix() === 2 ? 'à toi' : 'non', () => { const on = c.blow && nDix() === 2; c.blow = on ? null : { dmg: 0.1 }; c.dix = on ? null : { n: 2, dmg: 0.1 }; }],
+      ['Finir l\'hiver sans toi', '', () => { if (!canStay()) return DBG.say('Ça prend une équipe.'); DBG.open = false; autoWinter(); }],
       ['L\'expérience du driver', () => c.crew ? (c.crew.xp || 0) + ' driveways' : '—', null, (d) => { if (c.crew) c.crew.xp = Math.max(0, (c.crew.xp || 0) + d * 20); }],
     ]; }],
     ['L\'ÉTAT', () => [

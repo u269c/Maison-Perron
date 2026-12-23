@@ -9,36 +9,59 @@ const GUYS = [
   { n: 'Yvon', wage: 19, v: 4, s: 3, f: 1, t: 'Y est bon quand y est là. Des fois, y est pas là.', coat: [120, 84, 50] },
   { n: 'Lucille', wage: 29, v: 4, s: 5, f: 4, t: 'A chauffait des trucks de lait pendant la guerre. A n\'a vu d\'autres.', coat: [150, 40, 44] },
   { n: 'Normand', wage: 21, v: 3, s: 2, f: 4, t: 'Le cousin à Marcel. Personne d\'autre voulait l\'engager.', coat: [90, 70, 120] },
+  { n: 'Gino', yr: [1984, 2014], wage: 27, v: 4, s: 4, f: 3, t: 'Un ancien de la Ville. Y connaît toutes les ruelles. « All of them. »', coat: [40, 60, 90], hair: '#2a2224', must: '#2a2224' },
+  { n: 'Sylvie', yr: [1984, 2014], fem: 1, wage: 24, v: 3, s: 4, f: 5, t: 'A répartissait des taxis. Donne-y un radio pis une carte, a gère le reste.', coat: [150, 60, 100], hair: '#8a4a2a', long: 1 },
+  { n: 'Ti-Marc', yr: [1984, 2014], wage: 17, v: 5, s: 2, f: 2, t: 'Hockey le jeudi. Hockey le samedi. Déneigement les autres soirs.', coat: [60, 110, 70], hair: '#c8b070', brim: '#c8323a' },
+  { n: 'Dieudonné', yr: [1984, 2014], wage: 25, v: 3, s: 5, f: 4, t: 'Prof de maths le jour. Y calcule l\'angle de la blade. Pour vrai.', coat: [70, 80, 130], hair: '#1e1a1a', skin: '#8a5a3c', glass: 1 },
+  { n: 'Nancy', yr: [1984, 2014], fem: 1, wage: 20, v: 5, s: 3, f: 3, t: 'Championne régionale de ski-doo. Le frein, c\'est une suggestion.', coat: [210, 90, 40], hair: '#c8a060', long: 1 },
+  { n: 'Réjean', yr: [1984, 2014], wage: 22, v: 2, s: 4, f: 5, t: 'Mécano à la retraite. Y écoute le moteur avant de démarrer.', coat: [80, 80, 70], hair: '#b9b4ac' },
+  { n: 'Kevin', yr: [2009, 2060], wage: 19, v: 5, s: 2, f: 3, t: '« C\'est-tu comme dans un jeu vidéo ? » Oui, Kevin. Un peu.', coat: [60, 60, 70], hair: '#5a3824', brim: '#2a2a30' },
+  { n: 'Samira', yr: [2009, 2060], fem: 1, wage: 25, v: 4, s: 4, f: 4, t: 'A livre des colis le jour. A connaît chaque porte, pis chaque chien.', coat: [40, 110, 120], hair: '#1e1a1a', long: 1, skin: '#c89a70' },
+  { n: 'Jonathan', yr: [2009, 2060], wage: 21, v: 3, s: 3, f: 3, t: 'Y a un podcast sur les pelles. Quatorze épisodes.', coat: [110, 90, 60], hair: '#6a4a2a', must: '#6a4a2a', glass: 1 },
+  { n: 'Fatou', yr: [2009, 2060], fem: 1, wage: 27, v: 3, s: 5, f: 5, t: 'Son premier hiver, a l\'a détesté. Son deuxième, a l\'a pris en main.', coat: [200, 150, 40], hair: '#1e1a1a', long: 1, skin: '#7a4a30' },
+  { n: 'Théo', yr: [2009, 2060], wage: 17, v: 4, s: 3, f: 2, t: 'Étudiant. Y étudie entre les portes. Y dort entre les cours.', coat: [90, 130, 90], hair: '#c87a38' },
+  { n: 'Diane', yr: [2009, 2060], fem: 1, wage: 29, v: 4, s: 5, f: 4, t: 'Trente ans de saleuse. A dit bonjour au monde avec son klaxon.', coat: [170, 60, 60], hair: '#d4d2cc', long: 1 },
 ];
-const act2 = () => !!(cr() && cr().act === 2), guy = () => { const c = cr(); return c && c.crew ? GUYS[c.crew.id] : null; }, sideMax = () => act2() ? 14 : SIDE_MAX;
+GUYS.slice(0, 6).forEach((g) => { g.yr = [1965, 1990]; }); GUYS[4].fem = 1;
+const isF = (g) => !!(g && g.fem);
+// Three trucks can work beside yours: the old red, the third truck, and a subcontractor with his own. CU says which one the helpers below talk about.
+let CU = 1; const withU = (u, f) => { const k = CU; CU = u; try { return f(); } finally { CU = k; } }, crews = () => [G.crew, G.crew2, G.crew3].filter(Boolean);
+const cw = (u = CU) => { const c = cr(); return !c || u === 3 ? null : u === 2 ? c.crew2 : c.crew; }, rd = (u = CU) => u === 2 ? cr().t3 : cr().red, cu = (u = CU) => u === 3 ? G.crew3 : u === 2 ? G.crew2 : G.crew, anyCrew = () => !!(cr() && (cr().crew || cr().crew2 || G.crew3));
+const crewAt = (c) => crews().find((a) => a.st !== 'off' && a.st !== 'dead' && (a.q === c || a.inDoor === c)) || null;
+const act2 = () => !!(cr() && cr().act === 2), guy = () => { const w = cw(); return w ? GUYS[w.id] : null; }, sideMax = () => act2() ? (cr().t3 ? 16 : 14) : SIDE_MAX;
 const RED_COST = 6 * MECH;   // the old pickup, fixed from wreck to fine: six hours of a mechanic (game rule)
 function startAct2() {
   const c = cr(); c.act = 2; c.act2y = c.y; c.red = { dmg: 0.1 }; c.asg = {}; c.crew = null; rollGuys(c); const F = freeGaps(), s = slot(); s.extra = s.extra || []; c.actN = 0;   // the news travels: up to three more doors
   for (let k = 0; k < 3 && F.length && World.clients.length + k < sideMax(); k++) c.actN++, s.extra.push(F.splice(Math.random() * F.length | 0, 1)[0].x);
   hubStreet(); splitDoors(); H.sel = GO; H.open = 'arrive'; H.at = 0; H.at0 = H.at1 = 0; H.cur = 0; H.msg = null; Save.store(); [392, 523, 659, 784].forEach((f, i) => Audio.tone(f, 0.4, 'triangle', 0.16, 0, i * 0.14));
 }
-function rollGuys(c) { const A = GUYS.map((_, i) => i).filter((i) => !c.crew || i !== c.crew.id); c.cand = []; while (c.cand.length < 3) c.cand.push(A.splice(Math.random() * A.length | 0, 1)[0]); }
+function rollGuys(c) { const A = GUYS.map((_, i) => i).filter((i) => c.y >= GUYS[i].yr[0] && c.y <= GUYS[i].yr[1] - 4 && (!c.crew || i !== c.crew.id) && (!c.crew2 || i !== c.crew2.id)); c.cand = []; while (c.cand.length < 3 && A.length) c.cand.push(A.splice(Math.random() * A.length | 0, 1)[0]); }
 // the split: his half is the far end of the street, so you don't work on top of each other
-const drv = () => G.crew && G.crew.sub ? G.crew.g : guy(), wageOf = () => { const c = cr(), g = guy(); return g ? g.wage + (c.crew.w || 0) : 0; };
+const drv = () => { const a = cu(); return a && (a.sub || CU === 3) ? a.g : guy(); }, wageOf = () => { const g = guy(); return g ? g.wage + (cw().w || 0) : 0; };
 const holdMax = () => { const g = drv(); return g && Math.min(5, lvlUp('v')) >= 4 ? 7 : 6; };   // nobody does fourteen doors in a night
-const subGuy = () => { const c = cr(), i = (c.cand || []).find((k) => !c.crew || k !== c.crew.id); return i == null ? null : GUYS[i]; };
-const hisDoors = () => World.clients.filter((q) => cr().asg[q.gap.x]);
-function splitDoors() { const c = cr(), D = World.clients.slice().sort((a, b) => a.gap.x - b.gap.x); c.asg = {}; D.slice(Math.max(Math.ceil(D.length / 2), D.length - holdMax())).forEach((q) => { c.asg[q.gap.x] = 1; }); }
-const gone = () => G.state === 'play' && G.crew && (G.crew.st === 'dead' || (G.crew.st === 'off' && G.crew.at >= 999));   // broke down or never came: his doors are yours again
-const his = (q) => !!(act2() && cr().crew && cr().asg[q.gap.x] && !gone());
-function hire(id) { const c = cr(); c.crew = { id, xp: 0, nights: 0 }; c.cand = c.cand.filter((i) => i !== id); splitDoors(); H.msg = [GUYS[id].n + ' : « ' + any(['Quand est-ce qu\'on commence ?', 'Tu l\'regretteras pas.', 'Y chauffe-tu, au moins, ton truck ?']) + ' »', '−' + money(GUYS[id].wage) + ' la nuit']; Audio.ding(); Save.store(); }
-function fire() { const c = cr(), g = guy(); H.msg = [g.n + ' : « ' + any(['Ben, bonne chance avec tes chars.', 'J\'allais lâcher anyway.', 'Pas d\'rancune. Un peu, mettons.']) + ' »', '']; c.crew = null; if (!c.cand.length) rollGuys(c); Save.store(); }
-const lvlUp = (k) => { const c = cr(), g = drv(), sub = G.crew && G.crew.sub; return clamp(g[k] + (sub ? 0 : k === 'f' ? -2 * (c.crew.sour || 0) + (own('gps') ? 2 : 0) : Math.floor((c.crew.xp || 0) / 40) + (k === 'v' && own('cb') ? 1 : 0)), 0, 5); };   // a point of speed and care every forty doors; refuse him his raise and he shows up less
+const subGuy = () => { const c = cr(), i = (c.cand || []).find((k) => (!c.crew || k !== c.crew.id) && (!c.crew2 || k !== c.crew2.id)); return i == null ? null : GUYS[i]; };
+const hisDoors = () => World.clients.filter((q) => +cr().asg[q.gap.x] === CU);
+function splitDoors() {   // you keep the near end; the others share what's left, never more than each can hold
+  const c = cr(), D = World.clients.slice().sort((a, b) => a.gap.x - b.gap.x), U = [1, 2].filter((u) => cw(u)); c.asg = {}; if (!U.length) return; const n = D.length, me = Math.ceil(n / (U.length + 1)), M = U.map((u) => withU(u, holdMax)); let k = n;
+  U.forEach((u, i) => { const m = Math.min(M[i], Math.ceil((k - me) / (U.length - i))); for (const q of D.slice(k - m, k)) c.asg[q.gap.x] = u; k -= m; });
+}
+const gone = (u = 1) => { const a = cu(u); return G.state === 'play' && a && (a.st === 'dead' || (a.st === 'off' && a.at >= 999)); };   // broke down or never came: his doors are yours again
+const unitOf = (q) => { const c = cr(), u = act2() && c.asg ? +c.asg[q.gap.x] || 0 : 0; return u && (u === 3 ? !!G.crew3 : !!cw(u)) && !gone(u) ? u : 0; };
+const his = (q) => unitOf(q) > 0, hisU = (q) => unitOf(q) === CU;
+function hire(id) { const c = cr(), w = { id, xp: 0, nights: 0 }; if (!c.crew) c.crew = w; else c.crew2 = w; c.cand = c.cand.filter((i) => i !== id); splitDoors(); H.msg = [GUYS[id].n + ' : « ' + any(['Quand est-ce qu\'on commence ?', 'Tu l\'regretteras pas.', 'Y chauffe-tu, au moins, ton truck ?']) + ' »', '−' + money(GUYS[id].wage) + ' la nuit']; Audio.ding(); Save.store(); }
+function fire(u = 1) { const c = cr(), g = GUYS[cw(u).id]; H.msg = [g.n + ' : « ' + any(['Ben, bonne chance avec tes chars.', 'J\'allais lâcher anyway.', 'Pas d\'rancune. Un peu, mettons.']) + ' »', '']; if (u === 2) c.crew2 = null; else c.crew = null; splitDoors(); if (!c.cand.length) rollGuys(c); Save.store(); }
+const lvlUp = (k) => { const w = cw() || {}, g = drv(), a = cu(), sub = CU === 3 || (a && a.sub); return clamp(g[k] + (sub ? 0 : k === 'f' ? -2 * (w.sour || 0) + (own('gps') ? 2 : 0) : Math.floor((w.xp || 0) / 40) + (k === 'v' && own('cb') ? 1 : 0)), 0, 5); };   // a point of speed and care every forty doors; refuse him his raise and he shows up less
 
 // ── his night ──
 function crewNight() {   // from careerNight
-  G.crew = null; const c = cr(); if (!act2() || !c.crew) return; { const A = hisDoors(), M = holdMax(); A.slice(0, Math.max(0, A.length - M)).forEach((q) => { delete c.asg[q.gap.x]; }); } const g = guy(), f = lvlUp('f'), r = Math.random(), late = r < (5 - f) * 0.07 ? 999 : r < (5 - f) * 0.17 ? 40 + Math.random() * 60 : 2;
-  G.crew = { kind: 'crew', g, at: c.red.dmg >= 0.85 ? 999 : late, why: c.red.dmg >= 0.85 ? 'broke' : late === 999 ? 'absent' : late > 10 ? 'late' : '', st: 'off', w: 84, h: 32, ang: 0, down: false, load: 0, v: 0, doors: 0, solid: true, dmg: c.red.dmg, wage: 0, told: false, call: late === 999 && c.red.dmg < 0.85 };
+  G.crew = G.crew2 = G.crew3 = null; const c = cr(); if (!act2()) return; for (const k in c.asg) if (c.asg[k] === 3) delete c.asg[k];
+  for (const u of [1, 2]) if (cw(u) && rd(u)) withU(u, () => { const A = hisDoors(), M = holdMax(), R0 = rd(); A.slice(0, Math.max(0, A.length - M)).forEach((q) => { delete c.asg[q.gap.x]; }); const g = guy(), f = lvlUp('f'), r = Math.random() * (own('chauffe') ? 1.6 : 1), late = r < (5 - f) * 0.07 ? 999 : r < (5 - f) * 0.17 ? 40 + Math.random() * 60 : 2 + (u - 1) * 7, br = R0.dmg >= 0.85;
+    const a = { kind: 'crew', unit: u, g, at: br ? 999 : late, why: br ? 'broke' : late === 999 ? 'absent' : late > 10 ? 'late' : '', st: 'off', w: 84, h: 32, ang: 0, down: false, load: 0, v: 0, doors: 0, solid: true, dmg: R0.dmg, wage: 0, told: false, call: u === 1 && late === 999 && !br }; if (u === 2) { G.crew2 = a; a.col = R0.col; } else G.crew = a; });
 }
 const LANES = (dir) => dir > 0 ? LANE_S : LANE_N, nrm = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 function crewSay(a, s, t = 2.6) { a.say = { s, t }; }
 function crewIn(a) { const dir = -1; Object.assign(a, { done: false, st: 'lane', dir, x: WW + 60, th: Math.PI, o: 0 }); a.y = LANES(dir) + yo(WW); G.agents.push(a); a.wage = a.wageN || wageOf(); }
-function crewStart(a) { const m = G.min; if (a.st !== 'off' || (a.home && !crewPick(a))) return; if (m >= a.at) crewIn(a); else if (!a.told && m > 6 && a.why) { a.told = true; if (a.why === 'late' || a.why === 'broke') say(a.why === 'broke' ? 'Le vieux rouge part pas. Ses portes te reviennent.' : a.g.n + (a.why === 'late' ? ' est en retard.' : ' est pas rentré. Ses portes te reviennent.'), { d: 4, r: 3 }); } }
+function crewStart(a) { const m = G.min; if (a.st !== 'off' || (a.home && !crewPick(a))) return; if (m >= a.at) { if (crews().some((b) => b !== a && b.st !== 'off' && b.x > WW - 190)) return; crewIn(a); } else if (!a.told && m > 6 && a.why) { a.told = true; if (a.why === 'late' || a.why === 'broke' || (a.why === 'absent' && a.unit === 2)) say(a.why === 'broke' ? (a.unit === 2 ? 'Le troisième truck' : 'Le vieux rouge') + ' part pas. Ses portes te reviennent.' : a.g.n + (a.why === 'late' ? ' est en retard.' : ' est pas rentré. Ses portes te reviennent.'), { d: 4, r: 3 }); } }
 // a pose of his truck: does it touch you, or anybody else's car?
 function crewBlocked(a, x, y, th) {
   const c = Math.cos(th), s = Math.sin(th), inn = (px, py, m) => { const dx = px - x, dy = py - y, al = dx * c + dy * s, la = -dx * s + dy * c; return al > -44 - m && al < 54 + m && Math.abs(la) < 18 + m; };
@@ -48,7 +71,7 @@ function crewBlocked(a, x, y, th) {
 }
 // what's worth doing: his doors that aren't clean, then the ones about to turn; the nearest first
 function crewPick(a) {
-  let best = null, bd = 1e9; for (const q of World.clients) { if (!his(q) || (q.skipT || 0) > G.min) continue; const need = q.state !== 'done' ? 0 : q.m > 0.8 && G.snowRate ? 500 : null; if (need == null) continue; const d = Math.abs(q.gap.x + 28 - a.x) + need; if (d < bd) { bd = d; best = q; } } return best;
+  let best = null, bd = 1e9; for (const q of World.clients) { if (!hisU(q) || (q.skipT || 0) > G.min) continue; const need = q.state !== 'done' ? 0 : q.m > 0.8 && G.snowRate ? 500 : null; if (need == null) continue; const d = Math.abs(q.gap.x + 28 - a.x) + need; if (d < bd) { bd = d; best = q; } } return best;
 }
 function crewLine(q, off = 0) {   // the straight line he takes in a driveway: how far to the side, and how deep the nose can go (the shed, the client's bumper, a car half across the mouth)
   const N = q.gap.side === 'n', X0 = q.gap.x + 28, th = N ? -Math.PI / 2 : Math.PI / 2, A = G.agents, yr = (N ? 259 : 269) + yo(X0); if (!q.cells.length) return null; let e = N ? 1e9 : -1e9; for (const i of q.cells) { const y = (i / GW | 0) * CS; e = N ? Math.min(e, y) : Math.max(e, y); }
@@ -64,7 +87,8 @@ function crewMove(a, x, y, th, dt) {   // take the step unless somebody's in the
   if (!b) { a.wait = 0; a.jam = Math.max(0, (a.jam || 0) - dt * 0.7); } a.x = x; a.y = y; a.th = nrm(th); return true;
 }
 const near1 = (a, b, d) => a < b ? Math.min(b, a + d) : Math.max(b, a - d);
-function crewStep(a, dt0) {
+function crewStep(a, dt0) { const k = CU; CU = a.unit || 1; crewStep1(a, dt0); CU = k; }
+function crewStep1(a, dt0) {
   let n = Math.max(1, Math.ceil(dt0 / 0.034)); const dt = dt0 / n; while (n--) crewTick(a, dt);
   a.w = Math.abs(Math.cos(a.th)) * 84 + Math.abs(Math.sin(a.th)) * 32; a.h = Math.abs(Math.sin(a.th)) * 84 + Math.abs(Math.cos(a.th)) * 32; a.dir = Math.cos(a.th) >= 0 ? 1 : -1; if (a.say && (a.say.t -= dt0) <= 0) a.say = null;
 }
@@ -74,7 +98,7 @@ function crewTick(a, dt) {
   if (a.st === 'idle') {   // parked in the last driveway he did, or at the curb, until something needs him
     a.v = 0; if (city || (a.cool || 0) > m) return; const p = crewPick(a); if (!p) return; a.q = p; a.tries = 0; if (a.inDoor) { if (p === a.inDoor) { a.st = 'in'; return; } a.st = 'out'; } else a.st = 'lane'; return; }
   if (a.st === 'lane') {
-    if (!q || !his(q) || (q.state === 'done' && q.m < 0.6)) { a.q = crewPick(a); if (!a.q) { a.v = 0; if (a.x > WW - 220) { crewMove(a, a.x - 60 * dt, LANES(-1) + yo(a.x - 60 * dt), Math.PI, dt); return; } a.st = 'idle'; a.inDoor = null; return; } a.tries = 0; return; }
+    if (!q || !hisU(q) || (q.state === 'done' && q.m < 0.6)) { a.q = crewPick(a); if (!a.q) { a.v = 0; if (a.x > WW - 220) { crewMove(a, a.x - 60 * dt, LANES(-1) + yo(a.x - 60 * dt), Math.PI, dt); return; } a.st = 'idle'; a.inDoor = null; return; } a.tries = 0; return; }
     if (a.lq !== q) { a.lq = q; a.line = crewLine(q); if (!a.line) { q.skipT = m + 90; a.q = null; return; } }
     const N = q.gap.side === 'n', X = q.gap.x + 28 + a.line.sx, R = 80, d = a.d || (a.d = X >= a.x ? 1 : -1), yT = N ? 288 : 240, pd = a.line.d || 0, sx = X - (pd || d) * R, rem = (sx - a.x) * d;
     if (pd && d !== pd) { if (rem < 3) { a.d = pd; return; } } else if (pd && rem < -120) { a.d = -pd; return; }
@@ -118,35 +142,39 @@ function crewTick(a, dt) {
 // the snow he dragged out goes to the side of the road, never in front of a driveway
 function crewShed(a, px) { if (a.load <= 0.02) { a.load = 0; return; } const x = a.x - a.d * 10; if (World.gaps.some((g) => x > g.x - 26 && x < g.x + 82)) return; const v = Math.min(a.load, px * 0.012); a.load -= v; deposit(x, (a.d > 0 ? Y.r2 - 7 : Y.r1 + 7) + yo(x), v, 9, 'c'); }
 function crewLuck(a, q) {   // he bumps things too, the careless ones more; and the old truck doesn't get younger
-  const c = cr(), s = lvlUp('s'); a.dmg = Math.min(1, a.dmg + 0.006); if (easy()) return;
-  if (Math.random() < (6 - s) * 0.011) { const big = Math.random() < 0.25, claim = big ? CLAIM.car[2] : CLAIM.car[1]; a.dmg = Math.min(1, a.dmg + (big ? 0.16 : 0.07)); G.cash -= claim; G.st.claims += claim; G.st.crewC = (G.st.crewC || 0) + claim; say(any(['Heu… boss ? J\'ai accroché un char.', 'Y était mal parké, boss.', 'J\'l\'avais pas vu, y était blanc.', 'Ça paraît presque pas, boss.']), { w: a.g, n: a.g.n, v: '−' + money(claim), col: '#ff8a7e', d: 3.6, r: 3 }); crewSay(a, any(['Oups.', 'Y était là, lui ?', 'Ça paraît quasiment pas.']), 3.5); if (hearing(a.x) > 0.1) Audio.crunch(big ? 2 : 1, 'car'); }
-  if (a.dmg > 0.55 && Math.random() < (a.dmg - 0.5) * 0.12) { a.st = 'dead'; a.dmg = Math.max(a.dmg, 0.9); a.down = false; say('Le vieux rouge a lâché. J\'rentre à pied. Mes portes sont à toi.', { w: a.g, n: a.g.n, d: 4.5, r: 4 }); crewSay(a, 'Boss… a parle pus.', 5); a.smokeT = 1; const n = q.gap.side === 'n'; ped(a.x + 26, n ? 214 : 314, [wait(4, 'proud'), go(a.x + 90, n ? 166 : 364), go(a.x + 900, n ? 166 : 364)], { coat: a.g.coat }); }
+  const c = cr(), s = lvlUp('s'); a.dmg = Math.min(1, a.dmg + (a.unit === 3 ? 0.001 : own('chauffe') ? 0.003 : 0.006)); if (easy()) return;
+  if (Math.random() < (6 - s) * 0.011) { const big = Math.random() < 0.25, claim = big ? CLAIM.car[2] : CLAIM.car[1]; a.dmg = Math.min(1, a.dmg + (big ? 0.16 : 0.07)); if (a.unit !== 3) { G.cash -= claim; G.st.claims += claim; G.st.crewC = (G.st.crewC || 0) + claim; } say(any(['Heu… boss ? J\'ai accroché un char.', 'Y était mal parké, boss.', 'J\'l\'avais pas vu, y était blanc.', 'Ça paraît presque pas, boss.']), { w: a.g, n: a.g.n, v: a.unit === 3 ? 'à ses frais' : '−' + money(claim), col: '#ff8a7e', d: 3.6, r: 3 }); crewSay(a, any(['Oups.', 'Y était là, lui ?', 'Ça paraît quasiment pas.']), 3.5); if (hearing(a.x) > 0.1) Audio.crunch(big ? 2 : 1, 'car'); }
+  if (a.dmg > 0.55 && Math.random() < (a.dmg - 0.5) * 0.12) { a.st = 'dead'; a.dmg = Math.max(a.dmg, 0.9); a.down = false; say((a.unit === 2 ? 'Le truck' : a.unit === 3 ? 'Mon truck' : 'Le vieux rouge') + ' a lâché. J\'rentre à pied. Mes portes sont à toi.', { w: a.g, n: a.g.n, d: 4.5, r: 4 }); crewSay(a, 'Boss… a parle pus.', 5); a.smokeT = 1; const n = q.gap.side === 'n'; ped(a.x + 26, n ? 214 : 314, [wait(4, 'proud'), go(a.x + 90, n ? 166 : 364), go(a.x + 900, n ? 166 : 364)], { coat: a.g.coat }); }
 }
-function crewEnd() {   // from careerEnd: pay the man
-  const a = G.crew, c = cr(), s = G.st; if (!act2()) return 0; let net = 0; if (a) { if (!easy()) c.red.dmg = +a.dmg.toFixed(3); if (a.wage) { const w = easy() ? 0 : a.wage; G.cash -= w; s.wage = w; net -= w; if (!a.sub) { c.crew.nights++; c.crew.xp = (c.crew.xp || 0) + a.doors; } } } rollGuys(c); return net;
+function crewEnd() {   // from careerEnd: pay everybody
+  const c = cr(), s = G.st; if (!act2()) return 0; let net = 0; G.crewT = [];
+  for (const a of crews()) { const R0 = a.unit === 3 ? null : rd(a.unit), W = cw(a.unit); if (R0 && !easy()) R0.dmg = +a.dmg.toFixed(3); if (a.unit === 3) { const v = easy() ? 0 : subBill(a); if (v) { (c.owe = c.owe || []).push({ i: a.sid, v }); } continue; } if (a.wage) { const w = easy() ? 0 : a.wage; G.cash -= w; s.wage = (s.wage || 0) + w; net -= w; if (!a.sub && W) { W.nights++; W.xp = (W.xp || 0) + a.doors; } } G.crewT.push([a.g.n, a.doors]); }
+  for (const k in c.asg) if (c.asg[k] === 3) delete c.asg[k]; rollGuys(c); return net;
 }
 
 // ── drawing ──
-let REDC = null;
+let REDC = null; const CREWC = {}; const crewSpr = (a) => a.unit === 1 || !a.unit ? REDC || (REDC = truckSprite()) : CREWC[a.col || [226, 228, 232]] || (CREWC[a.col || [226, 228, 232]] = truckSprite(a.col || [226, 228, 232], [250, 250, 250]));
 function drawCrew(a, cam) {
-  if (!REDC) REDC = truckSprite(); const x = a.x - cam; a.dth = a.dth == null ? a.th : a.dth + clamp(nrm(a.th - a.dth), -0.09, 0.09); ctx.save(); ctx.translate(x + 4, a.y + 5); ctx.rotate(a.dth); ctx.fillStyle = 'rgba(8,12,34,0.4)'; ctx.fillRect(-42, -17, 84, 34); ctx.restore();
-  ctx.save(); ctx.translate(x, a.y); ctx.rotate(a.dth); ctx.drawImage(REDC, -TRK.L / 2, -(TRK.W + 6) / 2); ctx.fillStyle = 'rgba(40,30,30,0.55)'; for (let k = 0; k < a.dmg * 9; k++) ctx.fillRect(-34 + (k * 29 % 62), -12 + (k * 17 % 24), 5, 3);
+  const sp0 = crewSpr(a), x = a.x - cam; a.dth = a.dth == null ? a.th : a.dth + clamp(nrm(a.th - a.dth), -0.09, 0.09); ctx.save(); ctx.translate(x + 4, a.y + 5); ctx.rotate(a.dth); ctx.fillStyle = 'rgba(8,12,34,0.4)'; ctx.fillRect(-42, -17, 84, 34); ctx.restore();
+  ctx.save(); ctx.translate(x, a.y); ctx.rotate(a.dth); ctx.drawImage(sp0, -TRK.L / 2, -(TRK.W + 6) / 2); ctx.fillStyle = 'rgba(40,30,30,0.55)'; for (let k = 0; k < a.dmg * 9; k++) ctx.fillRect(-34 + (k * 29 % 62), -12 + (k * 17 % 24), 5, 3);
   ctx.translate(TRK.L / 2 + 9, 0); ctx.fillStyle = a.down ? '#e2a61e' : '#b08a30'; ctx.fillRect(a.down ? -2 : 0, -18.5, 5, 37); if (a.down && a.load > 0.02) { ctx.fillStyle = 'rgb(226,234,248)'; ctx.beginPath(); ctx.ellipse(-4, 0, 3 + Math.min(1, a.load / 2) * 6, 15, 0, 0, TAU); ctx.fill(); } ctx.restore();
   if (a.st === 'dead' && Math.random() < 0.4) G.parts.push({ kind: 'puff', x: a.x + Math.cos(a.th) * 30, y: a.y + Math.sin(a.th) * 30, vx: rn(-8, 8), vy: -20, t: 1 });
 }
-function crewLights(l, cam) { const a = G.crew; if (!a || a.st === 'off' || a.st === 'dead') return; const x = a.x - cam; if (x < -300 || x > VW + 300) return; headCone(l, x + Math.cos(a.th) * 44, a.y + Math.sin(a.th) * 44, a.th, 200, 0.5); amber(l, x, a.y, 80, 0.45 + 0.4 * Math.sin(G.t * 7)); }
+function crewLights(l, cam) { for (const a of crews()) crewLight1(a, l, cam); }
+function crewLight1(a, l, cam) { if (a.st === 'off' || a.st === 'dead') return; const x = a.x - cam; if (x < -300 || x > VW + 300) return; headCone(l, x + Math.cos(a.th) * 44, a.y + Math.sin(a.th) * 44, a.th, 200, 0.5); amber(l, x, a.y, 80, 0.45 + 0.4 * Math.sin(G.t * 7)); }
 // ── who does which door: the list, with the clock stopped ──
 function dispatchInput(inp) {
   const e = inp.e, D = World.clients, n = D.length; G.dsel = clamp(G.dsel || 0, 0, n - 1); if (e.up) { G.dsel = (G.dsel + n - 1) % n; Audio.blip(); } if (e.down) { G.dsel = (G.dsel + 1) % n; Audio.blip(); }
   if (e.left || e.right) { const r = Math.ceil(n / 2), k = G.dsel < r ? G.dsel + r : G.dsel - r; G.dsel = Math.min(k, n - 1); Audio.blip(); }
-  if (e.x) { const x = D[G.dsel].gap.x, c = cr(); if (c.asg[x]) delete c.asg[x]; else if (hisDoors().length >= holdMax()) { Audio.bad(); G.listMsg = [drv().n + ' : « ' + (holdMax() === 7 ? 'Sept' : 'Six') + ', c\'est mon maximum, boss. »', G.t]; return; } else c.asg[x] = 1; Audio.blip(); Save.store(); } if (e.tri) { splitDoors(); Audio.ding(); Save.store(); } if (e.sq || e.o) { G.list = false; Audio.blip(); }
+  if (e.x) { const x = D[G.dsel].gap.x, c = cr(), U = [1, 2, 3].filter((u) => u === 3 ? G.crew3 : cw(u)); let u = +c.asg[x] || 0; for (;;) { u = U.find((k) => k > u) || 0; if (!u) { delete c.asg[x]; break; } const f = withU(u, () => hisDoors().length < holdMax()); if (f) { c.asg[x] = u; break; } G.listMsg = [withU(u, () => drv().n + ' : « ' + (holdMax() === 7 ? 'Sept' : 'Six') + ', c\'est mon maximum, boss. »'), G.t]; Audio.bad(); } Audio.blip(); Save.store(); }
+  if (e.r1 && !G.crew3) { G.list = false; if (!callSub()) Audio.bad(); return; }
+  if (e.tri) { splitDoors(); Audio.ding(); Save.store(); } if (e.sq || e.o) { G.list = false; Audio.blip(); }
 }
-const whoTag = (q, x, y) => { if (!act2() || !cr().crew) return; const h = his(q); ctx.fillStyle = h ? '#c8323a' : '#2e6244'; rrect(ctx, x, y - 8, 46, 16, 5); ctx.fill(); txt(h ? drv().n.slice(0, 7) : 'toi', x + 23, y + 1, 10.5, '#fff', 'center', 800); };
+const whoTag = (q, x, y) => { if (!act2() || !anyCrew()) return; const u = unitOf(q), h = u > 0; ctx.fillStyle = ['#2e6244', '#c8323a', '#3a6ab0', '#6a6a74'][u]; rrect(ctx, x, y - 8, 46, 16, 5); ctx.fill(); txt(h ? withU(u, () => drv().n).slice(0, 7) : 'toi', x + 23, y + 1, 10.5, '#fff', 'center', 800); };
 // ── the kitchen: the team ──
 function crewRows() {
-  const c = cr(), R = []; if (c.crew) { const g = guy(); R.push({ g, id: c.crew.id, mine: true, name: g.n, right: money(wageOf()), on: true, desc: g.t + ' · ' + (c.crew.nights || 0) + ' nuits, ' + (c.crew.xp || 0) + ' driveways.', act: () => { if (H.sure !== 'fire') { H.sure = 'fire'; H.msg = ['✕ encore pour mettre ' + g.n + ' dehors.', '']; Audio.blip(); } else { H.sure = null; fire(); } } }); }
-  for (const i of c.cand || []) { const g = GUYS[i]; R.push({ g, id: i, name: g.n, right: money(g.wage), on: !c.crew, desc: c.crew ? 'Y a juste un truck de trop. Un gars à la fois.' : g.t, act: () => hire(i) }); }
-  const d = c.red.dmg, cost = Math.max(1, Math.round(d * RED_COST)); if (d > 0.03) R.push({ name: 'Réparer le vieux rouge', right: money(cost), bar: d, on: canPay(cost), desc: d > 0.8 ? 'Y part même pas. Sans ça, ton gars reste chez eux.' : 'Passé la moitié, y peut lâcher en pleine nuit.', act: () => { pay(cost); c.red.dmg = 0; Audio.clang(); H.msg = null; } });
+  const c = cr(), R = [], free = c.t3 ? !c.crew || !c.crew2 : !c.crew; for (const u of [1, 2]) if (cw(u)) withU(u, () => { const g = guy(), k = 'fire' + u; R.push({ g, u, id: cw().id, mine: true, name: g.n, right: money(wageOf()), on: true, desc: g.t, act: () => { if (H.sure !== k) { H.sure = k; H.msg = ['✕ encore pour mettre ' + g.n + ' dehors.', '']; Audio.blip(); } else { H.sure = null; fire(u); } } }); });
+  for (const i of c.cand || []) { const g = GUYS[i]; R.push({ g, id: i, name: g.n, right: money(g.wage), on: free, desc: g.t, act: () => hire(i) }); }
+  for (const u of [1, 2]) { const T1 = rd(u); if (!T1) continue; const d = T1.dmg, cost = Math.max(1, Math.round(d * RED_COST)), nm = u === 1 ? 'le vieux rouge' : T1.n; if (d > 0.03) R.push({ name: 'Réparer ' + nm, tr: u, right: money(cost), bar: d, on: canPay(cost), desc: d > 0.8 ? 'Y part même pas. Sans ça, ton gars reste chez eux.' : 'Passé la moitié, y peut lâcher en pleine nuit.', act: () => { pay(cost); T1.dmg = 0; Audio.clang(); H.msg = null; } }); }
   return R;
 }
-function crewCard(q, y, on) { const pip = (x, l, v) => { txt(l, x, y + 1, 11, '#7d8a9b', 'left', 800); for (let k = 0; k < 5; k++) { ctx.fillStyle = k < v ? '#ffb84a' : '#2a3440'; ctx.fillRect(x + 44 + k * 10, y - 4, 8, 9); } }; const F = q.mine; pip(300, 'vite', F ? lvlUp('v') : q.g.v); pip(410, 'soin', F ? lvlUp('s') : q.g.s); pip(520, 'fiable', q.g.f); ctx.fillStyle = rgb(q.g.coat); ctx.fillRect(140, y - 1, 16, 13); ctx.fillStyle = 'rgb(236,196,160)'; ctx.fillRect(143, y - 11, 10, 10); ctx.fillStyle = 'rgb(70,46,30)'; ctx.fillRect(142, y - 13, 12, 4); txt(q.name, 168, y + 1, 18, on ? '#f4f7fa' : '#7d8a9b', 'left', 800); if (F) txt('engagé', 696, y + 1, 13, '#7cf59a', 'right', 800); }

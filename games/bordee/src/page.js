@@ -20,7 +20,7 @@ function whyNight() {
   if (s.noel) return 'noel'; if (s.claims - (G.sum ? G.sum.back : 0) >= 30 && s.claims > s.paid * 0.35) return 'char'; if (N && s.done === N) return H1.length > 3 && H1.slice(0, -1).every((h) => h.net < net) ? 'best' : 'vert'; if (G.broke && s.done < N * 0.6) return 'hose';
   if (H1.length > 3 && net > 0 && H1.slice(0, -1).every((h) => h.net < net)) return 'best'; if ((s.crewP || 0) > (s.passes - (s.crewP || 0)) + 1) return 'driver'; if (half >= 2 && half >= red) return 'ville'; if (red >= 2) return 'oubli'; if (s.side > s.paid && s.side > 8) return 'jobs'; if (s.paid < 1 && D.some((d) => d.c.forf) && s.done > N / 2) return 'forf'; return net < 0 ? 'perte' : 'bon';
 }
-function headline() { const k = G.why || (G.why = whyNight()), A = HEAD[k], r = mulberry((((slot() || {}).seed || 1) * 7 + (cr() ? cr().hist.length : 0) * 131) >>> 0); return A[r() * A.length | 0].replace('{D}', drv && cr() && cr().crew && drv() ? drv().n : 'Ton gars'); }
+function headline() { const k = G.why || (G.why = whyNight()), A = HEAD[k], r = mulberry((((slot() || {}).seed || 1) * 7 + (cr() ? cr().hist.length : 0) * 131) >>> 0); return A[r() * A.length | 0].replace('{D}', drv() ? drv().n : 'Ton gars'); }
 function kidKind() {
   const s = G.st, B = s.claimsBy || {}, k = G.why; if (s.noel === 'in' || k === 'noel') return 'noel'; if (B.ville || B.plow || B.city) return 'ville'; if (Dmg.patched || B.pole) return 'poteau'; if (k === 'char') return 'char'; if (k === 'vert') return 'vert'; if (k === 'hose' || G.broke) return 'hose'; if ((Rw.n.donut || 0) > 0) return 'beigne'; if (L.ev && L.ev.party) return 'party'; if (k === 'oubli') return 'rouge'; if (G.fell >= 19) return 'grosse';
   return ['dodo', 'papa', 'chat', 'papa', 'dodo'][(cr() ? cr().hist.length : 0) % 5];
@@ -28,9 +28,9 @@ function kidKind() {
 const WHYD = { bye: 'parti', last: 'dernière chance', red: 'oublié', half: 'à moitié', pick: 'enchanté', hap: 'content', forf: 'content' };
 const whyd = (d) => { const w = WHYD[d.k]; return /[éti]$/.test(w) && d.k !== 'half' ? w + (/^Mme/.test(d.n) ? 'e' : /^Les/.test(d.n) ? 's' : '') : w; };
 function pageLines() {   // the money, only what moved
-  const s = G.st, L1 = [], P = (a, v, c) => { if (Math.abs(v) > 0.004) L1.push([a, v, c]); }, B = G.sum ? G.sum.back : 0, nm = drv && cr() && cr().crew ? drv() && drv().n : null;
+  const s = G.st, L1 = [], P = (a, v, c) => { if (Math.abs(v) > 0.004) L1.push([a, v, c]); }, B = G.sum ? G.sum.back : 0, nm = payN();
   P(s.passes ? s.passes + (s.passes > 1 ? ' passes, ' : ' passe, ') + s.done + (s.done > 1 ? ' vertes' : ' verte') + (s.half ? ', ' + s.half + (s.half > 1 ? ' jaunes' : ' jaune') : '') : 'les clients', s.paid); P(s.sideN > 1 ? s.sideN + ' jobs à côté' : 'une job à côté', s.side); P('les tips', s.tips); P('Marcel a perdu ses paris', s.bets || 0);
-  P('le gaz', -s.fuelCost); P(nm ? 'la paye de ' + nm : 'la paye', -(s.wage || 0)); P(G.broke ? 'du tape pour la hose' : 'réparé en route', -s.repairs); P(s.hits > 1 ? 'les chars accrochés' : 'un char accroché', -(s.claims - B), 1); P('des forfaits rendus', -B, 1); return L1;
+  P('le gaz', -s.fuelCost); P(nm === 'paye' || nm === 'les gars' ? 'la paye' + (nm === 'paye' ? '' : ' des gars') : 'la paye de ' + nm, -(s.wage || 0)); P(G.broke ? 'du tape pour la hose' : 'réparé en route', -s.repairs); P(s.hits > 1 ? 'les chars accrochés' : 'un char accroché', -(s.claims - B), 1); P('des forfaits rendus', -B, 1); return L1;
 }
 function pageScreen() {
   const s = G.st, c = cr(), Z = G.sum || { list: [], jar0: 0, jar1: G.cash }, y0 = c ? c.y : 1965, F = handOf(y0), p = G.plan, nth = c ? c.hist.length : 1; openBook(true);
