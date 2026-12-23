@@ -130,7 +130,7 @@ function impact(hit, v, idx, scrape = false) {
   if (idx < 11 && lvl >= 1) { const c = Math.cos(P.th), s = Math.sin(P.th), dx = hit.x - P.x, dy = hit.y - P.y; P.dents.push({ x: clamp(dx * c + dy * s, -TRK.L / 2 + 2, TRK.L / 2 - 3), y: clamp(-dx * s + dy * c, -TRK.W / 2 + 1, TRK.W / 2 - 2), l: lvl, r: Math.random() }); if (P.dents.length > 24) P.dents.shift(); }
   // what happens to the other side
   if (o && lvl > prev) { const rep = G.rep, compl = G.st.compl; consequences(w.type, o, lvl, hit); if (easy() || kiss) { G.rep = rep; G.st.compl = compl; } }
-  if (w.type === 'wall') Dmg.decals.push({ kind: 'crack', x: hit.x, y: hit.y, l: lvl, r: Math.random() * 1e6 | 0, side: o.side });
+  if (w.type === 'wall' && !siteNear(hit.x, 3)) Dmg.decals.push({ kind: 'crack', x: hit.x, y: hit.y, l: lvl, r: Math.random() * 1e6 | 0, side: o.side });
   // money and the book
   if (claim) { G.cash -= claim; G.st.claims += claim; G.st.claimsBy[w.type] = (G.st.claimsBy[w.type] || 0) + claim; }
   if (kiss) G.st.taps = (G.st.taps || 0) + 1; else { G.st.hits++; G.st.hitsBy[lvl]++; trHit(w.type, lvl, kmh); rwHit(lvl); } G.st.worst = Math.max(G.st.worst, kmh);

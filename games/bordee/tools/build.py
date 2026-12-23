@@ -1,7 +1,7 @@
 import pathlib
 root = pathlib.Path(__file__).resolve().parent.parent
 src = root / 'src'
-js = '\n'.join((src / f).read_text() for f in ['core.js', 'years.js', 'art.js', 'ink.js', 'street.js', 'sim.js', 'damage.js', 'dash.js', 'jobs.js', 'radio.js', 'life.js', 'trophies.js', 'career.js', 'crew.js', 'fleet.js', 'convoy.js', 'summer.js', 'company.js', 'bids.js', 'rewards.js', 'story.js', 'saga.js', 'night.js', 'dawn.js', 'page.js', 'voice.js', 'home.js', 'panels.js', 'office.js', 'desk.js', 'gens.js', 'debug.js', 'game.js'])
+js = '\n'.join((src / f).read_text() for f in ['core.js', 'years.js', 'art.js', 'ink.js', 'street.js', 'sim.js', 'damage.js', 'dash.js', 'jobs.js', 'radio.js', 'life.js', 'trophies.js', 'career.js', 'crew.js', 'fleet.js', 'convoy.js', 'coney.js', 'summer.js', 'company.js', 'bids.js', 'rewards.js', 'story.js', 'saga.js', 'night.js', 'dawn.js', 'page.js', 'voice.js', 'home.js', 'panels.js', 'office.js', 'desk.js', 'gens.js', 'choices.js', 'debug.js', 'game.js'])
 import base64
 faces = '\n'.join('@font-face{font-family:"%s";src:url(data:font/woff2;base64,%s) format("woff2");font-weight:%s}' % (n, base64.b64encode((src / 'fonts' / (f + '.woff2')).read_bytes()).decode(), w) for n, f, w in [('Perron', 'ui', '100 900'), ('PerronMono', 'mo', '100 800'), ('Affiche', 'os', '200 700'), ('Therese', 'th', '400'), ('Louise', 'lo', '400')])
 html = f'''<!doctype html>

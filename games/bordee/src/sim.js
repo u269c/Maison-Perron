@@ -20,7 +20,7 @@ function initSnow(start) {
   for (const p of World.poles) solid(p.x - 3, p.y - 3, 6, 6, 3);
   for (const h of World.hydrants) solid(h.x - 3, h.y - 3, 7, 7, 3);
   for (const t of World.trees) solid(t.x - 3, t.y - 3, 6, 6, 3);
-  for (const c of World.cars) { solid(c.x + 1, c.y + 1, c.w - 2, c.h - 2, 2, c.id); c.cells = 0; c.fall = start; c.thrown = 0; c.mine = 0; c.compl = false; c.hit = false; }
+  coneySolid(solid); for (const c of World.cars) { solid(c.x + 1, c.y + 1, c.w - 2, c.h - 2, 2, c.id); c.cells = 0; c.fall = start; c.thrown = 0; c.mine = 0; c.compl = false; c.hit = false; }
   for (let i = 0; i < S.D.length; i++) if (S.M[i] === 2) World.cars[S.CID[i]].cells++;
   for (let cy = 0; cy < GH; cy++) for (let cx = 0; cx < GW; cx++) { const i = cy * GW + cx; if (S.M[i]) continue; const x = cx * CS, y = cy * CS - yo(x);
     let d = start * (0.92 + 0.16 * (S.noise[i] / 255));

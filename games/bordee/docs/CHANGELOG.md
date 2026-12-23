@@ -1,5 +1,18 @@
 # La Grande Embordée: what changed
 
+New in 0.25: The city is now called Coney Island. Signs, cones, holes in the street that outlive everybody, choices that show their price, and a garage that costs days.
+
+- **Coney Island.** Up to 50 posts of stacked signs per street (no parking, street cleaning, permit zones, exceptions to the exceptions), readable and contradicting each other. 13 at first, more every decade. Posts fold when you hit them.
+- **Cones.** Small, big, barrels, and wooden barricades with a lamp in the 60s: about 30 on the street in 1965, 120 by 2015. The blade pushes them, carries them, buries them. They reserve parking spots, sit on cars and guard nothing at all.
+- **Construction sites.** One to six holes per street, always in the same place, winter after winter: trench, pipe, frozen backhoe, a tree once it has been there ten years, and a board with the crossed-out end dates. The first one never closes. Nobody works there, except once per career.
+- **Neighbours** stop in front of the signs and try to work out if they can park.
+- **Choices show their price.** Every answer on a card says what it does (cash, family, reputation, clients, rest, truck). About 80 of the answers that gave nothing were changed so there is a real trade; December 24th is now a real choice.
+- **Family counts.** Five hearts on the fridge: each storm costs one, a supper gives one. At four you get an extra day after each storm; at zero you lose one.
+- **The garage takes days.** Small jobs share one day, a big job takes a day by itself, a dead engine takes two. Tick what goes in. No days left: the mechanic works overnight for half as much again.
+- Ten new morning cards, three trophies replaced (still 99).
+
+Tests: coney.py 10 of 10, prices.py lists every card and finds no choice where both answers do the same thing; v19, qa18, fleet, office, gens and years clean; 4 careers played by bots with no crash.
+
 New in 0.24: Three generations, winters that pass, side stories, three endings and quick starts.
 
 - **Generations.** Gérard hands the keys to Louise in 1990, Louise to Max in 2015. A page with what the old one did, then pick what the new one is good at (grip, talk, or the ear for engines). The old one leaves with a share; the company follows with its debts.
