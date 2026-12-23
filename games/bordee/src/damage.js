@@ -134,6 +134,7 @@ function impact(hit, v, idx, scrape = false) {
   // money and the book
   if (claim) { G.cash -= claim; G.st.claims += claim; G.st.claimsBy[w.type] = (G.st.claimsBy[w.type] || 0) + claim; }
   if (kiss) G.st.taps = (G.st.taps || 0) + 1; else { G.st.hits++; G.st.hitsBy[lvl]++; trHit(w.type, lvl, kmh); rwHit(lvl); } G.st.worst = Math.max(G.st.worst, kmh);
+  if (claim) Night.due = true;   // no taking a bill back by closing the page
   if (!kiss) G.st.log.push({ min: G.min, type: w.type, l: lvl, kmh, claim, part: main, scrape });
   // feel it
   const metal = METAL[w.type];

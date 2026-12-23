@@ -1,0 +1,86 @@
+// ── DEBUG ──────────────────────────────────────────────────────────────
+// △ on the "Choisis ta game" screen. A fourth game that lives apart: its own save ('bordee.debug'), nothing it does reaches
+// the three real ones, their trophies or their records. In there, L3 (or the Create button, or G) opens this panel anywhere.
+const DBG = { on: false, open: false, tab: 0, cur: 0, sm: 0, god: false, info: true, card: 0, msg: '', tr: 0, real: '',
+  enter() { Save.store(); this.real = JSON.stringify(Save.d); this.on = true; this.open = true; this.tab = 0; this.cur = 0; let s = null; try { s = JSON.parse(localStorage.getItem('bordee.debug') || 'null'); } catch (e) { /* none */ } Save.d.slots[3] = s; Save.d.cur = 3; Save.d.tr = { ...(Save.d.tr || {}) }; Save.d.cnt = {}; this.has = !!(s && s.car); if (!this.has) { this.start({}); this.open = true; } else { fixCar(s.car); resetNight(s.seed); openHub(); this.open = true; } },
+  off() { if (!this.on) return; this.on = false; this.open = false; G.dbg = 1; this.god = false; for (const k in Save.d) delete Save.d[k]; Object.assign(Save.d, JSON.parse(this.real)); Save.load(); loadStreet(slot() ? slot().seed : newSeed(), slot() ? slot().extra : []); },
+  store() { try { localStorage.setItem('bordee.debug', JSON.stringify(Save.d.slots[3])); } catch (e) { /* full */ } },
+  // build a career at a given point: o = { seed, y, k, cash, act, up, crew, night, … }
+  start(o) {
+    const s = { seed: o.seed || newSeed(), nights: 0, best: null, coachDone: !o.tuto, extra: [] }; Night.drop(3); Save.d.slots[3] = s; Save.d.cur = 3; const c = newCareer(s); fixCar(c); c.y = o.y || 1965; c.wn = c.y - 1965; planWinter(c, s.seed); c.k = o.k || 0; c.cash = o.cash == null ? C0.cash : o.cash; c.rep = o.rep || 3; for (const u of o.up || []) c.up[u] = true; loadStreet(s.seed, []);
+    for (let y = Math.max(1965, c.y - 1); y <= c.y; y++) for (let k = 0; k < (y < c.y ? STORMS_N : c.k); k++) c.hist.push({ y, k, d: (c.plan[k] || {}).d || k * 9, cm: 14, done: 5, n: World.clients.length, net: 40, cash: 40 * k, moved: 60, passes: 12, side: 1, hits: 1, L: 40, km: 1.4, top: 30 }); s.nights = c.hist.length;
+    if (o.doors) { const F = freeGaps(); while (World.clients.length < o.doors && F.length) { s.extra.push(F.splice(Math.random() * F.length | 0, 1)[0].x); loadStreet(s.seed, s.extra); } }
+    if (o.forf) World.clients.slice(0, o.forf).forEach((q) => { c.forf[q.gap.x] = 72; c.grn = c.grn || {}; c.grn[q.gap.x] = { n: c.k, g: c.k }; });
+    if (o.act >= 2) { c.up.quatre = true; c.act = 2; c.red = { dmg: 0.1 }; c.asg = {}; rollGuys(c); hubStreet(); if (o.crew != null) { hire(o.crew); H.msg = null; } }
+    if (o.set) o.set(c, s); this.store();
+    if (o.end) { G.state = 'winter'; hubStreet(); } else if (o.night) { startNight(); if (o.tuto) G.state = 'intro'; } else { if (c.k && !c.news) morning(c); openHub(); } this.open = false;
+  },
+  say(s) { this.msg = s; this.msgT = G.t; },
+  hub() { return G.state === 'hub'; }, play() { return G.state === 'play'; },
+  tabs: [
+    ['DÉPART', () => [
+      ['Première nuit, avec la leçon', '', () => DBG.start({ night: 1, tuto: 1 })],
+      ['Première nuit, sans la leçon', '', () => DBG.start({ night: 1 })],
+      ['24 décembre 1965', '', () => DBG.start({ k: 1, cash: 60, night: 1 })],
+      ['Nuit 3 : le tip de Conrad', '', () => DBG.start({ k: 2, cash: 95, night: 1 })],
+      ['Milieu de l\'hiver 1, dans la cuisine', '', () => DBG.start({ k: 4, cash: 160, forf: 2, up: ['sable', 'spot'] })],
+      ['Le printemps, fin de l\'hiver 1', '', () => DBG.start({ k: 8, cash: 420, forf: 3, end: 1 })],
+      ['Le jour du 4×4', '1 000 $', () => DBG.start({ k: 6, cash: 1000 })],
+      ['Acte II, premier driver', '', () => DBG.start({ y: 1966, k: 1, cash: 240, act: 2, doors: 10 })],
+      ['Acte II, rue pleine, Lucille, tout le gear', '', () => DBG.start({ y: 1967, k: 3, cash: 700, act: 2, doors: 14, crew: 4, forf: 6, up: GEAR.map((q) => q.k) })],
+      ['Dans le trou', '−120 $', () => DBG.start({ k: 4, cash: -120, set: (c) => { c.deb = 0; } })],
+    ]],
+    ['LA NUIT', () => [
+      ['Avancer', () => DBG.play() ? clock(G.min) : 'pas en camion', () => DBG.jump(G.min + 60), (d) => DBG.jump(G.min + (d > 0 ? 30 : 0))],
+      ['Aller au plow de la Ville', '3 h 28', () => DBG.jump(328)], ['Aller à la fin', '6 h 50', () => DBG.jump(530)], ['Finir la nuit drette là', '7 h', () => { if (DBG.need()) { G.modal = null; G.skip = 0; G.min = 539.9; DBG.open = false; } }],
+      ['L\'horloge', () => '×' + (G.dbg || 1), null, (d) => { const V = [0, 1, 4, 15, 60], i = clamp(V.indexOf(G.dbg == null ? 1 : G.dbg) + d, 0, 4); G.dbg = V[i] || 0.0001; }],
+      ['Toutes les portes', 'vertes', () => DBG.fill(0.2)], ['Toutes les portes', 'rouges', () => DBG.fill(18)], ['Neige', '+5 cm', () => { if (DBG.need()) { fall(5); G.fell += 5; clientsCheck(); } }],
+      ['Dégâts sur le truck', () => Math.round(PART_KEYS.reduce((a, k) => a + Truck.dmg[k], 0) / PART_KEYS.length * 100) + ' %', null, (d) => { for (const k of PART_KEYS) Truck.dmg[k] = clamp(Truck.dmg[k] + d * 0.25, 0, 1); }],
+      ['La tank', () => Math.round(Truck.fuel) + ' L', null, (d) => { Truck.fuel = clamp(Truck.fuel + d * 15, 1, Truck.tank || 76); }],
+      ['Péter la hose', '', () => { if (DBG.need()) { Truck.stress = 0; Truck.hose = 0; Truck.down = false; G.broke = true; G.modal = { kind: 'hose', sel: 0 }; DBG.open = false; } }],
+      ['Incassable, tank pleine', () => DBG.god ? 'ON' : 'OFF', () => { DBG.god = !DBG.god; }, () => { DBG.god = !DBG.god; }],
+      ['Le téléphone : driver absent', '', () => { if (!DBG.need()) return; if (!G.crew) return DBG.say('Ça prend un driver.'); G.crew.at = 999; G.crew.why = 'absent'; G.agents = G.agents.filter((a) => a !== G.crew); G.crew.st = 'off'; callUp('absent'); DBG.open = false; }],
+      ['Le téléphone : le réveillon', '', () => { if (DBG.need()) { callUp('noel'); DBG.open = false; } }],
+    ]],
+    ['LA CARRIÈRE', () => { const c = cr(), all = DBG.cards(); return [
+      ['La jarre', () => money(DBG.play() ? G.cash : c.cash), null, (d, big) => { const v = d * (big ? 500 : 25); if (DBG.play()) G.cash += v; else c.cash = +(c.cash + v).toFixed(2); }],
+      ['La nuit', () => (c.k + 1) + '/8 · ' + (c.plan[c.k] ? dateS(dayAt(c, c.plan[c.k].d)) + ' · ' + c.plan[c.k].cm + ' cm' : 'printemps'), null, (d) => { c.k = clamp(c.k + d, 0, STORMS_N - 1); if (DBG.hub()) openHub(); }],
+      ['L\'hiver', () => wName(c), null, (d, big) => { c.y = clamp(c.y + d * (big ? 10 : 1), 1965, 2039); c.wn = c.y - 1965; planWinter(c, slot().seed); if (DBG.hub()) openHub(); }],
+      ['Partir la nuit', '', () => { c.k = Math.min(c.k, STORMS_N - 1); startNight(); DBG.open = false; }], ['Retour à la cuisine', '', () => { c.k = Math.min(c.k, STORMS_N - 1); openHub(); DBG.open = false; }], ['Voir le printemps', '', () => { c.k = STORMS_N; hubStreet(); G.state = 'winter'; DBG.open = false; }],
+      ['Réputation', () => '★'.repeat(Math.round(DBG.play() ? G.rep : c.rep)), null, (d) => { c.rep = G.rep = clamp(Math.round(c.rep) + d, 0, 5); }],
+      ['Les cœurs de tout le monde', () => '♥ ' + Math.min(...World.clients.map(moodOf)), null, (d) => { for (const q of World.clients) c.mood[q.gap.x] = clamp(moodOf(q) + d, 0, 5); }],
+      ['Portes', () => String(World.clients.length), null, (d) => { const s = slot(); s.extra = s.extra || []; if (d < 0) s.extra.pop(); else { const F = freeGaps(); if (F.length) s.extra.push(F[Math.random() * F.length | 0].x); } if (DBG.hub()) hubStreet(); else DBG.say('Compte à la prochaine nuit.'); }],
+      ['Tout le gear du catalogue', () => GEAR.filter((q) => own(q.k)).length + '/' + GEAR.length, () => { const all = GEAR.every((q) => own(q.k)); for (const q of GEAR) if (q.k !== 'quatre') c.up[q.k] = !all; }],
+      ['Une carte, dans la cuisine', () => all[DBG.card][0] + ' · ' + all[DBG.card][1], () => { const k = all[DBG.card][2]; if (!DBG.hub()) { c.k = Math.min(c.k, STORMS_N - 1); openHub(); } c.news = { ...k, r: null }; c.q = []; H.open = 'news'; H.cur = 0; H.nk = 0; DBG.open = false; }, (d, big) => { DBG.card = (DBG.card + d * (big ? 10 : 1) + all.length * 10) % all.length; }],
+      ['Le driver', () => c.crew ? guy().n : c.act >= 2 ? 'personne' : 'Acte II', null, (d) => { if (!(c.act >= 2)) return DBG.say('Commence par l\'Acte II.'); const i = c.crew ? c.crew.id : -1; hire((i + d + GUYS.length) % GUYS.length); H.msg = null; }],
+      ['L\'expérience du driver', () => c.crew ? (c.crew.xp || 0) + ' driveways' : '—', null, (d) => { if (c.crew) c.crew.xp = Math.max(0, (c.crew.xp || 0) + d * 20); }],
+    ]; }],
+    ['L\'ÉTAT', () => [
+      ['Les chiffres à l\'écran', () => DBG.info ? 'ON' : 'OFF', () => { DBG.info = !DBG.info; }, () => { DBG.info = !DBG.info; }],
+      ['Un trophée, pour voir', () => TROPHY[DBG.tr][2] || TROPHY[DBG.tr][1], () => { const id = TROPHY[DBG.tr][1]; delete trGot()[id]; ach(id); DBG.open = false; }, (d, big) => { DBG.tr = (DBG.tr + d * (big ? 10 : 1) + TROPHY.length) % TROPHY.length; }],
+      ['Copier l\'état', 'pour Claude', () => { try { navigator.clipboard.writeText(JSON.stringify({ v: VERSION, slot: slot(), min: G.min, state: G.state })).then(() => DBG.say('Copié. Colle ça dans la conversation.'), () => DBG.say('Le presse-papier est bloqué ici.')); } catch (e) { DBG.say('Le presse-papier est bloqué ici.'); } }],
+      ['Nouvelle rue', () => 'seed ' + slot().seed, () => DBG.start({})],
+      ['Sortir du debug', 'tes trois games ont pas bougé', () => { DBG.off(); resetNight(); G.state = 'title'; G.sel = 0; }],
+    ]],
+  ],
+  cards() { return [...Object.keys(STORY).map((s) => [s, tOf(STORY[s].h) || 'À matin', { s }]), ...NEWS.map((q, i) => ['news ' + (i + 1), tOf(q.h) || 'À matin', { i }])]; },
+  need() { if (this.play()) return true; this.say('Embarque dans le truck d\'abord.'); Audio.bad(); return false; },
+  jump(to) { if (!this.need()) return; to = Math.min(to, 538); if (to <= G.min) return; G.modal = null; G.skip = to - G.min; G.skipWhy = 'Debug'; this.open = false; },
+  fill(v) { if (!this.need()) return; for (const c of World.clients) for (const i of [...c.cells, ...c.mouthCells]) Snow.D[i] = v; clientsCheck(); },
+  input(inp) {   // true: the game holds its breath
+    const e = inp.e; if (G.state === 'title') { this.off(); return false; }
+    if (this.god) { for (const k of PART_KEYS) Truck.dmg[k] = 0; Truck.fuel = Truck.tank || 76; if (Truck.hose < 1) Truck.hose = 1; }
+    if (e.dbg) { this.open = !this.open; Audio.blip(); if (this.open) { Audio.tires(0); Audio.blade(0, 0, 0); } return true; } if (!this.open) return false;
+    if (e.o || e.opt) { this.open = false; Audio.blip(); return true; }
+    if (e.sq || e.r1 || e.l1) { this.tab = (this.tab + (e.l1 ? 3 : 1)) % 4; this.cur = 0; Audio.blip(); return true; }
+    const R = this.tabs[this.tab][1](), n = R.length; if (e.up) { this.cur = (this.cur + n - 1) % n; Audio.blip(); } if (e.down) { this.cur = (this.cur + 1) % n; Audio.blip(); }
+    const r = R[this.cur]; this.rep = inp.h.left || inp.h.right ? (this.rep || 0) + 1 : 0; const go = e.left || e.right || (this.rep > 24 && this.rep % 5 === 0);
+    if (go && r[3]) { r[3](inp.h.left ? -1 : 1, !!inp.h.tri); if (e.left || e.right) Audio.blip(); this.store(); } else if (e.x) { if (r[2]) { Audio.ding(); r[2](); } else if (r[3]) r[3](1, false); if (this.on) this.store(); } return true;
+  },
+  draw() {
+    if (!this.on) return; ctx.globalAlpha = 1; if (!this.open) { txt('DEBUG · ' + (Input.last === 'pad' ? 'L3' : 'G'), VW - 12, VH - 8, 11, '#ff9ad6', 'right', 800, MONO); if (this.info && G.state === 'play') { const P = Truck; txt([clock(G.min), 'min ' + G.min.toFixed(0), 'x ' + P.x.toFixed(0) + ' y ' + (P.y - yo(P.x)).toFixed(0), (P.v * 3.6).toFixed(0) + ' km/h', P.drive, 'neige ' + G.fell.toFixed(1), 'seed ' + World.seed, G.dbg && G.dbg !== 1 ? '×' + G.dbg : ''].join(' · '), VW / 2, VH - 8, 11, '#ff9ad6', 'center', 700, MONO); } return; }
+    ctx.fillStyle = 'rgba(4,6,14,0.55)'; ctx.fillRect(0, 0, VW, VH); panel(150, 24, 660, 492, 0.97); let x = 174; this.tabs.forEach((t, i) => { ctx.font = '800 15px ' + MONO; const w = ctx.measureText(t[0]).width; txt(t[0], x, 50, 15, i === this.tab ? '#ff9ad6' : '#6f7c92', 'left', 800, MONO); if (i === this.tab) { ctx.fillStyle = '#ff9ad6'; ctx.fillRect(x, 62, w, 3); } x += w + 26; });
+    const R = this.tabs[this.tab][1](); R.forEach((r, i) => { const y = 90 + i * 28, on = i === this.cur, v = typeof r[1] === 'function' ? r[1]() : r[1]; if (on) { ctx.fillStyle = 'rgba(255,154,214,0.16)'; ctx.fillRect(162, y - 14, 636, 28); } txt(r[0], 176, y, 16, on ? '#fff' : '#c3cddb', 'left', on ? 800 : 700); if (v) { const s = (r[3] ? '◄ ' : '') + v + (r[3] ? ' ►' : ''); ctx.font = '800 14px ' + MONO; const w = ctx.measureText(s).width; txt(s, 784, y, w > 330 ? 14 * 330 / w : 14, on ? '#ffd23f' : '#9aa6c8', 'right', 800, MONO); } });
+    if (this.msg && G.t - this.msgT < 3) txt(this.msg, 174, 486, 14, '#ffb84a', 'left', 800); txt(kbz('✕ faire · ◄ ► changer (△ : gros pas) · □ onglet · ○ fermer'), 784, 504, 12, '#8794ab', 'right', 700);
+  },
+};

@@ -37,7 +37,7 @@ function jobsStep(dt) {
   if ((G.t * 4 | 0) === ((G.t - dt) * 4 | 0)) return;
   for (const j of open) {
     j.cov = Math.min(covOf(j.cells) / j.need, j.mouth ? covOf(j.mouth) / 0.65 : 9);
-    if (j.cov >= 1) { j.state = 'done'; j.cov = 1; G.cash += j.pay; G.st.side += j.pay; G.st.sideN++; G.rep += 0.1; bump('side'); if (j.kind === 'hydrant') bump('hyd'); if (j.kind === 'station') ach('gazfree'); if (j.kind === 'lot') ach('lot'); Audio.ding(); rumble(0.4, 0.5, 200);
+    if (j.cov >= 1) { j.state = 'done'; j.cov = 1; G.cash += j.pay; G.st.side += j.pay; G.st.sideN++; G.rep += 0.1; bump('side'); if (G.st.sideN >= 3) ach('lot'); if (j.kind === 'hydrant') bump('hyd'); if (j.kind === 'station') ach('gazfree'); if (j.kind === 'lot') ach('lot'); Audio.ding(); rumble(0.4, 0.5, 200);
       if (j.kind === 'door') G.sideDoors.push(j.gap.x); if (j.kind === 'station') { G.st.freeGas = true; Truck.fuel = Truck.tank; }
       toast(T('jDone') + ' · ' + (j.kind === 'station' ? T('jFree') : '+' + money(j.pay)), 2.8); }
     else if (m > j.until && Math.abs(j.x - Truck.x) > 150) j.state = 'gone';   // they wait if you're on it
@@ -81,10 +81,10 @@ function drawDoors(cam) {
     const s = N ? -1 : 1, slide = 4 + 4 * Math.sin(G.t * 2.4), y = (N ? 232 : 296) + yo(X) + s * slide, x = x0 + 28; ctx.globalAlpha = a; for (const [q, w] of [['rgba(10,14,26,0.35)', 6], [col, 3.5]]) { ctx.strokeStyle = q; ctx.lineWidth = w; ctx.lineJoin = ctx.lineCap = 'round'; ctx.beginPath(); for (const k of [0, 11]) { ctx.moveTo(x - 13, y - s * (k + 9)); ctx.lineTo(x, y - s * k); ctx.lineTo(x + 13, y - s * (k + 9)); } ctx.stroke(); } ctx.globalAlpha = 1;
   }
 }
-function edgeTags() {
-  const L = [], R = []; const put = (wx, s, col) => { const x = scrX(wx); if (x < 10) L.push([s, col]); else if (x > VW - 10) R.push([s, col]); };
-  if (doorsOn() && !(G.coach && G.coach.stage < 4)) for (const A of [L, R]) { const D = World.clients.filter((c) => c.state !== 'done' && !his(c) && (A === L ? scrX(c.gap.x + 28) < 10 : scrX(c.gap.x + 28) > VW - 10)); if (D.length) A.push([String(D.length), D.some((c) => c.state === 'refilled') ? '#ffd23f' : '#ff8a2a', true]); }   // how many of your doors are waiting that way
-  if (G.coach && G.coach.stage < 4) put(World.clients[G.coach.k].gap.x + 28, '', '#ffd23f');
-  for (const j of G.jobs) if (j.state === 'open') put(j.x, jobTag(j), jobCol(j)); for (const a of G.agents) if (a.kind === 'stuck' && !a.done) put(a.x, '!', '#ff8a7e'); if (G.crew && G.crew.st !== 'off') put(G.crew.x, G.crew.g.n, '#ff6a5a');
-  for (const [side, A] of [[-1, L], [1, R]]) A.slice(0, 5).forEach(([s, col, hs], i) => { ctx.font = '900 14px ' + UIF; const w = ctx.measureText(s).width + (hs ? 50 : 30), y = (side > 0 ? Math.max(176, (Rw.low || 0) + 14) : 176) + i * 32, x = side < 0 ? 8 : VW - 8 - w; ctx.globalAlpha = hs ? 0.6 : 1; ctx.fillStyle = 'rgba(10,16,28,0.85)'; rrect(ctx, x, y - 13, w, 26, 8); ctx.fill(); ctx.fillStyle = col; const ax = side < 0 ? x + 8 : x + w - 8; ctx.beginPath(); ctx.moveTo(ax, y); ctx.lineTo(ax - side * 9, y - 6); ctx.lineTo(ax - side * 9, y + 6); ctx.fill(); if (hs) house3(side < 0 ? x + 22 : x + 9, y - 9, col); if (s) txt(s, (side < 0 ? x + 21 : x + 9) + (hs ? 21 : 0), y + 1, 14, '#f4f7fa', 'left', 900);  ctx.globalAlpha = 1; });
+function edgeTags() {   // one at most: the nearest door still to do, only when none of yours is on the screen. No door left: the nearest job
+  const see = (x) => { const s = scrX(x); return s > 10 && s < VW - 10; }, near = (A, f) => A.slice().sort((a, b) => Math.abs(f(a) - Truck.x) - Math.abs(f(b) - Truck.x))[0]; let wx = null, s = '', col = '#ff8a2a', hs = true;
+  if (G.coach && G.coach.stage < 4) { wx = World.clients[G.coach.k].gap.x + 28; col = '#ffd23f'; if (see(wx)) return; }
+  else { const D = doorsOn() ? World.clients.filter((c) => c.state !== 'done' && !his(c)) : [], f = (c) => c.gap.x + 28; if (D.length) { if (D.some((c) => see(f(c)))) return; const c = near(D, f); wx = f(c); col = c.state === 'refilled' ? '#ffd23f' : '#ff8a2a'; }
+    else { const J = G.jobs.filter((j) => j.state === 'open'); if (!J.length || J.some((j) => see(j.x))) return; const j = near(J, (q) => q.x); wx = j.x; s = jobTag(j) + ' · '; col = jobCol(j); hs = false; } }
+  s += Math.round(Math.abs(wx - Truck.x) / PXM) + ' m'; const side = wx < Truck.x ? -1 : 1; ctx.font = '900 14px ' + UIF; const w = ctx.measureText(s).width + (hs ? 50 : 30), y = side > 0 ? Math.max(176, (Rw.low || 0) + 14) : 190, x = side < 0 ? 8 : VW - 8 - w; ctx.globalAlpha = 0.7; ctx.fillStyle = 'rgba(10,16,28,0.85)'; rrect(ctx, x, y - 13, w, 26, 8); ctx.fill(); ctx.fillStyle = col; const ax = side < 0 ? x + 8 : x + w - 8; ctx.beginPath(); ctx.moveTo(ax, y); ctx.lineTo(ax - side * 9, y - 6); ctx.lineTo(ax - side * 9, y + 6); ctx.fill(); if (hs) house3(side < 0 ? x + 22 : x + 9, y - 9, col); txt(s, (side < 0 ? x + 21 : x + 9) + (hs ? 21 : 0), y + 1, 14, '#f4f7fa', 'left', 900); ctx.globalAlpha = 1;
 }

@@ -15,7 +15,7 @@ const Pace = { log: [], last: 0, asked: 0, got(size, what) { this.log.push([+G.t
   const c = cr(), n = c ? c.hist.length : 9, k = c ? c.k : 3; if (n === 0) return 50; if (n <= 2 || (act2() && c.crew && (c.crew.nights || 0) < 2)) return 110; return [110, 150, 190, 210, 190, 160, 120, 100][k % 8] * (G.lvl === 2 ? 0.8 : 1); } };
 function rwNight() {
   Object.assign(Rw, { pend: [], pops: [], coins: [], pills: [], cur: null, n: {}, chain: 0, best: 0, chainT: 0, recT: 0, flash: null, flashN: 0, extra: 0, grades: [0, 0, 0], card: 11, rev: 0, atDoor: null }); Object.assign(Pace, { log: [], last: G.t, asked: 0 });
-  const c = cr(), n = c ? c.hist.length : 0, r = mulberry(((slot() || {}).seed || 1) * 31 + n * 977 + 5), P = BETS.filter((b) => b[3] <= n && !(b[0] === 'donut' && own('quatre')) && !(b[0] === 'fancy' && !World.clients.some((q) => q.picky && !his(q)))), used = {}; Rw.bets = [];
+  const c = cr(), n = c ? c.hist.length : 0, r = mulberry(((slot() || {}).seed || 1) * 31 + n * 977 + 5), P = BETS.filter((b) => b[3] <= n && !(b[0] === 'fancy' && !World.clients.some((q) => q.picky && !his(q)))), used = {}; Rw.bets = [];
   while (Rw.bets.length < 3 && P.length) { const b = P.splice(r() * P.length | 0, 1)[0]; if (used[b[0]]) continue; used[b[0]] = 1; Rw.bets.push({ k: b[0], n: b[1], s: b[2], have: 0, st: 0 }); }
 }
 // anything countable comes through here (bump() calls it too)
@@ -59,7 +59,7 @@ function rwStep(dt) {
 function offerSomething() {
   if (window.__calm && !window.__pace) return;
   const O = [], near = (A, r) => A.some((q) => Math.abs(q.x - Truck.x) < r), todo = World.clients.some((c) => c.state !== 'done' && !his(c));
-  if (todo) O.push(['clean', 95, 'une passe CLEAN ou mieux']); if (near(World.cans.filter((q) => !q.fly), 700)) O.push(['cans', 45, 'une poubelle dans les airs']); if (G.fell > 2 && Truck.drive !== 'awd') O.push(['donut', 50, 'un beigne']); if (L.peds.filter((p) => Math.abs(p.x - Truck.x) < 350).length > 1) O.push(['scoot', 30, 'tasse du monde au klaxon']);
+  if (todo) O.push(['clean', 95, 'une passe CLEAN ou mieux']); if (near(World.cans.filter((q) => !q.fly), 700)) O.push(['cans', 45, 'une poubelle dans les airs']); if (G.fell > 2) O.push(['donut', 50, 'un beigne']); if (L.peds.filter((p) => Math.abs(p.x - Truck.x) < 350).length > 1) O.push(['scoot', 30, 'tasse du monde au klaxon']);
   if (Rw.extra < 1 && !G.jobs.some((j) => j.state === 'open') && G.min < 460) O.push(['JOB']);
   const A = O.filter((o) => o[0] !== Rw.lastO), o = (A.length ? A : O)[Math.random() * (A.length || O.length) | 0]; if (!o) return; Rw.lastO = o[0]; if (o[0] === 'JOB') { Rw.extra++; offerDoor(); return; }
   Rw.flash = { k: o[0], t: o[1], t0: o[1], s: o[2] }; Rw.flashN++; Audio.tone(880, 0.09, 'square', 0.05); Audio.tone(1175, 0.12, 'square', 0.05, 0, 0.1);

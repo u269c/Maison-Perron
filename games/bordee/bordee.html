@@ -18,7 +18,7 @@ canvas{image-rendering:pixelated;image-rendering:crisp-edges;display:block}
 // ── LA GRANDE EMBORDÉE · Les Productions Maison Perron ─────────────────────
 // Act I slice: the first storm of winter 1965–66, rue Masson, one pickup, twelve driveways.
 // Everything is drawn in code and every sound is synthesized live. One file, no dependencies.
-const VERSION = '0.18';
+const VERSION = '0.19';
 const VW = 960, VH = 540;                 // the screen, in game pixels
 const PXM = 16;                           // pixels per metre
 const CS = 2;                             // snow cell size in pixels (12.5 cm)
@@ -37,10 +37,10 @@ const MONO = 'ui-monospace, "SF Mono", Menlo, Consolas, monospace';
 // ── SAVE ──────────────────────────────────────────────────────────────
 const Save = { d: { rumble: 2, cur: 0, slots: [null, null, null] },   // three games; each one keeps its street (a seed), its nights and its best
   load() { try { const s = JSON.parse(localStorage.getItem('bordee.v1') || 'null'), o = s || JSON.parse(localStorage.getItem('bordee.v0') || '{}'); if (s) Object.assign(this.d, s); else for (const k of ['rumble', 'dynCam', 'easy']) if (k in o) this.d[k] = o[k]; if (!Array.isArray(this.d.slots) || this.d.slots.length !== 3) this.d.slots = [null, null, null]; } catch (e) { try { const bad = localStorage.getItem('bordee.v1'); if (bad) localStorage.setItem('bordee.v1.bad', bad); } catch (_) { /* private mode */ } } },
-  store() { try { localStorage.setItem('bordee.v1', JSON.stringify(this.d)); } catch (e) { /* full */ } } };
+  store() { if (typeof DBG !== 'undefined' && DBG.on) return DBG.store(); const s = JSON.stringify(this.d); try { localStorage.setItem('bordee.v1', s); } catch (e) { try { for (const i of [0, 1, 2]) localStorage.removeItem('bordee.nuit.' + i); localStorage.setItem('bordee.v1', s); } catch (f) { /* no room at all, or a private window */ } } } };   // no room left: the careers go before the nights put aside
 Save.load();
 // another tab saved: take its version, but stay on your own slot. Last one to write used to wipe the other
-addEventListener('storage', (e) => { if (e.key !== 'bordee.v1' || !e.newValue) return; const cur = Save.d.cur; Save.load(); Save.d.cur = cur; });
+addEventListener('storage', (e) => { if (e.key !== 'bordee.v1' || !e.newValue || (typeof DBG !== 'undefined' && DBG.on)) return; const cur = Save.d.cur; Save.load(); Save.d.cur = cur; });
 
 // ── WORDS (FR first, EN a toggle away) ─────────────────────────────────
 // One language, the city's: Franglais. No French or English version.
@@ -49,14 +49,14 @@ const TXT = {
     dashL: 'DASH', dash0: 'FORD 65', dash1: 'GRAPPE RADIALE',
     rOff: 'OFF', rSoft: 'SOFT', rStrong: 'FULL PIN', press: 'Pèse sur ✕',
     padOk: 'CONTROLLER OK', padNone: 'CONTROLLER : PÈSE SUR UN PITON', padFocus: 'CONTROLLER : CLIQUE DANS LA GAME D\'ABORD', padBlocked: 'CONTROLLER : BLOQUÉ PAR CETTE PAGE',
-    v01: 'v0.18 · Actes I pis II',
+    v01: 'v0.19 · Actes I pis II',
     introT: 'HIVER 1965–66',
     intro: ['Gérard Perron a 34 ans, un pick-up usagé, une blade droite pis {Nw} clients sur {st}.',
       'Il neige depuis le souper. Le monde part travailler à 7 h. Leurs driveways doivent être clean.',
       'Le plow de la Ville passe vers 3 h 30. Y va toute reboucher ça.'],
     go: '✕ Start le truck',
     ctlT: 'LE CONTROLLER', c: [['Stick gauche', 'steerer'], ['R2 / L2', 'gaz / brake, pis reculer une fois stoppé'], ['Stick droit ou L1 / R1', 'l\'angle de la blade'], ['✕', 'blade up / down'],
-      ['○', 'donner un coup de main, faire le plein'], ['□', 'la liste des clients'], ['△', 'le horn'], ['Touchpad', 'fast-forward ×4'], ['Options', 'pause']],
+      ['○', 'donner un coup de main, faire le plein'], ['□', 'la liste des clients'], ['△', 'le horn'], ['Touchpad', 'fast-forward ×4'], ['R3', 'Ti-Vert : 2×4 / 4×4'], ['Options', 'pause']],
     pause: 'PAUSE', resume: 'Back au volant', nerds: 'Stats for nerds', quit: 'Recommencer la nuit', toMenu: 'Menu principal', slotT: 'CHOISIS TA GAME', slotNew: 'NOUVELLE GAME', slotNew2: 'une rue toute neuve, juste pour toi', slotN: 'Clients', slotP: 'Nuits jouées', slotL: 'Prochaine storm', slotB: 'Meilleure nuit', slotWipe: 'Scrapper cette game pis repartir sur une nouvelle rue ?', slotK1: '✕ Starter la game · ○ Back', slotK2: '✕ Jouer · □ Repartir à neuf · ○ Back', slotK3: '✕ Oui, scrappe ça · ○ Non', back: '○ Back',
     clients: 'LES CLIENTS', done: 'clean', todo: 'à faire', refilled: 'rebouché', blocked: 'bloqué',
     tCity: 'Le plow de la Ville s\'en vient. Tes driveways vont se faire reboucher.', tCity2: 'Rebouché ! Repasse avant 7 h.',
@@ -72,22 +72,17 @@ const TXT = {
     rCompl: 'Plaintes', rRepu: 'Réputation', rSnow: 'Neige tombée', rMoved: 'Neige tassée', rKm: 'Km roulés', rBlade: 'Blade down', rCast: 'Plus long cast',
     rMaxLoad: 'Plus gros load', rHits: 'Accrochages', rLitres: 'Gaz brûlé', rTop: 'Top speed', rAngle: 'Angle moyen',
     cont: '✕ Continuer', again: '✕ Rejouer la nuit · ○ Menu',
-    alm: (s) => [(s.k <= 1 ? 'Première' : s.k >= 8 ? 'Dernière' : s.k + 'e') + ` storm de l'hiver : ${s.fall} cm sur ${s.st}.`,
-      s.done === s.n ? 'Tous les driveways clean avant 7 h. Le monde est ben content.' : `${s.done} driveway${s.done > 1 ? 's' : ''} sur ${s.n} ${s.done > 1 ? 'verts' : 'vert'} à 7 h. ${s.late > 1 ? s.late + ' clients ont pelleté eux-mêmes.' : s.late ? 'Un client a pelleté lui-même.' : 'Les autres ont payé la moitié.'}`,
-      s.compl ? `${s.compl} plainte${s.compl > 1 ? 's' : ''}. Ça va jaser sur la rue.` : 'Pas une maudite plainte. Ça va jaser de ça aussi.',
-      s.broke ? 'La hose a lâché en plein milieu du shift.' : s.garage > 60 ? `${s.truck} est rentré ben magané. Le garagiste se frotte les mains.` : `${s.truck} a toughé la nuit.`,
-      s.k >= 8 ? 'La neige va fondre. Y serait temps.' : 'Thérèse a gardé du café au chaud.'],
     endNote: 'C\'est tout pour l\'Acte I so far. Le reste de l\'hiver s\'en vient.',
-    week: ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'], date: '17 déc. 1965', date2: '18 déc. 1965', nap: 'Dormir dans le truck', napping: 'Zzz… le heater au boutte', rSide: 'Jobs à côté', sign1: 'Un voisin signe avec toi pour la prochaine storm !', signN: '{k} voisins signent pour la prochaine storm !', rdNet: 'Radio : pas de signal ici. Joue avec le fichier téléchargé, avec internet.', rdNone: 'rien que du static', rdClick: 'clique une fois dans la game', howRadK: 'Radio : V on/off · Z / X change de poste · C change de pays (Montréal, France, 日本…), en direct', howRadP: 'Radio : D-pad ↓ on/off · ← → change de poste · ↑ change de pays (Montréal, France, 日本…), en direct', picky: 'fancy', tPicky: ' : « Ça c\'est clean ! »', howPicky: '★ Client fancy : gratte jusqu\'à la ligne sur sa jauge, pis la passe paye le double.', tShove: 'La Ville te tasse, pis t\'envoie le bill !', trT: 'TROPHÉES', donut: ['Un beigne !', 'Deux beignes !', 'LA TOUPIE !'], heille: ['Heille !', 'Woh !', 'Wô menute !', 'T\'es malade !', 'Attention !', 'Ayoye !', 'Es-tu tombé sur la tête ?', 'Woh les moteurs !', 'Wô bec !', 'R\'garde où tu vas !', 'Ôte-toi d\'là !', 'Maudit fou !', 'Espèce de cornichon !', 'Gros nono !', 'Grand niaiseux !', 'Tabarouette !', 'Tabarnouche !', 'Câline de bine !', 'Saperlipopette !', 'Mautadit !', 'Bout d\'viarge !', 'Torrieu !', 'Batinse !', 'Bonyenne !', 'Cré maudit !', 'Ben là là !', 'T\'as-tu ton permis ?', 'Yé où, ton permis ?', 'Apprends à chauffer !', 'Chauffard !', 'Les yeux, c\'est pour voir !', 'Mets tes lunettes !', 'C\'t un trottoir, ça !', 'Va jouer dans l\'trafic !', 'T\'es pas tout seul !', 'J\'ai failli mourir !', 'Mon cœur !', 'Mes bottes neuves !', 'Mon foulard !', 'Ma tuque !', 'Tu vas m\'tuer !', 'Slaque un peu !', 'Pogne pas les nerfs !', 'Capote pas !', 'Franchement !', 'Voyons, toé !', 'Ça va pas, non ?', 'T\'as l\'air fin, là !', 'Fais attention, épais !', 'Tête de pioche !', 'Tête d\'eau !', 'Pas d\'allure !', 'J\'vas l\'dire à ta mère !', 'J\'appelle la police !', 'J\'ai pris ta plaque !', 'Retourne à Laval !'], tasse: ['Correct, correct !', 'Les nerfs !', 'On t\'a entendu !', 'Y a du monde qui dort !', 'Oui, oui, j\'me tasse !', 'Minute, papillon !', 'Klaxonne pas après moé !', 'Ça va, ça va !', 'Deux secondes !', 'Bon, bon, bon…'], burr: ['Ben voyons donc !', 'Brrr !', 'Ah ben là !', 'Mon char !'], drunk: ['J\'ai rien bu !', 'Y était pas là, lui…', 'Chu correct, chu correct'], tCrash: 'BANG ! Un gars chaud vient de rentrer dans un char.', tDrunkUs: 'Le gars chaud te rentre dedans. Il paye cash, pas de police', tMove: 'Le gars s\'en vient tasser son char', tHonk: 'Mal parké ! Klaxonne', jDone: 'Job faite', jFree: 'gaz gratis pour la nuit !', jGas: 'GAZ GRATIS', jDoor: ['Hey, tu ferais-tu la mienne ?', 'Mon gars m\'a lâché. T\'as-tu deux minutes ?', 'Cash, là, tout de suite !', 'J\'ai le dos fini. Tu me sauves la vie ?'], jStation: 'La station : cleane ma cour, ton gaz est gratis à soir', jLot: 'L\'épicier : faut que ma cour soit clean pour l\'ouverture', jHyd: 'La Ville : une borne-fontaine à dégager', km: 'km/h', blade: 'BLADE', up: 'UP', down: 'DOWN',
+    week: ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'], date: '17 déc. 1965', date2: '18 déc. 1965', nap: 'Dormir dans le truck', napping: 'Zzz… le heater au boutte', rSide: 'Jobs à côté', sign1: 'Un voisin signe avec toi pour la prochaine storm !', signN: '{k} voisins signent pour la prochaine storm !', rdNet: 'Radio : pas de signal ici. Joue avec le fichier téléchargé, avec internet.', rdNone: 'rien que du static', rdClick: 'clique une fois dans la game', howRadK: 'Radio : V on/off · Z / X change de poste · C change de pays (Montréal, France, 日本…), en direct', howRadP: 'Radio : D-pad ↓ on/off · ← → change de poste · ↑ change de pays (Montréal, France, 日本…), en direct', picky: 'fancy', tPicky: ' : « Ça c\'est clean ! »', howPicky: '★ Client fancy : gratte jusqu\'à la ligne sur sa jauge, pis y paye 3 $ de plus la passe, 6 $ de plus à 7 h.', tShove: 'La Ville te tasse, pis t\'envoie le bill !', trT: 'TROPHÉES', donut: ['Un beigne !', 'Deux beignes !', 'LA TOUPIE !'], heille: ['Heille !', 'Woh !', 'Wô menute !', 'T\'es malade !', 'Attention !', 'Ayoye !', 'Es-tu tombé sur la tête ?', 'Woh les moteurs !', 'Wô bec !', 'R\'garde où tu vas !', 'Ôte-toi d\'là !', 'Maudit fou !', 'Espèce de cornichon !', 'Gros nono !', 'Grand niaiseux !', 'Tabarouette !', 'Tabarnouche !', 'Câline de bine !', 'Saperlipopette !', 'Mautadit !', 'Bout d\'viarge !', 'Torrieu !', 'Batinse !', 'Bonyenne !', 'Cré maudit !', 'Ben là là !', 'T\'as-tu ton permis ?', 'Yé où, ton permis ?', 'Apprends à chauffer !', 'Chauffard !', 'Les yeux, c\'est pour voir !', 'Mets tes lunettes !', 'C\'t un trottoir, ça !', 'Va jouer dans l\'trafic !', 'T\'es pas tout seul !', 'J\'ai failli mourir !', 'Mon cœur !', 'Mes bottes neuves !', 'Mon foulard !', 'Ma tuque !', 'Tu vas m\'tuer !', 'Slaque un peu !', 'Pogne pas les nerfs !', 'Capote pas !', 'Franchement !', 'Voyons, toé !', 'Ça va pas, non ?', 'T\'as l\'air fin, là !', 'Fais attention, épais !', 'Tête de pioche !', 'Tête d\'eau !', 'Pas d\'allure !', 'J\'vas l\'dire à ta mère !', 'J\'appelle la police !', 'J\'ai pris ta plaque !', 'Retourne à Laval !'], tasse: ['Correct, correct !', 'Les nerfs !', 'On t\'a entendu !', 'Y a du monde qui dort !', 'Oui, oui, j\'me tasse !', 'Minute, papillon !', 'Klaxonne pas après moé !', 'Ça va, ça va !', 'Deux secondes !', 'Bon, bon, bon…'], burr: ['Ben voyons donc !', 'Brrr !', 'Ah ben là !', 'Mon char !'], drunk: ['J\'ai rien bu !', 'Y était pas là, lui…', 'Chu correct, chu correct'], tCrash: 'BANG ! Un gars chaud vient de rentrer dans un char.', tDrunkUs: 'Le gars chaud te rentre dedans. Il paye cash, pas de police', tMove: 'Le gars s\'en vient tasser son char', tHonk: 'Mal parké ! Klaxonne', jDone: 'Job faite', jFree: 'gaz gratis pour la nuit !', jGas: 'GAZ GRATIS', jDoor: ['Hey, tu ferais-tu la mienne ?', 'Mon gars m\'a lâché. T\'as-tu deux minutes ?', 'Cash, là, tout de suite !', 'J\'ai le dos fini. Tu me sauves la vie ?'], jStation: 'La station : cleane ma cour, ton gaz est gratis à soir', jLot: 'L\'épicier : faut que ma cour soit clean pour l\'ouverture', jHyd: 'La Ville : une borne-fontaine à dégager', km: 'km/h', blade: 'BLADE', up: 'UP', down: 'DOWN',
     names: ['Mme Gagnon', 'M. Tremblay', 'Les Lapointe', 'M. Roy', 'Mme Côté', 'M. Bouchard', 'Les Gauthier', 'M. Morin', 'Mme Lavoie', 'M. Fortin', 'Les Gagné', 'M. Ouellet'],
     near: '○ ', help: 'Pousser le char', fill: 'Faire le plein', shopN: ['ÉPICERIE', 'BARBIER', 'TAVERNE', 'PHARMACIE', 'CORDONNIER', 'CASSE-CROÛTE', 'QUINCAILLERIE', 'NETTOYEUR'],
     station: 'STATION-SERVICE', plainte: 'plainte',
-    howT: 'COMMENT CLEANER UN DRIVEWAY', howGoal: '3 $ la passe, 6 $ de plus si c\'est vert à 7 h, 3 $ si c\'est jaune. Pas de neige sur les chars !', howHow: 'How to',
+    howT: 'COMMENT CLEANER UN DRIVEWAY', howGoal: '6 $ la passe, 12 $ de plus si c\'est vert à 7 h, 6 $ si c\'est jaune. Pas de neige sur les chars !', howHow: 'How to',
     how: [['Rentre le nez first', 'blade up'], ['✕ : drop la blade', 'dans le fond du driveway'], ['L2 : recule', 'la blade tire la neige jusque dans la rue'], ['✕ lève, tasse le tas', 'stick droit : angle · loin des chars']],
     coach: ['Va au driveway de {n}. Rentre le nez first.', '✕ : drop la blade dans le fond.', 'L2 : recule jusque dans la rue. La blade tire la neige.', '✕ : lève la blade. Le tas reste dans la rue.', 'Nice ! Maison verte. Encore {R} · □ pour la liste.'],
     coachK: ['Va au driveway de {n}. Rentre le nez first, avec les flèches.', 'S : drop la blade dans le fond.', '↓ : recule jusque dans la rue. La blade tire la neige.', 'W : lève la blade. Le tas reste dans la rue.', 'Nice ! Maison verte. Encore {R} · Q pour la liste.'],
     howK: [['Rentre le nez first', 'flèches · blade up'], ['S : drop la blade', 'dans le fond du driveway'], ['↓ : recule', 'la blade tire la neige jusque dans la rue'], ['W lève, tasse le tas', 'A / D : angle · loin des chars']],
-    howKeys: 'Flèches : steerer, gaz, brake · W/S : blade up/down · A/D : angle · E : action · Q : clients · F : horn · R : fast-forward · Esc : pause', howPad: 'R2 gaz · L2 brake · ✕ blade · stick droit : angle · ○ action · □ clients · △ horn · Touchpad : fast-forward · Options : pause',
+    howKeys: 'Flèches : steerer, gaz, brake · W/S : blade up/down · A/D : angle · E : action · Q : clients · F : horn · R : fast-forward · T : 2×4 / 4×4 · Esc : pause', howPad: 'R2 gaz · L2 brake · ✕ blade · stick droit : angle · ○ action · □ clients · △ horn · Touchpad : fast-forward · Options : pause',
     hintPad: 'R2 gaz · ✕ blade · stick droit : angle · □ clients', hintKey: 'Flèches : drive · W/S : blade · A/D : angle · Q : clients', snd: '♪ Clique une fois dans la game pour le son', keys: '',
 };
 // on the keyboard the PlayStation signs turn into keys, and the text knows which street and how many doors
@@ -115,7 +110,7 @@ function dz(v) { const a = Math.abs(v); if (a < 0.12) return 0; const n = (a - 0
 function readInput() {
   const K = Input.keys;
   const S = { steer: 0, gas: 0, brake: 0, angle: null, angStep: 0 };
-  const raw = { x: false, o: false, sq: false, tri: false, opt: false, pad: false, up: false, down: false, left: false, right: false, l1: false, r1: false, rl: false, rr: false, ru: false, rd: false };
+  const raw = { x: false, o: false, sq: false, tri: false, opt: false, pad: false, up: false, down: false, left: false, right: false, l1: false, r1: false, rl: false, rr: false, ru: false, rd: false, lev: false, dbg: false };
   // right hand on the arrows drives; left hand on WASD works the blade and the rest
   const now = performance.now(), kd = Math.min(0.05, (now - (Input.kt || now)) / 1000); Input.kt = now;
   const ramp = (k, to, up, dn) => { const v = Input[k] || 0, r = (Math.abs(to) > Math.abs(v) && to * v >= 0 ? up : dn) * kd; return Input[k] = Math.abs(to - v) <= r ? to : v + Math.sign(to - v) * r; };
@@ -125,7 +120,7 @@ function readInput() {
   const kw = !!K.KeyW, kz = !!K.KeyS; S.bl = kw && !Input.pw ? 1 : kz && !Input.ps ? -1 : 0; Input.pw = kw; Input.ps = kz;
   raw.x = !!(K.Space || K.Enter); raw.o = !!(K.KeyE || K.Backspace); raw.sq = !!(K.KeyQ || K.Tab); raw.tri = !!K.KeyF; raw.opt = !!(K.Escape || K.KeyP); raw.pad = !!K.KeyR;
   raw.up = !!(K.ArrowUp || kw); raw.down = !!(K.ArrowDown || kz); raw.left = !!(K.ArrowLeft || K.KeyA); raw.right = !!(K.ArrowRight || K.KeyD);
-  raw.rl = !!K.KeyZ; raw.rr = !!K.KeyX; raw.ru = !!K.KeyC; raw.rd = !!K.KeyV;
+  raw.rl = !!K.KeyZ; raw.rr = !!K.KeyX; raw.ru = !!K.KeyC; raw.rd = !!K.KeyV; raw.lev = !!K.KeyT; raw.dbg = !!K.KeyG;
   let seen = false;
   for (const gp of getPads()) {
     seen = true; Input.padId = String(gp.id || '').toUpperCase().replace(/[^A-Z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 26);
@@ -137,7 +132,7 @@ function readInput() {
     S.angStep += (b(5) ? 1 : 0) - (b(4) ? 1 : 0);
     raw.x ||= b(0); raw.o ||= b(1); raw.sq ||= b(2); raw.tri ||= b(3); raw.opt ||= b(9); raw.pad ||= b(17) || (gp.buttons.length < 18 && b(8));   // the touchpad; Share only where there's no touchpad
     raw.up ||= b(12) || (ax[1] || 0) < -0.6; raw.down ||= b(13) || (ax[1] || 0) > 0.6; raw.left ||= b(14) || (ax[0] || 0) < -0.6; raw.right ||= b(15) || (ax[0] || 0) > 0.6;
-    raw.l1 ||= b(4); raw.r1 ||= b(5); raw.rl ||= b(14); raw.rr ||= b(15); raw.ru ||= b(12); raw.rd ||= b(13);
+    raw.l1 ||= b(4); raw.r1 ||= b(5); raw.rl ||= b(14); raw.rr ||= b(15); raw.ru ||= b(12); raw.rd ||= b(13); raw.lev ||= b(11); raw.dbg ||= b(10) || (gp.buttons.length >= 18 && b(8));
   }
   Input.padOn = seen; S.steer = clamp(S.steer, -1, 1);
   const E = {}; for (const k in raw) E[k] = raw[k] && !Input.prev[k];
@@ -789,7 +784,7 @@ function updateTruck(dt, inp, gameMin) {
   G.lastPlayerCell = P.x / CS | 0;
   // fuel: litres per game hour
   const lph = 2.5 + gas * 6 + (P.down ? (P.load / P.cap) * 4 + 1 : 0);   // about 35–45 L a night
-  if (!frozen) { const used = lph * gameMin / 60; P.fuel = Math.max(0, P.fuel - used); G.st.litres += used; }
+  if (!frozen) { const used = lph * gameMin / 60 * (P.drive === 'awd' ? 1.15 : 1); P.fuel = Math.max(0, P.fuel - used); G.st.litres += used; }
   P.beacon += dt * 7;
   Audio.engine(P.fuel > 0, clamp(Math.abs(P.v) / 14 * 0.7 + gas * 0.3, 0, 1), P.down ? P.load / P.cap : 0);
   Audio.tires(frozen ? 0 : P.spin || 0);
@@ -994,6 +989,7 @@ function impact(hit, v, idx, scrape = false) {
   // money and the book
   if (claim) { G.cash -= claim; G.st.claims += claim; G.st.claimsBy[w.type] = (G.st.claimsBy[w.type] || 0) + claim; }
   if (kiss) G.st.taps = (G.st.taps || 0) + 1; else { G.st.hits++; G.st.hitsBy[lvl]++; trHit(w.type, lvl, kmh); rwHit(lvl); } G.st.worst = Math.max(G.st.worst, kmh);
+  if (claim) Night.due = true;   // no taking a bill back by closing the page
   if (!kiss) G.st.log.push({ min: G.min, type: w.type, l: lvl, kmh, claim, part: main, scrape });
   // feel it
   const metal = METAL[w.type];
@@ -1260,7 +1256,7 @@ function drawRadial() {
   const q = (d) => d < 0.12 ? '#66758a' : dmgCol(d), b = (c, dx, dy, w, h) => { ctx.fillStyle = c; ctx.fillRect(x + dx, y + dy, w, h); };
   b(q(D.steer), -11, -8, 22, 7); b(q(D.body), -8, -14, 16, 36); b('#0c111a', -6, -1, 12, 6); b('#2a3242', -6, 7, 12, 13); b(q(D.engine), -5, -11, 10, 8); b(q(D.front), -8, -16, 16, 3); b(D.lightL >= 0.5 ? '#ff5a4a' : '#fff2b0', -8, -18, 4, 2); b(D.lightR >= 0.5 ? '#ff5a4a' : '#fff2b0', 4, -18, 4, 2); b(q(D.mount), -2, -22, 4, 5);
   ctx.save(); ctx.translate(x, y - 25); ctx.rotate(a); if (load > 0.02) { ctx.fillStyle = '#eef4ff'; ctx.beginPath(); ctx.ellipse(0, -2, 13, 2 + load * 8, 0, Math.PI, 0); ctx.fill(); } ctx.fillStyle = col; ctx.fillRect(-15, -2, 30, 4); if (D.blade >= 0.12) { ctx.fillStyle = dmgCol(D.blade); ctx.fillRect(-6, -2, 12, 4); } ctx.restore();
-  txt(num(kmh), x, y + 34, 21, '#f4f7fa', 'center', 900, MONO); txt('km/h', x, y + 48, 9, '#8a96a8', 'center', 800);
+  txt(num(kmh), x, y + 34, 21, '#f4f7fa', 'center', 900, MONO); txt('km/h', x, y + 48, 9, '#8a96a8', 'center', 800); if (own('quatre')) { const f4 = P.drive === 'awd'; ctx.fillStyle = f4 ? '#1f4a34' : '#4a3410'; rrect(ctx, x + 60, y - 96, 40, 20, 6); ctx.fill(); txt(f4 ? '4×4' : '2×4', x + 80, y - 85, 14, f4 ? '#7cf59a' : '#ffb84a', 'center', 900); }
   // gas climbs on the left, heat on the right
   arcV(ctx, x, y, r + 14, GA0, lerp(GA0, GA1, ease('f', fuel, 0.08)), 5, fuel < 0.15 ? (blink ? '#ff6a5a' : '#7a3028') : '#ffd23f'); arcV(ctx, x, y, r + 14, HE0, lerp(HE0, HE1, ease('t', 0.2 + heat * 0.8, 0.08)), 5, heat > 0.7 ? (blink ? '#ff5a4a' : '#7a2820') : '#7cc0ff');
   pumpIcon(ctx, x - 48, y + 84, fuel < 0.15 ? '#ff6a5a' : '#ffd23f'); thermoIcon(ctx, x + 47, y + 84, heat > 0.7 ? '#ff5a4a' : '#7cc0ff'); ctx.globalAlpha = 1;
@@ -1305,7 +1301,7 @@ function jobsStep(dt) {
   if ((G.t * 4 | 0) === ((G.t - dt) * 4 | 0)) return;
   for (const j of open) {
     j.cov = Math.min(covOf(j.cells) / j.need, j.mouth ? covOf(j.mouth) / 0.65 : 9);
-    if (j.cov >= 1) { j.state = 'done'; j.cov = 1; G.cash += j.pay; G.st.side += j.pay; G.st.sideN++; G.rep += 0.1; bump('side'); if (j.kind === 'hydrant') bump('hyd'); if (j.kind === 'station') ach('gazfree'); if (j.kind === 'lot') ach('lot'); Audio.ding(); rumble(0.4, 0.5, 200);
+    if (j.cov >= 1) { j.state = 'done'; j.cov = 1; G.cash += j.pay; G.st.side += j.pay; G.st.sideN++; G.rep += 0.1; bump('side'); if (G.st.sideN >= 3) ach('lot'); if (j.kind === 'hydrant') bump('hyd'); if (j.kind === 'station') ach('gazfree'); if (j.kind === 'lot') ach('lot'); Audio.ding(); rumble(0.4, 0.5, 200);
       if (j.kind === 'door') G.sideDoors.push(j.gap.x); if (j.kind === 'station') { G.st.freeGas = true; Truck.fuel = Truck.tank; }
       toast(T('jDone') + ' · ' + (j.kind === 'station' ? T('jFree') : '+' + money(j.pay)), 2.8); }
     else if (m > j.until && Math.abs(j.x - Truck.x) > 150) j.state = 'gone';   // they wait if you're on it
@@ -1349,12 +1345,12 @@ function drawDoors(cam) {
     const s = N ? -1 : 1, slide = 4 + 4 * Math.sin(G.t * 2.4), y = (N ? 232 : 296) + yo(X) + s * slide, x = x0 + 28; ctx.globalAlpha = a; for (const [q, w] of [['rgba(10,14,26,0.35)', 6], [col, 3.5]]) { ctx.strokeStyle = q; ctx.lineWidth = w; ctx.lineJoin = ctx.lineCap = 'round'; ctx.beginPath(); for (const k of [0, 11]) { ctx.moveTo(x - 13, y - s * (k + 9)); ctx.lineTo(x, y - s * k); ctx.lineTo(x + 13, y - s * (k + 9)); } ctx.stroke(); } ctx.globalAlpha = 1;
   }
 }
-function edgeTags() {
-  const L = [], R = []; const put = (wx, s, col) => { const x = scrX(wx); if (x < 10) L.push([s, col]); else if (x > VW - 10) R.push([s, col]); };
-  if (doorsOn() && !(G.coach && G.coach.stage < 4)) for (const A of [L, R]) { const D = World.clients.filter((c) => c.state !== 'done' && !his(c) && (A === L ? scrX(c.gap.x + 28) < 10 : scrX(c.gap.x + 28) > VW - 10)); if (D.length) A.push([String(D.length), D.some((c) => c.state === 'refilled') ? '#ffd23f' : '#ff8a2a', true]); }   // how many of your doors are waiting that way
-  if (G.coach && G.coach.stage < 4) put(World.clients[G.coach.k].gap.x + 28, '', '#ffd23f');
-  for (const j of G.jobs) if (j.state === 'open') put(j.x, jobTag(j), jobCol(j)); for (const a of G.agents) if (a.kind === 'stuck' && !a.done) put(a.x, '!', '#ff8a7e'); if (G.crew && G.crew.st !== 'off') put(G.crew.x, G.crew.g.n, '#ff6a5a');
-  for (const [side, A] of [[-1, L], [1, R]]) A.slice(0, 5).forEach(([s, col, hs], i) => { ctx.font = '900 14px ' + UIF; const w = ctx.measureText(s).width + (hs ? 50 : 30), y = (side > 0 ? Math.max(176, (Rw.low || 0) + 14) : 176) + i * 32, x = side < 0 ? 8 : VW - 8 - w; ctx.globalAlpha = hs ? 0.6 : 1; ctx.fillStyle = 'rgba(10,16,28,0.85)'; rrect(ctx, x, y - 13, w, 26, 8); ctx.fill(); ctx.fillStyle = col; const ax = side < 0 ? x + 8 : x + w - 8; ctx.beginPath(); ctx.moveTo(ax, y); ctx.lineTo(ax - side * 9, y - 6); ctx.lineTo(ax - side * 9, y + 6); ctx.fill(); if (hs) house3(side < 0 ? x + 22 : x + 9, y - 9, col); if (s) txt(s, (side < 0 ? x + 21 : x + 9) + (hs ? 21 : 0), y + 1, 14, '#f4f7fa', 'left', 900);  ctx.globalAlpha = 1; });
+function edgeTags() {   // one at most: the nearest door still to do, only when none of yours is on the screen. No door left: the nearest job
+  const see = (x) => { const s = scrX(x); return s > 10 && s < VW - 10; }, near = (A, f) => A.slice().sort((a, b) => Math.abs(f(a) - Truck.x) - Math.abs(f(b) - Truck.x))[0]; let wx = null, s = '', col = '#ff8a2a', hs = true;
+  if (G.coach && G.coach.stage < 4) { wx = World.clients[G.coach.k].gap.x + 28; col = '#ffd23f'; if (see(wx)) return; }
+  else { const D = doorsOn() ? World.clients.filter((c) => c.state !== 'done' && !his(c)) : [], f = (c) => c.gap.x + 28; if (D.length) { if (D.some((c) => see(f(c)))) return; const c = near(D, f); wx = f(c); col = c.state === 'refilled' ? '#ffd23f' : '#ff8a2a'; }
+    else { const J = G.jobs.filter((j) => j.state === 'open'); if (!J.length || J.some((j) => see(j.x))) return; const j = near(J, (q) => q.x); wx = j.x; s = jobTag(j) + ' · '; col = jobCol(j); hs = false; } }
+  s += Math.round(Math.abs(wx - Truck.x) / PXM) + ' m'; const side = wx < Truck.x ? -1 : 1; ctx.font = '900 14px ' + UIF; const w = ctx.measureText(s).width + (hs ? 50 : 30), y = side > 0 ? Math.max(176, (Rw.low || 0) + 14) : 190, x = side < 0 ? 8 : VW - 8 - w; ctx.globalAlpha = 0.7; ctx.fillStyle = 'rgba(10,16,28,0.85)'; rrect(ctx, x, y - 13, w, 26, 8); ctx.fill(); ctx.fillStyle = col; const ax = side < 0 ? x + 8 : x + w - 8; ctx.beginPath(); ctx.moveTo(ax, y); ctx.lineTo(ax - side * 9, y - 6); ctx.lineTo(ax - side * 9, y + 6); ctx.fill(); if (hs) house3(side < 0 ? x + 22 : x + 9, y - 9, col); txt(s, (side < 0 ? x + 21 : x + 9) + (hs ? 21 : 0), y + 1, 14, '#f4f7fa', 'left', 900); ctx.globalAlpha = 1;
 }
 
 // ── THE TRUCK RADIO · real stations, live ───────────────────────────────────────────────
@@ -1639,18 +1635,18 @@ function drawScreenSnow() { for (const q of L.screen) { const a = clamp(q.t / 1.
 // game calls ach(id) at the right moment. Kept for good in the browser, across the three games.
 const TCAT = [['LA JOB', '#7cf59a'], ['LE CASH', '#ffd23f'], ['LA CASSE', '#ff7a6a'], ['LA DRIVE', '#6fb8ff'], ['LE QUARTIER', '#ffa24a'], ['LE RESTE', '#d9a6ff']];
 const TROPHY = [
-  [0, 'passe1', 'Première passe', 'Cleane un driveway', 'passes', 1], [0, 'passe25', 'Ça roule', '25 passes payées', 'passes', 25], [0, 'passe100', 'Ben parti', '100 passes payées', 'passes', 100], [0, 'passe500', 'La machine', '500 passes payées', 'passes', 500],
-  [0, 'vert1', 'Tout est vert', 'Tous les driveways verts à 7 h', 'green', 1], [0, 'vert3', 'Hat trick', 'Trois nuits toutes vertes', 'green', 3], [0, 'vert10', 'Le roi de la rue', 'Dix nuits toutes vertes', 'green', 10], [0, 'asphalte', 'Jusqu\'à l\'asphalte', 'Descends une jauge à son plus bas : 28 % ou moins'],
-  [0, 'fancy1', 'Ça c\'est clean', 'Contente un client fancy', 'fancy', 1], [0, 'fancy20', 'Fournisseur officiel', 'Contente 20 fois un client fancy', 'fancy', 20], [0, 'm100', 'Cent mètres cubes', 'Tasse 100 m³ de neige', 'm3', 100], [0, 'm1000', 'La montagne', 'Tasse 1 000 m³ de neige', 'm3', 1000],
+  [0, 'passe1', 'Première passe', 'Cleane un driveway', 'passes', 1], [0, 'passe25', 'Ça roule', '25 passes payées', 'passes', 25], [0, 'passe100', 'Ben parti', '60 passes payées', 'passes', 60], [0, 'passe500', 'La machine', '200 passes payées', 'passes', 200],
+  [0, 'vert1', 'Tout est vert', 'Tous les driveways verts à 7 h', 'green', 1], [0, 'vert3', 'Hat trick', 'Trois nuits toutes vertes', 'green', 3], [0, 'vert10', 'Le roi de la rue', 'Huit nuits toutes vertes', 'green', 8], [0, 'asphalte', 'Jusqu\'à l\'asphalte', 'Descends une jauge à son plus bas : 31 % ou moins'],
+  [0, 'fancy1', 'Ça c\'est clean', 'Contente un client fancy', 'fancy', 1], [0, 'fancy20', 'Fournisseur officiel', 'Contente 8 fois un client fancy', 'fancy', 8], [0, 'm100', 'Cent mètres cubes', 'Tasse 100 m³ de neige', 'm3', 100], [0, 'm1000', 'La montagne', 'Tasse 400 m³ de neige', 'm3', 400],
   [0, 'pleine', 'Pelletée de cheval', 'Remplis la blade au maximum'], [0, 'tot', 'Early bird', 'Trois driveways clean avant minuit'], [0, 'tard', 'À la dernière minute', 'Une passe payée après 6 h 45'], [0, 'tempete', 'Dans l\'œil', 'Cleane un driveway pendant qu\'il neige fort'], [0, 'ligne3', 'Trois en ligne', 'Trois passes payées en 90 secondes'],
-  [1, 'noir', 'In the black', 'Finis une nuit en profit'], [1, 'net60', 'Belle nuit', '60 $ net en une nuit'], [1, 'net90', 'Grosse nuit', '90 $ net en une nuit'], [1, 'net120', 'Nuit de fou', '120 $ net en une nuit'], [1, 'rouge', 'In the red', 'Finis une nuit en perte'], [1, 'gagne500', 'Livret de banque', 'Gagne 500 $ en tout', 'earned', 500], [1, 'gagne3000', 'Un deuxième truck ?', 'Gagne 3 000 $ en tout', 'earned', 3000],
-  [1, 'job1', 'Entre voisins', 'Fais une job à côté', 'side', 1], [1, 'job10', 'Homme à tout faire', '10 jobs à côté', 'side', 10], [1, 'job50', 'Le gars du coin', '50 jobs à côté', 'side', 50], [1, 'signe', 'Bouche à oreille', 'Un voisin signe avec toi'], [1, 'dix', 'Complet', 'Dix clients sur la même rue'], [1, 'gazfree', 'Le plein, svp', 'Cleane la cour de la station'], [1, 'lot', 'Le parking de l\'épicerie', 'Cleane un lot vide'], [1, 'borne5', 'Ami des pompiers', 'Déneige 5 bornes-fontaines', 'hyd', 5], [1, 'grosse', 'Vingt et un centimètres', 'Fais du profit dans la plus grosse tempête'],
-  [2, 'can1', 'Jour des vidanges', 'Envoie revoler une poubelle', 'cans', 1], [2, 'can25', 'Éboueur', '25 poubelles', 'cans', 25], [2, 'can100', 'Raccoon approved', '100 poubelles', 'cans', 100], [2, 'bowling', 'Bowling', 'Trois tas de poubelles en 15 secondes'], [2, 'cantout', 'Grand ménage', 'Toutes les poubelles de la rue en une nuit'], [2, 'poteau', 'Panne de courant', 'Couche un poteau'], [2, 'geyser', 'Geyser', 'Arrache une borne-fontaine'], [2, 'char3', 'Ça se débosse pas', 'Gros coup dans un char'], [2, 'arbre', 'Bûcheron', 'Gros coup dans un arbre'], [2, 'pompe', 'Pas la pompe !', 'Accroche une pompe à gaz'],
-  [2, 'renverse', 'Lait renversé', 'Accroche le truck du laitier'], [2, 'crash', 'Crash test', 'Frappe quelque chose à plus de 40 km/h'], [2, 'aveugle', 'Les yeux fermés', 'Casse tes deux lumières'], [2, 'pinball', 'Pinball', '10 coups dans la même nuit'], [2, 'cent', 'Peinture à refaire', '100 coups en tout', 'hits', 100], [2, 'ville', 'Tassé par la Ville', 'Fais-toi pousser par une machine de la Ville'], [2, 'tape', 'Duct tape', 'Patche la hose avec du tape'], [2, 'bouille', 'La bouilloire', 'Fais chauffer le moteur'], [2, 'seche', 'Panne sèche', 'Manque de gaz'], [2, 'garage', 'Client de l\'année', '100 $ de garage en une nuit'],
-  [3, 'beigne', 'Un beigne', 'Un tour complet sur toi-même, dans la neige', 'donut', 1], [3, 'douzaine', 'La douzaine', '12 beignes', 'donut', 12], [3, 'toupie', 'La toupie', 'Trois tours de suite sans arrêter'], [3, 'drift', 'Tokyo-sur-Masson', 'Une glissade à plus de 20°'], [3, 'zamboni', 'Zamboni', 'Roule sur la glace d\'une borne cassée'], [3, 'vite', 'Pédale au plancher', 'Roule à 50 km/h'], [3, 'bout', 'D\'un bout à l\'autre', 'Les deux bouts de la rue dans la même nuit'], [3, 'recule', 'Bip bip bip', 'Recule sur 60 mètres sans arrêter'], [3, 'parking', 'Parking parallèle', 'Stationne le truck entre deux chars'], [3, 'km25', 'Montréal–Laval', '25 km en tout', 'km', 25], [3, 'km250', 'Montréal–Québec', '250 km en tout', 'km', 250],
-  [4, 'balle1', 'Première balle', 'Mange une balle de neige', 'balls', 1], [4, 'balle30', 'Cible mobile', '30 balles de neige', 'balls', 30], [4, 'revanche', 'La revanche', 'Enterre un lanceur avec ta blade'], [4, 'pooper', 'Party pooper', 'Klaxonne 5 fois devant le party'], [4, 'tasse', 'Tasse ton char', 'Fais bouger un char mal parké'], [4, 'temoin', 'Témoin', 'Vois l\'accident de proche'], [4, 'place', 'Mauvaise place, mauvais moment', 'Fais-toi rentrer dedans par le gars chaud'], [4, 'police', 'Bonsoir, officier', 'Arrête-toi à côté de la police'], [4, 'cyclo', 'Y\'est malade, lui', 'Croise le cycliste dans la tempête'], [4, 'poulet', 'Ça sent le poulet', 'Sois là quand le livreur arrive'],
-  [4, 'dodge1', 'Heille !', 'Fais sauter quelqu\'un dans le banc de neige', 'dodge', 1], [4, 'dodge50', 'Danger public', '50 fois', 'dodge', 50], [4, 'douche', 'Douche froide', 'Arrose 10 passants avec ta blade', 'shower', 10], [4, 'rebouche', 'Pas gentil', 'Enterre un char qui vient d\'être pelleté'], [4, 'chien', 'Bon chien', 'Arrête-toi à côté d\'un chien'], [4, 'raton', 'Le raton', 'Klaxonne après le raton laveur'], [4, 'lait', 'Lait frais', 'Arrête-toi à côté du laitier'], [4, 'pousse', 'Bon Samaritain', 'Pousse un char pris', 'pushed', 1], [4, 'pousse15', 'CAA', 'Pousse 15 chars pris', 'pushed', 15], [4, 'ferme', 'On ferme !', 'Sois devant un magasin quand il ferme'], [4, 'lastcall', 'Last call', 'Sois là quand la taverne se vide'], [4, 'cinema', 'Cinéma gratis', 'Arrête-toi devant une fenêtre où ça danse'],
-  [5, 'radio', 'Sur les ondes', 'Pogne un vrai poste de radio'], [5, 'monde', 'Tour du monde', 'Écoute la radio de 5 places'], [5, 'fidele', 'Fidèle auditeur', '20 minutes de radio', 'radio', 1200], [5, 'horn1', 'Pouet', 'Klaxonne', 'horns', 1], [5, 'horn200', 'Tout le monde debout', 'Klaxonne 200 fois', 'horns', 200], [5, 'klaxon', 'Klaxonne si t\'as frette', '10 coups de horn en 10 secondes'], [5, 'silence', 'Pas un mot', 'Une nuit payante sans klaxonner'], [5, 'nap', 'Zzz', 'Dors dans le truck', 'naps', 1], [5, 'nap15', 'Hibernation', '15 siestes', 'naps', 15], [5, 'propre', 'Pas une scratch', 'Finis une nuit avec 6 passes et zéro coup'], [5, 'nuit5', 'L\'habitué', '5 nuits finies', 'nights', 5], [5, 'nuit30', 'L\'hiver au complet', '30 nuits finies', 'nights', 30],
+  [1, 'noir', 'In the black', 'Finis une nuit en profit'], [1, 'net60', 'Belle nuit', '90 $ net en une nuit'], [1, 'net90', 'Grosse nuit', '140 $ net en une nuit'], [1, 'net120', 'Nuit de fou', '200 $ net en une nuit'], [1, 'rouge', 'In the red', 'Finis une nuit en perte'], [1, 'gagne500', 'Livret de banque', 'Gagne 500 $ en tout', 'earned', 500], [1, 'gagne3000', 'Un deuxième truck ?', 'Gagne 2 000 $ en tout', 'earned', 2000],
+  [1, 'job1', 'Entre voisins', 'Fais une job à côté', 'side', 1], [1, 'job10', 'Homme à tout faire', '8 jobs à côté', 'side', 8], [1, 'job50', 'Le gars du coin', '25 jobs à côté', 'side', 25], [1, 'signe', 'Bouche à oreille', 'Un voisin signe avec toi'], [1, 'dix', 'Complet', 'Dix clients sur la même rue'], [1, 'gazfree', 'Le plein, svp', 'Cleane la cour de la station'], [1, 'lot', 'Le parking de l\'épicerie', 'Cleane un lot vide, ou trois jobs à côté dans la même nuit'], [1, 'borne5', 'Ami des pompiers', 'Déneige 3 bornes-fontaines', 'hyd', 3], [1, 'grosse', 'Vingt et un centimètres', 'Fais du profit dans la plus grosse tempête'],
+  [2, 'can1', 'Jour des vidanges', 'Envoie revoler une poubelle', 'cans', 1], [2, 'can25', 'Éboueur', '25 poubelles', 'cans', 25], [2, 'can100', 'Raccoon approved', '75 poubelles', 'cans', 75], [2, 'bowling', 'Bowling', 'Trois tas de poubelles en 15 secondes'], [2, 'cantout', 'Grand ménage', 'Toutes les poubelles de la rue en une nuit'], [2, 'poteau', 'Panne de courant', 'Couche un poteau'], [2, 'geyser', 'Geyser', 'Arrache une borne-fontaine'], [2, 'char3', 'Ça se débosse pas', 'Gros coup dans un char'], [2, 'arbre', 'Bûcheron', 'Gros coup dans un arbre'], [2, 'pompe', 'Pas la pompe !', 'Accroche une pompe à gaz'],
+  [2, 'renverse', 'Lait renversé', 'Accroche le truck du laitier'], [2, 'crash', 'Crash test', 'Frappe quelque chose à plus de 40 km/h'], [2, 'aveugle', 'Les yeux fermés', 'Casse tes deux lumières'], [2, 'pinball', 'Pinball', '6 coups dans la même nuit'], [2, 'cent', 'Peinture à refaire', '40 coups en tout', 'hits', 40], [2, 'ville', 'Tassé par la Ville', 'Fais-toi pousser par une machine de la Ville'], [2, 'tape', 'Duct tape', 'Patche la hose avec du tape'], [2, 'bouille', 'La bouilloire', 'Fais chauffer le moteur'], [2, 'seche', 'Panne sèche', 'Manque de gaz'], [2, 'garage', 'Client de l\'année', '100 $ de garage en une nuit'],
+  [3, 'beigne', 'Un beigne', 'Un tour complet sur toi-même, dans la neige', 'donut', 1], [3, 'douzaine', 'La douzaine', '12 beignes', 'donut', 12], [3, 'toupie', 'La toupie', 'Trois tours de suite sans arrêter'], [3, 'drift', 'Tokyo-sur-Masson', 'Une glissade à plus de 20°'], [3, 'zamboni', 'Zamboni', 'Roule sur la glace d\'une borne cassée'], [3, 'vite', 'Pédale au plancher', 'Roule à 50 km/h'], [3, 'bout', 'D\'un bout à l\'autre', 'Les deux bouts de la rue dans la même nuit'], [3, 'recule', 'Bip bip bip', 'Recule sur 60 mètres sans arrêter'], [3, 'parking', 'Parking parallèle', 'Stationne le truck entre deux chars'], [3, 'km25', 'Montréal–Laval', '15 km en tout', 'km', 15], [3, 'km250', 'Montréal–Saint-Jean', '40 km en tout', 'km', 40],
+  [4, 'balle1', 'Première balle', 'Mange une balle de neige', 'balls', 1], [4, 'balle30', 'Cible mobile', '200 balles de neige', 'balls', 200], [4, 'revanche', 'La revanche', 'Enterre un lanceur avec ta blade'], [4, 'pooper', 'Party pooper', 'Klaxonne 5 fois devant le party'], [4, 'tasse', 'Tasse ton char', 'Fais bouger un char mal parké'], [4, 'temoin', 'Témoin', 'Vois l\'accident de proche'], [4, 'place', 'Mauvaise place, mauvais moment', 'Fais-toi rentrer dedans par le gars chaud'], [4, 'police', 'Bonsoir, officier', 'Arrête-toi à côté de la police'], [4, 'cyclo', 'Y\'est malade, lui', 'Croise le cycliste dans la tempête'], [4, 'poulet', 'Ça sent le poulet', 'Sois là quand le livreur arrive'],
+  [4, 'dodge1', 'Heille !', 'Fais sauter quelqu\'un dans le banc de neige', 'dodge', 1], [4, 'dodge50', 'Danger public', '150 fois', 'dodge', 150], [4, 'douche', 'Douche froide', 'Arrose 10 passants avec ta blade', 'shower', 10], [4, 'rebouche', 'Pas gentil', 'Enterre un char qui vient d\'être pelleté'], [4, 'chien', 'Bon chien', 'Arrête-toi à côté d\'un chien'], [4, 'raton', 'Le raton', 'Klaxonne après le raton laveur'], [4, 'lait', 'Lait frais', 'Arrête-toi à côté du laitier'], [4, 'pousse', 'Bon Samaritain', 'Pousse un char pris', 'pushed', 1], [4, 'pousse15', 'CAA', 'Pousse 8 chars pris', 'pushed', 8], [4, 'ferme', 'On ferme !', 'Sois devant un magasin quand il ferme'], [4, 'lastcall', 'Last call', 'Sois là quand la taverne se vide'], [4, 'cinema', 'Cinéma gratis', 'Arrête-toi devant une fenêtre où ça danse'],
+  [5, 'radio', 'Sur les ondes', 'Pogne un vrai poste de radio'], [5, 'monde', 'Tour du monde', 'Écoute la radio de 5 places'], [5, 'fidele', 'Fidèle auditeur', '20 minutes de radio', 'radio', 1200], [5, 'horn1', 'Pouet', 'Klaxonne', 'horns', 1], [5, 'horn200', 'Tout le monde debout', 'Klaxonne 200 fois', 'horns', 200], [5, 'klaxon', 'Klaxonne si t\'as frette', '10 coups de horn en 10 secondes'], [5, 'silence', 'Pas un mot', 'Une nuit payante sans klaxonner'], [5, 'nap', 'Zzz', 'Dors dans le truck', 'naps', 1], [5, 'nap15', 'Hibernation', '6 siestes', 'naps', 6], [5, 'propre', 'Pas une scratch', 'Finis une nuit avec 6 passes et zéro coup'], [5, 'nuit5', 'L\'habitué', '4 nuits finies', 'nights', 4], [5, 'nuit30', 'L\'hiver au complet', '8 nuits finies', 'nights', 8],
   [5, 'platine', 'Le trophée de platine', 'Tous les autres'],
 ];
 const TID = Object.fromEntries(TROPHY.map((t, i) => [t[1], i])), Tr = { q: [], t: 0, night: { ends: [0, 0], passT: [], canT: [], rev: 0, turn: 0, spins: 0, parkT: 0, km: 0, m3: 0, horn: 0, th: null } };
@@ -1664,10 +1660,10 @@ function bump(key, n = 1) {
 function trNight() { Tr.night = { ends: [0, 0], passT: [], canT: [], rev: 0, turn: 0, spins: 0, parkT: 0, km: 0, m3: 0, hits: 0, horn: trCnt().horns || 0, th: null }; }
 // paid for a pass: called from clientsCheck
 function trPass() { bump('passes'); const N = Tr.night, t = G.t; N.passT = N.passT.filter((q) => t - q < 90); N.passT.push(t); if (N.passT.length >= 3) ach('ligne3'); if (G.min > 525) ach('tard'); if (G.snowRate >= 3) ach('tempete'); if (G.min <= 120 && World.clients.filter((c) => c.everDone).length >= 3) ach('tot'); }
-function trHit(type, lvl, kmh) { bump('hits'); if (kmh > 40) ach('crash'); if (lvl === 3) { if (type === 'car' || type === 'milk') ach('char3'); if (type === 'pole') ach('poteau'); if (type === 'hydrant') ach('geyser'); if (type === 'tree') ach('arbre'); } if (type === 'pump') ach('pompe'); if (type === 'milk') ach('renverse'); if (G.st.hits >= 10) ach('pinball'); const D = Truck.dmg; if (D.lightL >= 0.5 && D.lightR >= 0.5) ach('aveugle'); }
+function trHit(type, lvl, kmh) { bump('hits'); if (kmh > 40) ach('crash'); if (lvl === 3) { if (type === 'car' || type === 'milk') ach('char3'); if (type === 'pole') ach('poteau'); if (type === 'hydrant') ach('geyser'); if (type === 'tree') ach('arbre'); } if (type === 'pump') ach('pompe'); if (type === 'milk') ach('renverse'); if (G.st.hits >= 6) ach('pinball'); const D = Truck.dmg; if (D.lightL >= 0.5 && D.lightR >= 0.5) ach('aveugle'); }
 function trCans(n) { bump('cans', n); const N = Tr.night; N.canT = N.canT.filter((q) => G.t - q < 15); N.canT.push(G.t); if (N.canT.length >= 3) ach('bowling'); if (World.cans.length && World.cans.every((c) => c.fly)) ach('cantout'); }
 function trEnd(net) {
-  const s = G.st, n = World.clients.length, C = trCnt(); bump('nights'); if (s.done === n) bump('green'); if (net > 0) { ach('noir'); bump('earned', net); if (net >= 60) ach('net60'); if (net >= 90) ach('net90'); if (net >= 120) ach('net120'); if (G.lvl >= 2) ach('grosse'); if ((C.horns || 0) === Tr.night.horn) ach('silence'); } else if (net < 0) ach('rouge');
+  const s = G.st, n = World.clients.length, C = trCnt(); bump('nights'); if (s.done === n) bump('green'); if (net > 0) { ach('noir'); bump('earned', net); if (net >= 90) ach('net60'); if (net >= 140) ach('net90'); if (net >= 200) ach('net120'); if (G.lvl >= 2) ach('grosse'); if ((C.horns || 0) === Tr.night.horn) ach('silence'); } else if (net < 0) ach('rouge');
   if (G.signed && G.signed.length) ach('signe'); if (n + (G.signed ? G.signed.length : 0) >= 10) ach('dix'); if ((s.garage || 0) >= 100) ach('garage'); if (!s.hits && s.passes >= 6) ach('propre'); Save.store();
 }
 function trStep(dt) {   // what the truck does, once a frame
@@ -1718,7 +1714,7 @@ const GEAR = [
   { k: 'ailes', cost: 62, name: 'Des ailes sur la blade', desc: 'Deux panneaux soudés aux bouts. La blade pousse 35 % plus de neige avant que ça déborde.' },                                       // game rule
   { k: 'hose', cost: 110, name: 'Pompe pis hoses neuves', desc: 'Fini l\'huile sur la neige : la hose ne pète plus.' },                                                                              // hydraulic pump US$500–1,000 today
   { k: 'couteau', cost: 198, name: 'Un couteau au carbure', desc: 'Il gratte jusqu\'à l\'asphalte pis il s\'use deux fois moins vite.' },                                                          // carbide edge US$1,200–1,500 today
-  { k: 'quatre', cost: 930, name: 'Un 4×4 usagé, vert, 1956', desc: 'Les quatre roues tirent. Y dérape presque pus. C\'est le rêve de Gérard.' },                                                 // a tenth of a new pickup and plow, US$63,500 today
+  { k: 'quatre', cost: 930, name: 'Un 4×4 usagé, vert, 1956', desc: 'Les quatre roues tirent. Une p\'tite manette le remet en 2×4, pour le fun. Le rêve de Gérard.' },                                                 // a tenth of a new pickup and plow, US$63,500 today
 ];
 const EVES = [
   { k: 'toit', name: 'Pelleter un toit', desc: 'Cinq heures de pelle pour un voisin.', right: () => '+' + money(12.5) },          // five hours at today's $25/h
@@ -1729,15 +1725,15 @@ const EVES = [
 const cr = () => (slot() || {}).car || null, own = (k) => !!(cr() && cr().up[k]);
 const partName = (k) => ({ blade: 'la blade', mount: 'la frame', front: 'le radiateur', lightL: 'la lumière gauche', lightR: 'la lumière droite', steer: 'la direction', body: 'la carrosserie', engine: 'le moteur' })[k];
 const DAYS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'], DAY3 = ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'], MON = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juill.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
-const dayAt = (c, d, add = 0) => new Date(Date.UTC(c.y, 11, 17 + d + add)), dateS = (t, long) => (long ? DAYS : DAY3)[t.getUTCDay()] + ' ' + t.getUTCDate() + ' ' + MON[t.getUTCMonth()] + (long ? '' : ' ' + t.getUTCFullYear());
+const dayAt = (c, d, add = 0) => new Date(Date.UTC(c.y, 11, 17 + (c.b0 || 0) + d + add)), dateS = (t, long) => (long ? DAYS : DAY3)[t.getUTCDay()] + ' ' + t.getUTCDate() + ' ' + MON[t.getUTCMonth()] + (long ? '' : ' ' + t.getUTCFullYear());
 const wName = (c) => c.y + '–' + String(c.y + 1).slice(2);
 const fixCar = (c) => { const D = { dmg: {}, up: {}, mood: {}, raise: {}, forf: {}, lost: [], hist: [], seen: [], asked: {}, fam: 0, rep: C0.rep, cash: C0.cash, eve: 2, eveN: 2 }; for (const k in D) if (c[k] == null) c[k] = D[k]; if (c.sup == null) c.sup = c.fam; if (c.fw == null) c.fw = c.fam; return c; };   // a field an older version didn't know
 function newCareer(s) { const c = { y: 1965, k: 0, cash: C0.cash, rep: C0.rep, dmg: {}, hose: 1, up: {}, mood: {}, raise: {}, forf: {}, lost: [], hist: [], eve: 2, asked: {}, news: null, seen: [], fam: 0, wn: 0 }; s.car = c; planWinter(c, s.seed); return c; }
 // the winter's eight storms: when, how much, in how many bursts. The first one of a new game is always the same small storm
 function planWinter(c, seed) {
-  const r = mulberry((seed ^ (c.y * 7919)) >>> 0); let d = 0; c.plan = [];
+  const r = mulberry((seed ^ (c.y * 7919)) >>> 0); let d = 0; c.plan = []; c.b0 = c.wn ? -25 + Math.floor(r() * 21) : 0;   // the first winter starts on December 17; the others anywhere from November 22 to December 12
   for (let k = 0; k < STORMS_N; k++) {
-    if (k) d += 5 + Math.floor(r() * 9); const z = k === 0 && c.wn === 0 ? 0 : clamp(SIZES[k] + (r() < 0.2 ? 1 : 0) - (r() < 0.2 ? 1 : 0), 0, 2), d0 = z ? 6 : 5, cm = [11, 15.5, 19][z] + r() * 3; let b;
+    if (k) d += 5 + Math.floor(r() * 9); if (k === 1 && !c.wn) d = 7; const z = k === 0 && c.wn === 0 ? 0 : clamp(SIZES[k] + (r() < 0.2 ? 1 : 0) - (r() < 0.2 ? 1 : 0), 0, 2), d0 = z ? 6 : 5, cm = [11, 15.5, 19][z] + r() * 3; let b;
     if (k === 0 && c.wn === 0) { c.plan.push({ d, z, cm: 12, d0: 5, b: STORMS[0].b }); continue; }
     // bursts: one to three, never touching the city plow's hour, each with its own rate
     const n = z === 2 ? 1 + (r() < 0.6 ? 1 : 0) : r() < 0.35 ? 3 : 2, rate = [2.3, 2.7, 3.4][z], span = (cm - d0) / rate * 60, start = r() * 28, gap = 302 - start - span, w = Array.from({ length: n }, () => 0.5 + r()), g = Array.from({ length: n }, () => 0.35 + r()), W = w.reduce((a, q) => a + q, 0), S = g.reduce((a, q) => a + q, 0); let m = start; b = [];
@@ -1745,26 +1741,32 @@ function planWinter(c, seed) {
     if (b[n - 1][1] > 306) { const over = b[n - 1][1] - 306; for (const q of b) { q[0] = Math.max(0, q[0] - over); q[1] -= over; } if (b[0][1] <= b[0][0]) b.shift(); }
     c.plan.push({ d, z, cm: Math.round(cm), d0, b });
   }
+  // Christmas Eve: always the second storm of the first winter, one winter out of two after that
+  const d24 = 7 - c.b0; if (!c.wn) c.plan[1].noel = 1; else if (r() < 0.5) { const i = c.plan.findIndex((p, k) => k && c.plan[k - 1].d <= d24 - 4 && (k === STORMS_N - 1 || c.plan[k + 1].d >= d24 + 4)); if (i > 0) { c.plan[i].d = d24; c.plan[i].noel = 1; } }
 }
 // ── start and end of a night ──
 function careerNight() {   // called at the end of resetNight, once the street is there
   const c = cr(); G.date = null; if (!c) return; const p = c.plan[c.k] || c.plan[0], P = Truck; G.date = [dateS(dayAt(c, p.d)), dateS(dayAt(c, p.d, 1))];
   G.cash = c.cash; G.rep = c.rep; if (!easy()) { for (const k of PART_KEYS) P.dmg[k] = c.dmg[k] || 0; P.hose = own('hose') ? 1 : c.hose; }
-  crewNight(); G.gar0 = garageTotal(); P.drive = own('quatre') ? 'awd' : 'rwd'; P.cap = own('ailes') ? 2.7 : 2.0; paintTruck(); for (const q of World.clients) { q.raise = c.raise[q.gap.x] || 0; q.forf = c.forf[q.gap.x] || 0; }
+  crewNight(); G.gar0 = garageTotal(); P.drive = own('quatre') && !c.two ? 'awd' : 'rwd'; P.cap = own('ailes') ? 2.7 : 2.0; paintTruck(); for (const q of World.clients) { q.raise = c.raise[q.gap.x] || 0; q.forf = c.forf[q.gap.x] || 0; }
 }
 function dropLost() { const c = cr(); if (!c || !c.lost.length) return; World.clients = World.clients.filter((q) => { const gone = c.lost.includes(q.gap.x); if (gone) q.gap.client = null; return !gone; }); World.clients.forEach((q, k) => { q.k = k; q.gap.client = k; }); }
 const grip = () => cr() ? (own('pneus') ? 1.25 : 1) * (own('sable') ? 1.07 : 1) : 1;
 function paintTruck() { const four = own('quatre'); if (paintTruck.now === four) return; paintTruck.now = four; TRUCKC = four ? truckSprite([46, 98, 68], [214, 210, 188]) : truckSprite(); if (TRUCK3) { const x = TRUCK3.getContext('2d'); x.clearRect(0, 0, TRUCK3.width, TRUCK3.height); x.drawImage(TRUCKC, 0, 0, TRUCK3.width, TRUCK3.height); } }
 function careerEnd(net) {   // called at the end of endNight
   const c = cr(); G.left = []; if (!c) return; const s = G.st, P = Truck, p = c.plan[c.k]; c.lost = c.lost.filter((x) => !(G.signed || []).includes(x));
-  net += crewEnd(); if (c.rest) { const t = s.done; G.cash += t; s.tips += t; c.rest = false; net += t; }
+  net += crewEnd(); if (s.noel === 'out') { const t = 2 * s.done; G.cash += t; s.tips += t; net += t; } if (c.rest) { const t = s.done; G.cash += t; s.tips += t; c.rest = false; net += t; }
+  c.grn = c.grn || {}; for (const q of World.clients) if (q.forf) { const x = q.gap.x, k = c.grn[x] || (c.grn[x] = { n: 0, g: 0 }); k.n++; if (q.ok) k.g++; }
   for (const q of World.clients) { const x = q.gap.x, m = c.mood[x] == null ? 3 : c.mood[x]; let n = m + (q.ok ? 1 : q.everDone ? 0 : -2); if (q.picky && q.ok && q.passes && q.pickN === q.passes) n++;
     if (q.forf && !q.everDone && !easy()) { const v = FORF(x); G.cash -= v; s.claims += v; net -= v; } c.mood[x] = clamp(n, 0, 5); if (n <= 0 && !easy() && World.clients.length - G.left.length > 4) { G.left.push(q.name); c.lost.push(x); if (q.forf) { const v = (STORMS_N - 1 - c.k) * FORF(x); G.cash -= v; s.claims += v; net -= v; } delete c.mood[x]; delete c.forf[x]; delete c.raise[x]; const S = slot(); if (S.extra) S.extra = S.extra.filter((e) => e !== x); } }
   c.cash = +G.cash.toFixed(2); c.rep = G.rep; for (const k of PART_KEYS) c.dmg[k] = easy() ? c.dmg[k] || 0 : +P.dmg[k].toFixed(3); if (!easy()) { if (P.hose > 0) c.hose = P.hose; else { c.hose = 0.6; } }
   c.hist.push({ y: c.y, k: c.k, d: p.d, cm: Math.round(G.fell), done: s.done, n: World.clients.length, net: +net.toFixed(2), cash: c.cash, moved: +s.moved.toFixed(1), passes: s.passes, side: s.sideN, hits: s.hits, L: +s.litres.toFixed(1), km: +s.km.toFixed(2), top: Math.round(s.top) }); if (c.hist.length > 640) c.hist.shift();
-  c.k++; c.asked = {}; const gap = c.k < STORMS_N ? c.plan[c.k].d - p.d : 0; c.eve = gap >= 9 ? 3 : 2; c.eveN = c.eve; if (c.k < STORMS_N) pickNews(c); c.phase = 'hub'; Save.store(); return net;
+  c.k++; c.asked = {}; const gap = c.k < STORMS_N ? c.plan[c.k].d - p.d : 0; c.eve = gap >= 9 ? 3 : 2; c.eveN = c.eve; if (c.k < STORMS_N) morning(c); else c.news = null; c.phase = 'hub'; Save.store(); return net;
 }
-function nextWinter() { const c = cr(); c.y++; c.k = 0; c.wn++; c.fw = 0; c.forf = {}; c.up.sable = false; c.rest = false; c.asked = {}; c.eve = c.eveN = 3; for (const x in c.mood) c.mood[x] = Math.max(2, c.mood[x]); planWinter(c, slot().seed); pickNews(c); Save.store(); }
+function nextWinter() {
+  const c = cr(), R = { n: [], v: 0 }, F = {}; for (const q of World.clients) { const x = q.gap.x; if (c.forf[x] && renews(x) && !c.lost.includes(x)) { const v = Math.round(STORMS_N * FORF(x)); R.n.push(q.name); R.v += v; F[x] = v; } }
+  c.y++; c.k = 0; c.wn++; c.fw = 0; c.forf = F; c.grn = {}; c.rn = R.n.length ? R : null; c.up.sable = false; c.rest = false; c.asked = {}; c.eve = c.eveN = 3; for (const x in c.mood) c.mood[x] = Math.max(2, c.mood[x]); planWinter(c, slot().seed); c.cash = +(c.cash + R.v).toFixed(2); morning(c); Save.store();
+}
 
 // ── the garage ──
 function carGarage() { const D = cr().dmg; return PART_KEYS.filter((k) => (D[k] || 0) > 0.03).map((k) => { const p = PARTS[k], d = D[k], part = d >= p.at ? p.part : 0; return { k, d, part, cost: Math.max(1, Math.round(p.h * d * MECH + part)) }; }); }
@@ -1782,39 +1784,26 @@ function evening(k) {
   else { c.fam++; c.sup = (c.sup || 0) + 1; c.fw = (c.fw || 0) + 1; c.rest = true; H.msg = [SUPPER[(c.sup - 1) % SUPPER.length], 'reposé']; }
   c.eve--; Audio.ding(); Save.store();
 }
-const SUPPER = ['Louise : « Papa, ton truck, y fait-tu du bruit quand y dort ? »', 'Louise a dessiné le truck. Thérèse l\'a collé sur le mur.', 'Thérèse : « T\'as compté tes heures, mon Gérard ? » T\'as pas compté.', 'Louise veut savoir comment on tourne la blade. Elle comprend vite.', 'Louise : « Un jour, c\'est moi qui vas chauffer. » Tout le monde rit. Pas elle.', 'Le hockey à la radio, Louise endormie sur ton bras. Bonne soirée.'];
 // ── the phone ──
 const FORF = (x) => 9 + 2 * (cr().raise[x] || 0);   // what one night of a flat rate is worth, and what you give back for a night you missed
+// a flat rate that finds green at 7:00 more often than yellow renews by itself next winter
+const grn = (x) => (cr().grn || {})[x] || { n: 0, g: 0 }, renews = (x) => { const q = grn(x); return q.n >= 3 && q.g > q.n / 2; }, forfTag = (x) => { const q = grn(x); return 'forfait' + (q.n ? ' · ' + q.g + '/' + q.n + (q.g > 1 ? ' verts' : ' vert') : ' payé') + (renews(x) ? ' · renouvelle' : ''); };
 const nightsLeft = () => STORMS_N - cr().k, moodOf = (q) => { const m = cr().mood[q.gap.x]; return m == null ? 3 : m; };
 const forfPrice = (q) => Math.round(nightsLeft() * FORF(q.gap.x)), raiseOdds = (q) => [0, 0.1, 0.25, 0.45, 0.65, 0.85][moodOf(q)];
-function askRaise(q) { const c = cr(), x = q.gap.x; if (c.asked[x] || c.forf[x] || (c.raise[x] || 0) >= 3) return Audio.bad(); c.asked[x] = 1; if (Math.random() < raiseOdds(q)) { c.raise[x] = (c.raise[x] || 0) + 1; H.msg = [q.name + ' : « Correct, tu l\'mérites. »', '+1 $ la passe']; Audio.ding(); } else { c.mood[x] = Math.max(1, moodOf(q) - 1); H.msg = [q.name + ' : « T\'es malade ! À c\'prix-là ? »', '−♥']; Audio.bad(); } Save.store(); }
-function askForf(q) { const c = cr(), x = q.gap.x; if (c.forf[x] || moodOf(q) < 2) { H.msg = c.forf[x] ? null : [q.name + ' : « On va attendre de voir. »', '']; return Audio.bad(); } if (H.sure !== x) { H.sure = x; return Audio.blip(); } H.sure = null; const v = forfPrice(q); c.forf[x] = v; pay(-v); H.msg = [q.name + ' paye tout l\'hiver d\'un coup.', '+' + money(v)]; Audio.ding(); }
+function askRaise(q) { const c = cr(), x = q.gap.x; if (c.asked[x] || c.forf[x] || (c.raise[x] || 0) >= 3) return Audio.bad(); c.asked[x] = 1; if (Math.random() < raiseOdds(q)) { c.raise[x] = (c.raise[x] || 0) + 1; H.msg = [q.name + ' : « Correct, tu l\'mérites. »', '+' + money(RAISE) + ' la passe']; Audio.ding(); } else { c.mood[x] = Math.max(1, moodOf(q) - 1); H.msg = [q.name + ' : « T\'es malade ! À c\'prix-là ? »', '−♥']; Audio.bad(); } Save.store(); }
+function askForf(q) { const c = cr(), x = q.gap.x; if (c.forf[x] || moodOf(q) < 3) { H.msg = c.forf[x] ? null : [q.name + ' : « On va attendre de voir. »', '']; return Audio.bad(); } if (H.sure !== x) { H.sure = x; return Audio.blip(); } H.sure = null; const v = forfPrice(q); c.forf[x] = v; pay(-v); H.msg = [q.name + ' paye tout l\'hiver d\'un coup.', '+' + money(v)]; Audio.ding(); }
 // ── the news: one small thing a day, and a choice ──
 const wound = (k, v) => { const D = cr().dmg; D[k] = Math.min(1, (D[k] || 0) + v); }, love = (v) => { for (const q of World.clients) cr().mood[q.gap.x] = clamp(moodOf(q) + v, 1, 5); };
-const NEWS = [
-  { t: 'Ton beau-frère Marcel veut emprunter le truck samedi, pour déménager une laveuse.', a: ['Prends-le', () => { pay(-8); if (Math.random() < 0.5) { wound('body', 0.3); return 'Y te donne 8 $. Pis y a « à peine » accroché un poteau.'; } return 'Y te donne 8 $, pis le truck revient lavé. Miracle.'; }], b: ['Jamais d\'la vie', () => { cr().rep = clamp(cr().rep - 0.1, 0, 5); return 'Marcel boude. Thérèse aussi, un peu.'; }] },
-  { t: 'M. le curé demande si tu peux déneiger le parvis de l\'église. Gratis, évidemment.', a: ['Oui, mon père', () => { cr().rep = clamp(cr().rep + 0.4, 0, 5); return 'Y parle de toi au sermon. Ça vaut une annonce dans La Presse.'; }], b: ['J\'ai pas l\'temps', () => 'Y va prier pour toi. T\'es pas sûr si c\'est gentil.'] },
-  { t: 'Un gars à la taverne vend du gaz pas cher. Y dit pas d\'où ça vient.', a: ['Combien ?', () => { if (Math.random() < 0.6) { pay(-10); return 'T\'as sauvé 10 $ de gaz. T\'en parles pas à Thérèse.'; } wound('engine', 0.15); return 'C\'était moitié eau. Le moteur tousse.'; }], b: ['Non merci', () => 'Une semaine après, la police passe à la taverne. Bon flair.'] },
-  { t: 'Une cliente t\'envoie du sucre à la crème, avec un mot : « Pour le monsieur du plow ».', a: ['Le partager', () => { cr().fam++; return 'Louise en a mangé six morceaux. Thérèse fait semblant de pas voir.'; }], b: ['Le garder dans l\'truck', () => { cr().rest = true; return 'Ça va être une bonne nuit, la prochaine. Reposé.'; }] },
-  { t: 'Un compétiteur passe des feuillets sur ta rue : « Moins cher que Perron ! »', a: ['Appeler tout le monde', () => { love(1); return 'Une soirée au téléphone. Tes clients restent.'; }], b: ['Laisser faire', () => { if (Math.random() < 0.5) { love(-1); return 'Y en a qui hésitent. Fais une bonne nuit.'; } return 'Son truck pète à la première storm. Y est pas revenu.'; }] },
-  { t: 'Le garagiste a « une pièce » à te montrer. Y sait pas trop c\'est quoi. « Une aubaine, Gérard. »', a: ['5 $ pour voir', () => { if (!canPay(5)) return 'T\'as même pas 5 $. Y rit de bon cœur.'; pay(5); const g = worst(); if (g) { cr().dmg[g.k] = 0; return 'C\'est justement ça qu\'y fallait pour réparer ' + partName(g.k) + ' !'; } return 'C\'est d\'la scrap. Mais de la belle scrap.'; }], b: ['Non, je l\'connais', () => 'Tu l\'connais bien.'] },
-  { t: 'Louise a une composition à faire : « Le métier de mon père ». Elle veut faire un tour de truck.', a: ['Embarque !', () => { cr().fam += 2; cr().fw = (cr().fw || 0) + 2; cr().rest = true; return 'Elle a klaxonné après tout le monde. Elle a eu 10 sur 10.'; }], b: ['Quand tu s\'ras grande', () => 'Elle a écrit sur les pompiers.'] },
-  { t: 'Ton voisin d\'en bas a pelleté ta galerie sans rien dire.', a: ['Y payer une bière', () => { if (canPay(1)) pay(1); cr().rep = clamp(cr().rep + 0.2, 0, 5); return 'Y connaît tout le monde sur la rue. Ça pourrait servir.'; }], b: ['Le remercier', () => 'Y lève sa tuque. C\'est toute.'] },
-  { t: 'Un journaliste veut une photo du truck pour le journal du quartier.', a: ['Laver le truck', () => { cr().rep = clamp(cr().rep + 0.3, 0, 5); return 'Page 7, entre les décès pis le bingo. T\'es une vedette.'; }], b: ['Pas l\'temps', () => 'Y a pris en photo le plow de la Ville.'] },
-  { t: 'Quelqu\'un a laissé un char sans plaques devant chez vous depuis deux semaines.', a: ['Le pousser plus loin', () => { wound('blade', 0.08); return 'Y est rendu devant chez Marcel. La blade a une petite bosse.'; }], b: ['Appeler la Ville', () => 'La Ville va envoyer quelqu\'un. Au printemps.'] },
-];
-function pickNews(c) { let F = NEWS.map((_, i) => i).filter((i) => !c.seen.includes(i)); if (!F.length) { c.seen = []; F = NEWS.map((_, i) => i); } const i = F[Math.random() * F.length | 0]; c.seen.push(i); c.news = { i, r: null }; }
-
 // ── LA CUISINE ──
 const H = { sel: 5, open: null, cur: 0, msg: null, sure: null, t: 0 };
 const SPOTS = [
   { k: 'cal', name: 'Les soirées', x: 52, y: 92, w: 122, h: 134 }, { k: 'phone', name: 'Le téléphone', x: 206, y: 128, w: 70, h: 116 }, { k: 'garage', name: 'Le garage', x: 322, y: 84, w: 300, h: 168 },
-  { k: 'cata', name: 'Le catalogue', x: 356, y: 362, w: 124, h: 64 }, { k: 'livre', name: 'Le livre', x: 520, y: 356, w: 130, h: 70 }, { k: 'go', name: 'Les clés', x: 786, y: 146, w: 84, h: 92 },
+  { k: 'cata', name: 'Le catalogue', x: 356, y: 362, w: 124, h: 64 }, { k: 'livre', name: 'Le livre de Thérèse', x: 520, y: 356, w: 130, h: 70 }, { k: 'go', name: 'Les clés', x: 786, y: 146, w: 84, h: 92 },
   { k: 'crew', name: 'L\'équipe', x: 886, y: 142, w: 66, h: 120, act: 2 },
 ];
 function hubStreet() { loadStreet(slot().seed, slot().extra || []); dropLost(); const c = cr(), p = c && c.plan[Math.min(c.k, c.plan.length - 1)]; pickFancy(slot().seed, p ? p.z : 0); }
 const GO = SPOTS.findIndex((s) => s.k === 'go'), spots = () => SPOTS.filter((s) => !s.act || (cr().act || 1) >= s.act);
-function openHub() { G.easyN = null; hubStreet(); paintTruck(); G.state = 'hub'; Object.assign(H, { sel: 5, open: null, cur: 0, msg: null, sure: null, sureGo: false }); H.sel = GO; if (cr().news && !cr().news.r) { H.open = 'news'; } if (own('quatre') && !cr().act) startAct2(); Audio.musicOn = true; Audio.engine(false, 0, 0); Audio.blade(0, 0, 0); Audio.tires(0); }
+function openHub() { G.easyN = null; hubStreet(); paintTruck(); G.state = 'hub'; Object.assign(H, { sel: 5, open: null, cur: 0, msg: null, sure: null, sureGo: false }); H.sel = GO; if (cr().news && cr().news.r && cr().q && cr().q.length) cr().news = cr().q.shift(); if (cardOf(cr()) && !cr().news.r) { H.open = 'news'; } if (own('quatre') && !cr().act) startAct2(); Audio.musicOn = true; Audio.engine(false, 0, 0); Audio.blade(0, 0, 0); Audio.tires(0); }
 function startNight() { Save.store(); resetNight(slot().seed); G.state = 'play'; G.hint = 8; Audio.musicOn = false; const p = cr().plan[cr().k]; toast(dateS(dayAt(cr(), p.d), true) + ' · ' + p.cm + ' cm', 4); }
 function hubRows() {   // what the open panel lists
   const c = cr();
@@ -1828,7 +1817,7 @@ function hubRows() {   // what the open panel lists
 function hubInput(inp) {
   const c = cr(), e = inp.e; H.t += 1 / 60; if (H.open !== H.lo) { H.lo = H.open; H.lt = H.t; } if (e.x && H.t - H.lt < 0.25 && H.t > 0.5) return;
   if (e.opt && H.open && H.open !== 'news' && H.open !== 'act') e.o = true;
-  if (H.open === 'news') { const N = NEWS[c.news.i]; if (H.nk !== (c.news.r ? 2 : 1)) { H.nk = c.news.r ? 2 : 1; H.nt = H.t; } if (H.t - H.nt < 0.4) return; if (c.news.r) { if (e.x || e.o) { H.open = null; H.nk = 0; Audio.blip(); } return; } if (e.left || e.right || e.up || e.down) { H.cur = 1 - (H.cur > 0 ? 1 : 0); Audio.blip(); } if (e.x) { c.news.r = (H.cur ? N.b : N.a)[1](); H.cur = 0; Audio.ding(); Save.store(); } return; }
+  if (H.open === 'news') { const N = cardOf(c); if (!N) { H.open = null; return; } if (H.nk !== (c.news.r ? 2 : 1)) { H.nk = c.news.r ? 2 : 1; H.nt = H.t; } if (H.t - H.nt < 0.4) return; if (c.news.r) { if (e.x || e.o) { H.nk = 0; H.nt = H.t; Audio.blip(); if (c.q && c.q.length) { c.news = c.q.shift(); H.cur = 0; Save.store(); } else H.open = null; } return; } if (N.b && (e.left || e.right || e.up || e.down)) { H.cur = 1 - (H.cur > 0 ? 1 : 0); Audio.blip(); } if (e.x) { c.news.r = (H.cur && N.b ? N.b : N.a)[1](); H.cur = 0; Audio.ding(); Save.store(); } return; }
   if (H.open === 'act') { if (e.x) { H.open = c.news && !c.news.r ? 'news' : 'crew'; H.cur = 0; Audio.blip(); } return; }
   if (H.open) {
     if (H.open === 'livre') { if (e.left || e.right) { H.page = 1 - (H.page || 0); Audio.blip(); } if (e.o || e.x) { H.open = null; Audio.blip(); } return; }
@@ -1880,22 +1869,26 @@ function hubScreen() {
   ctx.drawImage(kitchen(), 33, 86, 175, 27, 66, 344, 0, 0); ctx.drawImage(kitchen(), 66, 172, 350, 54, 132, 344, 700, 108);   // the table in front of them
   for (let k = 0; k < 3; k++) { const q = (t * 0.5 + k / 3) % 1; ctx.fillStyle = `rgba(255,255,255,${0.3 * (1 - q)})`; ctx.fillRect(308 + Math.sin(q * 6 + k) * 4, 372 - q * 28, 4, 6); }
   // the money jar, filling up towards the 4×4
-  { const x = 736, y = 356, f = clamp(c.cash / 930, 0, 1); ctx.fillStyle = 'rgba(210,230,240,0.45)'; rrect(ctx, x, y, 44, 58, 8); ctx.fill(); ctx.fillStyle = '#5a9a5a'; const h = own('quatre') ? 50 : 50 * f; ctx.fillRect(x + 4, y + 54 - h, 36, h); ctx.fillStyle = '#7cc07c'; for (let k = 0; k < h - 3; k += 7) ctx.fillRect(x + 6 + (k * 5 % 9), y + 52 - k, 22, 2); ctx.strokeStyle = '#eaf4fa'; ctx.lineWidth = 2; rrect(ctx, x, y, 44, 58, 8); ctx.stroke(); ctx.fillStyle = '#c0a050'; ctx.fillRect(x + 2, y - 7, 40, 8); }
+  if (!H.open) jar(c, 726, 330, 1.3);
   // keys on the hook
   ctx.fillStyle = '#d8b04a'; ctx.fillRect(824, 196, 5, 22); ctx.beginPath(); ctx.arc(826, 192, 8, 0, TAU); ctx.fill();
   if (c.act === 2) { ctx.fillStyle = '#fbf7ea'; ctx.fillRect(894, 190, 50, 44); if (c.crew) { ctx.fillStyle = rgb(guy().coat); ctx.fillRect(908, 214, 22, 18); ctx.fillStyle = 'rgb(236,196,160)'; ctx.fillRect(912, 200, 14, 15); ctx.fillStyle = 'rgb(70,46,30)'; ctx.fillRect(911, 197, 16, 6); } else txt('?', 919, 214, 28, '#c8323a', 'center', 900); }
   if (!H.open) spots().forEach((s, i) => { const on = i === H.sel, a = on ? 1 : 0.35; ctx.globalAlpha = a; ctx.strokeStyle = on ? '#ff8a2a' : '#fff'; ctx.lineWidth = on ? 4 : 2; rrect(ctx, s.x, s.y, s.w, s.h, 8); ctx.stroke(); ctx.globalAlpha = 1; if (on) { const nm = s.k === 'go' && end ? 'L\'été' : s.name, badge = s.k === 'crew' ? c.crew ? '' : ' · engage !' : s.k === 'cal' ? ' · ' + c.eve : s.k === 'garage' && carGarage().length ? ' · ' + carGarage().length : ''; ctx.font = '900 20px ' + UIF; const w = ctx.measureText(nm + badge).width + 28, x = clamp(s.x + s.w / 2 - w / 2, 8, VW - w - 8), y = s.y + s.h + 6 > 470 ? s.y - 38 : s.y + s.h + 6; ctx.fillStyle = '#ff8a2a'; rrect(ctx, x, y, w, 32, 8); ctx.fill(); txt(nm + badge, x + w / 2, y + 17, 20, '#1a0d08', 'center', 900); } });
   // top: what you have; bottom: what's coming
-  panel(12, 12, VW - 24, 46, 0.9); txt('LA CUISINE', 28, 36, 18, '#ffd23f', 'left', 800, MONO); txt('hiver ' + wName(c), 160, 36, 15, '#9aa6c8'); txt(money(c.cash), VW - 30, 36, 22, c.cash < 0 ? '#ff6a5a' : '#7cf59a', 'right', 800, MONO);
-  if (!own('quatre')) { ctx.fillStyle = '#26303d'; ctx.fillRect(470, 30, 190, 10); ctx.fillStyle = '#5ac07a'; ctx.fillRect(470, 30, 190 * clamp(c.cash / 930, 0, 1), 10); txt('4×4', 460, 36, 14, '#9aa6c8', 'right', 800); }
   if (!H.open) { panel(12, VH - 66, VW - 24, 54, 0.92); if (H.sureGo) txt('Y te reste ' + c.eve + ' soirées avant la storm. ' + kbz('✕ encore pour partir pareil'), VW / 2, VH - 84, 17, '#ffd98a', 'center', 800); txt('PROCHAINE STORM', 28, VH - 50, 12, '#9aa6c8', 'left', 800, MONO); txt(dateS(dayAt(c, p.d), true), 28, VH - 28, 19, '#f4f7fa', 'left', 800); txt(T('lvls')[p.z] + ' · ' + p.cm + ' cm', 250, VH - 28, 17, ['#9fbdf0', '#cfe0ff', '#ff9a6a'][p.z], 'left', 800);
     c.plan.forEach((q, i) => { const x = 440 + i * 31, h = q.cm * 1.3; ctx.fillStyle = i < c.k ? (c.hist.find((z) => z.y === c.y && z.k === i) || {}).net > 0 ? '#5ac07a' : '#b0564a' : i === c.k ? '#ffd23f' : '#3d4a58'; ctx.fillRect(x, VH - 22 - h, 21, h); }); txt((c.k + 1) + "/" + STORMS_N, 696, VH - 32, 16, '#9aa6c8', 'left', 800, MONO); txt(kbz('✕ ouvrir') + (Input.last === 'pad' ? ' · OPTIONS menu' : ' · [Esc] menu'), VW - 28, VH - 28, 14, '#9aa6c8', 'right', 800); }
-  else hubPanel(); ctx.imageSmoothingEnabled = false;
+  else { hubPanel(); jar(c, 878, 372, 1.45); } ctx.imageSmoothingEnabled = false;
+}
+// the money jar: it fills up towards the 4×4 and the label says how much. It's the only place the kitchen shows the cash
+function jar(c, x, y, z) {
+  const w = 44 * z, h = 58 * z, f = own('quatre') ? clamp(0.15 + c.cash / 1500, 0.04, 0.95) : clamp(c.cash / 930, 0, 1), H1 = (h - 8) * f; ctx.fillStyle = 'rgba(210,230,240,0.5)'; rrect(ctx, x, y, w, h, 9); ctx.fill(); ctx.fillStyle = '#5a9a5a'; ctx.fillRect(x + 4, y + h - 4 - H1, w - 8, H1); ctx.fillStyle = '#7cc07c'; for (let k = 0; k < H1 - 3; k += 7) ctx.fillRect(x + 6 + (k * 5 % 9), y + h - 6 - k, w - 22, 2);
+  ctx.strokeStyle = '#eaf4fa'; ctx.lineWidth = 2; rrect(ctx, x, y, w, h, 9); ctx.stroke(); ctx.fillStyle = '#c0a050'; ctx.fillRect(x + 2, y - 8, w - 4, 9); if (!own('quatre')) { ctx.fillStyle = '#c8323a'; ctx.fillRect(x + w - 9, y + 5, 9, 2); if (x < 840) txt('4×4', x + w + 4, y + 7, 12, '#fff2d8', 'left', 900); }
+  const s = Math.abs(c.cash) >= 1000 ? c.cash.toFixed(0).replace('-', '−') + ' $' : money(c.cash); ctx.font = '900 20px ' + MONO; const tw = Math.min(ctx.measureText(s).width, 92), lx = clamp(x + w / 2 - tw / 2 - 8, 4, VW - tw - 20), ly = y + h - 26; ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(lx + 2, ly + 3, tw + 16, 28); ctx.fillStyle = '#fbf3dc'; ctx.fillRect(lx, ly, tw + 16, 28); ctx.fillStyle = 'rgba(200,170,110,0.5)'; ctx.fillRect(lx, ly, tw + 16, 3); ctx.font = '900 20px ' + MONO; const m = ctx.measureText(s).width; txt(s, lx + 8 + tw / 2, ly + 16, m > 92 ? 20 * 92 / m : 20, c.cash < 0 ? '#b0281c' : '#1f5a2a', 'center', 900, MONO);
 }
 function hearts(x, y, m) { for (let k = 0; k < 5; k++) txt('♥', x + k * 14, y, 15, k < m ? '#ff6a7a' : '#3d4a58', 'left', 900); }
 function hubPanel() {
   const c = cr(), k = H.open; ctx.fillStyle = 'rgba(6,8,16,0.45)'; ctx.fillRect(0, 62, VW, VH - 62);
-  if (k === 'news') { const N = NEWS[c.news.i]; parchment(200, 120, 560, 300); txt('À MATIN', 230, 156, 20, '#5a2a14', 'left', 900, MONO); const y = wrapTxt(c.news.r || N.t, 230, 196, 500, 20, '#2a1a10'); if (c.news.r) txt(kbz('✕ Bon'), 730, 388, 18, '#8a3a1a', 'right', 900); else txt(kbz('◄ ► choisir · ✕ répondre'), 480, 407, 13, '#8a5a2a', 'center', 700), [N.a, N.b].forEach((q, i) => { const on = (H.cur > 0 ? 1 : 0) === i, x = 230 + i * 254; ctx.fillStyle = on ? '#8a3a1a' : 'rgba(138,90,42,0.18)'; rrect(ctx, x, 350, 244, 44, 8); ctx.fill(); txt(q[0], x + 122, 373, 17, on ? '#fff2d8' : '#5a2a14', 'center', 900); }); return; }
+  if (k === 'news') { const N = cardOf(c); if (!N) return; if (H.txt == null || H.txtN !== c.news) { H.txtN = c.news; H.txt = tOf(N.t); } parchment(200, 120, 560, 300); txt(tOf(N.h) || 'À MATIN', 230, 156, 20, '#5a2a14', 'left', 900, MONO); wrapTxt(c.news.r || H.txt, 230, 196, 500, 20, '#2a1a10'); if (c.news.r) txt(kbz('✕ Bon'), 730, 388, 18, '#8a3a1a', 'right', 900); else { const B = N.b ? [N.a, N.b] : [N.a]; txt(kbz(N.b ? '◄ ► choisir · ✕ répondre' : '✕ répondre'), 480, 398, 13, '#8a5a2a', 'center', 700); B.forEach((q, i) => { const on = (H.cur > 0 && N.b ? 1 : 0) === i, x = N.b ? 230 + i * 254 : 357; ctx.fillStyle = on ? '#8a3a1a' : 'rgba(138,90,42,0.18)'; rrect(ctx, x, 338, 244, 44, 8); ctx.fill(); ctx.font = '900 17px ' + UIF; txt(q[0], x + 122, 361, Math.min(17, 17 * 228 / ctx.measureText(q[0]).width), on ? '#fff2d8' : '#5a2a14', 'center', 900); }); } return; }
   if (k === 'act') { parchment(180, 90, 600, 380); txt('ACTE II', 216, 134, 30, '#8a3a1a', 'left', 900, MONO); txt('Deux trucks, une paire de bras', 216, 170, 19, '#5a2a14', 'left', 800); if (!REDC) REDC = truckSprite(); ctx.drawImage(TRUCKC, 560, 104, 168, 76); ctx.drawImage(REDC, 560, 182, 168, 76); let y = 216; for (const l of ['Le 4×4 est à toi. Louise a déjà choisi son nom : « Ti-Vert ».', 'Le vieux rouge, lui, roule encore. Y manque juste quelqu\'un dedans.', c.actN === 0 ? 'La nouvelle a fait le tour. La rue est pleine : pas une porte de plus.' : 'La nouvelle a fait le tour : ' + (c.actN == null || c.actN === 3 ? 'trois voisins de plus ont signé.' : c.actN === 2 ? 'deux voisins de plus ont signé.' : 'un voisin de plus a signé.'), 'Engage un gars, pis séparez-vous la rue. La nuit, ' + kbz('□') + ' pour décider qui fait quoi.']) y = wrapTxt(l, 216, y, y < 250 ? 330 : 520, 17, '#2a1a10') + 28; txt(kbz('✕ Trouver quelqu\'un'), 744, 440, 18, '#8a3a1a', 'right', 900); return; }
   if (k === 'livre') return ledger();
   const R = hubRows(), T0 = { garage: 'LE GARAGE', cata: 'LE CATALOGUE', cal: 'LES SOIRÉES', phone: 'LE TÉLÉPHONE', crew: 'L\'ÉQUIPE' }[k]; panel(110, 74, 740, 440, 0.97); txt(T0, 134, 102, 18, '#ffd23f', 'left', 800, MONO);
@@ -1904,18 +1897,18 @@ function hubPanel() {
   const ph = k === 'phone', rh = ph ? Math.min(40, 300 / R.length) : Math.min(42, 330 / R.length);
   if (ph) txt('la passe', 520, 100, 12, '#9aa6c8', 'right', 800);
   R.forEach((q, i) => { const y = (ph ? 148 : 142) + i * rh, on = i === H.cur; if (on) { ctx.fillStyle = 'rgba(255,138,42,0.16)'; rrect(ctx, 126, y - rh / 2 + 1, 708, rh - 2, 7); ctx.fill(); ctx.strokeStyle = '#ff8a2a'; ctx.lineWidth = 2; ctx.stroke(); }
-    if (ph) { const x = q.q.gap.x, f = c.forf[x], r = c.raise[x] || 0; txt(q.q.name + (q.q.picky ? ' ★' : ''), 140, y + 1, 17, '#f4f7fa', 'left', 800); hearts(330, y + 1, moodOf(q.q)); txt(f ? '—' : money(3 + r), 520, y + 1, 16, f ? '#5d6b7c' : r ? '#7cf59a' : '#c6d0de', 'right', 800, MONO); txt(f ? 'forfait payé' : H.sure === x ? 'sûr ? ' + money(forfPrice(q.q)) + ' pour ' + nightsLeft() + ' nuits' : 'forfait ' + money(forfPrice(q.q)), 822, y + 1, 15, f ? '#7cf59a' : H.sure === x ? '#ffd23f' : '#9aa6c8', 'right', 800); return; }
+    if (ph) { const x = q.q.gap.x, f = c.forf[x], r = c.raise[x] || 0; txt(q.q.name + (q.q.picky ? ' ★' : ''), 140, y + 1, 17, '#f4f7fa', 'left', 800); hearts(330, y + 1, moodOf(q.q)); txt(f ? '—' : money(PASS + RAISE * r), 520, y + 1, 16, f ? '#5d6b7c' : r ? '#7cf59a' : '#c6d0de', 'right', 800, MONO); txt(f ? forfTag(x) : H.sure === x ? 'sûr ? ' + money(forfPrice(q.q)) + ' pour ' + nightsLeft() + ' nuits' : 'forfait ' + money(forfPrice(q.q)), 822, y + 1, 15, f ? (renews(x) ? '#7cf59a' : '#c6d0de') : H.sure === x ? '#ffd23f' : '#9aa6c8', 'right', 800); return; }
     if (q.g) { crewCard(q, y, q.on); txt(q.right, 822, y + 1, 17, q.on ? '#ffd98a' : '#7d8a9b', 'right', 800, MONO); return; }
     txt(q.name, 140, y + 1, 18, q.done ? '#7cf59a' : q.on ? '#f4f7fa' : '#7d8a9b', 'left', 800); if (q.bar != null) { ctx.fillStyle = '#26303d'; ctx.fillRect(500, y - 4, 180, 9); ctx.fillStyle = dmgCol(q.bar); ctx.fillRect(500, y - 4, 180 * q.bar, 9); } txt(q.right, 822, y + 1, 17, q.done ? '#7cf59a' : q.on ? '#ffd98a' : '#7d8a9b', 'right', 800, MONO); });
   const r = R[H.cur]; ctx.fillStyle = '#3d4a58'; ctx.fillRect(134, 458, 692, 1);
-  if (H.msg) { txt(H.msg[0], 134, 476, 15, '#ffe9b8', 'left', 800); txt(H.msg[1], 826, 476, 15, '#7cf59a', 'right', 800); } else if (ph && r) txt(c.forf[r.q.gap.x] ? 'Y a payé pour l\'hiver : pas de passe, pas de tip, mais tu rembourses ' + money(FORF(r.q.gap.x)) + ' par nuit manquée.' : 'Augmentation : ' + Math.round(raiseOdds(r.q) * 100) + ' % de chances. Forfait : cash tout de suite, mais tu manges les grosses storms.', 134, 476, 13.5, '#9aa6c8'); else if (r) txt(r.desc, 134, 476, 14.5, '#9aa6c8');
-  txt(kbz(ph ? '✕ forfait · □ demander une augmentation de 1 $ · ○ back' : k === 'cal' ? '✕ choisir · ○ back' : k === 'crew' ? '✕ choisir · ○ back' : k === 'garage' ? '✕ réparer · ○ back' : '✕ acheter · ○ back'), 826, 500, 14, '#ffd23f', 'right', 800);
+  if (H.msg) { txt(H.msg[0], 134, 476, 15, '#ffe9b8', 'left', 800); txt(H.msg[1], 826, 476, 15, '#7cf59a', 'right', 800); } else if (ph && r) txt(c.forf[r.q.gap.x] ? 'Payé. Rouge à 7 h : tu rembourses ' + money(FORF(r.q.gap.x)) + '. Plus souvent vert que jaune : y renouvelle tout seul.' : 'Augmentation : ' + Math.round(raiseOdds(r.q) * 100) + ' % de chances. Forfait : payé d\'avance, ' + money(FORF(r.q.gap.x)) + ' la nuit. À la visite, y paye à peu près le double.', 134, 476, 13.5, '#9aa6c8'); else if (r) txt(r.desc, 134, 476, 14.5, '#9aa6c8');
+  txt(kbz(ph ? '✕ forfait · □ demander une augmentation de 2 $ · ○ back' : k === 'cal' ? '✕ choisir · ○ back' : k === 'crew' ? '✕ choisir · ○ back' : k === 'garage' ? '✕ réparer · ○ back' : '✕ acheter · ○ back'), 826, 500, 14, '#ffd23f', 'right', 800);
 }
 // what moved in the jar between a night and the next one: gear, garage, roofs, forfaits, news
 const between = (A, i, c) => +((i + 1 < A.length ? A[i + 1].cash - A[i + 1].net : c.cash) - A[i].cash).toFixed(2);
 const springNet = (c) => { const Q = c.hist.filter((h) => h.y === c.y); return Q.length ? +(c.cash - (Q[0].cash - Q[0].net)).toFixed(2) : 0; };
 function ledger() {
-  const c = cr(); parchment(90, 70, 780, 446); txt('LE LIVRE', 120, 104, 20, '#5a2a14', 'left', 900, MONO); txt('hiver ' + wName(c), 840, 104, 15, '#8a5a2a', 'right', 700); const A = c.hist, Q = A.filter((h) => h.y === c.y), I = '#2a1a10', B = '#8a5a2a';
+  const c = cr(); parchment(90, 70, 780, 446); txt('LE LIVRE DE THÉRÈSE', 120, 104, 20, '#5a2a14', 'left', 900, MONO); txt('hiver ' + wName(c), 840, 104, 15, '#8a5a2a', 'right', 700); const A = c.hist, Q = A.filter((h) => h.y === c.y), I = '#2a1a10', B = '#8a5a2a';
   if (!H.page) { const cols = [[120, 'nuit', 'left'], [304, 'cm', 'right'], [374, 'verts', 'right'], [454, 'passes', 'right'], [510, 'jobs', 'right'], [566, 'coups', 'right'], [652, 'la nuit', 'right'], [752, 'entre-temps', 'right'], [840, 'la jarre', 'right']]; cols.forEach(([x, s, a]) => txt(s, x, 134, 13, B, a, 800)); ctx.fillStyle = B; ctx.fillRect(120, 145, 720, 1);
     c.plan.forEach((p, i) => { const y = 164 + i * 30, h = Q.find((q) => q.k === i), v = [dateS(dayAt(c, p.d)).slice(0, -5), h ? h.cm : p.cm + ' ?', h && h.done + '/' + h.n, h && h.passes, h && h.side, h && h.hits, h && money(h.net), h && (Math.abs(between(A, A.indexOf(h), c)) > 0.004 ? money(between(A, A.indexOf(h), c)) : '·'), h && money(h.cash)]; cols.forEach(([x, , a], j) => { if (v[j] == null) return; txt(String(v[j]), x, y, 16, !h ? '#a98a60' : j === 6 ? (h.net >= 0 ? '#2a6a34' : '#a02a1a') : j === 7 ? (between(A, A.indexOf(h), c) < 0 ? '#a02a1a' : '#2a6a34') : I, a, 700, j ? MONO : UIF); }); });
     const s = (k) => Q.reduce((a, q) => a + q[k], 0); ctx.fillStyle = B; ctx.fillRect(120, 404, 720, 2); txt('Total', 120, 424, 17, I, 'left', 900); txt(String(s('cm')), 304, 424, 16, I, 'right', 800, MONO); txt(s('done') + '/' + s('n'), 374, 424, 16, I, 'right', 800, MONO); txt(String(s('passes')), 454, 424, 16, I, 'right', 800, MONO); txt(String(s('side')), 510, 424, 16, I, 'right', 800, MONO); txt(String(s('hits')), 566, 424, 16, I, 'right', 800, MONO); txt(money(s('net')), 652, 424, 16, s('net') >= 0 ? '#2a6a34' : '#a02a1a', 'right', 800, MONO); const e = +(springNet(c) - s('net')).toFixed(2); if (Q.length) { txt(money(e), 752, 424, 16, e < 0 ? '#a02a1a' : '#2a6a34', 'right', 800, MONO); txt(money(c.cash), 840, 424, 16, I, 'right', 900, MONO); } }
@@ -1926,7 +1919,7 @@ function ledger() {
 // ── the end of a winter ──
 function winterScreen() {
   const c = cr(), Q = c.hist.filter((h) => h.y === c.y), s = (k) => Q.reduce((a, q) => a + q[k], 0), net = springNet(c), pc = s('done') / Math.max(1, s('n')); ctx.fillStyle = '#1a120c'; ctx.fillRect(0, 0, VW, VH); parchment(150, 40, 660, 440); txt('LE PRINTEMPS ' + (c.y + 1), 190, 88, 26, '#5a2a14', 'left', 900, MONO); ctx.fillStyle = '#8a5a2a'; ctx.fillRect(190, 110, 580, 2);
-  let y = 146; for (const l of [`Huit storms, ${s('cm')} cm. T'as tassé ${num(s('moved'), 0)} m³ de neige avec ${own('quatre') ? 'Ti-Vert' : 'le vieux pick-up'}.`, pc > 0.85 ? 'Le monde de la rue jure rien que par Perron.' : pc > 0.6 ? 'Un bon hiver. Pas parfait, mais les clients sont encore là.' : 'Un hiver tough. Les voisins ont pelleté plus souvent qu\'y voulaient.', c.cash > 300 ? 'La jarre déborde. Thérèse a commencé à fermer la porte d\'armoire à clé.' : c.cash > 5 ? 'Y reste de l\'argent dans la jarre. C\'est mieux qu\'un coup d\'pied.' : 'La jarre fait un drôle de bruit : a sonne vide.', (c.fw || 0) >= 4 ? 'Louise connaît le nom de toutes les pièces du truck.' : 'Louise t\'a pas vu souvent, cet hiver.', own('quatre') ? c.crew ? 'Toi, ' + guy().n + ', deux trucks. Ça commence à ressembler à une compagnie.' : 'Deux trucks, un seul chauffeur. Faudrait engager.' : 'Le 4×4 vert est encore à vendre chez Boileau.']) y = wrapTxt(l, 190, y, 580, 18, '#2a1a10') + 32;
+  let y = 146; for (const l of [`Huit storms, ${s('cm')} cm. T'as tassé ${num(s('moved'), 0)} m³ de neige avec ${own('quatre') ? 'Ti-Vert' : 'le vieux pick-up'}.`, (() => { const N = World.clients.filter((q) => c.forf[q.gap.x] && renews(q.gap.x)).length; return N > 1 ? N + ' forfaits vont renouveler tout seuls : c\'était vert. ' : N ? 'Un forfait va renouveler tout seul : c\'était vert. ' : ''; })() + (pc > 0.85 ? 'Le monde de la rue jure rien que par Perron.' : pc > 0.6 ? 'Un bon hiver. Pas parfait, mais les clients sont encore là.' : 'Un hiver tough. Les voisins ont pelleté plus souvent qu\'y voulaient.'), c.job === 1 ? 'La jarre a eu chaud. Thérèse vend des gants chez Dupuis, pis c\'est elle qui a payé l\'huile.' : c.loan ? 'Tu dois encore cent piastres à Marcel. Marcel l\'a pas oublié. Marcel oublie rien.' : c.cash > 300 ? 'La jarre déborde. Thérèse a commencé à fermer la porte d\'armoire à clé.' : c.cash > 5 ? 'Y reste de l\'argent dans la jarre. C\'est mieux qu\'un coup d\'pied.' : 'La jarre fait un drôle de bruit : a sonne vide.', (c.fw || 0) >= 4 ? 'Louise connaît le nom de toutes les pièces du truck.' : 'Louise t\'a pas vu souvent, cet hiver.', own('quatre') ? c.crew ? 'Toi, ' + guy().n + ', deux trucks. Ça commence à ressembler à une compagnie.' : 'Deux trucks, un seul chauffeur. Faudrait engager.' : 'Le 4×4 vert est encore à vendre chez Boileau.']) y = wrapTxt(l, 190, y, 580, 18, '#2a1a10') + 32;
   txt('L\'hiver a rapporté · ' + money(c.cash) + ' dans la jarre', 190, 432, 18, '#8a5a2a'); txt(money(net), 770, 432, 26, net >= 0 ? '#2a6a34' : '#a02a1a', 'right', 900, MONO); txt(kbz('✕ L\'hiver ' + (c.y + 1) + '–' + String(c.y + 2).slice(2)), VW / 2, 508, 19, '#ffd23f', 'center', 800);
 }
 
@@ -1951,22 +1944,26 @@ function startAct2() {
 }
 function rollGuys(c) { const A = GUYS.map((_, i) => i).filter((i) => !c.crew || i !== c.crew.id); c.cand = []; while (c.cand.length < 3) c.cand.push(A.splice(Math.random() * A.length | 0, 1)[0]); }
 // the split: his half is the far end of the street, so you don't work on top of each other
-function splitDoors() { const c = cr(), D = World.clients.slice().sort((a, b) => a.gap.x - b.gap.x); c.asg = {}; D.slice(Math.ceil(D.length / 2)).forEach((q) => { c.asg[q.gap.x] = 1; }); }
+const drv = () => G.crew && G.crew.sub ? G.crew.g : guy(), wageOf = () => { const c = cr(), g = guy(); return g ? g.wage + (c.crew.w || 0) : 0; };
+const holdMax = () => { const g = drv(); return g && Math.min(5, lvlUp('v')) >= 4 ? 7 : 6; };   // nobody does fourteen doors in a night
+const subGuy = () => { const c = cr(), i = (c.cand || []).find((k) => !c.crew || k !== c.crew.id); return i == null ? null : GUYS[i]; };
+const hisDoors = () => World.clients.filter((q) => cr().asg[q.gap.x]);
+function splitDoors() { const c = cr(), D = World.clients.slice().sort((a, b) => a.gap.x - b.gap.x); c.asg = {}; D.slice(Math.max(Math.ceil(D.length / 2), D.length - holdMax())).forEach((q) => { c.asg[q.gap.x] = 1; }); }
 const gone = () => G.state === 'play' && G.crew && (G.crew.st === 'dead' || (G.crew.st === 'off' && G.crew.at >= 999));   // broke down or never came: his doors are yours again
 const his = (q) => !!(act2() && cr().crew && cr().asg[q.gap.x] && !gone());
-function hire(id) { const c = cr(); c.crew = { id, xp: 0, nights: 0 }; c.cand = c.cand.filter((i) => i !== id); H.msg = [GUYS[id].n + ' : « ' + any(['Quand est-ce qu\'on commence ?', 'Tu l\'regretteras pas.', 'Y chauffe-tu, au moins, ton truck ?']) + ' »', '−' + money(GUYS[id].wage) + ' la nuit']; Audio.ding(); Save.store(); }
-function fire() { const c = cr(), g = guy(); H.msg = [g.n + ' : « ' + any(['Ben, bonne chance avec tes chars.', 'J\'allais lâcher anyway.', 'Pas d\'rancune. Un peu, mettons.']) + ' »', '']; c.crew = null; rollGuys(c); Save.store(); }
-const lvlUp = (k) => { const c = cr(), g = guy(); return Math.min(5, g[k] + Math.floor((c.crew.xp || 0) / 40) * (k === 'f' ? 0 : 1)); };   // a point of speed and care every forty doors
+function hire(id) { const c = cr(); c.crew = { id, xp: 0, nights: 0 }; c.cand = c.cand.filter((i) => i !== id); splitDoors(); H.msg = [GUYS[id].n + ' : « ' + any(['Quand est-ce qu\'on commence ?', 'Tu l\'regretteras pas.', 'Y chauffe-tu, au moins, ton truck ?']) + ' »', '−' + money(GUYS[id].wage) + ' la nuit']; Audio.ding(); Save.store(); }
+function fire() { const c = cr(), g = guy(); H.msg = [g.n + ' : « ' + any(['Ben, bonne chance avec tes chars.', 'J\'allais lâcher anyway.', 'Pas d\'rancune. Un peu, mettons.']) + ' »', '']; c.crew = null; if (!c.cand.length) rollGuys(c); Save.store(); }
+const lvlUp = (k) => { const c = cr(), g = drv(), sub = G.crew && G.crew.sub; return clamp(g[k] + (sub ? 0 : k === 'f' ? -2 * (c.crew.sour || 0) : Math.floor((c.crew.xp || 0) / 40)), 0, 5); };   // a point of speed and care every forty doors; refuse him his raise and he shows up less
 
 // ── his night ──
 function crewNight() {   // from careerNight
-  G.crew = null; const c = cr(); if (!act2() || !c.crew) return; const g = guy(), f = g.f, r = Math.random(), late = r < (5 - f) * 0.07 ? 999 : r < (5 - f) * 0.17 ? 40 + Math.random() * 60 : 2;
-  G.crew = { kind: 'crew', g, at: c.red.dmg >= 0.85 ? 999 : late, why: c.red.dmg >= 0.85 ? 'broke' : late === 999 ? 'absent' : late > 10 ? 'late' : '', st: 'off', w: 84, h: 32, ang: 0, down: false, load: 0, v: 0, doors: 0, solid: true, dmg: c.red.dmg, wage: 0, told: false };
+  G.crew = null; const c = cr(); if (!act2() || !c.crew) return; { const A = hisDoors(), M = holdMax(); A.slice(0, Math.max(0, A.length - M)).forEach((q) => { delete c.asg[q.gap.x]; }); } const g = guy(), f = lvlUp('f'), r = Math.random(), late = r < (5 - f) * 0.07 ? 999 : r < (5 - f) * 0.17 ? 40 + Math.random() * 60 : 2;
+  G.crew = { kind: 'crew', g, at: c.red.dmg >= 0.85 ? 999 : late, why: c.red.dmg >= 0.85 ? 'broke' : late === 999 ? 'absent' : late > 10 ? 'late' : '', st: 'off', w: 84, h: 32, ang: 0, down: false, load: 0, v: 0, doors: 0, solid: true, dmg: c.red.dmg, wage: 0, told: false, call: late === 999 && c.red.dmg < 0.85 };
 }
 const LANES = (dir) => dir > 0 ? LANE_S : LANE_N, nrm = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 function crewSay(a, s, t = 2.6) { a.say = { s, t }; }
-function crewIn(a) { const dir = -1; Object.assign(a, { done: false, st: 'lane', dir, x: WW + 60, th: Math.PI, o: 0 }); a.y = LANES(dir) + yo(WW); G.agents.push(a); a.wage = a.g.wage; }
-function crewStart(a) { const m = G.min; if (a.st !== 'off' || (a.home && !crewPick(a))) return; if (m >= a.at) crewIn(a); else if (!a.told && m > 6 && a.why) { a.told = true; toast(a.why === 'broke' ? 'Le vieux rouge part pas. Ses portes te reviennent.' : a.g.n + (a.why === 'late' ? ' est en retard.' : ' est pas rentré. Ses portes te reviennent.'), 4); } }
+function crewIn(a) { const dir = -1; Object.assign(a, { done: false, st: 'lane', dir, x: WW + 60, th: Math.PI, o: 0 }); a.y = LANES(dir) + yo(WW); G.agents.push(a); a.wage = a.wageN || wageOf(); }
+function crewStart(a) { const m = G.min; if (a.st !== 'off' || (a.home && !crewPick(a))) return; if (m >= a.at) crewIn(a); else if (!a.told && m > 6 && a.why) { a.told = true; if (a.why === 'late' || a.why === 'broke') toast(a.why === 'broke' ? 'Le vieux rouge part pas. Ses portes te reviennent.' : a.g.n + (a.why === 'late' ? ' est en retard.' : ' est pas rentré. Ses portes te reviennent.'), 4); } }
 // a pose of his truck: does it touch you, or anybody else's car?
 function crewBlocked(a, x, y, th) {
   const c = Math.cos(th), s = Math.sin(th), inn = (px, py, m) => { const dx = px - x, dy = py - y, al = dx * c + dy * s, la = -dx * s + dy * c; return al > -44 - m && al < 54 + m && Math.abs(la) < 18 + m; };
@@ -2051,7 +2048,7 @@ function crewLuck(a, q) {   // he bumps things too, the careless ones more; and 
   if (a.dmg > 0.55 && Math.random() < (a.dmg - 0.5) * 0.12) { a.st = 'dead'; a.dmg = Math.max(a.dmg, 0.9); a.down = false; toast('Le vieux rouge a lâché. ' + a.g.n + ' rentre à pied : ses portes te reviennent.', 4.5); crewSay(a, 'Boss… a parle pus.', 5); a.smokeT = 1; const n = q.gap.side === 'n'; ped(a.x + 26, n ? 214 : 314, [wait(4, 'proud'), go(a.x + 90, n ? 166 : 364), go(a.x + 900, n ? 166 : 364)], { coat: a.g.coat }); }
 }
 function crewEnd() {   // from careerEnd: pay the man
-  const a = G.crew, c = cr(), s = G.st; if (!act2()) return 0; let net = 0; if (a) { if (!easy()) c.red.dmg = +a.dmg.toFixed(3); if (a.wage) { const w = easy() ? 0 : a.wage; G.cash -= w; s.wage = w; net -= w; c.crew.nights++; c.crew.xp = (c.crew.xp || 0) + a.doors; } } rollGuys(c); return net;
+  const a = G.crew, c = cr(), s = G.st; if (!act2()) return 0; let net = 0; if (a) { if (!easy()) c.red.dmg = +a.dmg.toFixed(3); if (a.wage) { const w = easy() ? 0 : a.wage; G.cash -= w; s.wage = w; net -= w; if (!a.sub) { c.crew.nights++; c.crew.xp = (c.crew.xp || 0) + a.doors; } } } rollGuys(c); return net;
 }
 
 // ── drawing ──
@@ -2067,12 +2064,12 @@ function crewLights(l, cam) { const a = G.crew; if (!a || a.st === 'off' || a.st
 function dispatchInput(inp) {
   const e = inp.e, D = World.clients, n = D.length; G.dsel = clamp(G.dsel || 0, 0, n - 1); if (e.up) { G.dsel = (G.dsel + n - 1) % n; Audio.blip(); } if (e.down) { G.dsel = (G.dsel + 1) % n; Audio.blip(); }
   if (e.left || e.right) { const r = Math.ceil(n / 2), k = G.dsel < r ? G.dsel + r : G.dsel - r; G.dsel = Math.min(k, n - 1); Audio.blip(); }
-  if (e.x) { const x = D[G.dsel].gap.x, c = cr(); if (c.asg[x]) delete c.asg[x]; else c.asg[x] = 1; Audio.blip(); Save.store(); } if (e.tri) { splitDoors(); Audio.ding(); Save.store(); } if (e.sq || e.o) { G.list = false; Audio.blip(); }
+  if (e.x) { const x = D[G.dsel].gap.x, c = cr(); if (c.asg[x]) delete c.asg[x]; else if (hisDoors().length >= holdMax()) { Audio.bad(); G.listMsg = [drv().n + ' : « ' + (holdMax() === 7 ? 'Sept' : 'Six') + ', c\'est mon maximum, boss. »', G.t]; return; } else c.asg[x] = 1; Audio.blip(); Save.store(); } if (e.tri) { splitDoors(); Audio.ding(); Save.store(); } if (e.sq || e.o) { G.list = false; Audio.blip(); }
 }
-const whoTag = (q, x, y) => { if (!act2() || !cr().crew) return; const h = his(q); ctx.fillStyle = h ? '#c8323a' : '#2e6244'; rrect(ctx, x, y - 8, 46, 16, 5); ctx.fill(); txt(h ? guy().n.slice(0, 7) : 'toi', x + 23, y + 1, 10.5, '#fff', 'center', 800); };
+const whoTag = (q, x, y) => { if (!act2() || !cr().crew) return; const h = his(q); ctx.fillStyle = h ? '#c8323a' : '#2e6244'; rrect(ctx, x, y - 8, 46, 16, 5); ctx.fill(); txt(h ? drv().n.slice(0, 7) : 'toi', x + 23, y + 1, 10.5, '#fff', 'center', 800); };
 // ── the kitchen: the team ──
 function crewRows() {
-  const c = cr(), R = []; if (c.crew) { const g = guy(); R.push({ g, id: c.crew.id, mine: true, name: g.n, right: money(g.wage), on: true, desc: g.t + ' · ' + (c.crew.nights || 0) + ' nuits, ' + (c.crew.xp || 0) + ' driveways.', act: () => { if (H.sure !== 'fire') { H.sure = 'fire'; H.msg = ['✕ encore pour mettre ' + g.n + ' dehors.', '']; Audio.blip(); } else { H.sure = null; fire(); } } }); }
+  const c = cr(), R = []; if (c.crew) { const g = guy(); R.push({ g, id: c.crew.id, mine: true, name: g.n, right: money(wageOf()), on: true, desc: g.t + ' · ' + (c.crew.nights || 0) + ' nuits, ' + (c.crew.xp || 0) + ' driveways.', act: () => { if (H.sure !== 'fire') { H.sure = 'fire'; H.msg = ['✕ encore pour mettre ' + g.n + ' dehors.', '']; Audio.blip(); } else { H.sure = null; fire(); } } }); }
   for (const i of c.cand || []) { const g = GUYS[i]; R.push({ g, id: i, name: g.n, right: money(g.wage), on: !c.crew, desc: c.crew ? 'Y a juste un truck de trop. Un gars à la fois.' : g.t, act: () => hire(i) }); }
   const d = c.red.dmg, cost = Math.max(1, Math.round(d * RED_COST)); if (d > 0.03) R.push({ name: 'Réparer le vieux rouge', right: money(cost), bar: d, on: canPay(cost), desc: d > 0.8 ? 'Y part même pas. Sans ça, ton gars reste chez eux.' : 'Passé la moitié, y peut lâcher en pleine nuit.', act: () => { pay(cost); c.red.dmg = 0; Audio.clang(); H.msg = null; } });
   return R;
@@ -2096,7 +2093,7 @@ const Pace = { log: [], last: 0, asked: 0, got(size, what) { this.log.push([+G.t
   const c = cr(), n = c ? c.hist.length : 9, k = c ? c.k : 3; if (n === 0) return 50; if (n <= 2 || (act2() && c.crew && (c.crew.nights || 0) < 2)) return 110; return [110, 150, 190, 210, 190, 160, 120, 100][k % 8] * (G.lvl === 2 ? 0.8 : 1); } };
 function rwNight() {
   Object.assign(Rw, { pend: [], pops: [], coins: [], pills: [], cur: null, n: {}, chain: 0, best: 0, chainT: 0, recT: 0, flash: null, flashN: 0, extra: 0, grades: [0, 0, 0], card: 11, rev: 0, atDoor: null }); Object.assign(Pace, { log: [], last: G.t, asked: 0 });
-  const c = cr(), n = c ? c.hist.length : 0, r = mulberry(((slot() || {}).seed || 1) * 31 + n * 977 + 5), P = BETS.filter((b) => b[3] <= n && !(b[0] === 'donut' && own('quatre')) && !(b[0] === 'fancy' && !World.clients.some((q) => q.picky && !his(q)))), used = {}; Rw.bets = [];
+  const c = cr(), n = c ? c.hist.length : 0, r = mulberry(((slot() || {}).seed || 1) * 31 + n * 977 + 5), P = BETS.filter((b) => b[3] <= n && !(b[0] === 'fancy' && !World.clients.some((q) => q.picky && !his(q)))), used = {}; Rw.bets = [];
   while (Rw.bets.length < 3 && P.length) { const b = P.splice(r() * P.length | 0, 1)[0]; if (used[b[0]]) continue; used[b[0]] = 1; Rw.bets.push({ k: b[0], n: b[1], s: b[2], have: 0, st: 0 }); }
 }
 // anything countable comes through here (bump() calls it too)
@@ -2140,7 +2137,7 @@ function rwStep(dt) {
 function offerSomething() {
   if (window.__calm && !window.__pace) return;
   const O = [], near = (A, r) => A.some((q) => Math.abs(q.x - Truck.x) < r), todo = World.clients.some((c) => c.state !== 'done' && !his(c));
-  if (todo) O.push(['clean', 95, 'une passe CLEAN ou mieux']); if (near(World.cans.filter((q) => !q.fly), 700)) O.push(['cans', 45, 'une poubelle dans les airs']); if (G.fell > 2 && Truck.drive !== 'awd') O.push(['donut', 50, 'un beigne']); if (L.peds.filter((p) => Math.abs(p.x - Truck.x) < 350).length > 1) O.push(['scoot', 30, 'tasse du monde au klaxon']);
+  if (todo) O.push(['clean', 95, 'une passe CLEAN ou mieux']); if (near(World.cans.filter((q) => !q.fly), 700)) O.push(['cans', 45, 'une poubelle dans les airs']); if (G.fell > 2) O.push(['donut', 50, 'un beigne']); if (L.peds.filter((p) => Math.abs(p.x - Truck.x) < 350).length > 1) O.push(['scoot', 30, 'tasse du monde au klaxon']);
   if (Rw.extra < 1 && !G.jobs.some((j) => j.state === 'open') && G.min < 460) O.push(['JOB']);
   const A = O.filter((o) => o[0] !== Rw.lastO), o = (A.length ? A : O)[Math.random() * (A.length || O.length) | 0]; if (!o) return; Rw.lastO = o[0]; if (o[0] === 'JOB') { Rw.extra++; offerDoor(); return; }
   Rw.flash = { k: o[0], t: o[1], t0: o[1], s: o[2] }; Rw.flashN++; Audio.tone(880, 0.09, 'square', 0.05); Audio.tone(1175, 0.12, 'square', 0.05, 0, 0.1);
@@ -2167,21 +2164,314 @@ function drawRewards() {   // over the HUD
 }
 function drawBets(x, y, w) { panel(x, y, w, 88, 0.9); txt('LES PARIS DE MARCEL · ' + money(BET), x + 14, y + 16, 11.5, '#ffb84a', 'left', 800, MONO); Rw.bets.forEach((b, i) => { const yy = y + 36 + i * 19; ctx.strokeStyle = b.st ? '#7cf59a' : '#5d6b7c'; ctx.lineWidth = 2; ctx.strokeRect(x + 15, yy - 6, 11, 11); if (b.st) { ctx.fillStyle = '#7cf59a'; ctx.fillRect(x + 18, yy - 3, 5, 5); } txt(b.s, x + 35, yy, 13.5, b.st ? '#7cf59a' : '#f4f7fa', 'left', 700); if (b.n > 1 && !b.st) txt(b.have + '/' + b.n, x + w - 12, yy, 12, '#9aa6c8', 'right', 800, MONO); }); }
 
+// ── THE STORY · what the family, the street and the winter have to say ─────────────────────
+// Everything between two nights that isn't a price list: the morning news, the suppers, the almanac Thérèse writes, what
+// happens when the jar runs dry, the guy who wants a raise, Christmas. A card has a text and one or two answers; an answer
+// does something and returns what happens. c.fl remembers what you chose, so some stories come back.
+const fl = () => cr().fl || (cr().fl = {}), give = (v) => pay(-v), repUp = (v) => { cr().rep = clamp(cr().rep + v, 0, 5); }, famUp = (v) => { const c = cr(); c.fam += v; c.fw = (c.fw || 0) + v; }, half = () => Math.random() < 0.5, truckN = () => own('quatre') ? 'Ti-Vert' : 'le truck';
+// t: the text · a, b: [answer, what it does] · y: only these winters · need: a flag · if: a condition. The first ten keep their place: old saves count on it
+const NEWS = [
+  { t: 'Ton beau-frère Marcel veut emprunter le truck samedi, pour déménager une laveuse.', a: ['Prends-le', () => { give(8); fl().laveuse = 1; if (half()) { wound('body', 0.3); return 'Y te donne 8 $. Pis y a « à peine » accroché un poteau.'; } return 'Y te donne 8 $, pis le truck revient lavé. Miracle.'; }], b: ['Jamais d\'la vie', () => { repUp(-0.1); return 'Marcel boude. Thérèse aussi, un peu.'; }] },
+  { t: 'M. le curé demande si tu peux déneiger le parvis de l\'église. Gratis, évidemment.', a: ['Oui, mon père', () => { repUp(0.4); fl().cure = 1; return 'Y parle de toi au sermon. Ça vaut une annonce dans La Presse.'; }], b: ['J\'ai pas l\'temps', () => 'Y va prier pour toi. T\'es pas sûr si c\'est gentil.'] },
+  { t: 'Un gars à la taverne vend du gaz pas cher. Y dit pas d\'où ça vient.', a: ['Combien ?', () => { if (Math.random() < 0.6) { give(10); return 'T\'as sauvé 10 $ de gaz. T\'en parles pas à Thérèse.'; } wound('engine', 0.15); return 'C\'était moitié eau. Le moteur tousse.'; }], b: ['Non merci', () => 'Une semaine après, la police passe à la taverne. Bon flair.'] },
+  { t: 'Une cliente t\'envoie du sucre à la crème, avec un mot : « Pour le monsieur du plow ».', a: ['Le partager', () => { famUp(1); return 'Louise en a mangé six morceaux. Thérèse fait semblant de pas voir.'; }], b: ['Le garder dans l\'truck', () => { cr().rest = true; return 'Ça va être une bonne nuit, la prochaine. Reposé.'; }] },
+  { t: 'Un compétiteur passe des feuillets sur ta rue : « Moins cher que Perron ! »', a: ['Appeler tout le monde', () => { love(1); fl().compet = 1; return 'Une soirée au téléphone. Tes clients restent.'; }], b: ['Laisser faire', () => { fl().compet = 1; if (half()) { love(-1); return 'Y en a qui hésitent. Fais une bonne nuit.'; } return 'Son truck pète à la première storm. Y est pas revenu.'; }] },
+  { t: 'Le garagiste a « une pièce » à te montrer. Y sait pas trop c\'est quoi. « Une aubaine, Gérard. »', a: ['5 $ pour voir', () => { if (!canPay(5)) return 'T\'as même pas 5 $. Y rit de bon cœur.'; pay(5); const g = worst(); if (g) { cr().dmg[g.k] = 0; return 'C\'est justement ça qu\'y fallait pour réparer ' + partName(g.k) + ' !'; } return 'C\'est d\'la scrap. Mais de la belle scrap.'; }], b: ['Non, je l\'connais', () => 'Tu l\'connais bien.'] },
+  { t: 'Louise a une composition à faire : « Le métier de mon père ». Elle veut faire un tour de truck.', a: ['Embarque !', () => { famUp(2); cr().rest = true; fl().compo = 1; return 'Elle a klaxonné après tout le monde. Elle a eu 10 sur 10.'; }], b: ['Quand tu s\'ras grande', () => 'Elle a écrit sur les pompiers.'] },
+  { t: 'Ton voisin d\'en bas a pelleté ta galerie sans rien dire.', a: ['Y payer une bière', () => { if (canPay(1)) pay(1); repUp(0.2); return 'Y connaît tout le monde sur la rue. Ça pourrait servir.'; }], b: ['Le remercier', () => 'Y lève sa tuque. C\'est toute.'] },
+  { t: 'Un journaliste veut une photo du truck pour le journal du quartier.', a: ['Laver le truck', () => { repUp(0.3); fl().photo = 1; return 'Page 7, entre les décès pis le bingo. T\'es une vedette.'; }], b: ['Pas l\'temps', () => 'Y a pris en photo le plow de la Ville.'] },
+  { t: 'Quelqu\'un a laissé un char sans plaques devant chez vous depuis deux semaines.', a: ['Le pousser plus loin', () => { wound('blade', 0.08); fl().char = 1; return 'Y est rendu devant chez Marcel. La blade a une petite bosse.'; }], b: ['Appeler la Ville', () => 'La Ville va envoyer quelqu\'un. Au printemps.'] },
+  // ── what comes back from the first ones ──
+  { need: 'laveuse', t: 'Marcel rappelle. La laveuse était pour le 3e étage. Y a déménagé celle du 2e.', a: ['On y retourne', () => { give(6); return 'Vous l\'avez échappée une seule fois. 6 $ pis un dos barré.'; }], b: ['Arrange-toi', () => 'Le monde du 2e est ben content. Y ont deux laveuses.'] },
+  { need: 'cure', t: 'M. le curé revient. Cette fois, c\'est le stationnement du bingo. « Dieu te le rendra. »', a: ['Encore ?', () => { repUp(0.3); give(5); return 'Dieu t\'a rendu 5 $ : t\'as gagné au bingo en attendant.'; }], b: ['Dieu a mon numéro', () => { repUp(-0.1); return 'Y a ri. Mais y l\'a noté.'; }] },
+  { need: 'compet', t: 'Le compétiteur, celui des feuillets, cogne chez vous. Son truck est mort. Y cherche une job.', a: ['Un café, d\'abord', () => { repUp(0.3); return 'Y part avec deux adresses pis ton respect. Y va s\'en souvenir.'; }], b: ['Ben bonne chance', () => 'Y laisse ses feuillets sur la table. Louise dessine en arrière.'] },
+  { need: 'char', t: 'Marcel appelle. Quelqu\'un a laissé un char sans plaques devant CHEZ LUI. Y est ben choqué.', a: ['Avouer', () => { famUp(1); return 'Thérèse a ri pendant dix minutes. Marcel, y rira plus tard.'; }], b: ['Jouer l\'innocent', () => { fl().char2 = 1; return '« Le monde a pus d\'savoir-vivre, Marcel. » T\'as même pas bronché.'; }] },
+  { need: 'char2', t: 'Le char sans plaques est revenu devant chez vous. Avec un ruban rouge dessus.', a: ['Bien joué, Marcel', () => { famUp(1); return 'Vous l\'avez poussé ensemble jusque chez le garagiste. Y valait 4 $.' + (give(4), ''); }], b: ['Le garder', () => 'Louise en a fait un fort. Le plus gros fort du quartier.'] },
+  { need: 'compo', t: 'La maîtresse de Louise a gardé sa composition pour l\'inspecteur. Y veut savoir si le bout du klaxon est vrai.', a: ['Toute est vrai', () => { famUp(1); return 'L\'inspecteur a écrit « Remarquable ». Thérèse l\'a encadré.'; }], b: ['Elle exagère', () => 'Louise t\'a regardé longtemps. Elle exagérait pas.'] },
+  { need: 'photo', t: 'Une dame de Rosemont a vu ta photo dans l\'journal. Elle veut ton autographe. Sur une facture.', a: ['Signer', () => { give(6); return 'C\'était un truc pour te payer 6 $ d\'avance. Ben fine.'; }], b: ['Rougir', () => 'Thérèse a raccroché avant toi.'] },
+  // ── the street ──
+  { t: 'Le petit Luc, d\'à côté, 11 ans, veut pelleter les coins que ta blade pogne pas. 25 cennes la nuit.', a: ['Engagé', () => { fl().luc = 1; love(1); pay(1); return 'Y est arrivé avec sa pelle pis sa mitaine. Une. Les clients l\'adorent.'; }], b: ['Va à l\'école', () => 'Y y va. En pelletant le trottoir en chemin.'] },
+  { need: 'luc', t: 'La mère du petit Luc appelle : y s\'est endormi sur son pupitre. Le frère directeur est pas content.', a: ['Les fins de semaine', () => { love(1); return 'Y est revenu samedi, avec deux mitaines. Une paire, cette fois.'; }], b: ['Parler au directeur', () => { repUp(0.2); return 'Le directeur a un driveway. Vous vous êtes compris.'; }] },
+  { t: 'Mme Brisebois, 82 ans, a personne pour ses marches. Elle a pas une cenne, mais elle a des tartes.', a: ['Y aller', () => { cr().rest = true; repUp(0.1); return 'Tarte au sucre, aux pommes, pis à la farlouche. T\'es reposé, pis plus lourd.'; }], b: ['Envoyer Marcel', () => 'Marcel a mangé les trois tartes. Les marches sont encore là.'] },
+  { t: 'Deux voisins se chicanent pour un spot de parking gardé avec une chaise de cuisine. Y veulent que tu tranches.', a: ['La chaise a raison', () => { repUp(0.2); return 'La loi de la chaise. Tout le monde respecte ça.'; }], b: ['Au premier arrivé', () => { repUp(-0.2); return 'Scandale. T\'as remis en question la chaise.'; }] },
+  { t: 'Quelqu\'un a volé une balise orange chez un client. Une vraie épidémie : y en manque quatre.', a: ['Enquêter', () => { famUp(1); return 'Louise les a trouvées en dix minutes. Les p\'tits gars jouaient au ski avec.'; }], b: ['En racheter', () => { if (canPay(3)) pay(3); return '3 $ de balises. Pis la semaine d\'après, les vieilles reviennent.'; }] },
+  { t: 'Le facteur dit que t\'es le seul de la rue qui laisse un chemin jusqu\'aux boîtes à malle.', a: ['C\'est voulu', () => { repUp(0.2); return 'C\'était pas voulu. Mais là, ça l\'est.'; }], b: ['Ah oui ?', () => 'Y en a parlé dans toutes les maisons. C\'est ça, un facteur.'] },
+  { t: 'La police a trouvé un gant à ton nom dans un banc de neige. Y te le ramènent en char de patrouille.', a: ['Les faire entrer', () => { repUp(0.2); return 'Deux cafés, trois biscuits. Toute la rue pense que t\'es en prison.'; }], b: ['Merci, bonsoir', () => { repUp(-0.1); return 'Toute la rue pense que t\'es en prison pareil.'; }] },
+  { t: 'Un client te demande si tu peux « juste passer un p\'tit coup » dans la cour de son frère, à Laval.', a: ['C\'est loin, ça', () => 'Y a insisté : c\'est « juste l\'autre bord du pont ». T\'as tenu ton bout.'], b: ['Pour 15 $', () => { give(15); wound('mount', 0.08); return 'Un p\'tit coup de deux heures et demie. 15 $ pis des nids-de-poule.'; }] },
+  { t: 'Quelqu\'un a construit un bonhomme de neige en plein milieu d\'un driveway que t\'as à faire. Y a ta tuque.', a: ['Le contourner', () => { love(1); return 'T\'as dit à Louise que c\'était pour les enfants. C\'était pour la tuque.'; }], b: ['Récupérer la tuque', () => 'Un p\'tit bonhomme t\'a vu. Y te l\'a jamais pardonné.'] },
+  { t: 'La taverne organise un tirage : le gagnant se fait déneiger tout l\'hiver. Y t\'ont pas demandé la permission.', a: ['Embarquer', () => { repUp(0.3); give(10); return 'Le gagnant reste au 4e étage. 10 $ pour toi, zéro neige.'; }], b: ['Faire une scène', () => 'La taverne au complet t\'a applaudi. T\'es resté pour une bière.'] },
+  { t: 'Un livreur de matelas est pris dans la ruelle avec un king size sur le toit. Y neige.', a: ['Le sortir de là', () => { give(5); return '5 $ pis une sieste d\'essai. Y est confortable.'; }], b: ['Regarder', () => 'La rue au complet regardait. Ça a duré une heure.'] },
+  { t: 'Mme Lavigueur est convaincue que ta lumière jaune l\'empêche de dormir. A t\'a tricoté une housse.', a: ['La mettre', () => { love(1); return 'Ton beacon a une tuque. T\'es le seul en ville.'; }], b: ['Ben non, voyons', () => 'A te l\'a laissée pareil. Le grille-pain est au chaud.'] },
+  { t: 'Le barbier t\'offre une coupe gratis si tu déneiges sa vitrine à la pelle. Y dit que t\'en as besoin.', a: ['De la coupe ?', () => { repUp(0.1); cr().rest = true; return 'Oui, de la coupe. Thérèse l\'a remarqué tout de suite. T\'es reposé.'; }], b: ['J\'ai une tuque', () => 'Bonne réponse. Y a rien à redire.'] },
+  { t: 'Un gars en habit te demande c\'est combien pour un « p\'tit » parking de 200 places.', a: ['Y donner un prix', () => { repUp(0.3); return 'Tu dis un chiffre. Y écrit. « On vous rappellera, monsieur Perron. » Un jour, peut-être.'; }], b: ['T\'es perdu ?', () => 'Y était perdu, oui. Y cherchait le métro.'] },
+  { t: 'Un bonhomme fâché dit que t\'as enterré sa clôture. Y a pas de clôture. Y en a jamais eu.', a: ['S\'excuser', () => { repUp(0.1); return 'Y est reparti content. Y va s\'en construire une.'; }], b: ['Argumenter', () => 'Quarante minutes. T\'as failli l\'convaincre.'] },
+  // ── the family ──
+  { t: 'Louise a perdu une dent. A l\'a laissée dans le truck « pour la fée du garage ».', a: ['25 cennes', () => { famUp(1); return 'La fée du garage a laissé 25 cennes, pis des traces d\'huile. Louise y croit encore plus.'; }], b: ['Oublier', () => 'La fée était en grève. Thérèse l\'a remplacée au pied levé.'] },
+  { t: 'Thérèse a trouvé ton vieux harmonica dans le fond d\'une boîte. A veut savoir si tu te rappelles.', a: ['Une p\'tite shot', () => { famUp(1); cr().rest = true; return 'Tu te rappelais de trois tounes. Louise en a demandé dix.'; }], b: ['Une autre fois', () => 'A l\'a mis sur le frigidaire. Bien en vue.'] },
+  { t: 'Louise veut savoir pourquoi y a pas de madame qui chauffe des plows.', a: ['Y en aura', () => { famUp(2); fl().plow = 1; return '« Quand ? » T\'as pas su quoi dire. A l\'a remarqué.'; }], b: ['Bonne question', () => { famUp(1); return 'Thérèse a levé la tête de son tricot. Longtemps.'; }] },
+  { need: 'plow', t: 'Louise a découpé une photo de femme en tracteur dans un magazine. C\'est collé sur sa porte de chambre.', a: ['La laisser là', () => { famUp(1); return 'T\'as rajouté une punaise. Pour pas qu\'a tombe.'; }], b: ['C\'est qui ?', () => { famUp(1); return '« C\'est moi. Dans 14 ans. » A l\'a compté.'; }] },
+  { t: 'Le chien des voisins a adopté ton truck. Y dort sur le hood chaque fois que tu rentres.', a: ['Une couverte', () => { famUp(1); fl().chien = 1; return 'Louise l\'a appelé Prestone. Y répond déjà.'; }], b: ['Va-t\'en chez vous', () => 'Y est parti. Y est revenu. Y a gagné.'] },
+  { need: 'chien', t: 'Prestone, le chien du hood, a mordu le gars de la Ville. Juste un peu.', a: ['Bon chien', () => { famUp(1); return 'Officiellement, t\'as rien vu. Y a eu un os.'; }], b: ['S\'excuser à la Ville', () => { repUp(0.2); return 'Le gars de la Ville a ri. « C\'est pas l\'premier. »'; }] },
+  { t: 'La belle-mère s\'en vient pour « deux, trois jours ». Elle a une valise grosse comme la blade.', a: ['Aller la chercher', () => { famUp(1); if (canPay(2)) pay(2); return 'A trouve que tu chauffes vite. A trouve que t\'as maigri. A trouve.'; }], b: ['J\'ai une storm', () => 'Y a pas un nuage. Thérèse te regarde.'] },
+  { t: 'Ton chandail de chance est passé dans la laveuse. Y fait à Louise, maintenant.', a: ['Y donner', () => { famUp(1); return 'Y va porter chance quand même. Juste, à quelqu\'un d\'autre.'; }], b: ['L\'étirer', () => 'Y a une manche plus longue que l\'autre. Y est encore chanceux d\'un bord.'] },
+  { t: 'Thérèse a fait les comptes de l\'hiver sur le coin de la table. Elle a trouvé une erreur : la tienne.', a: ['Combien ?', () => { give(7); return '7 $ que t\'avais oublié de collecter. C\'est elle qui garde le livre, astheure.'; }], b: ['Impossible', () => { give(7); return 'C\'était possible. 7 $. Elle a même pas souri. Presque pas.'; }] },
+  { t: 'Louise a eu un disque à sa fête. Le même disque joue depuis mardi.', a: ['Le « perdre »', () => 'Y était en arrière du sofa. A l\'a trouvé en quatre minutes.'], b: ['Danser', () => { famUp(1); cr().rest = true; return 'Tu connais les paroles par cœur. T\'es pas fier. T\'es reposé.'; }] },
+  // ── money, trucks, machines ──
+  { t: 'Un vendeur de sel te propose dix poches au prix de six. Y en reste une vieille odeur de poisson.', a: ['Les prendre', () => { if (!canPay(3)) return 'T\'as pas 3 $. L\'odeur est restée pareil.'; pay(3); cr().up.sable = true; return '3 $. Ça tient le cul du truck jusqu\'au printemps. Les chats te suivent.'; }], b: ['Non, ça sent', () => 'Y est parti voir la taverne.'] },
+  { t: 'Le garagiste jure que mettre de la mélasse dans le liquide à blade, ça empêche la hose de geler.', a: ['Essayer', () => { if (half()) { cr().hose = 1; return 'Ça marche ! Y sait pas pourquoi. Toi non plus.'; } if (canPay(4)) pay(4); return 'Ça marche pas. 4 $ de nettoyage. Ça sent bon, par exemple.'; }], b: ['Non merci', () => 'Y l\'a essayé sur son truck. On en reparle pas.'] },
+  { t: 'Un gars veut acheter le vieux klaxon du truck. Y le trouve « distingué ».', a: ['Pas à vendre', () => 'Tu lui as fait une démonstration. Trois voisins sont sortis.'], b: ['Combien ?', () => { give(4); return 'Y t\'a donné 4 $ juste pour l\'essayer. Y est parti heureux.'; }] },
+  { t: 'Y a un bruit dans le truck. Un nouveau. Tic, tic, tic, juste en deuxième.', a: ['Démonter le dash', () => { give(3); return 'C\'était 3 $ en change, dans la ventilation. Le bruit te manque.'; }], b: ['Monter la radio', () => 'La meilleure réparation. Gratis.'] },
+  { t: 'Le gars des assurances est passé. Y a compté les bosses. Y a manqué de papier.', a: ['Y offrir un café', () => { repUp(0.1); return 'Y a écrit « usure normale ». Bon café.'; }], b: ['C\'tait d\'même', () => 'Y a écrit « c\'tait d\'même ». Textuellement.'] },
+  { t: 'Boileau, qui vend les trucks usagés, t\'appelle « mon ami ». Méfie-toi.', if: () => !own('quatre'), a: ['Aller voir le 4×4', () => { famUp(1); return 'Louise s\'est assise dedans. A l\'a pas voulu débarquer. Y est encore à vendre.'; }], b: ['Pas avant l\'printemps', () => '« Y s\'ra pus là, mon ami. » Y dit ça depuis deux ans.'] },
+  { t: 'Quelqu\'un a dessiné un bonhomme sourire dans la crasse du truck. Avec ta moustache.', a: ['Le laisser', () => { love(1); return 'Les enfants te font des bye-bye. Même les fâchés.'; }], b: ['Laver le truck', () => { repUp(0.1); return 'Y a déjà un autre bonhomme. Y a l\'air déçu.'; }] },
+  { t: 'Un vieux de la Ville te montre comment on affile une blade à la meule. Y parle pas. Y montre.', a: ['Regarder comme y faut', () => { cr().dmg.blade = Math.max(0, (cr().dmg.blade || 0) - 0.3); return 'La blade coupe mieux qu\'au premier jour. Y est parti sans dire son nom.'; }], b: ['Poser des questions', () => 'Y a répondu à une : « Non. »'] },
+  { t: 'La station de gaz fait un concours : devine combien de L y a dans le gros bidon.', a: ['73', () => { if (half()) { give(12); return 'C\'était 74. T\'es le plus proche. 12 $ !'; } return 'C\'était 41. Y a un double fond. Y a toujours un double fond.'; }], b: ['C\'est arrangé', () => 'C\'est la cousine du pompiste qui a gagné. On dit rien.'] },
+  { t: 'Un ramoneur cherche quelqu\'un avec un truck, une demi-journée. Noir de la tête aux pieds, y sourit tout le temps.', a: ['Embarquer', () => { give(9); return '9 $, pis le banc sera pus jamais beige.'; }], b: ['Je viens de l\'laver', () => 'Tu l\'avais pas lavé. Y le savait.'] },
+  { t: 'La Ville t\'envoie un questionnaire : « Êtes-vous satisfait du déneigement municipal ? »', a: ['Ben oui, tiens', () => 'T\'as écrit deux pages. Recto verso. Ça a fait du bien.'], b: ['Le remplir poliment', () => { repUp(0.1); return 'Un gars de la Ville t\'a téléphoné, ému. T\'es le seul qui a répondu.'; }] },
+  { t: 'Une troupe de théâtre veut louer le truck pour une pièce. Y joueraient « une tempête ».', a: ['5 $ la soirée', () => { give(10); famUp(1); return 'Deux soirs, 10 $. Le truck a eu une bonne critique. Meilleure que l\'acteur.'; }], b: ['C\'t un vrai truck', () => 'Y ont pris un frigidaire. Personne a vu la différence.'] },
+  { t: 'Un jeune veut une photo avec le truck pour impressionner une fille. Y est ben nerveux.', a: ['Y prêter ta tuque', () => { love(1); return 'Ça a marché. Y vont t\'inviter aux noces.'; }], b: ['Klaxonner', () => 'La fille a sursauté dans ses bras. De rien, mon homme.'] },
+  // ── the times ──
+  { y: [1965], t: 'La Ville creuse son métro. Y a un trou grand d\'même sur Berri, pis les trucks de terre passent sur ta rue.', a: ['Offrir tes services', () => { give(12); return 'Une nuit à déneiger la clôture du chantier. 12 $ pis de la bouette jusqu\'aux oreilles.'; }], b: ['Aller voir le trou', () => { famUp(1); return 'Louise a dit : « Y vont-tu mettre de la neige dedans ? » Personne a su.'; }] },
+  { y: [1965, 1966], t: 'Le nouveau drapeau avec la feuille d\'érable a même pas deux ans. Marcel en veut un sur le truck. Un fleurdelisé.', a: ['Les deux', () => { repUp(0.1); return 'Un de chaque bord. Tout le monde a de quoi chialer. C\'est l\'équilibre.'; }], b: ['Aucun', () => 'T\'as mis une fanion orange. Contre ça, personne peut rien.'] },
+  { y: [1966], t: 'Le métro est ouvert depuis octobre. Louise veut le prendre juste pour le prendre.', a: ['Jusqu\'au bout', () => { famUp(2); if (canPay(1)) pay(1); return 'Vous avez fait la ligne au complet, deux fois. Y neige pas, là-dedans. T\'es mal à l\'aise.'; }], b: ['C\'est un trou', () => 'Thérèse y est allée avec elle. Elles parlent de « correspondance », astheure.'] },
+  { y: [1966], t: 'Des trucks passent jour et nuit pour l\'Expo. Y bâtissent une île. Une île, Gérard.', a: ['Demander d\'la job', () => { give(14); return 'Deux voyages de gravelle, 14 $. T\'as aidé à bâtir une île. C\'est quelque chose.'; }], b: ['Avec quelle neige ?', () => 'Le contremaître a ri. Y t\'a donné une épinglette.'] },
+  { y: [1966, 1967], t: 'Le voisin d\'en face a la télévision en couleurs. Toute la rue est dans son salon. Ça se plowera pas tout seul.', a: ['Aller voir le hockey', () => { famUp(1); cr().rest = true; return 'La glace est… blanche. Mais quel blanc ! T\'es reposé.'; }], b: ['La radio, c\'est mieux', () => 'À la radio, le chandail est de la couleur que tu veux.'] },
+  { y: [1967], t: 'L\'Expo est finie, mais Louise a gardé son passeport. Elle joue à la douane dans l\'entrée.', a: ['Faire étamper', () => { famUp(1); return 'T\'as été en Tchécoslovaquie, au Japon pis dans la cuisine.'; }], b: ['Rien à déclarer', () => { famUp(1); return 'Elle a fouillé tes poches. Trois cennes pis un écrou. Confisqués.'; }] },
+  { y: [1967], t: 'Un touriste resté depuis l\'Expo te demande si c\'est « toujours comme ça, l\'hiver ».', a: ['Non, des fois y neige', () => { repUp(0.1); return 'Y a ri. Pis y a neigé. Y a arrêté d\'rire.'; }], b: ['Y donner une pelle', () => { love(1); return 'Y a fait trois driveways. Y a envoyé une carte postale.'; }] },
+  { y: [1968], t: 'Le maire Drapeau a sa « taxe volontaire » : 2 $ du billet, avec un gros tirage. Marcel en a acheté pour toi.', a: ['Y rembourser', () => { if (canPay(2)) pay(2); if (Math.random() < 0.25) { give(40); return '40 $ ! Marcel dit que c\'est SON numéro. Vous en parlez encore.'; } return 'Rien. Marcel a gagné un grille-pain.'; }], b: ['C\'est une taxe', () => 'Volontaire, Gérard. Y a ben juste Marcel de volontaire.'] },
+  { y: [1968, 1969], t: 'Le fils du voisin rentre au cégep. Personne sait c\'est quoi, mais tout le monde est fier.', a: ['Le féliciter', () => { repUp(0.1); return 'Y t\'a expliqué. T\'as hoché la tête. Tu sais toujours pas.'; }], b: ['Y sait-tu pelleter ?', () => { love(1); return 'Y sait pelleter. Une session de libre, pis un trottoir de fait.'; }] },
+  { y: [1969], t: 'Des gars ont marché sur la Lune cet été. Louise calcule combien ça prendrait de temps à la déneiger.', a: ['L\'aider', () => { famUp(2); return 'Neuf millions d\'années, avec un truck. Deux trucks : quatre et demi.'; }], b: ['Y neige pas là', () => { famUp(1); return '« Pas ENCORE. » Elle a de l\'ambition.'; }] },
+  { y: [1969, 1970], t: 'Montréal a une équipe de baseball ! Marcel veut que tu déneiges le parc Jarry. En janvier.', a: ['Y a pas de game', () => 'Marcel le sait. Y voulait juste être assis au troisième but.'], b: ['Une p\'tite passe', () => { famUp(1); return 'Vous avez fait le tour des buts en truck. Sauf au deuxième.'; }] },
+  { y: [1970], t: 'L\'assurance-maladie est arrivée cet automne. Ton dos est couvert. Ton truck, non.', a: ['Voir le docteur', () => { cr().rest = true; return '« Arrêtez de pelleter. » Y a pas dit de plus plower. Reposé.'; }], b: ['Ça passe tout seul', () => 'Ça a pas passé tout seul. Mais t\'es allé travailler pareil.'] },
+  // ── act II ──
+  { if: () => act2() && cr().crew, t: 'Ton chauffeur a oublié son lunch dans le vieux rouge. Y a deux semaines.', a: ['Y faire un lunch', () => { cr().crew.xp += 6; return 'Du pâté chinois dans un thermos. Y travaille mieux le ventre plein.'; }], b: ['Aérer', () => 'Le rouge a passé la nuit les portes ouvertes. Le chien veut pus rentrer.'] },
+  { if: () => act2() && cr().crew, t: 'Les voisins ont commencé à parier : c\'est-tu toi ou ton chauffeur qui finit le premier ?', a: ['Faire la course', () => { cr().crew.xp += 8; repUp(0.1); return 'Match nul. Vous avez chacun votre version.'; }], b: ['On est une équipe', () => { cr().crew.xp += 4; return 'Y t\'a serré la main. Y a gagé sur lui-même, par exemple.'; }] },
+  { if: () => act2(), t: 'Le vieux rouge part pus à moins d\'y parler. Louise dit qu\'y faut l\'appeler par son nom.', a: ['C\'est quoi, son nom ?', () => { famUp(1); if (cr().red) cr().red.dmg = Math.max(0, cr().red.dmg - 0.1); return '« Roger. » Y est parti du premier coup.'; }], b: ['Y a pas d\'nom', () => 'Y est pas parti. Trois fois.'] },
+];
+// ── cards that come when something happens, not at random ──
+const STORY = {
+  bas: { h: 'THÉRÈSE', t: () => 'Thérèse a sorti le livre. ' + money(cr().cash) + '. Elle ferme le livre doucement. « On va manger du baloney, Gérard. Mais on va manger. »', a: ['Ça va remonter', () => '« Je l\'sais. Fais les petites portes propres, pis touche pas aux chars. »'], b: ['J\'ai peur', () => { famUp(1); cr().rest = true; return '« Moi aussi. Dors un peu. » T\'as dormi. Reposé.'; }] },
+  marcel: { h: 'MARCEL', t: () => 'Marcel est dans l\'entrée, avec une enveloppe. « Cent piastres. Tu me les remettras. D\'ici là, tu me dois ben deux, trois p\'tits services. »', a: ['Prendre l\'enveloppe', () => { const c = cr(); give(100); c.loan = 100; c.fav = 3; return 'T\'as cent piastres de plus, pis un beau-frère de trop. Y a déjà une laveuse en tête.'; }], b: ['On va s\'arranger', () => { repUp(0.1); return 'Y a laissé l\'offre sur la table. Pis son café. Y va revenir.'; }] },
+  marcel2: { h: 'MARCEL', t: () => 'Marcel regarde la jarre. La jarre est pas vide. Marcel sourit. « Mes cent piastres, Gérard ? »', a: ['Les v\'là', () => { const c = cr(); pay(100); c.loan = 0; c.fav = 0; famUp(1); return 'Y a compté deux fois. Pis y a payé la bière. On est quittes.'; }], b: ['Le mois prochain', () => { const c = cr(); c.fav = (c.fav || 0) + 2; return '« Pas d\'trouble. » Y sort une liste. Y avait une liste.'; }] },
+  service: { h: 'MARCEL', t: () => any(['Marcel a « besoin d\'un p\'tit service ». C\'est la laveuse. Encore.', 'Marcel déménage un piano. Y a pas dit que c\'était au 3e.', 'Marcel a promis à quelqu\'un que TU ferais son toit.', 'Marcel veut que tu goûtes son vin de cerise. Toute la soirée.', 'Marcel a perdu ses clés dans un banc de neige. « Un gros. »', 'Marcel a besoin d\'un quatrième pour les cartes. Y perd, pis y veut une revanche.']), a: ['Une soirée de partie', () => 'T\'es rentré à minuit. Y reste ' + (cr().fav ? cr().fav + (cr().fav > 1 ? ' services' : ' service') : 'pus rien') + ' sur sa liste.'] },
+  dupuis: { h: 'THÉRÈSE', t: () => 'Thérèse a mis son manteau propre. « J\'ai une job chez Dupuis Frères. Au rayon des gants. Ça commence lundi. C\'est pas une question. »', a: ['T\'es sûre ?', () => { cr().job = 1; return '« Quelqu\'un va payer l\'huile à chauffage. » 25 $ dans la jarre, entre chaque storm.'; }], b: ['Merci', () => { cr().job = 1; famUp(1); return 'Elle a replacé ton col. 25 $ dans la jarre, entre chaque storm.'; }] },
+  dupuis2: { h: 'THÉRÈSE', t: () => 'La jarre remonte. Tu dis à Thérèse qu\'elle peut lâcher le magasin. Elle continue de mettre ses boucles d\'oreilles.', a: ['Tu l\'aimes, ta job', () => { cr().job = 2; famUp(2); return '« J\'suis bonne là-dedans, Gérard. » Elle garde sa job. 12 $ dans la jarre entre les storms, pis elle chante.'; }], b: ['T\'as pus besoin…', () => { cr().job = 2; return '« C\'est pas une question de besoin. » Elle garde sa job. 12 $ dans la jarre entre les storms. T\'as compris. Presque.'; }] },
+  quete: { h: 'LA PAROISSE', t: () => 'M. le curé a passé le chapeau. La rue au complet a mis de quoi : des piastres, des cennes, un bouton. « Pour le monsieur du plow. »', a: ['Accepter', () => { const c = cr(); c.cash = -50; repUp(-1); for (const q of World.clients) c.mood[q.gap.x] = Math.max(3, moodOf(q)); Save.store(); return 'Y te reste 50 $ de dettes, pis une rue à qui tu dois toute. Tu vas les faire propres, leurs driveways.'; }] },
+  paye: { h: () => guy() ? guy().n.toUpperCase() : 'LE CHAUFFEUR', t: () => guy().n + ' enlève sa tuque. « Boss, ça fait ' + (cr().crew.xp || 0) + ' driveways. J\'vas plus vite qu\'avant. J\'aimerais ça que ça paraisse. »', a: ['+4 $ la nuit', () => { const c = cr(); c.crew.w = (c.crew.w || 0) + 4; c.crew.sour = 0; return 'Y remet sa tuque. « Merci, boss. À ' + money(wageOf()) + ' la nuit, j\'vas même arriver d\'avance. »'; }], b: ['Pas cette année', () => { const c = cr(), g = guy(); c.crew.sour = (c.crew.sour || 0) + 1; if (c.crew.sour >= 2) { c.crew = null; if (!c.cand || !c.cand.length) rollGuys(c); return '« C\'est ça que j\'pensais. » ' + g.n + ' dépose les clés du rouge sur la table.'; } return '« OK, boss. » Y a pas claqué la porte. Mais y a pas dit à demain. Y va manquer plus souvent.'; }] },
+  renouv: { h: 'LE TÉLÉPHONE', t: () => { const R = cr().rn || { n: [], v: 0 }; return 'Ça sonne depuis à matin. ' + (R.n.length > 1 ? R.n.slice(0, -1).join(', ') + ' pis ' + R.n[R.n.length - 1] + ' renouvellent' : R.n[0] + ' renouvelle') + ' pour l\'hiver. Leur driveway était vert, l\'an passé. Y s\'en rappellent.'; }, a: ['Merci, madame', () => { const R = cr().rn; cr().rn = null; return '+' + money(R.v) + ' dans la jarre, avant la première neige.'; }] },
+  noel: { h: '24 DÉCEMBRE', t: () => 'La météo est formelle : ça tombe ce soir. Le soir du réveillon. Louise a rien dit. Elle a juste mis une assiette de plus.', a: ['Je vas venir', () => { fl().noel = cr().y; return 'Thérèse va téléphoner chez une voisine vers 11 h. Tu t\'arrangeras pour l\'heure.'; }], b: ['Le monde compte sur moi', () => { fl().noel = cr().y; return 'Thérèse a hoché la tête. « Nous autres aussi. » A va téléphoner pareil.'; }] },
+  noel2: { h: 'NOËL', t: () => any(['Y a pas de storm à Noël. T\'es dans la cuisine, à 8 h du soir, pas pressé. Tout le monde te regarde drôle.', 'Pas un flocon à Noël. Marcel dit que c\'est de ta faute.']), a: ['Le réveillon au complet', () => { famUp(2); cr().rest = true; return 'Tourtière, rigodon, Marcel qui chante. Louise a eu un truck. Avec une blade. Reposé.'; }], b: ['Des toits à pelleter', () => { give(25); return '25 $ : le monde paye bien, à Noël. La tourtière était encore tiède.'; }] },
+};
+const cardOf = (c) => c.news ? c.news.s ? STORY[c.news.s] : NEWS[c.news.i] : null, tOf = (v) => typeof v === 'function' ? v() : v;
+function pickNews(c) {
+  const ok = (n) => (!n.y || n.y.includes(c.y)) && (!n.need || (c.fl && c.fl[n.need])) && (!n.if || n.if()), F = () => NEWS.map((_, i) => i).filter((i) => !c.seen.includes(i) && ok(NEWS[i])); let L = F(); if (!L.length) { c.seen = []; L = F(); }
+  const S = L.filter((i) => NEWS[i].need || NEWS[i].y); const i = any(S.length && Math.random() < 0.5 ? S : L); c.seen.push(i); return { i, r: null };   // what follows up on a choice, and what belongs to the year, comes first half the time
+}
+// the mornings: what happened comes before the small news, and never more than two cards
+function morning(c) {
+  const Q = [], add = (s) => Q.push({ s, r: null }); c.q = [];
+  if (c.rn && c.rn.n.length) add('renouv');
+  if (c.cash < -400) { c.db = 3; add('quete'); }
+  else if (c.cash < -200 && !c.job) { c.db = 3; add('dupuis'); }
+  else if (c.cash < -100 && !c.loan && c.db < 2) { c.db = 2; add('marcel'); }
+  else if (c.cash < -50 && !c.db) { c.db = 1; add('bas'); }
+  else if (c.cash > 60 && c.db) { c.db = 0; if (c.job === 1) add('dupuis2'); }
+  if (c.loan && c.cash >= 160) add('marcel2'); else if (c.fav > 0 && c.eve > 1) { c.fav--; c.eve--; c.eveN = c.eve; add('service'); }
+  if (c.crew && (c.crew.pl || 0) < 3 && (c.crew.xp || 0) >= [40, 120, 240][c.crew.pl || 0]) { c.crew.pl = (c.crew.pl || 0) + 1; add('paye'); }   // three raises in a career, further and further apart
+  if (c.k < STORMS_N) { const p = c.plan[c.k], d24 = Math.round((Date.UTC(c.y, 11, 24) - dayAt(c, 0)) / 864e5), was = c.k ? c.plan[c.k - 1].d : -99; if (p.d === d24) add('noel'); else if (was < d24 && p.d > d24) add('noel2'); }
+  if (Q.length < 2) Q.push(pickNews(c)); c.news = Q.shift(); c.q = Q.slice(0, 1); if (c.job) { c.cash = +(c.cash + (c.job === 1 ? 25 : 12)).toFixed(2); }
+}
+// ── the calls that find you on the street: the clock stops, you answer ──
+const CALLS = {
+  absent: { t: () => 'LE TÉLÉPHONE SONNE AU DÉPANNEUR', s: () => guy().n + ' viendra pas à soir. ' + any(['« Une grippe, boss. » Y avait du monde qui riait en arrière.', '« Mon char part pas. » Y a pas d\'char.', '« C\'est ma mère. » C\'est la troisième fois qu\'a meurt.', 'Y a pas appelé. C\'est sa blonde. A l\'air tannée.']), o: () => { const s = subGuy(), A = [['J\'prends ses portes', 'gratis · la rue au complet pour toi', () => { G.crew.why = 'absent'; }]]; if (s) A.push(['Caller ' + s.n, money(Math.round(s.wage * 1.5)) + ' pour la nuit · y arrive dans une demi-heure', () => { const a = G.crew; a.g = s; a.sub = true; a.at = G.min + 30; a.why = 'sub'; a.wageN = Math.round(s.wage * 1.5); toast(s.n + ' met ses bottes.', 3); }]); return A; } },
+  noel: { t: () => 'UNE VOISINE SORT SUR SA GALERIE', s: () => '« Monsieur Perron ! Votre femme a téléphoné. La p\'tite veut pas se coucher tant que vous êtes pas là. La tourtière est chaude. »', o: () => [['J\'arrive', 'une heure et quart de perdue · une nuit que Louise oubliera pas', () => { G.skip = 75; G.skipWhy = 'Le réveillon. Louise déballe un truck, avec une blade.'; famUp(3); G.st.noel = 'in'; }], ['Dites-y que j\'peux pas', 'la rue va s\'en souvenir : 2 $ de tip par driveway vert', () => { G.st.noel = 'out'; toast('Joyeux Noël, monsieur Perron.', 4); }]] },
+};
+const callUp = (id) => { if (G.modal || G.coach) return false; G.modal = { kind: 'call', id, sel: 0, S: CALLS[id].s(), O: CALLS[id].o() }; Audio.tone(740, 0.35, 'square', 0.05); Audio.tone(620, 0.35, 'square', 0.05, 0, 0.4); Audio.tone(740, 0.35, 'square', 0.05, 0, 0.8); rumble(0.3, 0.2, 200); return true; };
+function callsStep() { const c = cr(), E = G.ev; if (!c) return; if (G.plan && G.plan.noel && G.min > 62 && G.min < 200 && !E.noel && G.skip <= 0) { if (callUp('noel')) E.noel = 1; } if (G.crew && G.crew.call && G.min > 7 && G.skip <= 0) { if (callUp('absent')) G.crew.call = false; } }
+// ── night three: somebody who knows shows you the good way ──
+// Going back in with the blade ON THE GROUND and back-dragging again takes a door from about 30 % to 16 %. Ten ordinary passes don't.
+function tipStep(dt) {
+  const s = slot(), c = cr(); if (!c || !s || s.deep || c.hist.length < 2 || G.coach || G.modal || G.skip > 0) return; const T0 = G.tip;
+  if (!T0) { if ((G.tipN || 0) > 2) return; const q = World.clients.find((k) => k.state === 'done' && k.m > 0.22 && !his(k) && Math.hypot(k.gap.x + 28 - Truck.x, (k.gap.side === 'n' ? 190 : 340) + yo(k.gap.x + 28) - Truck.y) < 120); if (!q || (World.clients.some((k) => k.picky && !his(k) && k.state !== 'done') && !q.picky && G.min < 150)) return;
+    G.tipN = (G.tipN || 0) + 1; G.tip = { q, t: 26, who: 'CONRAD, RETRAITÉ DE LA VILLE' }; Audio.ding(); const n = q.gap.side === 'n', x = q.gap.x - 18; ped(x, n ? 158 : 370, [wait(24, 'proud'), go(x - 500, n ? 160 : 370)], { coat: [60, 62, 72], hat: [230, 160, 40], say: { s: 'Psst ! Mon homme !', t: 4 }, kind: 'conrad' }); return; }
+  T0.t -= dt; if (T0.q.m <= 0.22) { s.deep = 1; G.tip = null; Save.store(); pill('Le truc à Conrad', 'jusqu\'à l\'asphalte', '#ffd23f', 1); jingle(2); praise(T0.q.gap.x + 28); if (c) c.xp = (c.xp || 0) + 5; } else if (T0.t <= 0 || Math.abs(T0.q.gap.x + 28 - Truck.x) > 420) G.tip = null;
+}
+function tipDraw() { const t = G.tip; if (!t) return; const L1 = kbz('« Rentre encore, mais la blade ✕ À TERRE.'), L2 = 'Ressors de reculons. Tu vas voir l\'asphalte. »', w = 480, x = 570 - w / 2, y = VH - (Tr.cur != null || Tr.q.length ? 172 : 94); panel(x, y, w, 80, 0.95); ctx.strokeStyle = '#ffb84a'; ctx.lineWidth = 2; ctx.strokeRect(x + 1, y + 1, w - 2, 78); const F = (a, b, c, d, q) => { ctx.fillStyle = q; ctx.fillRect(x + 14 + a * 2, y + 14 + b * 2, c * 2, d * 2); }; F(2, 16, 20, 9, 'rgb(60,62,72)'); F(5, 4, 14, 13, 'rgb(236,196,160)'); F(4, 1, 16, 5, 'rgb(230,160,40)'); F(8, 9, 2, 2, '#1e1818'); F(14, 9, 2, 2, '#1e1818'); F(8, 13, 8, 2, '#d8d8d8'); txt(t.who, x + 76, y + 18, 12, '#ffb84a', 'left', 800, MONO); txtFit(L1, x + 76, y + 40, 17, '#f4f7fa', w - 90, 800); txtFit(L2, x + 76, y + 62, 17, '#f4f7fa', w - 90, 800); }
+// ── the suppers, in order: Louise grows up a little at each one ──
+const SUPPER = ['Louise : « Papa, ton truck, y fait-tu du bruit quand y dort ? »', 'Louise a dessiné le truck. Thérèse l\'a collé sur le mur.', 'Thérèse : « T\'as compté tes heures, mon Gérard ? » T\'as pas compté.', 'Louise veut savoir comment on tourne la blade. Elle comprend vite.', 'Louise : « Un jour, c\'est moi qui vas chauffer. » Tout le monde rit. Pas elle.', 'Le hockey à la radio, Louise endormie sur ton bras. Bonne soirée.',
+  'Pâté chinois. Louise plowe ses patates pilées avec sa fourchette. Bel angle.', 'Thérèse a fait des beignes. Louise en a mis un sur l\'antenne du truck.', 'Louise : « La neige, a vient d\'où ? » Thérèse : « Du nord. » Toi : « De la Ville. »', 'Vous avez joué au parchési. Louise triche. Thérèse aussi. T\'as fini dernier.', 'Louise a compté les flocons par la fenêtre. Elle s\'est rendue à 412.', 'Thérèse a chanté en lavant la vaisselle. T\'as essuyé. Longtemps.',
+  'Louise a fait un driveway en blocs. Avec une pente. « Pour l\'eau, papa. »', 'Marcel est passé « juste deux minutes ». Y est resté jusqu\'au dessert. Aux deux desserts.', 'Louise t\'a corrigé : on dit « reculons », pas « reculage ». A l\'a vérifié.', 'La lumière a sauté. Vous avez mangé à la chandelle. Louise veut que ça resaute.', 'Thérèse a sorti les photos de vos noces. T\'avais des cheveux. Louise t\'a pas reconnu.', 'Louise a mis la table comme au restaurant. Elle t\'a donné un bill : 14 bisous.',
+  'Soupe aux pois. Personne a parlé pendant cinq minutes. C\'était parfait.', 'Louise tient le volant pendant que tu la berces sur la chaise. « Tasse-toi, madame ! »', 'Thérèse : « Tu sens l\'huile à moteur. » A s\'est approchée pareil.', 'Louise a inventé un klaxon pour les fantômes. A le pratique à table.', 'Vous avez écouté la neige. Louise dit que ça fait « shhh ». Elle a raison.', 'Louise veut un chien, un cheval pis une niveleuse. Dans c\'t ordre-là.',
+  'Le voisin a cogné : y manquait un œuf. Y a mangé avec vous. Y manquait pas d\'œuf.', 'Louise a appris le mot « hydraulique ». A l\'a placé six fois pendant le souper.', 'Thérèse a gagé qu\'y neigerait vendredi. A gagne toujours. A l\'a un genou.', 'Louise a refait le dessin du truck. Cette fois, y a deux personnes dedans.', 'T\'as raconté la storm où t\'as perdu le muffler. Louise la connaît par cœur. Elle a ri pareil.', 'Louise : « Papa, quand t\'es pas là, j\'entends ton truck. Pis je dors. »'];
+// ── the almanac: Thérèse writes it. The pieces are drawn once per night, by the number of the page ──
+const ALM = {
+  open: [(s) => `${s.nth} storm de l'hiver : ${s.fall} cm sur ${s.st}.`, (s) => `${s.fall} cm. Le grille-pain disait que ça tomberait. ${s.nth} de l'hiver.`, (s) => `Y est tombé ${s.fall} cm, pis ${s.st} a disparu jusqu'au petit matin.`, (s) => `${s.nth} storm. ${s.fall} cm au poteau de la galerie, mesurés avec la règle de Louise.`, (s) => `Le ciel s'est vidé : ${s.fall} cm sur ${s.st}. J'ai pas dormi. Lui non plus.`, (s) => `Encore de la neige. ${s.fall} cm. On va finir par l'appeler par son nom.`, (s) => `Le vent a chanté dans la porte toute la nuit. ${s.fall} cm, ${s.nth.toLowerCase()} de l'hiver.`, (s) => `Mon genou l'avait dit dès midi. ${s.fall} cm.`, (s) => `À minuit, on voyait pus l'autre bord de ${s.st}. ${s.fall} cm au total.`, (s) => `${s.nth} storm : ${s.fall} cm. Le laitier est passé en skis. J'exagère à peine.`, (s) => `${s.fall} cm. Assez pour perdre un chat, pas assez pour perdre Gérard.`, (s) => `La radio annonçait la moitié. Y est tombé ${s.fall} cm. La radio a pas de fenêtre.`],
+  all: [(s) => `Les ${s.n} driveways verts à 7 h. Le monde est parti travailler sans savoir ce qui s'était passé. C'est ça, une bonne nuit.`, () => 'Toute la rue était propre à 7 h. J\'ai fait semblant de pas être fière.', (s) => `${s.n} sur ${s.n}. Y a accroché sa tuque sans rien dire. Y souriait.`, () => 'Pas une porte de manquée. M. le curé va en parler, c\'est sûr.', (s) => `${s.n} driveways, ${s.n} clients contents. J'ai compté deux fois, par plaisir.`, () => 'À 7 h, on aurait dit l\'été. Un été ben frette.'],
+  most: [(s) => `${s.done} verts sur ${s.n} à 7 h. ${s.rest}`, (s) => `Y en a fait ${s.done} comme y faut. ${s.rest}`, (s) => `${s.done} portes propres sur ${s.n}. ${s.rest} Y le sait. J'ai rien dit.`, (s) => `Une nuit honnête : ${s.done} sur ${s.n}. ${s.rest}`],
+  few: [(s) => `Rien que ${s.done} sur ${s.n} à 7 h. ${s.rest} Le téléphone va sonner.`, (s) => `${s.done} sur ${s.n}. ${s.rest} Y a brassé son café longtemps, à matin.`, (s) => `La neige a gagné : ${s.done} sur ${s.n}. ${s.rest}`, (s) => `Une dure. ${s.done} sur ${s.n}. ${s.rest} La prochaine sera meilleure.`],
+  compl: [(s) => `${s.compl} plainte${s.compl > 1 ? 's' : ''}. J'ai répondu poliment. Au début.`, (s) => `Le téléphone a sonné ${s.compl} fois. C'était pas pour jaser.`, (s) => `${s.compl} plainte${s.compl > 1 ? 's' : ''} dans le cahier. Ça va jaser sur la rue.`, (s) => `${s.compl} de fâché${s.compl > 1 ? 's' : ''}. Je leur ai dit que Gérard passerait. Y va passer.`],
+  calm: [() => 'Pas une maudite plainte. Ça va jaser de ça aussi.', () => 'Le téléphone a pas sonné. J\'ai vérifié s\'y marchait.', () => 'Personne a chialé. Je l\'écris, parce que ça arrive pas souvent.', () => 'Mme Gagnon a juste dit « merci ». Mme Gagnon !', () => 'Pas de plainte. Même Marcel a rien trouvé à dire.'],
+  hose: [() => 'La hose a lâché en plein milieu du shift. Y a de l\'huile jusque dans ses poches.', () => 'La hose a pété. Y l\'a réparée avec du tape pis des gros mots.'], wreck: [(s) => `${s.truck} est rentré ben magané. Le garagiste se frotte les mains.`, (s) => `${s.truck} a une bosse de plus. J'ai arrêté de demander où.`, (s) => `Y a stationné ${s.truckL} le mauvais bord vers la rue, pour pas que je voie. J'ai vu.`],
+  ok: [(s) => `${s.truck} a toughé la nuit.`, (s) => `${s.truck} est rentré sans une plainte. Lui non plus.`, (s) => `${s.truck} ronronne encore dans la cour.`, (s) => `Pas une bosse de plus sur ${s.truckL}. Je l'ai regardé deux fois.`],
+  bets: [(s) => `Marcel y doit ${money(s.bets)}. Marcel va oublier. Pas moi : c'est écrit.`, () => 'Y a encore gagné des paris contre Marcel. Marcel apprend pas.'], red: ['La jarre fait pas un beau bruit, ces temps-ci. On en a vu d\'autres.', 'J\'ai compté la jarre. J\'ai recompté. C\'est resté pareil.'], rich: ['J\'ai fermé la porte d\'armoire de la jarre. Pour la première fois, y avait de quoi à fermer.', 'La jarre est lourde. J\'y ai mis un napperon.'],
+  noelin: ['Y est rentré à onze heures, la tuque pleine de neige. Louise dormait pas. Je vais m\'en rappeler, de celle-là.'], noelout: ['Y a passé le réveillon dans le truck. Je l\'ai entendu tourner le coin à minuit. Y a klaxonné deux p\'tits coups. Louise a dit : « C\'est lui. »'],
+  end: ['J\'ai gardé du café au chaud.', 'Louise a mangé ses céréales en le regardant dormir.', 'Y s\'est endormi avec ses bottes. J\'ai mis un journal en dessous.', 'J\'ai mis ses mitaines sur le calorifère. La gauche a encore disparu.', 'Louise a demandé combien y reste de storms. J\'ai dit : assez.', 'Le soleil est sorti à 8 h. Y l\'a pas vu.', 'Y a mangé quatre œufs. Le cinquième, y l\'a donné à Louise.', 'La bouilloire siffle. Y dort debout.', 'Louise a tracé un cœur dans le givre. Y l\'a vu en rentrant.', 'J\'ai lavé sa chemise. L\'eau était de la couleur de la rue.', 'Marcel a téléphoné à 7 h 05. J\'ai dit que Gérard était mort. De fatigue.', 'Demain, on fait rien. C\'est écrit ici, donc c\'est vrai.', 'Y m\'a raconté toute sa nuit en trois mots. « Y a neigé. »', 'Louise est partie à l\'école par le chemin que son père a fait.'],
+  last: ['La neige va fondre. Y serait temps.', 'C\'était la dernière. Mon genou est formel.', 'J\'ai sorti les bottes de pluie. On a le droit d\'espérer.'],
+};
+let ALMC = null;
+function almText(s) {
+  const c = cr(), key = (slot() || {}).seed + ':' + (c ? c.hist.length : 0) + ':' + G.st.passes; if (ALMC && ALMC[0] === key) return ALMC[1]; const r = mulberry((((slot() || {}).seed || 1) * 13 + (c ? c.hist.length : 0) * 7919) >>> 0), P = (k) => { const A = ALM[k]; return tOf2(A[r() * A.length | 0], s); };
+  const tOf2 = (v, q) => typeof v === 'function' ? v(q) : v; s.nth = s.k <= 1 ? 'Première' : s.k >= 8 ? 'Dernière' : s.k + 'e'; s.truckL = s.truck[0] === 'L' ? 'l' + s.truck.slice(1) : s.truck; s.rest = s.late > 1 ? s.late + ' clients ont pelleté eux-mêmes.' : s.late ? 'Un client a pelleté lui-même.' : 'Les autres ont payé la moitié.';
+  const L = [P('open'), P(s.done === s.n ? 'all' : s.done / s.n >= 0.5 ? 'most' : 'few')]; if (s.noel) L.push(P(s.noel === 'in' ? 'noelin' : 'noelout')); L.push(P(s.compl ? 'compl' : 'calm')); L.push(P(s.broke ? 'hose' : s.garage > 60 ? 'wreck' : 'ok'));
+  if (!s.noel) { if (c && c.cash < -20) L.push(P('red')); else if (s.bets >= 4 && r() < 0.6) L.push(P('bets')); else if (c && c.cash > 400 && r() < 0.5) L.push(P('rich')); } if (L.length < 5) L.push(P(s.k >= 8 ? 'last' : 'end')); ALMC = [key, L]; return L;
+}
+
+// ── A NIGHT YOU CAN PUT DOWN ──────────────────────────────────────────────────────────────
+// Fifteen minutes is long when supper's ready. The night is kept while you play (every 20 s, when you pause, when the page
+// goes away, right after a bill) under its own key, one per game. Coming back rebuilds the street from its seed, then puts
+// the snow, the truck, the clients and the city's machines back where they were. The passers-by and the traffic start afresh.
+const nKey = (i = Save.d.cur) => 'bordee.nuit.' + i, b64 = (u) => { let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); }, ub64 = (s) => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < u.length; i++) u[i] = b.charCodeAt(i); return u; };
+// Snow lies in long even stretches: say "this much, that many times". A street is a million squares; this makes it a tenth of the size.
+const q8 = (d) => { const q = Math.min(255, Math.round(d * 5)); return q > 20 && q < 254 ? (q + (d * 5 > q ? 1 : 0)) & 254 : q; };
+const pack = (n, at) => { const o = new Uint8Array(n * 2 + 8); let k = 0, i = 0; while (i < n) { const v = at(i); let r = 1; while (i + r < n && r < 16383 && at(i + r) === v) r++; o[k++] = v; if (r < 128) o[k++] = r; else { o[k++] = 128 | (r >> 7); o[k++] = r & 127; } i += r; } return b64(o.subarray(0, k)); };
+const unpack = (s, n) => { const u = ub64(s), o = new Uint8Array(n); let k = 0, i = 0; while (k < u.length) { const v = u[k++]; let r = u[k++]; if (r & 128) r = (r & 127) << 7 | u[k++]; if (i + r > n) return null; o.fill(v, i, i + r); i += r; } return i === n ? o : null; };
+const Night = { t: 0, due: false,
+  peek(i) { try { const s = localStorage.getItem(nKey(i)); if (!s) return null; const n = JSON.parse(s), S = Save.d.slots[i]; return S && S.car && n.v === 2 && n.seed === S.seed && n.y === S.car.y && n.k === S.car.k && n.hn === S.car.hist.length ? n : null; } catch (e) { return null; } },
+  drop(i) { try { localStorage.removeItem(nKey(i)); } catch (e) { /* private mode */ } this.t = 0; },
+  save() {
+    const c = cr(), S = Snow, P = Truck; if (G.state !== 'play' || !c || G.coach || G.skip > 0 || (G.modal && G.modal.kind === 'call') || G.min > END_MIN - 1) return false; this.t = 0; this.due = false;
+    let lD = 0, lT = 0; const DD = pack(S.D.length, (i) => S.M[i] ? lD : (lD = q8(S.D[i]))), DR = pack(S.D.length, (i) => S.M[i] ? lT : (lT = Math.round(S.DIRT[i]) & 255));   // 2 mm steps, 4 mm once it's deep, 51 cm at most
+    const pickK = (o, K) => Object.fromEntries(K.map((k) => [k, o[k]]));
+    const n = { v: 2, seed: slot().seed, y: c.y, k: c.k, hn: c.hist.length, D: DD, DT: DR,
+      G: pickK(G, ['min', 'fell', 'cash', 'rep', 'ev', 'st', 'broke', 'gar0', 'easyN', 'jobT', 'bigT', 'sideDoors', 'stuckT', 'camX', 'fast', 'tipN']), M: G.modal ? { kind: G.modal.kind } : null,
+      T: pickK(P, ['x', 'y', 'th', 'ang', 'down', 'load', 'fuel', 'hose', 'dmg', 'heat', 'cooked', 'stress', 'odo', 'bladeOdo', 'dents', 'drive']),
+      C: World.clients.map((q) => [q.gap.x, pickK(q, ['state', 'everDone', 'passes', 'pickN', 'fellAt', 'city', 'hi', 'm', 'skipT', 'picky', 'told'])]),
+      cars: World.cars.map((q) => [q.x < 0 ? 1 : 0, +(q.fall || 0).toFixed(2), +(q.thrown || 0).toFixed(2), +(q.mine || 0).toFixed(2), q.compl ? 1 : 0, q.dmg || 0]), cans: World.cans.map((q) => q.fly ? 1 : 0).join(''), hyd: World.hydrants.map((h) => h.sheared ? 1 : 0).join(''), poles: World.poles.map((p) => p.down ? 1 : 0).join(''),
+      A: G.agents.filter((a) => (a.kind === 'plow' || a.kind === 'chen') && !a.done).map((a) => pickK(a, ['kind', 'x', 'y', 'dir', 'w', 'h', 'vmax', 'ang', 'half', 'solid'])),
+      R: { bets: Rw.bets, n: Rw.n, grades: Rw.grades, best: Rw.best, flashN: Rw.flashN, extra: Rw.extra }, N: pickK(Tr.night, ['ends', 'km', 'm3', 'horn', 'hits']), L: { party: L.party && L.party.over ? 1 : 0, drunk: L.wreck || !L.drunkAt || G.min > L.drunkAt ? 1 : 0 },
+      crew: G.crew ? { id: GUYS.indexOf(G.crew.g), ...pickK(G.crew, ['at', 'why', 'doors', 'dmg', 'wage', 'wageN', 'sub', 'told', 'call']), dead: G.crew.st === 'dead', in: G.crew.st !== 'off' && G.crew.st !== 'dead' } : null };
+    try { localStorage.setItem(nKey(), JSON.stringify(n)); return true; } catch (e) { return false; }
+  },
+  load() {   // after resetNight: the street is there, the night isn't
+    const n = this.peek(Save.d.cur); if (!n) return false; const S = Snow, P = Truck, D = unpack(n.D, S.D.length), DT = unpack(n.DT, S.D.length); if (!D || !DT || n.cars.length !== World.cars.length) return false;
+    n.cars.forEach((q, i) => { const c = World.cars[i]; if (q[0]) unpark(c); else { c.fall = q[1]; c.thrown = q[2]; c.mine = q[3]; } c.compl = !!q[4]; c.dmg = q[5]; });
+    for (let i = 0; i < D.length; i++) if (!S.M[i]) { S.D[i] = D[i] / 5; S.DIRT[i] = DT[i]; }
+    const rep = n.G.rep; Object.assign(G, n.G, { toasts: [], modal: null, pause: null, coach: null, hint: 6, skip: 0, skipWhy: '' }); G.st = Object.assign(newStats(), n.G.st); Object.assign(P, n.T, { v: 0, steer: 0, slip: 0, vh: null, prev: null, rev: false, dents: n.T.dents || [] });
+    for (const [x, q] of n.C) { const c = World.clients.find((k) => k.gap.x === x); if (c) { Object.assign(c, q); c.picky = !!q.picky; } } for (const c of World.clients) if (!n.C.some((q) => q[0] === c.gap.x)) c.state = 'todo';
+    [...n.cans].forEach((v, i) => { if (v === '1' && World.cans[i]) World.cans[i].fly = []; }); [...n.hyd].forEach((v, i) => { const h = World.hydrants[i]; if (v === '1' && h) { h.sheared = true; h.dmg = 3; Dmg.ices.push({ x: h.x, y: h.y, r: 52, max: 52, src: h }); } }); [...n.poles].forEach((v, i) => { const p = World.poles[i]; if (v === '1' && p) { p.dmg = 3; snapPole(p); } }); Dmg.arcs = []; G.toasts = []; G.rep = rep;
+    for (const a of n.A) G.agents.push(Object.assign({ v: 1, honk: 0 }, a)); Object.assign(Rw, n.R, { card: 0, chain: 0, chainT: 0, pend: [] }); Object.assign(Tr.night, n.N); if (n.L.party) L.party = null; if (n.L.drunk) L.drunkAt = 0;
+    if (n.crew && G.crew) { const a = G.crew, q = n.crew; if (GUYS[q.id]) a.g = GUYS[q.id]; Object.assign(a, { at: q.in ? G.min + 1 : q.at, why: q.why, doors: q.doors, dmg: q.dmg, wage: q.wage, wageN: q.wageN, sub: q.sub, told: q.told, call: q.call, home: q.in }); if (q.dead) a.st = 'dead'; } else if (!n.crew) G.crew = null;
+    if (n.M) G.modal = { kind: n.M.kind, sel: 0 }; clientsCheckQuiet(); this.t = 0; Object.assign(Pace, { log: [], last: G.t, asked: G.t }); return true;
+  },
+  step(dt) { this.t += dt; if (this.t > 20 || (this.due && this.t > 0.6)) this.save(); },
+};
+// the gauges, without paying anybody again
+function clientsCheckQuiet() { for (const c of World.clients) { c.m = snowGauge(c); } }
+const sleepNight = () => { if (typeof G !== 'undefined' && G.state === 'play') Night.save(); };
+addEventListener('pagehide', sleepNight); document.addEventListener('visibilitychange', () => { if (document.hidden) sleepNight(); });
+
+// ── DEBUG ──────────────────────────────────────────────────────────────
+// △ on the "Choisis ta game" screen. A fourth game that lives apart: its own save ('bordee.debug'), nothing it does reaches
+// the three real ones, their trophies or their records. In there, L3 (or the Create button, or G) opens this panel anywhere.
+const DBG = { on: false, open: false, tab: 0, cur: 0, sm: 0, god: false, info: true, card: 0, msg: '', tr: 0, real: '',
+  enter() { Save.store(); this.real = JSON.stringify(Save.d); this.on = true; this.open = true; this.tab = 0; this.cur = 0; let s = null; try { s = JSON.parse(localStorage.getItem('bordee.debug') || 'null'); } catch (e) { /* none */ } Save.d.slots[3] = s; Save.d.cur = 3; Save.d.tr = { ...(Save.d.tr || {}) }; Save.d.cnt = {}; this.has = !!(s && s.car); if (!this.has) { this.start({}); this.open = true; } else { fixCar(s.car); resetNight(s.seed); openHub(); this.open = true; } },
+  off() { if (!this.on) return; this.on = false; this.open = false; G.dbg = 1; this.god = false; for (const k in Save.d) delete Save.d[k]; Object.assign(Save.d, JSON.parse(this.real)); Save.load(); loadStreet(slot() ? slot().seed : newSeed(), slot() ? slot().extra : []); },
+  store() { try { localStorage.setItem('bordee.debug', JSON.stringify(Save.d.slots[3])); } catch (e) { /* full */ } },
+  // build a career at a given point: o = { seed, y, k, cash, act, up, crew, night, … }
+  start(o) {
+    const s = { seed: o.seed || newSeed(), nights: 0, best: null, coachDone: !o.tuto, extra: [] }; Night.drop(3); Save.d.slots[3] = s; Save.d.cur = 3; const c = newCareer(s); fixCar(c); c.y = o.y || 1965; c.wn = c.y - 1965; planWinter(c, s.seed); c.k = o.k || 0; c.cash = o.cash == null ? C0.cash : o.cash; c.rep = o.rep || 3; for (const u of o.up || []) c.up[u] = true; loadStreet(s.seed, []);
+    for (let y = Math.max(1965, c.y - 1); y <= c.y; y++) for (let k = 0; k < (y < c.y ? STORMS_N : c.k); k++) c.hist.push({ y, k, d: (c.plan[k] || {}).d || k * 9, cm: 14, done: 5, n: World.clients.length, net: 40, cash: 40 * k, moved: 60, passes: 12, side: 1, hits: 1, L: 40, km: 1.4, top: 30 }); s.nights = c.hist.length;
+    if (o.doors) { const F = freeGaps(); while (World.clients.length < o.doors && F.length) { s.extra.push(F.splice(Math.random() * F.length | 0, 1)[0].x); loadStreet(s.seed, s.extra); } }
+    if (o.forf) World.clients.slice(0, o.forf).forEach((q) => { c.forf[q.gap.x] = 72; c.grn = c.grn || {}; c.grn[q.gap.x] = { n: c.k, g: c.k }; });
+    if (o.act >= 2) { c.up.quatre = true; c.act = 2; c.red = { dmg: 0.1 }; c.asg = {}; rollGuys(c); hubStreet(); if (o.crew != null) { hire(o.crew); H.msg = null; } }
+    if (o.set) o.set(c, s); this.store();
+    if (o.end) { G.state = 'winter'; hubStreet(); } else if (o.night) { startNight(); if (o.tuto) G.state = 'intro'; } else { if (c.k && !c.news) morning(c); openHub(); } this.open = false;
+  },
+  say(s) { this.msg = s; this.msgT = G.t; },
+  hub() { return G.state === 'hub'; }, play() { return G.state === 'play'; },
+  tabs: [
+    ['DÉPART', () => [
+      ['Première nuit, avec la leçon', '', () => DBG.start({ night: 1, tuto: 1 })],
+      ['Première nuit, sans la leçon', '', () => DBG.start({ night: 1 })],
+      ['24 décembre 1965', '', () => DBG.start({ k: 1, cash: 60, night: 1 })],
+      ['Nuit 3 : le tip de Conrad', '', () => DBG.start({ k: 2, cash: 95, night: 1 })],
+      ['Milieu de l\'hiver 1, dans la cuisine', '', () => DBG.start({ k: 4, cash: 160, forf: 2, up: ['sable', 'spot'] })],
+      ['Le printemps, fin de l\'hiver 1', '', () => DBG.start({ k: 8, cash: 420, forf: 3, end: 1 })],
+      ['Le jour du 4×4', '1 000 $', () => DBG.start({ k: 6, cash: 1000 })],
+      ['Acte II, premier driver', '', () => DBG.start({ y: 1966, k: 1, cash: 240, act: 2, doors: 10 })],
+      ['Acte II, rue pleine, Lucille, tout le gear', '', () => DBG.start({ y: 1967, k: 3, cash: 700, act: 2, doors: 14, crew: 4, forf: 6, up: GEAR.map((q) => q.k) })],
+      ['Dans le trou', '−120 $', () => DBG.start({ k: 4, cash: -120, set: (c) => { c.deb = 0; } })],
+    ]],
+    ['LA NUIT', () => [
+      ['Avancer', () => DBG.play() ? clock(G.min) : 'pas en camion', () => DBG.jump(G.min + 60), (d) => DBG.jump(G.min + (d > 0 ? 30 : 0))],
+      ['Aller au plow de la Ville', '3 h 28', () => DBG.jump(328)], ['Aller à la fin', '6 h 50', () => DBG.jump(530)], ['Finir la nuit drette là', '7 h', () => { if (DBG.need()) { G.modal = null; G.skip = 0; G.min = 539.9; DBG.open = false; } }],
+      ['L\'horloge', () => '×' + (G.dbg || 1), null, (d) => { const V = [0, 1, 4, 15, 60], i = clamp(V.indexOf(G.dbg == null ? 1 : G.dbg) + d, 0, 4); G.dbg = V[i] || 0.0001; }],
+      ['Toutes les portes', 'vertes', () => DBG.fill(0.2)], ['Toutes les portes', 'rouges', () => DBG.fill(18)], ['Neige', '+5 cm', () => { if (DBG.need()) { fall(5); G.fell += 5; clientsCheck(); } }],
+      ['Dégâts sur le truck', () => Math.round(PART_KEYS.reduce((a, k) => a + Truck.dmg[k], 0) / PART_KEYS.length * 100) + ' %', null, (d) => { for (const k of PART_KEYS) Truck.dmg[k] = clamp(Truck.dmg[k] + d * 0.25, 0, 1); }],
+      ['La tank', () => Math.round(Truck.fuel) + ' L', null, (d) => { Truck.fuel = clamp(Truck.fuel + d * 15, 1, Truck.tank || 76); }],
+      ['Péter la hose', '', () => { if (DBG.need()) { Truck.stress = 0; Truck.hose = 0; Truck.down = false; G.broke = true; G.modal = { kind: 'hose', sel: 0 }; DBG.open = false; } }],
+      ['Incassable, tank pleine', () => DBG.god ? 'ON' : 'OFF', () => { DBG.god = !DBG.god; }, () => { DBG.god = !DBG.god; }],
+      ['Le téléphone : driver absent', '', () => { if (!DBG.need()) return; if (!G.crew) return DBG.say('Ça prend un driver.'); G.crew.at = 999; G.crew.why = 'absent'; G.agents = G.agents.filter((a) => a !== G.crew); G.crew.st = 'off'; callUp('absent'); DBG.open = false; }],
+      ['Le téléphone : le réveillon', '', () => { if (DBG.need()) { callUp('noel'); DBG.open = false; } }],
+    ]],
+    ['LA CARRIÈRE', () => { const c = cr(), all = DBG.cards(); return [
+      ['La jarre', () => money(DBG.play() ? G.cash : c.cash), null, (d, big) => { const v = d * (big ? 500 : 25); if (DBG.play()) G.cash += v; else c.cash = +(c.cash + v).toFixed(2); }],
+      ['La nuit', () => (c.k + 1) + '/8 · ' + (c.plan[c.k] ? dateS(dayAt(c, c.plan[c.k].d)) + ' · ' + c.plan[c.k].cm + ' cm' : 'printemps'), null, (d) => { c.k = clamp(c.k + d, 0, STORMS_N - 1); if (DBG.hub()) openHub(); }],
+      ['L\'hiver', () => wName(c), null, (d, big) => { c.y = clamp(c.y + d * (big ? 10 : 1), 1965, 2039); c.wn = c.y - 1965; planWinter(c, slot().seed); if (DBG.hub()) openHub(); }],
+      ['Partir la nuit', '', () => { c.k = Math.min(c.k, STORMS_N - 1); startNight(); DBG.open = false; }], ['Retour à la cuisine', '', () => { c.k = Math.min(c.k, STORMS_N - 1); openHub(); DBG.open = false; }], ['Voir le printemps', '', () => { c.k = STORMS_N; hubStreet(); G.state = 'winter'; DBG.open = false; }],
+      ['Réputation', () => '★'.repeat(Math.round(DBG.play() ? G.rep : c.rep)), null, (d) => { c.rep = G.rep = clamp(Math.round(c.rep) + d, 0, 5); }],
+      ['Les cœurs de tout le monde', () => '♥ ' + Math.min(...World.clients.map(moodOf)), null, (d) => { for (const q of World.clients) c.mood[q.gap.x] = clamp(moodOf(q) + d, 0, 5); }],
+      ['Portes', () => String(World.clients.length), null, (d) => { const s = slot(); s.extra = s.extra || []; if (d < 0) s.extra.pop(); else { const F = freeGaps(); if (F.length) s.extra.push(F[Math.random() * F.length | 0].x); } if (DBG.hub()) hubStreet(); else DBG.say('Compte à la prochaine nuit.'); }],
+      ['Tout le gear du catalogue', () => GEAR.filter((q) => own(q.k)).length + '/' + GEAR.length, () => { const all = GEAR.every((q) => own(q.k)); for (const q of GEAR) if (q.k !== 'quatre') c.up[q.k] = !all; }],
+      ['Une carte, dans la cuisine', () => all[DBG.card][0] + ' · ' + all[DBG.card][1], () => { const k = all[DBG.card][2]; if (!DBG.hub()) { c.k = Math.min(c.k, STORMS_N - 1); openHub(); } c.news = { ...k, r: null }; c.q = []; H.open = 'news'; H.cur = 0; H.nk = 0; DBG.open = false; }, (d, big) => { DBG.card = (DBG.card + d * (big ? 10 : 1) + all.length * 10) % all.length; }],
+      ['Le driver', () => c.crew ? guy().n : c.act >= 2 ? 'personne' : 'Acte II', null, (d) => { if (!(c.act >= 2)) return DBG.say('Commence par l\'Acte II.'); const i = c.crew ? c.crew.id : -1; hire((i + d + GUYS.length) % GUYS.length); H.msg = null; }],
+      ['L\'expérience du driver', () => c.crew ? (c.crew.xp || 0) + ' driveways' : '—', null, (d) => { if (c.crew) c.crew.xp = Math.max(0, (c.crew.xp || 0) + d * 20); }],
+    ]; }],
+    ['L\'ÉTAT', () => [
+      ['Les chiffres à l\'écran', () => DBG.info ? 'ON' : 'OFF', () => { DBG.info = !DBG.info; }, () => { DBG.info = !DBG.info; }],
+      ['Un trophée, pour voir', () => TROPHY[DBG.tr][2] || TROPHY[DBG.tr][1], () => { const id = TROPHY[DBG.tr][1]; delete trGot()[id]; ach(id); DBG.open = false; }, (d, big) => { DBG.tr = (DBG.tr + d * (big ? 10 : 1) + TROPHY.length) % TROPHY.length; }],
+      ['Copier l\'état', 'pour Claude', () => { try { navigator.clipboard.writeText(JSON.stringify({ v: VERSION, slot: slot(), min: G.min, state: G.state })).then(() => DBG.say('Copié. Colle ça dans la conversation.'), () => DBG.say('Le presse-papier est bloqué ici.')); } catch (e) { DBG.say('Le presse-papier est bloqué ici.'); } }],
+      ['Nouvelle rue', () => 'seed ' + slot().seed, () => DBG.start({})],
+      ['Sortir du debug', 'tes trois games ont pas bougé', () => { DBG.off(); resetNight(); G.state = 'title'; G.sel = 0; }],
+    ]],
+  ],
+  cards() { return [...Object.keys(STORY).map((s) => [s, tOf(STORY[s].h) || 'À matin', { s }]), ...NEWS.map((q, i) => ['news ' + (i + 1), tOf(q.h) || 'À matin', { i }])]; },
+  need() { if (this.play()) return true; this.say('Embarque dans le truck d\'abord.'); Audio.bad(); return false; },
+  jump(to) { if (!this.need()) return; to = Math.min(to, 538); if (to <= G.min) return; G.modal = null; G.skip = to - G.min; G.skipWhy = 'Debug'; this.open = false; },
+  fill(v) { if (!this.need()) return; for (const c of World.clients) for (const i of [...c.cells, ...c.mouthCells]) Snow.D[i] = v; clientsCheck(); },
+  input(inp) {   // true: the game holds its breath
+    const e = inp.e; if (G.state === 'title') { this.off(); return false; }
+    if (this.god) { for (const k of PART_KEYS) Truck.dmg[k] = 0; Truck.fuel = Truck.tank || 76; if (Truck.hose < 1) Truck.hose = 1; }
+    if (e.dbg) { this.open = !this.open; Audio.blip(); if (this.open) { Audio.tires(0); Audio.blade(0, 0, 0); } return true; } if (!this.open) return false;
+    if (e.o || e.opt) { this.open = false; Audio.blip(); return true; }
+    if (e.sq || e.r1 || e.l1) { this.tab = (this.tab + (e.l1 ? 3 : 1)) % 4; this.cur = 0; Audio.blip(); return true; }
+    const R = this.tabs[this.tab][1](), n = R.length; if (e.up) { this.cur = (this.cur + n - 1) % n; Audio.blip(); } if (e.down) { this.cur = (this.cur + 1) % n; Audio.blip(); }
+    const r = R[this.cur]; this.rep = inp.h.left || inp.h.right ? (this.rep || 0) + 1 : 0; const go = e.left || e.right || (this.rep > 24 && this.rep % 5 === 0);
+    if (go && r[3]) { r[3](inp.h.left ? -1 : 1, !!inp.h.tri); if (e.left || e.right) Audio.blip(); this.store(); } else if (e.x) { if (r[2]) { Audio.ding(); r[2](); } else if (r[3]) r[3](1, false); if (this.on) this.store(); } return true;
+  },
+  draw() {
+    if (!this.on) return; ctx.globalAlpha = 1; if (!this.open) { txt('DEBUG · ' + (Input.last === 'pad' ? 'L3' : 'G'), VW - 12, VH - 8, 11, '#ff9ad6', 'right', 800, MONO); if (this.info && G.state === 'play') { const P = Truck; txt([clock(G.min), 'min ' + G.min.toFixed(0), 'x ' + P.x.toFixed(0) + ' y ' + (P.y - yo(P.x)).toFixed(0), (P.v * 3.6).toFixed(0) + ' km/h', P.drive, 'neige ' + G.fell.toFixed(1), 'seed ' + World.seed, G.dbg && G.dbg !== 1 ? '×' + G.dbg : ''].join(' · '), VW / 2, VH - 8, 11, '#ff9ad6', 'center', 700, MONO); } return; }
+    ctx.fillStyle = 'rgba(4,6,14,0.55)'; ctx.fillRect(0, 0, VW, VH); panel(150, 24, 660, 492, 0.97); let x = 174; this.tabs.forEach((t, i) => { ctx.font = '800 15px ' + MONO; const w = ctx.measureText(t[0]).width; txt(t[0], x, 50, 15, i === this.tab ? '#ff9ad6' : '#6f7c92', 'left', 800, MONO); if (i === this.tab) { ctx.fillStyle = '#ff9ad6'; ctx.fillRect(x, 62, w, 3); } x += w + 26; });
+    const R = this.tabs[this.tab][1](); R.forEach((r, i) => { const y = 90 + i * 28, on = i === this.cur, v = typeof r[1] === 'function' ? r[1]() : r[1]; if (on) { ctx.fillStyle = 'rgba(255,154,214,0.16)'; ctx.fillRect(162, y - 14, 636, 28); } txt(r[0], 176, y, 16, on ? '#fff' : '#c3cddb', 'left', on ? 800 : 700); if (v) { const s = (r[3] ? '◄ ' : '') + v + (r[3] ? ' ►' : ''); ctx.font = '800 14px ' + MONO; const w = ctx.measureText(s).width; txt(s, 784, y, w > 330 ? 14 * 330 / w : 14, on ? '#ffd23f' : '#9aa6c8', 'right', 800, MONO); } });
+    if (this.msg && G.t - this.msgT < 3) txt(this.msg, 174, 486, 14, '#ffb84a', 'left', 800); txt(kbz('✕ faire · ◄ ► changer (△ : gros pas) · □ onglet · ○ fermer'), 784, 504, 12, '#8794ab', 'right', 700);
+  },
+};
+
 // ── GAME ──────────────────────────────────────────────────────────────
 const cv = document.getElementById('c'), ctx = cv.getContext('2d'); ctx.imageSmoothingEnabled = false;
 const [LC, lx] = mk(VW, VH), [SC, sx] = mk(GW / (WW / VW) + 2, GH);   // light buffer, snow buffer
 const SNOWID = sx.createImageData(SC.width, SC.height);
 let TRUCKC, TRUCK3, CITYC, MILKC, CHENC;
 const PRICE_L = 2.02 / 9.84;   // gasoline, Montréal pump May 2026 (Régie de l'énergie) taken back to 1965 with the CPI
-const FEE = 6.0;               // a driveway per storm: 40–150 $ a visit today, ×0,10 for 1965
+const FEE = 12.0, FANCY = 3, FANCY7 = 6, RAISE = 2;   // a driveway per storm: 40–150 $ a visit today, ×0,10 for 1965. By the visit is twice what a flat rate comes to (Francis, 22 Dec 2026)
 const G = { state: 'title', t: 0, min: 0, speed: 1, fast: false, skip: 0, skipWhy: '', modal: null, pause: null, list: false, cash: 18, rep: 3, toasts: [], agents: [], parts: [], flakes: [],
   camX: 0, shake: 0, sel: 0, snowRate: 0, fallAcc: 0, fell: 6, ev: {}, st: null, broke: false, forceT: 0, hint: 0, prompt: null, repPage: 0, lastPlayerCell: 0, endT: 0 };
 const TIME = 0.6;   // game minutes per real second: a night is about fifteen minutes
 // the storm grows with the player: start depth, then bursts [from, to, cm per hour] in game minutes. You climb a level by finishing a night in the black.
 const STORMS = [{ d0: 5, b: [[20, 110, 2.3], [215, 300, 2.5]] }, { d0: 6, b: [[10, 140, 2.6], [195, 305, 2.7]] }, { d0: 6, b: [[0, 300, 3.0]] }];   // 12, 17 and 21 cm
 const level = () => Math.min(2, (slot() && slot().wins) || 0), storm = () => G.storm || STORMS[G.lvl || 0];
-const passPay = (c) => c.forf ? 0 : PASS + (c.raise || 0), feePay = (c) => c.forf ? 0 : FEE;   // a client on a flat rate has already paid for the winter
-const START_MIN = 22 * 60, END_MIN = 540, PASS = 3.0;   // 22:00 → 07:00 · 3 $ a pass, like a contractor billing per push, and FEE more when it's clean at 7:00
+const passPay = (c) => c.forf ? 0 : PASS + RAISE * (c.raise || 0), feePay = (c) => c.forf ? 0 : FEE;   // a client on a flat rate has already paid for the winter
+const START_MIN = 22 * 60, END_MIN = 540, PASS = 6.0;   // 22:00 → 07:00 · 6 $ a pass, like a contractor billing per push, and FEE more when it's clean at 7:00
 function newStats() { return { moved: 0, km: 0, bladeKm: 0, castMax: 0, maxLoad: 0, hits: 0, claims: 0, litres: 0, top: 0, angSum: 0, angT: 0, carsBuried: 0, compl: 0, tips: 0, fuelCost: 0, repairs: 0, paid: 0, passes: 0, picky: 0, half: 0, side: 0, sideN: 0, freeGas: false, done: 0, complByCause: { car: 0, late: 0 }, doneTimes: [], hitsBy: [0, 0, 0, 0], worst: 0, claimsBy: {}, log: [], cans: 0 }; }
 const slot = () => Save.d.slots[Save.d.cur] || null;
 const pickFancy = (sd, lvl) => { const R = mulberry(sd + 99), L = World.clients.filter((c) => c.k > 0 && !c.car); for (let n = lvl ? 2 : 1; n > 0 && L.length; n--) L.splice(R() * L.length | 0, 1)[0].picky = true; };
@@ -2193,7 +2483,7 @@ function resetNight(seed) {
   pickFancy(sd, G.lvl);
   Object.assign(Truck, { x: 150, y: LANE_S + yo(150), th: yoTh(150), v: 0, steer: 0, ang: 0.45, down: false, load: 0, prev: null, wp: null, vh: null, slip: 0, spin: 0, drive: 'rwd', trail: null, pin: null, pinT: 0, fuel: 50, hose: 1, beacon: 0, hitCool: 0, odo: 0, bladeOdo: 0, stress: 0, rev: false });
   Object.assign(G, { min: 0, speed: 1, fast: false, skip: 0, modal: null, pause: null, list: false, cash: 18, rep: 3, toasts: [], agents: [], parts: [], fallAcc: 0, fell: storm().d0, ev: {}, st: newStats(), broke: false, hint: 22, camX: 0, endT: 0, lead: 0, zoom: 1, coach: slot() && slot().coachDone ? null : { k: 0, stage: 0, t: 0 }, carnet: false });
-  dmgReset(); if (C) { careerNight(); if (!easy() && Truck.dmg.blade > 0.06 && World.clients.some((q) => q.picky && !q.forf)) toast('Ta blade est usée : les fancy vont le voir.', 5); } else { G.date = null; Truck.cap = 2; }
+  G.tip = null; G.tipN = 0; G.plan = C ? G.storm : null; dmgReset(); if (C) { careerNight(); if (!easy() && Truck.dmg.blade > 0.06 && World.clients.some((q) => q.picky && !q.forf)) toast('Ta blade est usée : les fancy vont le voir.', 5); } else { G.date = null; Truck.cap = 2; }
 }
 function toast(s, d = 2.2) { if (G.toasts.length && G.toasts[G.toasts.length - 1].s === s) return; G.toasts.push({ s, t: d }); if (G.toasts.length > 3) G.toasts.shift(); }
 function complain(cause, x, y) { G.st.compl++; G.st.complByCause[cause] = (G.st.complByCause[cause] || 0) + 1; G.rep -= 0.25; Audio.bad(); rumble(0.2, 0.6, 200); if (cause === 'car') toast(T('tCarSnow'), 2.6); G.parts.push({ kind: 'bang', x, y, t: 1.6 }); }
@@ -2254,12 +2544,13 @@ function clientsCheck() {
       if (first || G.fell - c.fellAt >= 1.5 || (G.ev.cityE && !c.city)) { c.fellAt = G.fell; c.hi = c.m; c.city = !!G.ev.cityE; c.passes = (c.passes || 0) + 1; const pp = passPay(c); G.cash += pp; G.st.paid += pp; G.st.passes++; if (G.crew && G.crew.st !== 'off' && G.crew.st !== 'dead' && (G.crew.q === c || G.crew.inDoor === c)) G.st.crewP = (G.st.crewP || 0) + 1; trPass(); if (!(G.crew && G.crew.st !== 'off' && (G.crew.q === c || G.crew.inDoor === c))) rwPass(c, pp); toast(T('tDone') + ' · ' + c.name + (c.forf ? ' · forfait' : ' · +' + money(pp)), 2.2); }
       if (first) G.st.doneTimes.push(G.min); }
     // picky ones: 3 $ more for the pass when the gauge gets down to their line
-    if (c.picky && !c.forf && c.ok && c.m <= PICKY && (c.pickN || 0) < (c.passes || 0)) { c.pickN = c.passes; G.cash += PASS; G.st.paid += PASS; G.st.picky++; bump('fancy'); Audio.ding(); toast(c.name + T('tPicky') + ' · +' + money(PASS), 2.6); }
+    if (c.picky && !c.forf && c.ok && c.m <= PICKY && (c.pickN || 0) < (c.passes || 0)) { c.pickN = c.passes; G.cash += FANCY; G.st.paid += FANCY; G.st.picky++; bump('fancy'); Audio.ding(); toast(c.name + T('tPicky') + ' · +' + money(FANCY), 2.6); }
     else if (!ok && c.state === 'done') { c.state = 'refilled'; if (G.ev.cityE && c.mouth > 6 && !G.ev.refT) { G.ev.refT = 1; toast(T('tCity2'), 3); } }
   }
 }
 function endNight() {
-  clientsCheck(); rwEnd(); for (const c of World.clients) { if (c.ok) { const f = feePay(c); c.paid = true; G.cash += f; G.st.paid += f; G.st.done++; G.rep += 0.12; if (c.picky && !c.forf && c.passes && c.pickN === c.passes) { G.cash += FEE; G.st.paid += FEE; G.st.picky++; G.rep += 0.1; } } else if (c.everDone) { G.cash += feePay(c) / 2; G.st.paid += feePay(c) / 2; G.st.half++; } else { c.compl = true; G.st.compl++; G.st.complByCause.late++; G.rep -= 0.25; } }
+  Night.drop();
+  clientsCheck(); rwEnd(); for (const c of World.clients) { if (c.ok) { const f = feePay(c); c.paid = true; G.cash += f; G.st.paid += f; G.st.done++; G.rep += 0.12; if (c.picky && !c.forf && c.passes && c.pickN === c.passes) { G.cash += FANCY7; G.st.paid += FANCY7; G.st.picky++; G.rep += 0.1; } } else if (c.everDone) { G.cash += feePay(c) / 2; G.st.paid += feePay(c) / 2; G.st.half++; } else { c.compl = true; G.st.compl++; G.st.complByCause.late++; G.rep -= 0.25; } }
   G.rep = clamp(G.rep, 0, 5); G.state = 'report'; G.sel = 0; Audio.musicOn = true; Audio.mstep = 0; Audio.engine(false, 0, 0); Audio.blade(0, 0, 0); Audio.tires(0);
   if (cr() && !easy() && Truck.hose === 0) { G.cash -= 4; G.st.repairs += 4; }   // the tape, at home
   const gar = Math.max(0, garageTotal() - (G.gar0 || 0)); if (!cr()) G.cash -= gar; G.st.garage = gar;   // in a career the dents wait for you at the garage
@@ -2289,7 +2580,7 @@ function interact(inp, dt) {
 }
 const bill = (v) => { if (!easy()) { G.cash -= v; G.st.repairs += v; } };
 function breakdownInput(inp) {
-  const M = G.modal; if (!M) return; const P = Truck; if (M.kind === 'heat') return heatInput(inp);
+  const M = G.modal; if (!M) return; const P = Truck; if (M.kind === 'heat') return heatInput(inp); if (M.kind === 'call') return callInput(inp);
   const choose = (k) => {
     if (k === 0) { ach('tape'); P.hose = 0.6; P.stress = 0; G.skip = 25; G.skipWhy = T('b1')[0].replace(/^\S+ /, '') + '…'; bill(4); setTimeout(() => toast(T('tPatched'), 2.6), 300); }
     else if (k === 1) { P.hose = 1; P.stress = 0; G.skip = 45; G.skipWhy = T('b2')[0].replace(/^\S+ /, '') + '…'; bill(17.5); setTimeout(() => toast(T('tFixed'), 2.6), 300); }
@@ -2304,6 +2595,7 @@ function breakdownInput(inp) {
 // ── update ─────────────────────────────────────────────────────────────
 function update(dt) {
   const inp = readInput(); G.t += dt; Audio.tick(dt); trTick(dt); rwTick(dt);
+  if (DBG.on && DBG.input(inp)) return;
   if (G.state !== G.lastS) { G.lastS = G.state; G.lastST = G.t; } if (G.t - G.lastST < ({ report: 1.2, almanac: 0.4, winter: 0.8, hub: 0.4 }[G.state] || 0)) return;
   if (G.state === 'trophies') return trophiesInput(inp);
   if (G.state === 'hub') return hubInput(inp);
@@ -2318,11 +2610,12 @@ function update(dt) {
   // play
   if (G.easyN == null) G.easyN = Save.d.easy === true;
   if (G.pause) { Pace.last += dt; Pace.asked += dt; return pauseInput(inp); }
-  if (inp.e.opt) { G.pause = { sel: 0, nerds: false }; Audio.blip(); return; }
+  if (inp.e.opt) { Night.save(); G.pause = { sel: 0, nerds: false }; Audio.blip(); return; }
   if (G.modal) { breakdownInput(inp); Audio.tires(0); Audio.engine(true, 0.05, 0); Audio.blade(0, 0, G.snowRate ? 1 : 0.3); return; }
   if (G.list && act2() && cr().crew) { dispatchInput(inp); Audio.tires(0); Audio.engine(true, 0.05, 0); Audio.blade(0, 0, 0.2); return; }
   if (inp.e.sq) { G.list = !G.list; Audio.blip(); }
   if (inp.e.tri) { Audio.horn(); lifeHorn(); rumble(0.15, 0, 80); }
+  if (inp.e.lev && own('quatre')) { const two = Truck.drive === 'awd'; Truck.drive = two ? 'rwd' : 'awd'; cr().two = two; Audio.clang(); rumble(0.3, 0.4, 120); toast(two ? '2×4 : le cul est lousse. Beignes permis.' : '4×4 : les quatre roues tirent.', 2.2); }
   Radio.knob(inp.e);
   if (inp.e.pad) { G.fast = !G.fast; Audio.blip(); if (G.fast) toast(T('tFast') + ' ×4', 1.2); }
   let gm = dt * TIME * (G.fast ? 4 : 1) * (G.dbg || 1); if (G.skip > 0) { gm = Math.min(G.skip, dt * 30); G.skip -= gm; }
@@ -2333,7 +2626,7 @@ function update(dt) {
   G.agents = G.agents.filter((a) => !a.done);
   relax(Truck.x - 420, Truck.x + 420); for (const a of G.agents) if (a.kind === 'plow' || a.kind === 'chen') relax(a.x - 260, a.x + 260);
   if ((G.t * 4 | 0) !== ((G.t - dt) * 4 | 0)) clientsCheck();
-  if (G.crew) crewStart(G.crew); interact(inp, dt); events(dt); jobsStep(dt); lifeStep(dt); trStep(dt); rwStep(dt); coachStep(dt); dmgTick(dt); zoomStep(dt);
+  Night.step(dt); if (G.crew) crewStart(G.crew); interact(inp, dt); events(dt); callsStep(); tipStep(dt); jobsStep(dt); lifeStep(dt); trStep(dt); rwStep(dt); coachStep(dt); dmgTick(dt); zoomStep(dt);
   for (const ts of G.toasts) ts.t -= dt; G.toasts = G.toasts.filter((x) => x.t > 0);
   // spray from the trailing end of the blade
   const P = Truck;
@@ -2365,16 +2658,19 @@ function titleInput(inp) {
   }
   G.camX = (Math.sin(G.t * 0.05) * 0.5 + 0.5) * (WW - VW);
 }
+const canRedo = () => !cr() || !cr().hist.length || cr().redo !== cr().y;   // one night to do over, every winter
 function pauseInput(inp) {
   const P = G.pause, n = 11;
   if (P.nerds) { if (inp.e.left || inp.e.right) { P.page = 1 - (P.page || 0); Audio.blip(); } else if (inp.e.o || inp.e.x || inp.e.opt) { P.nerds = false; Audio.blip(); } return; }
   if (inp.e.up || inp.e.down) P.sure = null; if (inp.e.up) P.sel = (P.sel + n - 1) % n; if (inp.e.down) P.sel = (P.sel + 1) % n;
+  if (inp.e.x && P.sel === 9 && !canRedo()) { Audio.bad(); return; }
+  if (inp.e.x && P.sel === 10 && Night.save()) P.sure = 10;   // kept: nothing to ask
   if (inp.e.x && P.sel >= 9 && P.sure !== P.sel) { P.sure = P.sel; Audio.blip(); return; }   // a night is fifteen minutes: ask twice
   if (inp.e.opt || inp.e.o) { G.pause = null; return; }
   if (inp.e.x || ((inp.e.left || inp.e.right) && (P.sel >= 3 && P.sel <= 7))) {
     Audio.blip(); if (P.sel === 7) { Save.d.doors = !doorsOn(); Save.store(); return; } if (P.sel === 8) { openTrophies('pause'); return; }
     if (P.sel === 0) G.pause = null; else if (P.sel === 1) { G.pause = null; G.state = 'howto'; G.howT = 0; G.howFrom = 'pause'; } else if (P.sel === 2) P.nerds = true; else if (P.sel === 3) { Save.d.rumble = (Save.d.rumble + 1) % 3; Save.store(); rumble(0.5, 0.8, 200); } else if (P.sel === 4) { Save.d.dynCam = !dynCam(); Save.store(); } else if (P.sel === 5) { Save.d.easy = !(Save.d.easy === true); if (G.min < 5) G.easyN = Save.d.easy; Save.store(); } else if (P.sel === 6) { Save.d.dash = 1 - dashStyle(); Save.store(); }
-    else if (P.sel === 9) { resetNight(); G.state = cr() && cr().hist.length ? 'play' : 'intro'; G.pause = null; }
+    else if (P.sel === 9) { if (cr()) { cr().redo = cr().y; Save.store(); } Night.drop(); resetNight(); G.state = cr() && cr().hist.length ? 'play' : 'intro'; G.pause = null; }
     else { resetNight(); G.state = 'title'; G.sel = 0; Audio.musicOn = true; Audio.engine(false, 0, 0); Audio.blade(0, 0, 0); Audio.tires(0); return; }
   }
   Audio.engine(true, 0.02, 0); Audio.blade(0, 0, 0.2); Audio.tires(0);
@@ -2502,7 +2798,7 @@ function hud() {
   if (G.fast) txt('▶▶', 214, 34, 16, '#ffd23f');
   World.clients.forEach((c, k) => { const hw = Math.min(18, 206 / World.clients.length), hx = 24 + k * hw; house(hx, 65, c.state); snowBar(hx, 84, Math.min(14, hw - 1), 5, c); if (his(c)) { ctx.fillStyle = '#ff4a44'; ctx.fillRect(hx + 4, 74, 6, 6); } });
   // the door you're at: its gauge, big
-  { let b = null, bd = 150; for (const c of World.clients) { const d = Math.hypot(c.gap.x + 28 - Truck.x, (c.gap.side === 'n' ? 150 : 390) + yo(c.gap.x + 28) - Truck.y); if (d < bd) { bd = d; b = c; } } if (b) { fadeFor('door', 12, 132, 232, 30); panel(12, 132, 232, 30); txt((b.picky ? '★ ' : '') + b.name, 24, 147, 13, b.picky ? '#ffb84a' : '#f4f7fa'); snowBar(126, 142, 106, 11, b); ctx.globalAlpha = 1; } else ctx.globalAlpha = 1; }
+  { let b = null, bd = 150; for (const c of World.clients) { const d = Math.hypot(c.gap.x + 28 - Truck.x, (c.gap.side === 'n' ? 150 : 390) + yo(c.gap.x + 28) - Truck.y); if (d < bd) { bd = d; b = c; } } if (b) { fadeFor('door', 12, 132, 232, 30); panel(12, 132, 232, 30); txtFit((b.picky ? '★ ' : '') + b.name, 24, 147, 13, b.picky ? '#ffb84a' : '#f4f7fa', 94); snowBar(126, 142, 106, 11, b); ctx.globalAlpha = 1; } else ctx.globalAlpha = 1; }
   fadeFor('cash', VW - 132, 12, 120, 40); panel(VW - 132, 12, 120, 40); txt(money(G.cash), VW - 22, 32, Math.min(20, 190 / money(G.cash).length), G.cash < 0 ? '#ff6a5a' : '#7cf59a', 'right', 800, MONO); ctx.globalAlpha = 1;
   drawScreenSnow(); edgeTags(); Radio.draw(); drawDash(); drawRewards();
   // toasts
@@ -2510,7 +2806,7 @@ function hud() {
   ctx.globalAlpha = 1;
   if (G.prompt) { ctx.font = '800 17px ' + UIF; const w = ctx.measureText(G.prompt.s).width + 20, x = clamp(G.prompt.x - G.camX - w / 2, 8, VW - w - 8); panel(x, G.prompt.y - 28, w, 28, 0.92); txt(G.prompt.s, x + w / 2, G.prompt.y - 14, 17, '#ffd23f', 'center', 800); }
   ctx.globalAlpha = 1; fadeFor('coach', 324, VH - 78, 492, 64);
-  if (G.coach) coachDraw();
+  if (G.coach) coachDraw(); else if (G.tip) tipDraw();
   else if (G.hint > 0 && Input.last === 'pad') { const s = T('hintPad'); ctx.globalAlpha = clamp(G.hint / 3, 0, 1); ctx.font = '700 17px ' + UIF; const w = ctx.measureText(s).width + 24; panel(570 - w / 2, VH - 52, w, 34, 0.85); txt(s, 570, VH - 35, 17, '#f4f7fa', 'center'); ctx.globalAlpha = 1; }
   else if (G.hint > 0) { const s = T('hintKey'); ctx.globalAlpha = clamp(G.hint / 3, 0, 1); ctx.font = '700 17px ' + UIF; const w = ctx.measureText(s).width + 24; panel(570 - w / 2, VH - 52, w, 34, 0.85); txt(s, 570, VH - 35, 17, '#f4f7fa', 'center'); ctx.globalAlpha = 1; }
   ctx.globalAlpha = 1;
@@ -2533,9 +2829,18 @@ function clientList() {
   for (const j of G.jobs) if (j.state === 'open') { ctx.fillStyle = jobCol(j); ctx.beginPath(); ctx.arc(184 + j.x / WW * 592, 389 + yo(j.x) * 0.42 + (j.y < 270 ? -17 : 17), 4, 0, TAU); ctx.fill(); }
   ctx.fillStyle = '#ff8a2a'; const tx = 184 + Truck.x / WW * 592; ctx.beginPath(); ctx.arc(tx, 389 + yo(Truck.x) * 0.42, 5, 0, TAU); ctx.fill();
   txt(World.name, 776, 106, 15, '#9aa6c8', 'right'); if (G.crew && G.crew.st !== 'off') { ctx.fillStyle = '#ff4a44'; const cx = 184 + clamp(G.crew.x, 0, WW) / WW * 592; ctx.beginPath(); ctx.arc(cx, 389 + yo(G.crew.x) * 0.42, 5, 0, TAU); ctx.fill(); }
-  txt(kbz(disp ? '✕ toi / ' + guy().n + ' · △ moitié-moitié · □ Back' : '□ Back'), 776, 446, 14, '#9aa6c8', 'right');
+  if (disp && G.listMsg && G.t - G.listMsg[1] < 3) txt(G.listMsg[0], 184, 446, 15, '#ffb84a', 'left', 800); else if (disp) txt(hisDoors().length + '/' + holdMax() + ' portes', 184, 446, 14, '#ff8a7e', 'left', 800); txt(kbz(disp ? '✕ toi / ' + drv().n + ' · △ split · □ Back' : '□ Back'), 776, 446, 14, '#9aa6c8', 'right');
+}
+function callInput(inp) {
+  const M = G.modal, n = M.O.length, pick1 = (k) => { G.modal = null; Audio.blip(); M.O[k][2](); }; if (!M.t0) M.t0 = G.t; if (G.t - M.t0 < 0.6) return;
+  if (inp.e.up) M.sel = (M.sel + n - 1) % n; if (inp.e.down) M.sel = (M.sel + 1) % n; if (inp.e.x) pick1(M.sel); else if (inp.e.o && n > 1) pick1(1);
+}
+function callPanel() {
+  const M = G.modal; ctx.fillStyle = 'rgba(6,10,20,0.5)'; ctx.fillRect(0, 0, VW, VH); panel(210, 120, 540, 290, 0.96); ctx.strokeStyle = '#ffb84a'; ctx.strokeRect(211, 121, 538, 288); txt(CALLS[M.id].t(), 234, 148, 15, '#ffb84a', 'left', 800, MONO); wrapTxt(M.S, 234, 180, 492, 17, '#f4f7fa');
+  M.O.forEach((b, i) => { const y = 272 + i * 64, on = M.sel === i; ctx.fillStyle = on ? '#1f2c3a' : '#141c27'; ctx.fillRect(234, y, 492, 54); ctx.strokeStyle = on ? '#ffd23f' : '#3d4a58'; ctx.lineWidth = 2; ctx.strokeRect(235, y + 1, 490, 52); txt(kbz(on ? '✕ ' : i ? '○ ' : '   ') + b[0], 250, y + 18, 18, '#f4f7fa', 'left', 800); txtFit(b[1], 250, y + 39, 14, '#9aa6c8', 460); });
 }
 function breakdownPanel() {
+  if (G.modal.kind === 'call') return callPanel();
   ctx.fillStyle = 'rgba(6,10,20,0.5)'; ctx.fillRect(0, 0, VW, VH); panel(230, 120, 500, 300, 0.96); ctx.strokeStyle = '#ff6a5a'; ctx.strokeRect(231, 121, 498, 298);
   const k = G.modal.kind === 'heat' ? 'h' : 'b';
   txt(T(k + 'T'), 254, 150, 17, '#ff8a7e', 'left', 800, MONO); wrapTxt(T(k), 254, 176, 452, 15, '#d6dee8');
@@ -2546,7 +2851,7 @@ function pausePanel() {
   if (G.pause.nerds) return nerdsPanel();
   panel(270, 40, 420, 400, 0.96); txt(T('pause'), 294, 68, 16, '#ffd23f', 'left', 800, MONO);
   const rl = [T('rOff'), T('rSoft'), T('rStrong')][Save.d.rumble]; drawBets(270, 446, 420);
-  [T('resume'), T('howHow'), T('nerds'), T('rumble') + ' : ' + rl, camLabel(), modeLabel(), dashLabel(), doorsLabel(), T('trT') + ' · ' + trN() + '/99', T('quit'), T('toMenu')].forEach((s, i) => { const on = G.pause.sel === i; txt((on ? '▶ ' : '  ') + s + (G.pause.sure === i ? ' · ' + (i === 9 ? '' : 'nuit perdue, ') + 'sûr ?' : ''), 294, 102 + i * 32, 18.5, on ? '#ffd23f' : '#f4f7fa', 'left', 800); });
+  [T('resume'), T('howHow'), T('nerds'), T('rumble') + ' : ' + rl, camLabel(), modeLabel(), dashLabel(), doorsLabel(), T('trT') + ' · ' + trN() + '/99', T('quit') + (!cr() || !cr().hist.length ? '' : canRedo() ? ' · 1 fois par hiver' : ' · déjà fait cet hiver'), G.coach ? T('toMenu') : 'Sauver pis quitter'].forEach((s, i) => { const on = G.pause.sel === i; txt((on ? '▶ ' : '  ') + s + (G.pause.sure === i ? ' · ' + (i === 9 ? '' : 'nuit perdue, ') + 'sûr ?' : ''), 294, 102 + i * 32, 18.5, i === 9 && !canRedo() ? '#5d6b7c' : on ? '#ffd23f' : '#f4f7fa', 'left', 800); });
 }
 function nerdRows() {
   const s = G.st, P = Truck;
@@ -2572,17 +2877,18 @@ function titleScreen() {
   txt('LES PRODUCTIONS MAISON PERRON · ' + T('v01'), 52, VH - 28, 13, '#9aa6c8', 'left', 700, MONO);
 }
 // ── the three save slots ──
-function openSlots() { G.state = 'slots'; G.slotSel = Save.d.cur || 0; G.wipe = -1; slotMaps(); }
+function openSlots() { G.state = 'slots'; G.slotSel = Save.d.cur || 0; G.wipe = -1; G.nights = [0, 1, 2].map((i) => Night.peek(i)); slotMaps(); }
 function slotMaps() { const cur = [World.seed, World.extra]; G.maps = Save.d.slots.map((s) => { if (!s) return null; layoutWorld(s.seed, s.extra); return shapeOf(); }); loadStreet(...cur); }
 function slotsInput(inp) {
   if (inp.e.left || inp.e.up) { G.slotSel = (G.slotSel + 2) % 3; G.wipe = -1; Audio.blip(); } if (inp.e.right || inp.e.down) { G.slotSel = (G.slotSel + 1) % 3; G.wipe = -1; Audio.blip(); }
   const k = G.slotSel, s = Save.d.slots[k];
   if (inp.e.o) { if (G.wipe >= 0) G.wipe = -1; else G.state = 'title'; Audio.blip(); return; }
+  if (inp.e.tri) { Audio.wake(); DBG.enter(); return; }
   if (inp.e.sq && s) { G.wipe = G.wipe === k ? -1 : k; Audio.blip(); return; }
   if (inp.e.x) {
     Audio.blip(); Save.d.cur = k;
-    if (!s || G.wipe === k) { let sd = newSeed(); while (s && sd === s.seed) sd = newSeed(); Save.d.slots[k] = { seed: sd, nights: 0, best: null, coachDone: false }; }
-    const S = Save.d.slots[k]; if (!S.car) newCareer(S); fixCar(S.car); G.wipe = -1; Save.store(); resetNight(S.seed); if (S.car.k >= STORMS_N) G.state = 'winter'; else if (S.car.hist.length) openHub(); else G.state = 'intro';
+    if (!s || G.wipe === k) { let sd = newSeed(); while (s && sd === s.seed) sd = newSeed(); Save.d.slots[k] = { seed: sd, nights: 0, best: null, coachDone: false }; Night.drop(k); }
+    const S = Save.d.slots[k]; if (!S.car) newCareer(S); fixCar(S.car); G.wipe = -1; Save.store(); resetNight(S.seed); if (Night.load()) { G.state = 'play'; Audio.musicOn = false; G.pause = { sel: 0, nerds: false }; toast('La nuit continue. ' + clock(G.min), 4); } else if (S.car.k >= STORMS_N) G.state = 'winter'; else if (S.car.hist.length) openHub(); else G.state = 'intro';
   }
 }
 function slotsScreen() {
@@ -2593,9 +2899,10 @@ function slotsScreen() {
     if (!s || !m) { txt(T('slotNew'), x + w / 2, y + 160, 22, on ? '#ffd23f' : '#d6dee8', 'center', 800); txt(T('slotNew2'), x + w / 2, y + 190, 14, '#9aa6c8', 'center'); continue; }
     txt(m.name, x + 18, y + 60, 22, '#f4f7fa', 'left', 800); ctx.fillStyle = '#1c2530'; ctx.fillRect(x + 14, y + 84, w - 28, 96); streetMap(m, x + 14, y + 84, w - 28, 96);
     if (G.wipe === i) { wrapTxt(T('slotWipe'), x + 18, y + 212, w - 36, 16, '#ff8a7e'); continue; }
+    { const n = G.nights && G.nights[i]; if (n) txt('EN COURS · ' + clock(n.G.min), x + w - 18, y + 28, 13, '#ffb84a', 'right', 800, MONO); }
     [[T('slotN'), String(m.n)], [T('slotP'), String(s.nights || 0)], s.car ? ['La jarre', money(s.car.cash)] : [T('slotL'), T('lvls')[Math.min(2, s.wins || 0)]], [T('slotB'), s.best ? money(s.best.net) + ' · ' + s.best.done + '/' + s.best.n : '—']].forEach(([a, b], r) => { txt(a, x + 18, y + 210 + r * 32, 16, '#9aa6c8'); txt(b, x + w - 18, y + 210 + r * 32, 16, '#f4f7fa', 'right', 800, MONO); });
   }
-  const s = Save.d.slots[G.slotSel]; txt(G.wipe >= 0 ? T('slotK3') : s ? T('slotK2') : T('slotK1'), 40, VH - 50, 17, '#ffd23f', 'left', 800);
+  const s = Save.d.slots[G.slotSel]; txt(G.wipe >= 0 ? T('slotK3') : s ? T('slotK2') : T('slotK1'), 40, VH - 50, 17, '#ffd23f', 'left', 800); txt(kbz('△ Debug'), VW - 60, VH - 50, 15, '#ff9ad6', 'right', 800);
 }
 function controlsScreen() {
   ctx.fillStyle = '#0b1220'; ctx.fillRect(0, 0, VW, VH); txt(T('ctlT'), 60, 60, 18, '#ffd23f', 'left', 800, MONO);
@@ -2627,7 +2934,7 @@ function reportScreen() {
   const s = G.st; panel(40, 40, VW - 80, VH - 80, 0.96); txt(T('repT') + ' · ' + (G.date ? G.date[0] : T('date')) + (easy() ? ' · ' + T('easyTag').toUpperCase() : ''), 66, 70, 17, '#ffd23f', 'left', 800, MONO);
   const net = nightNet(s);
   const neg = (v) => v > 0.004 ? money(-v) : money(0), pos = (v) => v > 0.004 ? '+' + money(v) : money(0);
-  const L = [[T('rDone'), s.done + ' / ' + World.clients.length, s.done === World.clients.length ? '#7cf59a' : '#f4f7fa'], [T('rPasses') + (Rw.grades[2] ? ' · ' + Rw.grades[2] + ' à l\'asphalte' : Rw.grades[1] ? ' · ' + Rw.grades[1] + ' clean' : '') + (s.half ? ' · ' + s.half + ' ' + T('rHalf') : ''), String(s.passes)], [T('rPaid'), pos(s.paid)], [T('rSide') + (s.sideN ? ' · ' + s.sideN : ''), pos(s.side)], [T('rTips'), pos(s.tips)], [T('rFuel'), neg(s.fuelCost)], [T('rRep'), neg(s.repairs)], [T('rClaims'), neg(s.claims)], ...(s.bets ? [['Marcel paye ses paris', pos(s.bets)]] : []), ...(s.wage ? [['Paye de ' + (guy() ? guy().n : '') + ' · ' + (s.crewP || 0) + (s.crewP > 1 ? ' passes' : ' passe'), neg(s.wage)]] : []), ...(cr() ? [] : [[T('rGarage'), neg(s.garage || 0)]]), [T('rNet'), money(net), net >= 0 ? '#7cf59a' : '#ff6a5a'], ...(cr() ? [['À payer au garage, plus tard', money(s.garage || 0), s.garage > 0.004 ? '#ffb84a' : '#9aa6c8']] : []), [T('rCompl'), String(s.compl), s.compl ? '#ff8a7e' : '#7cf59a'], [T('rRepu'), '★'.repeat(Math.round(G.rep)) + '☆'.repeat(5 - Math.round(G.rep))]];
+  const L = [[T('rDone'), s.done + ' / ' + World.clients.length, s.done === World.clients.length ? '#7cf59a' : '#f4f7fa'], [T('rPasses') + (Rw.grades[2] ? ' · ' + Rw.grades[2] + ' à l\'asphalte' : Rw.grades[1] ? ' · ' + Rw.grades[1] + ' clean' : '') + (s.half ? ' · ' + s.half + ' ' + T('rHalf') : ''), String(s.passes)], [T('rPaid'), pos(s.paid)], [T('rSide') + (s.sideN ? ' · ' + s.sideN : ''), pos(s.side)], [T('rTips'), pos(s.tips)], [T('rFuel'), neg(s.fuelCost)], [T('rRep'), neg(s.repairs)], [T('rClaims'), neg(s.claims)], ...(s.bets ? [['Marcel paye ses paris', pos(s.bets)]] : []), ...(s.wage ? [['Paye de ' + (guy() ? drv().n : '') + ' · ' + (s.crewP || 0) + (s.crewP > 1 ? ' passes' : ' passe'), neg(s.wage)]] : []), ...(cr() ? [] : [[T('rGarage'), neg(s.garage || 0)]]), [T('rNet'), money(net), net >= 0 ? '#7cf59a' : '#ff6a5a'], ...(cr() ? [['À payer au garage, plus tard', money(s.garage || 0), s.garage > 0.004 ? '#ffb84a' : '#9aa6c8']] : []), [T('rCompl'), String(s.compl), s.compl ? '#ff8a7e' : '#7cf59a'], [T('rRepu'), '★'.repeat(Math.round(G.rep)) + '☆'.repeat(5 - Math.round(G.rep))]];
   L.forEach(([a, b, c], i) => { const ry = 104 + i * (L.length > 12 ? 25.5 : 28); ctx.font = '800 19px ' + MONO; txtFit(a, 66, ry, 18, '#9aa6c8', 362 - ctx.measureText(b).width); txt(b, 440, ry, 19, c || '#f4f7fa', 'right', 800, MONO); });
   ctx.fillStyle = '#3d4a58'; ctx.fillRect(470, 96, 2, 320);
   txt('STATS FOR NERDS', 496, 104, 14, '#ffd23f', 'left', 800, MONO); nerdRows().forEach(([a, b], i) => { txt(a, 496, 130 + i * 21, 14, '#9aa6c8'); txt(b, VW - 66, 130 + i * 21, 14, '#f4f7fa', 'right', 800, MONO); });
@@ -2640,12 +2947,12 @@ function almanacScreen() {
   ctx.fillStyle = '#1a120c'; ctx.fillRect(0, 0, VW, VH); parchment(90, 40, VW - 180, VH - 110);
   txt(T('almT'), 130, 84, 24, '#5a2a14', 'left', 900, MONO); txt(cr() ? 'page ' + cr().hist.length + ' · hiver ' + wName(cr()) : T('almP'), VW - 130, 84, 15, '#8a5a2a', 'right', 700);
   ctx.fillStyle = '#8a5a2a'; ctx.fillRect(130, 104, VW - 260, 2);
-  const s = { fall: Math.round(G.fell), done: G.st.done, compl: G.st.compl, broke: G.broke, garage: G.st.garage || 0, late: World.clients.length - G.st.done - G.st.half, truck: own('quatre') ? 'Ti-Vert' : 'Le vieux pick-up', n: World.clients.length, st: (World.name[0] === 'a' ? 'l\'' : 'la ') + World.name, k: cr() ? cr().k : 1 };
-  let y = 140; for (const line of T('alm')(s)) { y = wrapTxt(line, 130, y, 440, 18, '#2a1a10') + 34; }
+  const s = { fall: Math.round(G.fell), done: G.st.done, compl: G.st.compl, broke: G.broke, garage: G.st.garage || 0, late: World.clients.length - G.st.done - G.st.half, truck: own('quatre') ? 'Ti-Vert' : 'Le vieux pick-up', noel: G.st.noel, bets: G.st.bets || 0, n: World.clients.length, st: (World.name[0] === 'a' ? 'l\'' : 'la ') + World.name, k: cr() ? cr().k : 1 };
+  let y = 140; for (const line of almText(s)) { y = wrapTxt(line, 130, y, 440, 17.5, '#2a1a10') + 31; }
   // a small drawing: the pickup in front of a triplex, in ink
   ctx.save(); ctx.translate(620, 150); ctx.strokeStyle = '#3a2412'; ctx.lineWidth = 2; ctx.strokeRect(0, 0, 160, 110); for (let i = 0; i < 3; i++) for (let k = 0; k < 4; k++) ctx.strokeRect(14 + k * 36, 12 + i * 32, 18, 18);
   ctx.beginPath(); ctx.moveTo(140, 110); for (let i = 0; i < 6; i++) ctx.lineTo(150 - i * 4, 90 - i * 14); ctx.stroke(); ctx.drawImage(TRUCKC, 20, 140, TRK.L * 1.4, (TRK.W + 6) * 1.4); ctx.restore();
-  txt('— G. Perron', VW - 140, VH - 104, 20, '#5a2a14', 'right', 700, 'Georgia, serif');
+  txt('— Thérèse', VW - 140, VH - 104, 20, '#5a2a14', 'right', 700, 'Georgia, serif');
   txt(cr() ? kbz('✕ Rentrer à la maison · ○ Menu') : T('again'), VW / 2, VH - 20, 15, '#ffd23f', 'center', 800);
 }
 function zoomStep(dt) {   // slow: up close, 1.6×; cruising past 30 km/h: the whole street
@@ -2680,7 +2987,7 @@ function render() {
   else if (G.state === 'play') { zoomOn(); drawScene(true); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = false; hud(); }
   else if (G.state === 'report') reportScreen();
   else if (G.state === 'almanac') almanacScreen();
-  trBanner();
+  trBanner(); DBG.draw();
   if (G.err) txt('ERR ' + G.err, 10, VH - 10, 12, '#ff6a5a', 'left', 700, MONO);
 }
 

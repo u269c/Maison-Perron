@@ -17,7 +17,7 @@ T = {
 'second empty tank': "()=>{%s S();Truck.fuel=0;QA.wait(2);G.skip=0;Truck.fuel=0;QA.wait(2);return [Truck.fuel>5,+Truck.fuel.toFixed(1)]}",
 'breakdown: the highlight is ignored': "()=>{%s S();Truck.hose=0;G.modal={kind:'break',sel:0};QA.wait(.6);QA.tap('down');QA.tap('down');QA.tap('x');return [G.skip<=0&&Truck.hose===0,G.skip,Truck.hose]}",
 'taps count as hits': "()=>{%s S();const c=World.cars.find(q=>q.x>0&&!q.vertical);for(let i=0;i<20;i++){impact({kind:'car',id:c.id,x:c.x,y:c.y,idx:5},2,5);QA.wait(.3)}return [G.st.hits===0,G.st.hits]}",
-'quit without asking': "()=>{%s S();QA.tap('opt');QA.tap('up');QA.tap('x');return [G.state==='play',G.state]}",
+'save and quit keeps the night': "()=>{%s S();QA.wait(3);QA.tap('opt');QA.tap('up');QA.tap('x');return [G.state==='title'&&!!Night.peek(Save.d.cur),G.state]}",
 'spring says the jar is empty': "()=>{%s S();cr().cash=220;cr().hist=[{y:cr().y,k:0,net:-90,cash:60,cm:9,done:1,n:7,moved:1,passes:1,side:0,hits:0,L:1,km:1,top:9}];const o=[];const f=ctx.fillText.bind(ctx);ctx.fillText=(s,...a)=>{o.push(s);f(s,...a)};winterScreen();ctx.fillText=f;return [!o.join(' ').includes('sonne vide'),0]}",
 'sidewalk tractor gives you the trophy': "()=>{%s S();const c=World.cars.find(q=>q.x>0&&!q.vertical);delete trGot().rebouche;c.dug=1;c.thrown=6;c.mine=0;QA.wait(1);return [!trGot().rebouche,0]}",
 }

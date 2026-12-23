@@ -19,22 +19,26 @@ function startAct2() {
 }
 function rollGuys(c) { const A = GUYS.map((_, i) => i).filter((i) => !c.crew || i !== c.crew.id); c.cand = []; while (c.cand.length < 3) c.cand.push(A.splice(Math.random() * A.length | 0, 1)[0]); }
 // the split: his half is the far end of the street, so you don't work on top of each other
-function splitDoors() { const c = cr(), D = World.clients.slice().sort((a, b) => a.gap.x - b.gap.x); c.asg = {}; D.slice(Math.ceil(D.length / 2)).forEach((q) => { c.asg[q.gap.x] = 1; }); }
+const drv = () => G.crew && G.crew.sub ? G.crew.g : guy(), wageOf = () => { const c = cr(), g = guy(); return g ? g.wage + (c.crew.w || 0) : 0; };
+const holdMax = () => { const g = drv(); return g && Math.min(5, lvlUp('v')) >= 4 ? 7 : 6; };   // nobody does fourteen doors in a night
+const subGuy = () => { const c = cr(), i = (c.cand || []).find((k) => !c.crew || k !== c.crew.id); return i == null ? null : GUYS[i]; };
+const hisDoors = () => World.clients.filter((q) => cr().asg[q.gap.x]);
+function splitDoors() { const c = cr(), D = World.clients.slice().sort((a, b) => a.gap.x - b.gap.x); c.asg = {}; D.slice(Math.max(Math.ceil(D.length / 2), D.length - holdMax())).forEach((q) => { c.asg[q.gap.x] = 1; }); }
 const gone = () => G.state === 'play' && G.crew && (G.crew.st === 'dead' || (G.crew.st === 'off' && G.crew.at >= 999));   // broke down or never came: his doors are yours again
 const his = (q) => !!(act2() && cr().crew && cr().asg[q.gap.x] && !gone());
-function hire(id) { const c = cr(); c.crew = { id, xp: 0, nights: 0 }; c.cand = c.cand.filter((i) => i !== id); H.msg = [GUYS[id].n + ' : « ' + any(['Quand est-ce qu\'on commence ?', 'Tu l\'regretteras pas.', 'Y chauffe-tu, au moins, ton truck ?']) + ' »', '−' + money(GUYS[id].wage) + ' la nuit']; Audio.ding(); Save.store(); }
-function fire() { const c = cr(), g = guy(); H.msg = [g.n + ' : « ' + any(['Ben, bonne chance avec tes chars.', 'J\'allais lâcher anyway.', 'Pas d\'rancune. Un peu, mettons.']) + ' »', '']; c.crew = null; rollGuys(c); Save.store(); }
-const lvlUp = (k) => { const c = cr(), g = guy(); return Math.min(5, g[k] + Math.floor((c.crew.xp || 0) / 40) * (k === 'f' ? 0 : 1)); };   // a point of speed and care every forty doors
+function hire(id) { const c = cr(); c.crew = { id, xp: 0, nights: 0 }; c.cand = c.cand.filter((i) => i !== id); splitDoors(); H.msg = [GUYS[id].n + ' : « ' + any(['Quand est-ce qu\'on commence ?', 'Tu l\'regretteras pas.', 'Y chauffe-tu, au moins, ton truck ?']) + ' »', '−' + money(GUYS[id].wage) + ' la nuit']; Audio.ding(); Save.store(); }
+function fire() { const c = cr(), g = guy(); H.msg = [g.n + ' : « ' + any(['Ben, bonne chance avec tes chars.', 'J\'allais lâcher anyway.', 'Pas d\'rancune. Un peu, mettons.']) + ' »', '']; c.crew = null; if (!c.cand.length) rollGuys(c); Save.store(); }
+const lvlUp = (k) => { const c = cr(), g = drv(), sub = G.crew && G.crew.sub; return clamp(g[k] + (sub ? 0 : k === 'f' ? -2 * (c.crew.sour || 0) : Math.floor((c.crew.xp || 0) / 40)), 0, 5); };   // a point of speed and care every forty doors; refuse him his raise and he shows up less
 
 // ── his night ──
 function crewNight() {   // from careerNight
-  G.crew = null; const c = cr(); if (!act2() || !c.crew) return; const g = guy(), f = g.f, r = Math.random(), late = r < (5 - f) * 0.07 ? 999 : r < (5 - f) * 0.17 ? 40 + Math.random() * 60 : 2;
-  G.crew = { kind: 'crew', g, at: c.red.dmg >= 0.85 ? 999 : late, why: c.red.dmg >= 0.85 ? 'broke' : late === 999 ? 'absent' : late > 10 ? 'late' : '', st: 'off', w: 84, h: 32, ang: 0, down: false, load: 0, v: 0, doors: 0, solid: true, dmg: c.red.dmg, wage: 0, told: false };
+  G.crew = null; const c = cr(); if (!act2() || !c.crew) return; { const A = hisDoors(), M = holdMax(); A.slice(0, Math.max(0, A.length - M)).forEach((q) => { delete c.asg[q.gap.x]; }); } const g = guy(), f = lvlUp('f'), r = Math.random(), late = r < (5 - f) * 0.07 ? 999 : r < (5 - f) * 0.17 ? 40 + Math.random() * 60 : 2;
+  G.crew = { kind: 'crew', g, at: c.red.dmg >= 0.85 ? 999 : late, why: c.red.dmg >= 0.85 ? 'broke' : late === 999 ? 'absent' : late > 10 ? 'late' : '', st: 'off', w: 84, h: 32, ang: 0, down: false, load: 0, v: 0, doors: 0, solid: true, dmg: c.red.dmg, wage: 0, told: false, call: late === 999 && c.red.dmg < 0.85 };
 }
 const LANES = (dir) => dir > 0 ? LANE_S : LANE_N, nrm = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 function crewSay(a, s, t = 2.6) { a.say = { s, t }; }
-function crewIn(a) { const dir = -1; Object.assign(a, { done: false, st: 'lane', dir, x: WW + 60, th: Math.PI, o: 0 }); a.y = LANES(dir) + yo(WW); G.agents.push(a); a.wage = a.g.wage; }
-function crewStart(a) { const m = G.min; if (a.st !== 'off' || (a.home && !crewPick(a))) return; if (m >= a.at) crewIn(a); else if (!a.told && m > 6 && a.why) { a.told = true; toast(a.why === 'broke' ? 'Le vieux rouge part pas. Ses portes te reviennent.' : a.g.n + (a.why === 'late' ? ' est en retard.' : ' est pas rentré. Ses portes te reviennent.'), 4); } }
+function crewIn(a) { const dir = -1; Object.assign(a, { done: false, st: 'lane', dir, x: WW + 60, th: Math.PI, o: 0 }); a.y = LANES(dir) + yo(WW); G.agents.push(a); a.wage = a.wageN || wageOf(); }
+function crewStart(a) { const m = G.min; if (a.st !== 'off' || (a.home && !crewPick(a))) return; if (m >= a.at) crewIn(a); else if (!a.told && m > 6 && a.why) { a.told = true; if (a.why === 'late' || a.why === 'broke') toast(a.why === 'broke' ? 'Le vieux rouge part pas. Ses portes te reviennent.' : a.g.n + (a.why === 'late' ? ' est en retard.' : ' est pas rentré. Ses portes te reviennent.'), 4); } }
 // a pose of his truck: does it touch you, or anybody else's car?
 function crewBlocked(a, x, y, th) {
   const c = Math.cos(th), s = Math.sin(th), inn = (px, py, m) => { const dx = px - x, dy = py - y, al = dx * c + dy * s, la = -dx * s + dy * c; return al > -44 - m && al < 54 + m && Math.abs(la) < 18 + m; };
@@ -119,7 +123,7 @@ function crewLuck(a, q) {   // he bumps things too, the careless ones more; and 
   if (a.dmg > 0.55 && Math.random() < (a.dmg - 0.5) * 0.12) { a.st = 'dead'; a.dmg = Math.max(a.dmg, 0.9); a.down = false; toast('Le vieux rouge a lâché. ' + a.g.n + ' rentre à pied : ses portes te reviennent.', 4.5); crewSay(a, 'Boss… a parle pus.', 5); a.smokeT = 1; const n = q.gap.side === 'n'; ped(a.x + 26, n ? 214 : 314, [wait(4, 'proud'), go(a.x + 90, n ? 166 : 364), go(a.x + 900, n ? 166 : 364)], { coat: a.g.coat }); }
 }
 function crewEnd() {   // from careerEnd: pay the man
-  const a = G.crew, c = cr(), s = G.st; if (!act2()) return 0; let net = 0; if (a) { if (!easy()) c.red.dmg = +a.dmg.toFixed(3); if (a.wage) { const w = easy() ? 0 : a.wage; G.cash -= w; s.wage = w; net -= w; c.crew.nights++; c.crew.xp = (c.crew.xp || 0) + a.doors; } } rollGuys(c); return net;
+  const a = G.crew, c = cr(), s = G.st; if (!act2()) return 0; let net = 0; if (a) { if (!easy()) c.red.dmg = +a.dmg.toFixed(3); if (a.wage) { const w = easy() ? 0 : a.wage; G.cash -= w; s.wage = w; net -= w; if (!a.sub) { c.crew.nights++; c.crew.xp = (c.crew.xp || 0) + a.doors; } } } rollGuys(c); return net;
 }
 
 // ── drawing ──
@@ -135,12 +139,12 @@ function crewLights(l, cam) { const a = G.crew; if (!a || a.st === 'off' || a.st
 function dispatchInput(inp) {
   const e = inp.e, D = World.clients, n = D.length; G.dsel = clamp(G.dsel || 0, 0, n - 1); if (e.up) { G.dsel = (G.dsel + n - 1) % n; Audio.blip(); } if (e.down) { G.dsel = (G.dsel + 1) % n; Audio.blip(); }
   if (e.left || e.right) { const r = Math.ceil(n / 2), k = G.dsel < r ? G.dsel + r : G.dsel - r; G.dsel = Math.min(k, n - 1); Audio.blip(); }
-  if (e.x) { const x = D[G.dsel].gap.x, c = cr(); if (c.asg[x]) delete c.asg[x]; else c.asg[x] = 1; Audio.blip(); Save.store(); } if (e.tri) { splitDoors(); Audio.ding(); Save.store(); } if (e.sq || e.o) { G.list = false; Audio.blip(); }
+  if (e.x) { const x = D[G.dsel].gap.x, c = cr(); if (c.asg[x]) delete c.asg[x]; else if (hisDoors().length >= holdMax()) { Audio.bad(); G.listMsg = [drv().n + ' : « ' + (holdMax() === 7 ? 'Sept' : 'Six') + ', c\'est mon maximum, boss. »', G.t]; return; } else c.asg[x] = 1; Audio.blip(); Save.store(); } if (e.tri) { splitDoors(); Audio.ding(); Save.store(); } if (e.sq || e.o) { G.list = false; Audio.blip(); }
 }
-const whoTag = (q, x, y) => { if (!act2() || !cr().crew) return; const h = his(q); ctx.fillStyle = h ? '#c8323a' : '#2e6244'; rrect(ctx, x, y - 8, 46, 16, 5); ctx.fill(); txt(h ? guy().n.slice(0, 7) : 'toi', x + 23, y + 1, 10.5, '#fff', 'center', 800); };
+const whoTag = (q, x, y) => { if (!act2() || !cr().crew) return; const h = his(q); ctx.fillStyle = h ? '#c8323a' : '#2e6244'; rrect(ctx, x, y - 8, 46, 16, 5); ctx.fill(); txt(h ? drv().n.slice(0, 7) : 'toi', x + 23, y + 1, 10.5, '#fff', 'center', 800); };
 // ── the kitchen: the team ──
 function crewRows() {
-  const c = cr(), R = []; if (c.crew) { const g = guy(); R.push({ g, id: c.crew.id, mine: true, name: g.n, right: money(g.wage), on: true, desc: g.t + ' · ' + (c.crew.nights || 0) + ' nuits, ' + (c.crew.xp || 0) + ' driveways.', act: () => { if (H.sure !== 'fire') { H.sure = 'fire'; H.msg = ['✕ encore pour mettre ' + g.n + ' dehors.', '']; Audio.blip(); } else { H.sure = null; fire(); } } }); }
+  const c = cr(), R = []; if (c.crew) { const g = guy(); R.push({ g, id: c.crew.id, mine: true, name: g.n, right: money(wageOf()), on: true, desc: g.t + ' · ' + (c.crew.nights || 0) + ' nuits, ' + (c.crew.xp || 0) + ' driveways.', act: () => { if (H.sure !== 'fire') { H.sure = 'fire'; H.msg = ['✕ encore pour mettre ' + g.n + ' dehors.', '']; Audio.blip(); } else { H.sure = null; fire(); } } }); }
   for (const i of c.cand || []) { const g = GUYS[i]; R.push({ g, id: i, name: g.n, right: money(g.wage), on: !c.crew, desc: c.crew ? 'Y a juste un truck de trop. Un gars à la fois.' : g.t, act: () => hire(i) }); }
   const d = c.red.dmg, cost = Math.max(1, Math.round(d * RED_COST)); if (d > 0.03) R.push({ name: 'Réparer le vieux rouge', right: money(cost), bar: d, on: canPay(cost), desc: d > 0.8 ? 'Y part même pas. Sans ça, ton gars reste chez eux.' : 'Passé la moitié, y peut lâcher en pleine nuit.', act: () => { pay(cost); c.red.dmg = 0; Audio.clang(); H.msg = null; } });
   return R;
