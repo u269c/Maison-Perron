@@ -75,11 +75,11 @@ function sweep(prev, cur, residue, mark) {
   }
   return { m3: got * CELLM3, scraped };
 }
-function bladeGeom(x, y, th, ang, ahead, half) {
+function bladeGeom(x, y, th, ang, ahead, half, hr = half) {
   const fx = Math.cos(th), fy = Math.sin(th), rx = -fy, ry = fx;   // forward, right (screen, y down)
   const bx = x + fx * ahead, by = y + fy * ahead, ca = Math.cos(ang), sa = Math.sin(ang);
   const dx = rx * ca - fx * sa, dy = ry * ca - fy * sa;   // left→right along the blade; a positive angle sweeps the right end back
-  return { ax: bx - dx * half, ay: by - dy * half, bx: bx + dx * half, by: by + dy * half, cx: bx, cy: by, fx, fy, rx, ry, dx, dy };
+  return { ax: bx - dx * half, ay: by - dy * half, bx: bx + dx * hr, by: by + dy * hr, cx: bx, cy: by, fx, fy, rx, ry, dx, dy };
 }
 // tire tracks: each wheel draws a groove from where it was to where it is
 function trackLine(x0, y0, x1, y1, half) {
@@ -102,12 +102,26 @@ function cast(geo, ang, vms, m3, who) {
 
 // ── the truck ──────────────────────────────────────────────────────────
 const Truck = { x: 0, y: 0, th: 0, v: 0, steer: 0, ang: 0.45, down: false, load: 0, cap: 2.0, prev: null, fuel: 34, tank: 72, hose: 1, stuck: false, beacon: 0, hitCool: 0, odo: 0, bladeOdo: 0, stress: 0, rev: false };
-const TL = 3.3;   // wheelbase, m
+let BH = 18.5;   // half the width of your blade, flaps folded; paintTruck sets it with the truck
+// the flaps: they open when the blade comes down and fold by themselves, each on its own side, when something's about to be in the way
+function flapStep(dt, V) {
+  const P = Truck, F = P.fl || (P.fl = [0, 0]), T1 = P.flT || (P.flT = [9, 9]); if (!V.wing) { F[0] = F[1] = 0; return; } const dir = P.v < -0.1 ? -1 : 1, reach = Math.max(5, Math.abs(P.v) * PXM * 0.35), was = F[0] + F[1];
+  for (const s of [0, 1]) { const q = s ? 1 : -1, g = bladeGeom(P.x, P.y, P.th, P.ang, TRK.L / 2 + 9, V.half + V.wing + 1.5), ex = s ? g.bx : g.ax, ey = s ? g.by : g.ay, ix = lerp(g.cx, ex, 0.86), iy = lerp(g.cy, ey, 0.86); let hit = !P.down; for (let d = 0; d <= reach && !hit; d += 3) for (const [a, b] of [[ex, ey], [ix, iy]]) { const px = a + g.fx * d * dir, py = b + g.fy * d * dir, i = cellAt(px, py), m = i < 0 ? 1 : Snow.M[i]; if (m === 1 || m === 2 || m === 3 || G.agents.some((o) => o.solid && Math.abs(px - o.x) < o.w / 2 && Math.abs(py - o.y) < o.h / 2)) { hit = true; break; } }
+    T1[s] = hit ? 0 : T1[s] + dt; if (hit) { if (P.down && F[s] > 0.9) { Audio.tone(620, 0.04, 'square', 0.05); P.foldT = 0.5; } F[s] = Math.max(0, F[s] - dt / 0.15); } else if (T1[s] > 0.4 || F[s] > 0 || !P.flOpen) { if (F[s] <= 0) Audio.tone(430, 0.05, 'square', 0.04); F[s] = Math.min(1, F[s] + dt / 0.3); } }
+  P.flOpen = P.down ? 1 : 0; P.foldT = Math.max(0, (P.foldT || 0) - dt); if (was < 0.1 && F[0] + F[1] > 0.1 && !Save.d.flH && !DRY) { Save.d.flH = 1; toast('✕ La blade descend, les ailes s\'ouvrent. Trop serré ? Y se tassent.', 5, { r: 3 }); }
+}
+// the oil: pressure climbs while the blade is asked for more than it holds, and with every hit. You hear it before it goes
+function oilStep(dt, V, over) {
+  const P = Truck, T1 = V.H.T * (P.hose < 1 ? 0.5 : 1); if (P.hose <= 0) { P.stress = 0; return; } if (over > 0) P.stress += dt / T1 * clamp(over / dt / 0.9, 0.35, 1.5); else P.stress = Math.max(0, P.stress - dt / 4);
+  if (P.stress > 0.6 && G.t - (P.whT || 0) > 0.42 - P.stress * 0.2) { P.whT = G.t; Audio.tone(700 + P.stress * 900, 0.09, 'sawtooth', 0.02 + 0.03 * P.stress); if (!P.whS) { P.whS = 1; toast('La pompe crie. Angle la blade, ou lève-la.', 3.2, { r: 3 }); } } if (P.stress < 0.2) P.whS = 0;
+  if (P.stress >= 1 && !G.modal && !G.coach && !easy()) { G.broke = true; P.hose = 0; P.stress = 0; P.down = true; P.v *= 0.3; G.modal = { kind: 'break', sel: 0 }; Audio.hiss(); Audio.thump(0.8); rumble(1, 1, 400); for (let i = 0; i < 30; i++) G.parts.push({ kind: 'oil', x: P.x + (Math.random() - 0.5) * 20, y: P.y + (Math.random() - 0.5) * 16, t: 999 }); }
+  if (G.modal || G.coach || easy()) P.stress = Math.min(P.stress, 0.98);
+}
 function truckPts(x, y, th, ang) {
   const fx = Math.cos(th), fy = Math.sin(th), rx = -fy, ry = fx, hl = TRK.L / 2 - 2, hw = TRK.W / 2 - 1, pts = [];
   for (const a of [-1, -0.5, 0, 0.5, 1]) { pts.push([x + fx * hl * a + rx * hw, y + fy * hl * a + ry * hw]); pts.push([x + fx * hl * a - rx * hw, y + fy * hl * a - ry * hw]); }
   pts.push([x - fx * hl, y - fy * hl]);
-  const g = bladeGeom(x, y, th, ang, TRK.L / 2 + 9, 18.5); pts.push([g.ax, g.ay], [g.bx, g.by], [g.cx, g.cy], [lerp(g.ax, g.cx, 0.5), lerp(g.ay, g.cy, 0.5)], [lerp(g.bx, g.cx, 0.5), lerp(g.by, g.cy, 0.5)]);
+  const g = bladeGeom(x, y, th, ang, TRK.L / 2 + 9, BH); pts.push([g.ax, g.ay], [g.bx, g.by], [g.cx, g.cy], [lerp(g.ax, g.cx, 0.5), lerp(g.ay, g.cy, 0.5)], [lerp(g.bx, g.cx, 0.5), lerp(g.by, g.cy, 0.5)]);
   return pts;
 }
 function blockedAt(x, y, th, ang) {
@@ -124,7 +138,7 @@ function densePen(x, y, th, ang) {
   const chk = (px, py) => { if (px < 2 || py < 2 || px > WW - 2 || py > WH - 2) { n++; return; } const m = Snow.M[cellAt(px, py)]; if (m === 1 || m === 2 || m === 3) { n++; return; } for (const a of G.agents) if (a.solid && px > a.x - a.w / 2 && px < a.x + a.w / 2 && py > a.y - a.h / 2 && py < a.y + a.h / 2) { n++; return; } };
   for (let a = -hl; a <= hl; a += 3) { chk(x + fx * a + rx * hw, y + fy * a + ry * hw); chk(x + fx * a - rx * hw, y + fy * a - ry * hw); }
   for (let b = -hw; b <= hw; b += 3) { chk(x + fx * hl + rx * b, y + fy * hl + ry * b); chk(x - fx * hl + rx * b, y - fy * hl + ry * b); }
-  const g = bladeGeom(x, y, th, ang, TRK.L / 2 + 9, 18.5); for (let t = 0; t <= 1.001; t += 0.08) chk(lerp(g.ax, g.bx, t), lerp(g.ay, g.by, t));
+  const g = bladeGeom(x, y, th, ang, TRK.L / 2 + 9, BH); for (let t = 0; t <= 1.001; t += 0.08) chk(lerp(g.ax, g.bx, t), lerp(g.ay, g.by, t));
   for (const [px, py] of truckPts(x, y, th, ang)) chk(px, py);   // the collision points themselves too
   return n;
 }
@@ -146,43 +160,44 @@ function unpin(dt, wants, blocked) {
   while (tr.length) { const q = tr.pop(); if (densePen(q[0], q[1], q[2], q[3]) > 0) continue; [P.x, P.y, P.th, P.ang] = q; P.vh = P.th; P.v = 0; P.prev = null; P.wp = null; if (Math.hypot(P.x - x0, P.y - y0) > 2) break; }
 }
 function updateTruck(dt, inp, gameMin) {
-  const P = Truck, frozen = G.modal || G.skip > 0;
+  const P = Truck, frozen = G.modal || G.skip > 0, V = gv(), K = V.K === TRKS.tivert ? 'tivert' : myT().k;
   // controls
   let gas = frozen ? 0 : inp.gas, brake = frozen ? 0 : inp.brake;
   if (P.fuel <= 0) gas = 0;
   const a0 = P.ang;
   if (!frozen) {
     const Dm = dmgEff(), amax = 0.62 * (1 - 0.45 * Dm.mount), bias = Dm.mount * 0.22;
-    if (P.hose === 0 || Dm.mount >= 0.8) { /* hydraulics dead or the frame bent: the angle is stuck */ } else if (inp.angle != null) P.ang = lerp(P.ang, clamp(inp.angle * 0.62 + bias, -amax, amax), clamp(dt * 10, 0, 1)); else if (inp.angStep) P.ang = clamp(P.ang + inp.angStep * dt * 1.1, -amax, amax);
+    if (P.hose === 0 || Dm.mount >= 0.8) { /* hydraulics dead or the frame bent: the angle is stuck */ } else if (inp.angle != null) P.ang = lerp(P.ang, clamp(inp.angle * 0.62 + bias, -amax, amax), clamp(dt * V.H.a, 0, 1)); else if (inp.angStep) P.ang = clamp(P.ang + inp.angStep * dt * 1.1 * V.H.s, -amax, amax);
     if (P.ang !== a0 && densePen(P.x, P.y, P.th, P.ang) > densePen(P.x, P.y, P.th, a0)) P.ang = a0;   // the blade can't swing into a wall
     if (inp.e.x || (inp.bl === 1 && P.down) || (inp.bl === -1 && !P.down)) { if (P.hose === 0) { toast(T('tNoBlade'), 1.2); Audio.bad(); } else { if (P.down) dropLoad(); P.down = !P.down; Audio.hiss(); rumble(0.3, 0.1, 90); } }
   }
+  if (P.bl == null) P.bl = P.down ? 1 : 0; const bl0 = P.bl; P.bl = clamp(P.bl + (P.down ? dt / V.H.dn : -dt / V.H.up), 0, 1); if (bl0 < 1 && P.bl === 1) { Audio.tone(90, 0.06, 'square', 0.05); P.prev = null; } const onG = P.down && P.bl === 1; flapStep(dt, V);
   const sp = Math.abs(P.v), st = frozen ? 0 : inp.steer, ice = iceAt(P.x, P.y), pull = sp > 0.8 ? dmgEff().steer * (0.07 + 0.03 * Math.sin(G.t * 9)) : 0;
   const steerT = Math.sign(st) * Math.pow(Math.abs(st), 1.4) * 0.68 * (1 - 0.5 * clamp(sp / 14, 0, 1)) + pull; P.gasNow = gas;
   P.steer = lerp(P.steer, steerT, clamp(dt * (Math.abs(steerT) > Math.abs(P.steer) ? 9 : 12), 0, 1));
   // longitudinal: an old V8, a three-speed and snow tires
   let acc = 0;
   const power = P.cooked ? 0.55 : easy() ? 1 : 1 - 0.35 * clamp(((P.dmg.engine || 0) - 0.3) / 0.7, 0, 1);
-  if (P.v >= -0.2 && !P.rev) { acc = Math.pow(gas, 1.3) * 3.0 * power - brake * 6.0 * (P.v > 0 ? 1 : 0); if (P.v < 0.25 && brake > 0.3 && gas < 0.1) { P.rev = true; } }
-  else { acc = -(P.fuel > 0 ? brake : 0) * 2.0 + gas * 5.0 * (P.v < 0 ? 1 : 0); if (P.v > -0.25 && gas > 0.3) P.rev = false; if (P.v > -0.25 && brake < 0.05 && gas < 0.05) P.rev = false; }
+  if (P.v >= -0.2 && !P.rev) { acc = Math.pow(gas, 1.3) * 3.0 * power - brake * (K === 'boeuf' ? 3.7 : 6.0) * (P.v > 0 ? 1 : 0); if (K === 'mule' && gas > 0.04 && gas < 0.55 && P.v > -0.1) acc = clamp((1.7 + gas * 2.6 - P.v) * 3, -2, 3.2); if (P.v < (K === 'laitier' ? 1.6 : 0.25) && brake > 0.3 && gas < 0.1) { P.rev = true; } }
+  else { acc = -(P.fuel > 0 ? brake : 0) * 2.0 + gas * 5.0 * (P.v < 0 ? 1 : 0); if (P.v > (K === 'laitier' ? -1.6 : -0.25) && gas > 0.3) P.rev = false; if (P.v > -0.25 && brake < 0.05 && gas < 0.05) P.rev = false; }
   // resistance: rolling, the snow under the wheels, the pile in front of the blade
   const fxv = Math.cos(P.th), fyv = Math.sin(P.th); let under = 0, cnt = 0;
   for (const [ox, oy] of [[0.3, 0.45], [0.3, -0.45], [-0.3, 0.45], [-0.3, -0.45]]) { const px = P.x + fxv * ox * TRK.L - fyv * oy * TRK.W, py = P.y + fyv * ox * TRK.L + fxv * oy * TRK.W, i = cellAt(px, py); if (i >= 0 && !Snow.M[i]) { under += Snow.D[i]; cnt++; Snow.D[i] = Math.max(Snow.D[i] * (1 - 0.35 * dt * Math.min(1, sp)), Math.min(Snow.D[i], 3)); Snow.DIRT[i] = Math.min(255, Snow.DIRT[i] + (sp > 1 ? 2 : 0)); } }
   under = cnt ? under / cnt : 0;
-  const drag = 0.2 + under * 0.026 + (P.down ? (P.load / P.cap) * (P.v < 0 || P.rev ? 0.9 : 1.25) : 0) + 0.004 * P.v * P.v + Math.abs(P.slip || 0) * 3.5;   // sliding sideways scrubs speed
+  const drag = 0.2 + under * 0.026 * V.snow + (onG ? (P.load / P.cap) * (P.v < 0 || P.rev ? 0.9 : 1.25) : 0) + 0.004 * P.v * P.v + Math.abs(P.slip || 0) * 3.5;   // sliding sideways scrubs speed
   // grip: snow tires on a rear-wheel-drive 1965 pickup. A plowed street holds about 0.55 g, packed snow 0.28, the hydrant's ice 0.12.
-  const mu0 = (ice ? 0.12 : lerp(0.55, 0.28, clamp(under / 6, 0, 1))) * (P.drive === 'awd' ? 1.15 : 1) * grip();
+  const mu0 = (ice ? 0.12 : lerp(0.55, 0.28, clamp(under / 6, 0, 1))) * (P.drive === 'awd' ? 1.06 : 1) * grip() * (ice ? V.ice : under < 0.6 ? V.bare : 1);
   const spin = clamp(gas * gas * clamp((0.62 - mu0) / 0.34, 0, 1) * (P.drive === 'awd' ? 0.35 : 1) * (sp < 5 ? 1 : 0.3), 0, 1);   // the rear wheels break loose on the gas
   acc *= 1 - 0.35 * spin;
   if (ice) acc *= 0.3;   // a frozen hydrant puddle: no grip
   acc -= Math.sign(P.v) * Math.min(Math.abs(P.v) / Math.max(dt, 1e-3), drag * (ice ? 0.3 : 1));
-  P.v = clamp(P.v + acc * dt, -2.8, 16.5);
+  P.v = clamp(P.v + acc * dt, -2.8, Math.max(V.vmax, P.v - 4 * dt));
   if (Math.abs(P.v) < 0.03 && !gas && !brake) P.v = 0;
   // move, collide
   // past the front tires' grip the nose won't turn any tighter (understeer); on the gas the rear steps out and the truck drifts;
   // hard on the brakes in snow the wheels lock and it slides straight
-  const sv = Math.abs(P.v), g9 = mu0 * 9.8, muR = g9 * (P.v > 0 && P.drive !== 'awd' ? 1 - 0.5 * gas * clamp((0.62 - mu0) / 0.34, 0, 1) : 1);
-  let om = P.v / TL * Math.tan(P.steer) * (under > 8 ? 0.85 : 1);
+  const sv = Math.abs(P.v), g9 = mu0 * 9.8, muR = g9 * (P.v > 0 && P.drive !== 'awd' ? 1 - (K === 'comete' ? 0.5 + 0.34 * clamp(gas * 6 - 5, 0, 1) : 0.5) * gas * clamp((0.62 - mu0) / 0.34, 0, 1) : 1);
+  let om = P.v / V.wb * Math.tan(P.steer) * (under > 8 ? 0.85 : 1); if (K === 'puce' && onG && P.v > 1 && P.load / P.cap > 0.7) om += Math.sign(P.ang) * 0.3 * (P.load / P.cap - 0.7);
   const dn = !P.down && gas > 0.85 && Math.abs(st) > 0.85 && P.v > 0.5 && P.v < 6.5 && mu0 < 0.5 && P.drive !== 'awd'; P.don = dn ? Math.min(1, (P.don || 0) + dt * 0.9) : Math.max(0, (P.don || 0) - dt * 3);
   if (sv > 1) om = clamp(om, -g9 / sv, g9 / sv);
   if (P.don > 0.35) { om += Math.sign(st) * 1.9 * (P.don - 0.35); P.v = Math.min(P.v, lerp(6.5, 2.4, P.don)); }
@@ -216,25 +231,25 @@ function updateTruck(dt, inp, gameMin) {
   wheelTracks(P, P.x, P.y, P.th, TRK.L, TRK.W, 1.8);
   if (!hit) { const d = Math.abs(P.v) * dt; P.odo += d; G.st.km += d / 1000; if (P.down) { P.bladeOdo += d; G.st.bladeKm += d / 1000; } }
   // the blade
-  const geo = bladeGeom(P.x, P.y, P.th, P.ang, TRK.L / 2 + 9, 18.5);
-  let castNow = 0, scrape = 0;
-  if (P.down && P.v > 0.25) {
-    const prev = P.prev || geo, r = sweep(prev, geo, (own('couteau') ? 0.12 : 0.35) + dmgEff().blade * 2.8, true), s = Math.min(0.92, Math.abs(Math.sin(P.ang)) * 1.8);
+  const fw = P.fl || [0, 0], geo = bladeGeom(P.x, P.y, P.th, P.ang, TRK.L / 2 + 9, BH + V.wing * fw[0], BH + V.wing * fw[1]); P.cap = V.cap * (V.wing ? 0.76 + 0.12 * (fw[0] + fw[1]) : 1);
+  let castNow = 0, scrape = 0, over1 = 0;
+  if (onG && P.v > 0.25) {
+    const prev = P.prev || geo, r = sweep(prev, geo, V.res + dmgEff().blade * 2.8, true), s = Math.min(0.92, Math.abs(Math.sin(P.ang)) * 1.8);
     G.st.moved += r.m3; scrape = clamp(r.scraped / 60, 0, 1);
     const side = r.m3 * s; P.load += r.m3 * (1 - s);
     const leak = P.load * s * Math.min(1, P.v / 4) * dt * 2.2; P.load -= leak;
     if (side + leak > 0) { const dist = cast(geo, P.ang, P.v, side + leak, 'p'); castNow = (side + leak) / dt; if (side + leak > 0.002) G.st.castMax = Math.max(G.st.castMax, dist); }
-    if (P.load > P.cap) { const over = P.load - P.cap; P.load = P.cap; deposit(geo.ax - geo.fx * 4 - geo.dx * 6, geo.ay - geo.fy * 4 - geo.dy * 6, over / 2, 9, 'p'); deposit(geo.bx - geo.fx * 4 + geo.dx * 6, geo.by - geo.fy * 4 + geo.dy * 6, over / 2, 9, 'p'); P.stress += over * 0.9; if (!G.forceT || G.t - G.forceT > 6) { G.forceT = G.t; toast(T('tForce'), 1.4); } rumble(0.25, 0.4, 120); }
+    if (P.load > P.cap) { const over = P.load - P.cap; P.load = P.cap; deposit(geo.ax - geo.fx * 4 - geo.dx * 6, geo.ay - geo.fy * 4 - geo.dy * 6, over / 2, 9, 'p'); deposit(geo.bx - geo.fx * 4 + geo.dx * 6, geo.by - geo.fy * 4 + geo.dy * 6, over / 2, 9, 'p'); if (!(P.foldT > 0)) over1 = over; if (!(P.foldT > 0) && (!G.forceT || G.t - G.forceT > 6)) { G.forceT = G.t; toast(T('tForce'), 1.4); } rumble(0.25, 0.4, 120); }
     G.st.maxLoad = Math.max(G.st.maxLoad, P.load); G.st.angSum += Math.abs(P.ang) * dt; G.st.angT += dt;
     if (scrape > 0.2 && Math.random() < dt * 8) rumble(0.08 + scrape * 0.1, 0, 60);
-  } else if (P.down && P.v < -0.25) {
+  } else if (onG && P.v < -0.25) {
     // back-dragging: reversing with the blade down pulls the snow along, the way you clear a driveway with a pickup
-    const prev = P.prev || geo, r = sweep(prev, geo, (own('couteau') ? 0.6 : 1.1) + dmgEff().blade * 2.4, true); P.load += r.m3; G.st.moved += r.m3; G.st.dragKm = (G.st.dragKm || 0) + Math.abs(P.v) * dt / 1000;
+    const prev = P.prev || geo, r = sweep(prev, geo, V.rb + dmgEff().blade * 2.4, true); P.load += r.m3; G.st.moved += r.m3; G.st.dragKm = (G.st.dragKm || 0) + Math.abs(P.v) * dt / 1000;
     if (P.load > P.cap) { const over = P.load - P.cap; P.load = P.cap; deposit(geo.ax + geo.fx * 6 - geo.dx * 4, geo.ay + geo.fy * 6 - geo.dy * 4, over / 2, 8, 'p'); deposit(geo.bx + geo.fx * 6 + geo.dx * 4, geo.by + geo.fy * 6 + geo.dy * 4, over / 2, 8, 'p'); }
     scrape = clamp(r.scraped / 80, 0, 1);
   }
   P.prev = geo;
-  P.stress = Math.max(0, P.stress - dt * 0.004);
+  if (!frozen) oilStep(dt, V, over1);
   G.lastPlayerCell = P.x / CS | 0;
   // fuel: litres per game hour
   const lph = 2.5 + gas * 6 + (P.down ? (P.load / P.cap) * 4 + 1 : 0);   // about 35–45 L a night
@@ -246,7 +261,7 @@ function updateTruck(dt, inp, gameMin) {
   Audio.blade(P.down && P.v > 0.25 ? 0.4 + scrape : 0, clamp(castNow * 0.6, 0, 1), G.snowRate > 0 ? 1 : 0.3);
   G.st.top = Math.max(G.st.top, P.v * 3.6);
 }
-function dropLoad() { const P = Truck; if (P.load <= 0.001) { P.load = 0; return; } const g = bladeGeom(P.x, P.y, P.th, P.ang, TRK.L / 2 + 15, 18.5); deposit(g.cx, g.cy, P.load, 14, 'p'); P.load = 0; }
+function dropLoad() { const P = Truck; if (P.load <= 0.001) { P.load = 0; return; } const g = bladeGeom(P.x, P.y, P.th, P.ang, TRK.L / 2 + 15, BH); deposit(g.cx, g.cy, P.load, 14, 'p'); P.load = 0; }
 
 // ── other plows and vehicles: the city's plow, the sidewalk tractor, the milkman, a stuck car ──
 // can this machine roll from x0 to x1 at offset o without a wall, a car or somebody else in the way?
@@ -287,7 +302,8 @@ function agentStep(a, dt) {
     // whoever is ahead in the same line comes first; after a while a car backs up and goes around, if there's room
     if ((m === 'go' || m === 'around2' || (m === 'around' && car)) && !a.drunk) { let q = null, qb = null; for (const b of G.agents) if (b !== a && b.solid) { const g = (b.x - a.x) * a.dir - (a.w + b.w) / 2 - (car ? 0 : 14); if (g > -30 && g < 140 && Math.abs(b.y - a.y) < (a.h + b.h) / 2 + 2 && (q == null || g < q)) { q = g; qb = b; } }
       if (!car && qb && qb.kind === 'auto' && !qb.drunk && q < 60 && a.v < 0.3) { a.behT = (a.behT || 0) + dt; if (a.behT > 8) { a.behT = 0; if (offView(qb.x, 100)) qb.done = true; else { qb.mode = 'leave'; qb.mt = 0; } } }
-      if (!car && qb && qb.kind === 'crew' && q < 60 && a.v < 0.3 && (qb.st === 'dead' || (qb.st === 'idle' && !qb.inDoor))) { a.towT = (a.towT || 0) + dt; if (a.towT > 4) { a.towT = 0; qb.done = true; if (qb.st === 'dead') toast('La Ville a tassé le vieux rouge.', 3); else { qb.st = 'off'; qb.home = true; } } }
+      if (!car && qb && qb.kind === 'stuck' && q < 60 && a.v < 0.3) { a.towT = (a.towT || 0) + dt; if (a.towT > 5) { a.towT = 0; qb.done = true; puff('snow', qb.x, qb.y, 26, 70, 0.8); if (!offView(qb.x, 0)) { Audio.horn(); toast('La Ville a tassé le char pris. Avec amour.', 3); } } }
+      if (!car && qb && qb.kind === 'crew' && q < 60 && a.v < 0.3 && (qb.st === 'dead' || (qb.st === 'idle' && !qb.inDoor))) { a.towT = (a.towT || 0) + dt; if (a.towT > 4) { a.towT = 0; qb.done = true; if (qb.st === 'dead') toast('La Ville a tassé ' + tName(rd(qb.unit) || ROUGE0) + '.', 3); else { qb.st = 'off'; qb.home = true; } } }
       if (m === 'go') { if (q != null) vt = Math.min(vt, q < 46 ? 0 : a.vmax * (q - 40) / 70); if (q != null && a.v < 0.2) { a.waitT = (a.waitT || 0) + dt; if (car && a.waitT > 9) { a.waitT = 0; const b = agentDetourAny(a); if (b != null) { a.out = b; a.tries = 0; a.ph = 0; set('around2'); } else set('leave'); } } else a.waitT = 0; }
       else if (m === 'around') { if (q != null && q < 14) { vt = 0; a.jam = (a.jam || 0) + dt; if (a.jam > 4) { a.jam = 0; set('leave'); } } }
       else if (!a.ph) { goal = a.o; vt = -2.4; if (q == null || q > 118 || a.mt > 7) { a.ph = 1; a.mt = 0; } }

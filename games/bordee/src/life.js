@@ -7,7 +7,7 @@ const COATS = [[40, 60, 120], [150, 40, 44], [70, 96, 70], [120, 84, 50], [90, 7
 const rn = (a, b) => a + Math.random() * (b - a), any = (a) => a[Math.random() * a.length | 0], near2 = (x, y, r) => Math.hypot(x - Truck.x, y + yo(x) - Truck.y) < r, offView = (x, m = 80) => x < G.camX - m || x > G.camX + VW + m;
 const hearing = (x, r = 700) => clamp(1 - Math.abs(x - Truck.x) / r, 0, 1);
 const quiet = () => !!G.conv || (G.min > 268 && G.min < 376);   // the city plow is due: no traffic
-function resetLife() {
+function resetLife() { Dn.on = false; Dn.B = [];
   Object.assign(L, { peds: [], bikes: [], balls: [], splats: [], screen: [], ev: {}, party: null, wreck: null, coon: null, dodged: 0, spawnT: 0, bikeT: rn(4, 14), carT: rn(5, 12), parkT: rn(12, 24), foodT: rn(16, 40), digT: rn(6, 16), hornN: 0, cinema: 0 });
   L.shops = (Bake.shops || []).map((s, i) => ({ ...s, at: /TAVERNE|BAR/.test(s.name) ? 300 : 12 + ((s.x * 7 + i * 31) % 88), shut: false }));
   if (window.__calm) return;
@@ -113,7 +113,7 @@ function ballsStep(dt) {
 function freeBad(a) { if (a.kind !== 'bad') return; Object.assign(a, { kind: 'auto', mode: 'go', goal: 0, tgt: 0, honk: 0, honks: 0, slow: 2, vmax: 6 }); }
 // the horn is a tool here: three honks and the owner comes running
 function lifeHorn() {
-  bump('horns'); const t = G.t; L.hornL = (L.hornL || []).filter((q) => t - q < 10); L.hornL.push(t); if (L.hornL.length >= 10) ach('klaxon'); L.honked = true;
+  dindeHorn(); aideHorn(); const bell = myT().k === 'pompiere' && !G.conv; if (bell) for (let k = 0; k < 5; k++) { Audio.tone(1180, 0.5, 'triangle', 0.13, 0, k * 0.17); Audio.tone(2360, 0.3, 'sine', 0.05, 0, k * 0.17); }  bump('horns'); const t = G.t; L.hornL = (L.hornL || []).filter((q) => t - q < 10); L.hornL.push(t); if (L.hornL.length >= 10) ach('klaxon'); L.honked = true;
   if (L.coon && !L.coon.run && near2(L.coon.x, L.coon.y, 260)) { L.coon.run = true; ach('raton'); }
   // people get out of the way, and have opinions; cars ahead hurry up, a car nose to nose with you backs out
   let said = 0; const P = Truck, c = Math.cos(P.th), s = Math.sin(P.th), ahead = (x, y, r) => { const dx = x - P.x, dy = y - P.y, al = dx * c + dy * s, la = -dx * s + dy * c; return al > -70 && al < r && Math.abs(la) < 58; };
@@ -121,7 +121,7 @@ function lifeHorn() {
     if (road || way) { const n = p.y < 264; p.scY = n ? rn(155, 166) : rn(363, 374); if (!(p.sc > 0)) rwCount('scoot'); p.sc = 3.5; if (p.shovel) p.sc = 2; if (!road) { p.scX = p.x + (p.x >= P.x ? 1 : -1) * 70; }  else p.scX = null; }
     if (!p.say && said < 3 && Math.random() < (road || way ? 0.75 : 0.3)) { said++; p.say = { s: shout('tasse'), t: 1.9 }; } }
   for (const b of L.bikes) if (Math.hypot(b.x - P.x, b.y + yo(b.x) - P.y) < 340) { if (!(b.pull > 0)) rwCount('scoot'); b.pull = 4; if (!b.say) b.say = { s: shout('tasse'), t: 1.9 }; }
-  for (const a of G.agents) if (a.kind === 'auto' && !a.drunk && !a.hold && ahead(a.x, a.y, 420)) { if (a.dir * c > 0) a.hurry = 5; else if (a.v < 0.6 && a.mode === 'go' && !a.slot) { a.mode = 'leave'; a.mt = 0; } }
+  for (const a of G.agents) if (a.kind === 'auto' && !a.drunk && !a.hold && (ahead(a.x, a.y, bell ? 760 : 420) || (bell && Math.abs(a.x - P.x) < 520))) { if (bell && a.dir * c < 0) a.slow = 3; if (a.dir * c > 0) a.hurry = 5; else if (a.v < 0.6 && a.mode === 'go' && !a.slot) { a.mode = 'leave'; a.mt = 0; } }
   for (const a of G.agents) if (a.kind === 'bad' && Math.hypot(a.x - Truck.x, a.y - Truck.y) < 210) { a.honks++; if (a.honks >= 3 && !a.called) { a.called = true; toast(T('tMove'), 2.4); ped(L.party ? L.party.x : a.x, 152, [go(a.x, a.o < -30 ? 172 : 200), act(() => { freeBad(a); ach('tasse'); })], { run: true, hat: null, own: a, say: { s: 'J\'arrive, j\'arrive !', t: 2 } }); } else if (a.honks < 3) toast(T('tHonk') + ' ' + a.honks + '/3', 1.2); }
   if (L.party && L.party.on && Math.abs(L.party.x - Truck.x) < 330) { L.party.mad = 9; L.party.horn = (L.party.horn || 0) + 1; if (L.party.horn >= 5) ach('pooper'); }
 }
@@ -144,7 +144,7 @@ function crash(a, car) {   // into a parked car, at a run
 function drunkHitsUs(a) { puff('glass', a.x + a.dir * 40, a.y, 14, 60, 0.8); Audio.crunch(2, 'car'); G.shake = 9; rumble(1, 1, 400); hurt(Math.cos(Truck.th) * a.dir > 0 ? 'body' : 'front', 0.12); G.cash += 15; G.st.tips += 15; toast(T('tDrunkUs') + ' +' + money(15), 4); ach('place'); }
 // ── the hook inside agentStep: what a car does beyond "drive on and don't touch the truck" ──
 function autoBrain(a, dt, vt) {
-  const P = Truck; if (a.hold) return 0; if (a.hurry > 0) { a.hurry -= dt; if (vt > 1) vt *= 1.6; }
+  const P = Truck; if (a.hold) return 0; { const D = dindeAhead(a); if (D < 90) { if (Math.random() < dt * 0.14) { Audio.tone(330, 0.3, 'square', 0.05 * hearing(a.x)); Dn.look = Math.max(Dn.look, 0.8); } vt = D < 16 ? 0 : Math.min(vt, (D - 14) / 16); } } if (a.hurry > 0) { a.hurry -= dt; if (vt > 1) vt *= 1.6; }
   if (a.drunk) { const c = L.wreck.car, D = (c.x + (a.dir > 0 ? 0 : c.w) - a.x) * a.dir - a.w / 2, off = c.y + 14 - a.y0 - yo(c.x + c.w / 2); a.wob = (a.wob || 0) + dt; a.tgt = D < Math.abs(off) * 2 + 60 ? off * 1.15 : Math.sin(a.wob * 2.1) * 20; if ((a.wob * 1.1 | 0) !== ((a.wob - dt) * 1.1 | 0) && Math.random() < 0.4) Audio.tone(300, 0.7, 'sawtooth', 0.05 * hearing(a.x));
     for (const [u, v] of [[a.w / 2 + 3, 0], [a.w / 2, -12], [a.w / 2, 12]]) { const i = cellAt(a.x + a.dir * u, a.y + v); if (i >= 0 && Snow.M[i] === 2) { crash(a, World.cars[Snow.CID[i]]); return 0; } if (i >= 0 && Snow.M[i] === 1) { crash(a, null); return 0; } }
     if (Math.abs((P.x - a.x) * a.dir - a.w / 2 - 30) < 22 && Math.abs(P.y - a.y) < 34) { drunkHitsUs(a); crash(a, null); return 0; } return a.vmax; }
@@ -158,7 +158,7 @@ function lifeStep(dt0) {
   const dt = Math.min(0.1, dt0 * (G.fast ? 3 : 1)), m = G.min; partyStep(dt); ballsStep(dt); drunkStep(dt);
   for (const p of L.peds) { pedStep(p, dt); p.throwT = Math.max(0, (p.throwT || 0) - dt); if (!p.party && !p.own && Math.abs(p.x - Truck.x) > 1500) p.gone = true; } L.peds = L.peds.filter((p) => !p.gone);
   for (const b of L.bikes) bikeStep(b, dt); L.bikes = L.bikes.filter((b) => !b.gone);
-  shopsStep(); coonStep(dt); if (m > 312 && m < 376) for (const a of G.agents) if ((a.kind === 'auto' || a.kind === 'bad') && offView(a.x, 130)) a.done = true;   // the City is coming through
+  shopsStep(); coonStep(dt); dindeStep(dt); if (m > 312 && m < 376) for (const a of G.agents) if ((a.kind === 'auto' || a.kind === 'bad') && offView(a.x, 130)) a.done = true;   // the City is coming through
   if (window.__calm || G.coach || G.skip > 0) return; const pace = m < 120 ? 1 : m < 210 ? 0.6 : m < 390 ? 0.32 : 1.1;
   L.spawnT -= dt * pace; if (L.spawnT <= 0) { L.spawnT = rn(1.6, 5); if (L.peds.length < 26) (Math.random() < 0.66 ? walkBy : stepOut)(); }
   L.bikeT -= dt * pace; if (L.bikeT <= 0) { L.bikeT = rn(26, 60); if (!L.bikes.length) { const dir = any([1, -1]); L.bikes.push({ x: clamp(dir > 0 ? G.camX - 70 : G.camX + VW + 70, 0, WW), y: dir > 0 ? 314 : 214, y0: dir > 0 ? 314 : 214, dir, v: rn(52, 72), t: 0, coat: any(COATS), hat: any(HATS) }); } }
@@ -202,7 +202,7 @@ function drawPerson(p, cam) {
   if (p.dog && p.dog.y != null) { const dx = Math.round(p.dog.x - cam), dy = Math.round(p.dog.y + yo(p.dog.x)), w = Math.sin(p.t * 9) * 1.5; ctx.strokeStyle = 'rgba(40,30,30,0.7)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x + 3 * f, y); ctx.lineTo(dx, dy); ctx.stroke(); ctx.fillStyle = rgb(p.dog.c); ctx.fillRect(dx - 5, dy - 2, 9, 4); ctx.fillRect(dx + (f > 0 ? 3 : -7), dy - 5, 4, 4); ctx.fillRect(dx - 4 + w, dy + 2, 2, 3); ctx.fillRect(dx + 2 - w, dy + 2, 2, 3); ctx.fillRect(dx - 6 * f, dy - 4 + w / 2, 2, 2); }
 }
 function drawLife(cam) {   // on the street, under the light
-  const S = L.peds.slice().sort((a, b) => a.y - b.y); for (const p of S) drawPerson(p, cam);
+  drawDindes(cam); const S = L.peds.slice().sort((a, b) => a.y - b.y); for (const p of S) drawPerson(p, cam);
   for (const b of L.bikes) { const x = Math.round(b.x - cam), y = Math.round(b.y + yo(b.x)), k = b.t * 8, d = b.dir; if (x < -40 || x > VW + 40) continue; ctx.fillStyle = 'rgba(8,12,30,0.4)'; ctx.fillRect(x - 11, y + 7, 24, 3); ctx.strokeStyle = 'rgb(24,26,32)'; ctx.lineWidth = 1.6; for (const w of [-8, 8]) { ctx.beginPath(); ctx.arc(x + w, y + 4, 4.5, 0, TAU); ctx.stroke(); } ctx.strokeStyle = 'rgb(200,50,44)'; ctx.beginPath(); ctx.moveTo(x - 8, y + 4); ctx.lineTo(x - 2 * d, y - 2); ctx.lineTo(x + 8, y + 4); ctx.moveTo(x + 7 * d, y - 3); ctx.lineTo(x + 8 * d, y + 4); ctx.stroke(); ctx.fillStyle = 'rgb(30,30,40)'; ctx.fillRect(x - 1 + Math.cos(k) * 2, y + 1 + Math.sin(k) * 2, 3, 4); ctx.fillStyle = rgb(b.coat); ctx.fillRect(x - 4, y - 9, 8, 9); ctx.fillStyle = 'rgb(236,196,160)'; ctx.fillRect(x - 2 + 2 * d, y - 13, 5, 4); ctx.fillStyle = rgb(b.hat); ctx.fillRect(x - 3 + 2 * d, y - 16, 7, 4); }
   if (L.coon) { const c = L.coon, x = Math.round(c.x - cam), y = Math.round(c.y + yo(c.x)), h = c.run ? Math.sin(c.t * 20) * 2 : Math.sin(c.t * 5); ctx.fillStyle = 'rgb(110,108,112)'; ctx.fillRect(x - 5, y - 3 + h / 2, 10, 6); ctx.fillRect(x + 4, y - 5, 5, 5); ctx.fillStyle = 'rgb(20,20,24)'; ctx.fillRect(x + 5, y - 4, 4, 2); for (let k = 0; k < 4; k++) { ctx.fillStyle = k % 2 ? 'rgb(30,30,34)' : 'rgb(150,148,150)'; ctx.fillRect(x - 8 - k * 2, y - 2 - k + h, 2, 4); } }
   for (const b of L.balls) { ctx.fillStyle = 'rgba(8,12,30,0.35)'; ctx.fillRect(b.x - cam - 1, b.y, 3, 2); }

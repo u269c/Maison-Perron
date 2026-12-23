@@ -2,7 +2,7 @@
 // ── LA GRANDE EMBORDÉE · Les Productions Maison Perron ─────────────────────
 // Act I slice: the first storm of winter 1965–66, rue Masson, one pickup, twelve driveways.
 // Everything is drawn in code and every sound is synthesized live. One file, no dependencies.
-const VERSION = '0.26';
+const VERSION = '0.27';
 const VW = 960, VH = 540;                 // the screen, in game pixels
 let DRY = false;                          // true while the game tries an answer on a copy of your life (choices.js)
 const PXM = 16;                           // pixels per metre
@@ -21,7 +21,7 @@ const MONO = '"PerronMono", ui-monospace, "SF Mono", Menlo, Consolas, monospace'
 
 // ── SAVE ──────────────────────────────────────────────────────────────
 const Save = { d: { rumble: 2, cur: 0, slots: [null, null, null] },   // three games; each one keeps its street (a seed), its nights and its best
-  load() { try { const s = JSON.parse(localStorage.getItem('bordee.v1') || 'null'), o = s || JSON.parse(localStorage.getItem('bordee.v0') || '{}'); if (s) Object.assign(this.d, s); else for (const k of ['rumble', 'dynCam', 'easy']) if (k in o) this.d[k] = o[k]; if (!Array.isArray(this.d.slots) || this.d.slots.length !== 3) this.d.slots = [null, null, null]; } catch (e) { try { const bad = localStorage.getItem('bordee.v1'); if (bad) localStorage.setItem('bordee.v1.bad', bad); } catch (_) { /* private mode */ } } },
+  load() { try { const s = JSON.parse(localStorage.getItem('bordee.v1') || 'null'), o = s || JSON.parse(localStorage.getItem('bordee.v0') || '{}'); if (s) Object.assign(this.d, s); else for (const k of ['rumble', 'dynCam', 'easy']) if (k in o) this.d[k] = o[k]; if (!Array.isArray(this.d.slots) || this.d.slots.length !== 3) this.d.slots = [null, null, null]; if (this.d.slots.some((q) => q && q.car && !q.car.tks)) { this.d.slots = this.d.slots.map((q) => q && q.car && !q.car.tks ? null : q); this.d.wiped = 1; } } catch (e) { try { const bad = localStorage.getItem('bordee.v1'); if (bad) localStorage.setItem('bordee.v1.bad', bad); } catch (_) { /* private mode */ } } },
   store() { if (DRY) return; if (typeof DBG !== 'undefined' && DBG.on) return DBG.store(); const s = JSON.stringify(this.d); try { localStorage.setItem('bordee.v1', s); } catch (e) { try { for (const i of [0, 1, 2]) localStorage.removeItem('bordee.nuit.' + i); localStorage.setItem('bordee.v1', s); } catch (f) { /* no room at all, or a private window */ } } } };   // no room left: the careers go before the nights put aside
 Save.load();
 // another tab saved: take its version, but stay on your own slot. Last one to write used to wipe the other
@@ -34,7 +34,7 @@ const TXT = {
     dashL: 'DASH', dash0: 'FORD 65', dash1: 'GRAPPE RADIALE',
     rOff: 'OFF', rSoft: 'SOFT', rStrong: 'FULL PIN', press: 'Pèse sur ✕',
     padOk: 'CONTROLLER OK', padNone: 'CONTROLLER : PÈSE SUR UN PITON', padFocus: 'CONTROLLER : CLIQUE DANS LA GAME D\'ABORD', padBlocked: 'CONTROLLER : BLOQUÉ PAR CETTE PAGE',
-    v01: 'v0.26 · toute est repeinturé',
+    v01: 'v0.27 · des trucks, des trous pis des dindes',
     introT: 'HIVER 1965–66',
     intro: ['Gérard Perron a 34 ans, un pick-up usagé, une blade droite pis {Nw} clients sur {st}.',
       'Il neige depuis le souper. Le monde part travailler à 7 h. Leurs driveways doivent être clean.',
@@ -72,7 +72,7 @@ const TXT = {
 };
 // on the keyboard the PlayStation signs turn into keys, and the text knows which street and how many doors
 const KEYN = { '✕': '[Espace]', '○': '[E]', '□': '[Q]', '△': '[F]' }, NW = ['zéro', 'une', 'deux', 'trois', 'quatre', 'cinq', 'six', 'sept', 'huit', 'neuf', 'dix'];
-const kbz = (s) => Input.last === 'pad' ? s : s.replace(/[✕○□△]/g, (c) => KEYN[c]);
+const kbz = (s) => Input.last === 'pad' ? s : s === 'L1' ? 'Z' : s === 'R1' ? 'C' : s.replace(/[✕○□△]/g, (c) => KEYN[c]);
 const WORDS = { st: () => (World.name[0] === 'a' ? 'l\'' : 'la ') + World.name, Nw: () => NW[World.clients.length], N: () => World.clients.length, R: () => World.clients.length - 1 };
 const fillT = (v) => typeof v === 'string' ? kbz(v).replace(/\{(st|N|Nw|R)\}/g, (_, k) => WORDS[k]()) : Array.isArray(v) ? v.map(fillT) : v;
 const T = (k) => fillT(TXT[k]);
@@ -105,7 +105,7 @@ function readInput() {
   const kw = !!K.KeyW, kz = !!K.KeyS; S.bl = kw && !Input.pw ? 1 : kz && !Input.ps ? -1 : 0; Input.pw = kw; Input.ps = kz;
   raw.x = !!(K.Space || K.Enter); raw.o = !!(K.KeyE || K.Backspace); raw.sq = !!(K.KeyQ || K.Tab); raw.tri = !!K.KeyF; raw.opt = !!(K.Escape || K.KeyP); raw.pad = !!K.KeyR;
   raw.up = !!(K.ArrowUp || kw); raw.down = !!(K.ArrowDown || kz); raw.left = !!(K.ArrowLeft || K.KeyA); raw.right = !!(K.ArrowRight || K.KeyD);
-  raw.rl = !!K.KeyZ; raw.rr = !!K.KeyX; raw.ru = !!K.KeyC; raw.rd = !!K.KeyV; raw.lev = !!K.KeyT; raw.r1 = !!K.KeyC; raw.dbg = !!K.KeyG;
+  raw.rl = !!K.KeyZ; raw.rr = !!K.KeyX; raw.ru = !!K.KeyC; raw.rd = !!K.KeyV; raw.lev = !!K.KeyT; raw.r1 = !!K.KeyC; raw.l1 = !!K.KeyZ; raw.dbg = !!K.KeyG;
   let seen = false;
   for (const gp of getPads()) {
     seen = true; Input.padId = String(gp.id || '').toUpperCase().replace(/[^A-Z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 26);

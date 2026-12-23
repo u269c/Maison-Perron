@@ -11,7 +11,7 @@ const TIME = 0.6;   // game minutes per real second: a night is about fifteen mi
 // the storm grows with the player: start depth, then bursts [from, to, cm per hour] in game minutes. You climb a level by finishing a night in the black.
 const STORMS = [{ d0: 5, b: [[20, 110, 2.3], [215, 300, 2.5]] }, { d0: 6, b: [[10, 140, 2.6], [195, 305, 2.7]] }, { d0: 6, b: [[0, 300, 3.0]] }];   // 12, 17 and 21 cm
 const level = () => Math.min(2, (slot() && slot().wins) || 0), storm = () => G.storm || STORMS[G.lvl || 0];
-const passPay = (c) => c.forf ? 0 : PASS + RAISE * (c.raise || 0), feePay = (c) => c.forf ? 0 : FEE;   // a client on a flat rate has already paid for the winter
+const passPay = (c) => ((c.forf ? 0 : PASS + RAISE * (c.raise || 0)) + (c.prem ? PREM : 0)) * (subOf(c) ? SUBK : 1), feePay = (c) => (c.forf ? 0 : FEE) * (subOf(c) ? SUBK : 1);   // a client on a flat rate has already paid for the winter
 const START_MIN = 22 * 60, END_MIN = 540, PASS = 6.0;   // 22:00 → 07:00 · 6 $ a pass, like a contractor billing per push, and FEE more when it's clean at 7:00
 function newStats() { return { moved: 0, km: 0, bladeKm: 0, castMax: 0, maxLoad: 0, hits: 0, claims: 0, litres: 0, top: 0, angSum: 0, angT: 0, carsBuried: 0, compl: 0, tips: 0, fuelCost: 0, repairs: 0, paid: 0, passes: 0, picky: 0, half: 0, side: 0, sideN: 0, freeGas: false, done: 0, complByCause: { car: 0, late: 0 }, doneTimes: [], hitsBy: [0, 0, 0, 0], worst: 0, claimsBy: {}, log: [], cans: 0 }; }
 const slot = () => Save.d.slots[Save.d.cur] || null;
@@ -22,7 +22,7 @@ function resetNight(seed) {
   const sd = seed || World.seed || newSeed(), C = slot() && slot().seed === sd ? slot().car : null; G.storm = C ? C.plan[C.k] || C.plan[0] : null; G.lvl = C ? G.storm.z : level(); G.gar0 = 0;
   loadStreet(sd, slot() && slot().seed === sd ? slot().extra : []); if (C) dropLost(); resetJobs(); initSnow(storm().d0); resetLife(); trNight(); rwNight();
   pickFancy(sd, G.lvl);
-  Object.assign(Truck, { x: 150, y: LANE_S + yo(150), th: yoTh(150), v: 0, steer: 0, ang: 0.45, down: false, load: 0, prev: null, wp: null, vh: null, slip: 0, spin: 0, drive: 'rwd', trail: null, pin: null, pinT: 0, fuel: 50, hose: 1, beacon: 0, hitCool: 0, odo: 0, bladeOdo: 0, stress: 0, rev: false });
+  Object.assign(Truck, { x: 150, y: LANE_S + yo(150), th: yoTh(150), v: 0, steer: 0, ang: 0.45, down: false, load: 0, prev: null, wp: null, vh: null, slip: 0, spin: 0, drive: 'rwd', trail: null, pin: null, pinT: 0, fuel: 50, hose: 1, beacon: 0, hitCool: 0, odo: 0, bladeOdo: 0, stress: 0, rev: false, bl: 0, fl: [0, 0], flT: [9, 9], flOpen: 0 }); paintTruck();
   Object.assign(G, { min: 0, speed: 1, fast: false, skip: 0, modal: null, pause: null, list: false, cash: 18, rep: 3, toasts: [], agents: [], parts: [], fallAcc: 0, fell: storm().d0, ev: {}, st: newStats(), broke: false, hint: 22, camX: 0, endT: 0, lead: 0, zoom: 1, coach: slot() && slot().coachDone ? null : { k: 0, stage: 0, t: 0 }, carnet: false }); Object.assign(Voice, { q: [], cur: null, t: 0, free: 0 }); Dw.on = false;
   G.tip = null; G.tipN = 0; G.plan = C ? G.storm : null; dmgReset(); if (C) { careerNight(); if (!easy() && Truck.dmg.blade > 0.06 && World.clients.some((q) => q.picky && !q.forf)) toast('Ta blade est usée : les fancy vont le voir.', 5); } else { G.date = null; Truck.cap = 2; }
 }
@@ -42,12 +42,6 @@ function events(dt) {
   if (m >= 420 && m < 440 && !E.milk && Math.hypot(Truck.x - World.milkX, Truck.y - 222 - yo(World.milkX)) > 120) { E.milk = 1; G.agents.push({ kind: 'milk', x: World.milkX, y: 222 + yo(World.milkX), w: 70, h: 30, solid: true, until: 452 }); toast(DAWNER[ageNow()][0], 2.4); }
   if (Truck.fuel < 9 && !E.fuelLow) { E.fuelLow = 1; toast(T('tFuelLow'), 3.4, { r: 4 }); }
   if (Truck.fuel <= 0 ) { G.skip = 40; G.skipWhy = T('tDry'); ach('seche'); Truck.fuel = 10; bill(3); }
-  // the hose: stress builds when the blade bulldozes at too little angle or the truck takes hits
-  const P = Truck;
-  if (P.hose > 0 && P.down && P.v > 0.6 && !G.modal && !own('hose')) {
-    const thr = P.hose >= 1 ? (G.lvl ? 0.9 : 2.2) : 0.35;
-    if ((P.stress > thr && Math.random() < 0.24 * dt) || (G.lvl > 0 && !G.broke && m > 262 && Math.random() < 0.12 * dt)) { G.broke = true; P.hose = 0; P.down = true; P.v *= 0.3; G.modal = { kind: 'break', sel: 0 }; Audio.hiss(); Audio.thump(0.8); rumble(1, 1, 400); for (let i = 0; i < 30; i++) G.parts.push({ kind: 'oil', x: P.x + (Math.random() - 0.5) * 20, y: P.y + (Math.random() - 0.5) * 16, t: 999 }); }
-  }
   for (const a of G.agents) if (a.until && m >= a.until) a.done = true;
   if (m >= END_MIN && G.state === 'play') endNight();
 }
@@ -173,7 +167,7 @@ function update(dt) {
   if (G.list && act2() && anyCrew()) { dispatchInput(inp); Audio.tires(0); Audio.engine(true, 0.05, 0); Audio.blade(0, 0, 0.2); return; }
   if (inp.e.sq && !G.conv) { G.list = !G.list; Audio.blip(); }
   if (inp.e.tri) { Audio.horn(); lifeHorn(); rumble(0.15, 0, 80); }
-  if (inp.e.lev && own('quatre')) { const two = Truck.drive === 'awd'; Truck.drive = two ? 'rwd' : 'awd'; cr().two = two; Audio.clang(); rumble(0.3, 0.4, 120); toast(two ? '2×4 : le cul est lousse. Beignes permis.' : '4×4 : les quatre roues tirent.', 2.2); }
+  if (inp.e.lev && myT().k === 'tivert') { const two = Truck.drive === 'awd'; Truck.drive = two ? 'rwd' : 'awd'; cr().two = two; Audio.clang(); rumble(0.3, 0.4, 120); toast(two ? '2×4 : le cul est lousse. Beignes permis.' : '4×4 : les quatre roues tirent.', 2.2); }
   Radio.knob(inp.e);
   if (inp.e.pad) { G.fast = !G.fast; Audio.blip(); if (G.fast) toast(T('tFast') + ' ×4', 1.2); }
   let gm = dt * TIME * (G.fast ? 4 : 1) * (G.dbg || 1); if (G.skip > 0) { gm = Math.min(G.skip, dt * 30); G.skip -= gm; }
@@ -183,14 +177,14 @@ function update(dt) {
   for (const a of G.agents) if (!a.done) agentStep(a, dt * (G.fast ? 2 : 1) + (G.skip > 0 ? dt * 6 : 0));
   G.agents = G.agents.filter((a) => !a.done);
   relax(Truck.x - 420, Truck.x + 420); for (const a of G.agents) if (a.kind === 'plow' || a.kind === 'chen') relax(a.x - 260, a.x + 260);
-  if (G.conv) { convStep(dt); if (!G.conv) return; lifeStep(dt); coneyStep(dt); dmgTick(dt); zoomStep(dt); } else {
+  if (G.conv) { convStep(dt); if (!G.conv) return; lifeStep(dt); coneyStep(dt); nidsStep(); dmgTick(dt); zoomStep(dt); } else {
   if ((G.t * 4 | 0) !== ((G.t - dt) * 4 | 0)) clientsCheck();
-  Night.step(dt); for (const a of crews()) withU(a.unit || 1, () => crewStart(a)); interact(inp, dt); events(dt); callsStep(); ambStep(dt); tipStep(dt); jobsStep(dt); lifeStep(dt); trStep(dt); rwStep(dt); coachStep(dt); coneyStep(dt); dmgTick(dt); zoomStep(dt); }
+  Night.step(dt); for (const a of crews()) withU(a.unit || 1, () => crewStart(a)); interact(inp, dt); events(dt); callsStep(); ambStep(dt); tipStep(dt); jobsStep(dt); lifeStep(dt); trStep(dt); rwStep(dt); coachStep(dt); coneyStep(dt); nidsStep(); aideStep(dt); subStep(); dmgTick(dt); zoomStep(dt); }
   if (G.sprint) { sprintStep(); if (!G.sprint) return; }
   voiceStep(dt);
   // spray from the trailing end of the blade
   const P = Truck;
-  if (P.down && P.v > 2 && Math.abs(P.ang) > 0.12) { const g = bladeGeom(P.x, P.y, P.th, P.ang, TRK.L / 2 + 9, 18.5), side = P.ang > 0 ? 1 : -1, ex = side > 0 ? g.bx : g.ax, ey = side > 0 ? g.by : g.ay, sp = P.v * (0.4 + Math.abs(Math.sin(P.ang)));
+  if (P.down && P.bl === 1 && P.v > 2 && Math.abs(P.ang) > 0.12) { const g = bladeGeom(P.x, P.y, P.th, P.ang, TRK.L / 2 + 9, BH), side = P.ang > 0 ? 1 : -1, ex = side > 0 ? g.bx : g.ax, ey = side > 0 ? g.by : g.ay, sp = P.v * (0.4 + Math.abs(Math.sin(P.ang)));
     for (let k = 0; k < 3; k++) G.parts.push({ kind: 'spray', x: ex, y: ey, vx: g.rx * side * sp * PXM * (0.5 + Math.random()) + g.fx * P.v * PXM * 0.5, vy: g.ry * side * sp * PXM * (0.5 + Math.random()) + g.fy * P.v * PXM * 0.5, t: 0.25 + Math.random() * 0.2 }); }
   for (const p of G.parts) { p.t -= dt; if (p.vx != null) { p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 0.9; p.vy *= 0.9; } }
   G.parts = G.parts.filter((p) => p.t > 0).slice(-400);
@@ -252,10 +246,10 @@ function drawSnow(cx0) {
 function drawScene(withTruck = true) {
   const cam = Math.round(G.camX + (G.shake ? (Math.random() - 0.5) * G.shake : 0)), cx0 = Math.floor(cam / CS), off = cam - cx0 * CS;
   ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = '#10141c'; ctx.fillRect(0, 0, VW, VH); ctx.drawImage(Bake.base, cam, 0, VW, VH, 0, 0, VW, VH);
-  drawSnow(cx0); ctx.drawImage(SC, 0, 0, SC.width, SC.height, -off, 0, SC.width * CS, SC.height * CS);
+  drawNids(cam); drawSnow(cx0); ctx.drawImage(SC, 0, 0, SC.width, SC.height, -off, 0, SC.width * CS, SC.height * CS);
   // oil from a burst hose
   for (const p of G.parts) if (p.kind === 'oil') { ctx.fillStyle = 'rgba(40,30,20,0.55)'; ctx.fillRect(p.x - cam, p.y, 3, 2); }
-  drawDamageGround(cam); drawSites(cam); drawCans(cam);
+  drawNidsTop(cam); drawDamageGround(cam); drawSites(cam); drawStairs(cam); drawCans(cam);
   // cars and their snow
   for (const c of World.cars) {
     if (c.x + c.w < cam - 10 || c.x > cam + VW + 10) continue; const x = c.x - cam;
@@ -279,7 +273,7 @@ function drawScene(withTruck = true) {
     else if (a.kind === 'auto' || a.kind === 'wreck' || a.kind === 'bad') { ctx.save(); ctx.translate(x, a.y); ctx.rotate(a.th || 0); ctx.fillStyle = 'rgba(8,12,34,0.4)'; rrect(ctx, -a.w / 2 + 2, -a.h / 2 + 3, a.w + 2, a.h + 2, 6); ctx.fill(); ctx.drawImage(a.spr, -a.w / 2, -a.h / 2); ctx.restore(); if (a.kind === 'wreck' && Math.random() < 0.3) G.parts.push({ kind: 'puff', x: a.x + a.dir * 34, y: a.y, vx: rn(-8, 8), vy: -18, t: 0.9 }); }
     if (a.marks) drawCarMarks(Object.assign({ y: a.y - a.h / 2 }, a), x - a.w / 2);
   }
-  drawCones(cam); convSigns(cam); drawLife(cam);
+  drawCones(cam); convSigns(cam); drawLife(cam); drawAide(cam);
   if (withTruck) { if (G.state === 'play') camLines(cam); drawTruck(cam); }
   drawDamageParts(cam);
   for (const p of G.parts) { if (p.kind === 'spray') { ctx.fillStyle = 'rgba(244,248,255,0.95)'; ctx.fillRect(p.x - cam, p.y, 2, 2); } else if (p.kind === 'puff') { ctx.fillStyle = `rgba(200,200,210,${p.t})`; ctx.fillRect(p.x - cam, p.y, 3, 3); } }
@@ -288,13 +282,13 @@ function drawScene(withTruck = true) {
   lx.globalCompositeOperation = 'source-over'; lx.fillStyle = ambOf(); lx.fillRect(0, 0, VW, VH);
   lx.globalCompositeOperation = 'lighter'; { const bo = blackout(); if (Dw.on) lx.globalAlpha = 1 - 0.85 * Dw.sun; else if (bo > 0) lx.globalAlpha = 1 - bo * (0.93 + 0.07 * Math.sin(G.t * 31) * (bo < 1 ? 6 : 0)); } lx.drawImage(Bake.light, cam, 0, VW, VH, 0, 0, VW, VH);
   if (!Dw.on) lx.globalAlpha = 1; if (withTruck) truckLights(lx, cam); lx.globalAlpha = 1;
-  lifeLights(lx, cam); coneyLights(lx, cam);
+  lifeLights(lx, cam); aideLights(lx, cam); coneyLights(lx, cam);
   drawDamageLights(lx, cam);
   for (const a of G.agents) if (a.kind === 'plow') { const x = a.x - cam, fx = x + a.dir * (a.w / 2 + 6); headCone(lx, fx, a.y, (a.dir > 0 ? 0 : Math.PI) + (a.th || 0), 200, 0.75); amber(lx, x + a.dir * 18, a.y, 90, 0.5 + 0.5 * Math.sin(G.t * 9)); }
   ctx.globalCompositeOperation = 'multiply'; ctx.drawImage(LC, 0, 0); ctx.globalCompositeOperation = 'source-over';
   { const bo = blackout(); if (bo < 1) { ctx.globalAlpha = 1 - bo; ctx.drawImage(Bake.emis, cam, 0, VW, VH, 0, 0, VW, VH); ctx.globalAlpha = 1; } } drawWindows(cam); coneyEmis(cam);
   if (withTruck) truckEmis(cam);
-  drawDamageGlow(cam); if (withTruck && !Dw.on) { drawDoors(cam); drawJobs(cam); drawPops(cam); }
+  drawDamageGlow(cam); if (withTruck && !Dw.on) { drawDoors(cam); drawSigs(cam); drawJobs(cam); drawPops(cam); }
   if (withTruck && G.coach && G.coach.stage < 4) coachArrow(cam);
   for (const p of G.parts) if (p.kind === 'bang') { ctx.fillStyle = `rgba(255,90,70,${clamp(p.t, 0, 1)})`; ctx.font = '900 22px ' + UIF; ctx.textAlign = 'center'; ctx.fillText('!', p.x - cam, p.y - 6 - (1.6 - p.t) * 20); ctx.textAlign = 'left'; }
   // falling snow
@@ -314,17 +308,18 @@ function headCone(l, x, y, th, len, I) {
   l.fillStyle = g; l.beginPath(); l.moveTo(0, -9); l.lineTo(len, -len * 0.42); l.lineTo(len, len * 0.42); l.lineTo(0, 9); l.closePath(); l.fill(); l.restore();
 }
 function amber(l, x, y, r, I) { const g = l.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, `rgba(255,170,40,${0.9 * I})`); g.addColorStop(1, 'rgba(0,0,0,0)'); l.fillStyle = g; l.fillRect(x - r, y - r, r * 2, r * 2); }
+function yellowCone(l, x, y, th, len, I) { l.save(); l.translate(x, y); l.rotate(th); const g = l.createRadialGradient(0, 0, 4, 0, 0, len); g.addColorStop(0, `rgba(255,214,120,${I})`); g.addColorStop(0.7, `rgba(230,170,70,${I * 0.6})`); g.addColorStop(1, 'rgba(0,0,0,0)'); l.fillStyle = g; l.beginPath(); l.moveTo(0, -14); l.lineTo(len, -len * 0.36); l.lineTo(len, len * 0.36); l.lineTo(0, 14); l.closePath(); l.fill(); l.restore(); }
 function truckLights(l, cam) { const P = Truck, x = P.x - cam, c = Math.cos(P.th), s = Math.sin(P.th), fx = x + c * (TRK.L / 2 + 4), fy = P.y + s * (TRK.L / 2 + 4), iL = lightI('lightL'), iR = lightI('lightR');
-  if (own('phares')) headCone(l, x + c * 6, P.y + s * 6, P.th, 400, 0.5);
-  if (iL > 0) headCone(l, fx + s * 7, fy - c * 7, P.th - 0.03, 260, 0.6 * iL); if (iR > 0) headCone(l, fx - s * 7, fy + c * 7, P.th + 0.03, 260, 0.6 * iR); const b = Math.sin(P.beacon); amber(l, x + Math.cos(P.th) * 2, P.y + Math.sin(P.th) * 2, 110, 0.55 + 0.45 * b); }
+  const li = gv().light, lw = TRK.W * 0.22; if (li === 'spot') headCone(l, x + c * 6, P.y + s * 6, P.th, 400, 0.5); if (li === 'jaunes') yellowCone(l, fx, fy, P.th, 330, G.snowRate > 2.4 ? 0.95 : 0.55); if (li === 'rampe') { const g = l.createRadialGradient(40, 0, 10, 40, 0, 290); g.addColorStop(0, 'rgba(255,248,226,.2)'); g.addColorStop(0.55, 'rgba(210,206,190,.12)'); g.addColorStop(1, 'rgba(0,0,0,0)'); l.save(); l.translate(x, P.y); l.rotate(P.th); l.fillStyle = g; for (const w of [0.5, 0.75, 1, 1.25, 1.5]) { l.beginPath(); l.moveTo(4, -12); l.lineTo(210, -190 * w); l.lineTo(330, -190 * w); l.lineTo(330, 190 * w); l.lineTo(210, 190 * w); l.lineTo(4, 12); l.closePath(); l.fill(); } l.restore(); }
+  if (iL > 0) headCone(l, fx + s * lw, fy - c * lw, P.th - 0.03, 260, 0.6 * iL); if (iR > 0) headCone(l, fx - s * lw, fy + c * lw, P.th + 0.03, 260, 0.6 * iR); const b = Math.sin(P.beacon); amber(l, x + Math.cos(P.th) * 2, P.y + Math.sin(P.th) * 2, 110, 0.55 + 0.45 * b); }
 function drawTruck(cam) {
   const P = Truck, x = P.x - cam; ctx.save(); ctx.imageSmoothingEnabled = true; ctx.translate(x, P.y); ctx.rotate(P.th);
   ctx.fillStyle = 'rgba(10,14,30,0.4)'; ctx.fillRect(-TRK.L / 2 + 4, -TRK.W / 2 + 3, TRK.L - 8, TRK.W);
   // blade: push frame, then the moldboard at its angle; lifted it floats and its shadow drifts
-  const lift = P.down ? 0 : 3; ctx.save(); ctx.translate(TRK.L / 2 + 9, 0); ctx.rotate(P.ang);
-  ctx.fillStyle = 'rgba(10,14,30,0.35)'; ctx.fillRect(-2 + lift + 2, -18.5 + lift + 2, 5, 37);
-  if (P.down && P.load > 0.01) { const k = P.load / P.cap; ctx.fillStyle = 'rgb(232,238,250)'; ctx.beginPath(); ctx.ellipse(4 + k * 4, 0, 3 + k * 7, 16, 0, 0, TAU); ctx.fill(); ctx.fillStyle = 'rgb(198,210,232)'; ctx.fillRect(4, -14, 2, 28); }
-  drawBladeShape(lift, P.hose === 0 ? 'rgb(150,120,40)' : 'rgb(226,166,30)', 'rgb(255,220,120)', 'rgb(90,70,20)');
+  const lift = 3 * (1 - (P.bl == null ? (P.down ? 1 : 0) : P.bl)), V = gv(), bc = V.B ? V.B.col : ['#e2a61e', '#ffdc78', '#5a4614']; ctx.save(); ctx.translate(TRK.L / 2 + 9, 0); ctx.rotate(P.ang);
+  ctx.fillStyle = 'rgba(10,14,30,0.35)'; ctx.fillRect(-2 + lift + 2, -BH + lift + 2, 5, BH * 2);
+  if (P.down && P.load > 0.01) { const k = P.load / P.cap; ctx.fillStyle = 'rgb(232,238,250)'; ctx.beginPath(); ctx.ellipse(4 + k * 4, 0, 3 + k * 7, BH - 2.5, 0, 0, TAU); ctx.fill(); ctx.fillStyle = 'rgb(198,210,232)'; ctx.fillRect(4, -BH + 4, 2, BH * 2 - 8); }
+  drawBladeShape(lift, P.hose === 0 ? 'rgb(120,104,60)' : bc[0], bc[1], bc[2], BH); if (V.wing) for (const q of [0, 1]) { const f = (P.fl || [0, 0])[q], s1 = q ? 1 : -1, x1 = 1 - lift * 0.3; ctx.fillStyle = '#e0561e'; ctx.beginPath(); ctx.moveTo(x1, s1 * BH); ctx.lineTo(x1 + 9 - f * 3, s1 * (BH + V.wing * f)); ctx.lineTo(x1 + 11 - f * 3, s1 * (BH + V.wing * f - 2 + f * 2)); ctx.lineTo(x1 + 4, s1 * (BH - 3)); ctx.fill(); ctx.fillStyle = '#ffb08a'; ctx.fillRect(x1 + 7 - f * 2, s1 * (BH + V.wing * f) - (q ? 1.5 : 0), 3, 1.5); } if (V.B && V.B.pierce) { ctx.fillStyle = bc[1]; ctx.beginPath(); ctx.moveTo(1, -7); ctx.lineTo(9, 0); ctx.lineTo(1, 7); ctx.fill(); }
   ctx.restore();
   ctx.drawImage(TRUCK3, -TRK.L / 2, -(TRK.W + 6) / 2, TRK.L, TRK.W + 6); drawTruckDamage();
   ctx.restore(); ctx.imageSmoothingEnabled = false;
@@ -332,8 +327,8 @@ function drawTruck(cam) {
 function truckEmis(cam) {
   const P = Truck, x = P.x - cam; ctx.save(); ctx.translate(x, P.y); ctx.rotate(P.th);
   const b = Math.sin(P.beacon); ctx.fillStyle = b > 0 ? 'rgb(255,200,60)' : 'rgb(200,110,20)'; ctx.fillRect(-2, -2, 4, 4); if (b > 0.3) { ctx.fillStyle = 'rgba(255,190,60,0.5)'; ctx.fillRect(-5, -5, 10, 10); }
-  ctx.fillStyle = 'rgb(255,250,220)'; if (lightI('lightL') > 0.3) ctx.fillRect(31, -14, 3, 4); if (lightI('lightR') > 0.3) ctx.fillRect(31, 10, 3, 4);
-  ctx.fillStyle = P.v < -0.1 ? 'rgb(255,255,255)' : 'rgb(255,60,50)'; ctx.fillRect(-TRK.L / 2, -13, 2, 4); ctx.fillRect(-TRK.L / 2, 9, 2, 4);
+  ctx.fillStyle = 'rgb(255,250,220)'; const hx = TRK.L / 2 - 11, hy = TRK.W / 2 - 2; if (lightI('lightL') > 0.3) ctx.fillRect(hx, -hy, 3, 4); if (lightI('lightR') > 0.3) ctx.fillRect(hx, hy - 4, 3, 4);
+  ctx.fillStyle = P.v < -0.1 ? 'rgb(255,255,255)' : 'rgb(255,60,50)'; ctx.fillRect(-TRK.L / 2, -hy + 1, 2, 4); ctx.fillRect(-TRK.L / 2, hy - 5, 2, 4);
   ctx.restore();
 }
 
@@ -352,7 +347,7 @@ function forecast(x, y, w) {
 function hud() {
   const P = Truck;
   hudTruckBox();
-  drawScreenSnow(); if (G.conv) convHud(); else if (G.sprint) sprintHud(); else routePlate(); moneyPlate(); if (!G.conv) doorPlate(); ambHud(); if (!G.list) edgeTags(); Radio.draw(); drawDash(); rewardPlates(); voiceDraw();
+  drawScreenSnow(); if (G.conv) convHud(); else if (G.sprint) sprintHud(); else routePlate(); moneyPlate(); if (!G.conv) doorPlate(); ambHud(); if (!G.list) edgeTags(); aideTag(G.camX); Radio.draw(); drawDash(); rewardPlates(); voiceDraw();
   ctx.globalAlpha = 1;
   if (G.prompt) { ctx.font = '800 17px ' + UIF; const w = ctx.measureText(G.prompt.s).width + 20, x = clamp(G.prompt.x - G.camX - w / 2, 8, VW - w - 8); plate(x - 4, G.prompt.y - 32, w + 8, 34); txt(G.prompt.s, x + w / 2, G.prompt.y - 14, 17, '#ffd23f', 'center', 800); }
   ctx.globalAlpha = 1; fadeFor('coach', 324, VH - 78, 492, 64);
@@ -445,11 +440,11 @@ function slotsInput(inp) {
 function newSlot(k) { const s = Save.d.slots[k]; let sd = newSeed(); while (s && sd === s.seed) sd = newSeed(); Save.d.slots[k] = { seed: sd, nights: 0, best: null, coachDone: false }; Night.drop(k); playSlot(k); }
 function playSlot(k) {
   {
-    const S = Save.d.slots[k]; if (!S.car) newCareer(S); fixCar(S.car); G.wipe = -1; Save.store(); resetNight(S.seed); if (Night.load()) { G.state = 'play'; Audio.musicOn = false; G.pause = { sel: 0, nerds: false }; toast('La nuit continue. ' + clock(G.min), 4); } else if (S.car.k >= STORMS_N) G.state = 'winter'; else if (S.car.hist.length) openHub(); else G.state = 'intro';
+    const S = Save.d.slots[k]; Save.d.wiped = 0; if (!S.car) newCareer(S); fixCar(S.car); G.wipe = -1; Save.store(); resetNight(S.seed); if (Night.load()) { G.state = 'play'; Audio.musicOn = false; G.pause = { sel: 0, nerds: false }; toast('La nuit continue. ' + clock(G.min), 4); } else if (S.car.k >= STORMS_N) G.state = 'winter'; else if (S.car.hist.length) openHub(); else G.state = 'intro';
   }
 }
 function slotsScreen() {
-  drawScene(false); ctx.fillStyle = 'rgba(6,10,24,0.82)'; ctx.fillRect(0, 0, VW, VH); txt(T('slotT'), 40, 48, 22, '#ffd23f', 'left', 800, MONO);
+  drawScene(false); ctx.fillStyle = 'rgba(6,10,24,0.82)'; ctx.fillRect(0, 0, VW, VH); txt(T('slotT'), 40, 48, 22, '#ffd23f', 'left', 800, MONO); if (Save.d.wiped) txt('Les vieilles parties roulaient pus avec les nouveaux trucks. Les trophées, eux, sont restés.', 920, 48, 13.5, '#ffb84a', 'right', 700);
   for (let i = 0; i < 3; i++) {
     const s = Save.d.slots[i], m = G.maps[i], x = 40 + i * 300, y = 90, w = 280, h = 330, on = G.slotSel === i; panel(x, y, w, h, 0.95); if (on) { ctx.strokeStyle = '#ff8a2a'; ctx.lineWidth = 4; ctx.strokeRect(x - 3, y - 3, w + 6, h + 6); }
     txt('GAME ' + (i + 1) + (s && s.car && s.car.fin ? ' · FIN' : s && s.car && s.car.y > 1965 ? ' · ' + s.car.y : ''), x + 18, y + 28, 15, on ? '#ff8a2a' : '#9aa6c8', 'left', 800, MONO);
@@ -479,7 +474,7 @@ function introScreen() {
   T('intro').forEach((s, i) => wrapTxt(s, 200, 176 + i * 70, 560, 19, '#2a1a10'));
   txt(T('go'), 760, 404, 19, '#8a3a1a', 'right', 900);
 }
-function txtFit(s, x, y, size, col, max, weight = 700) { s = pz(s); ctx.font = `${weight} ${size}px ${UIF}`; const w = ctx.measureText(s).width; txt(s, x, y, w > max ? size * max / w : size, col, 'left', weight); }
+function txtFit(s, x, y, size, col, max, weight = 700, font = UIF, al = 'left') { s = pz(s); ctx.font = `${weight} ${size}px ${UIF}`; const w = ctx.measureText(s).width; txt(s, x, y, w > max ? size * max / w : size, col, al, weight); }
 function wrapTxt(s, x, y, w, size, col) { s = pz(s); ctx.font = `700 ${size}px ${UIF}`; const words = s.replace(/« /g, '«\u00a0').replace(/ ([»!?:;])/g, '\u00a0$1').split(' '); let line = '', yy = y; for (const wd of words) { const t = line ? line + ' ' + wd : wd; if (ctx.measureText(t).width > w && line) { txt(line, x, yy, size, col); line = wd; yy += size + 6; } else line = t; } if (line) txt(line, x, yy, size, col); return yy; }
 function parchment(x, y, w, h) { sheet(x, y, w, h);
 }
@@ -533,7 +528,7 @@ function render() {
 function fit() { const s = Math.max(0.3, Math.min(innerWidth / VW, innerHeight / VH)), k = s; cv.style.width = VW * k + 'px'; cv.style.height = VH * k + 'px'; }
 addEventListener('resize', fit);
 function boot() {
-  fit(); TRUCKC = truckSprite(); TRUCK3 = (() => { const [c, x] = mk(TRUCKC.width * 3, TRUCKC.height * 3); x.imageSmoothingEnabled = false; x.drawImage(TRUCKC, 0, 0, c.width, c.height); return c; })(); CITYC = citySprite(); MILKC = milkSprite(); CHENC = chenSprite();
+  fit(); paintTruck(); CITYC = citySprite(); MILKC = milkSprite(); CHENC = chenSprite();
   loadStreet(slot() ? slot().seed : newSeed(), slot() ? slot().extra : []); initSnow(6); resetJobs(); G.st = newStats(); dmgReset();
   Object.assign(Truck, { x: 600, y: LANE_S + yo(600), th: 0 });
   let last = performance.now();
@@ -581,7 +576,7 @@ function miniTruck(x, y, th, down, ang, k = 0.62, load = 0) {
   ctx.save(); ctx.imageSmoothingEnabled = true; ctx.translate(x, y); ctx.rotate(th); ctx.scale(k, k);
   ctx.save(); ctx.translate(TRK.L / 2 + 9, 0); ctx.rotate(ang);
   if (load > 0.02) { ctx.fillStyle = '#eef2fa'; ctx.beginPath(); ctx.ellipse(6 + load * 6, 0, 4 + load * 10, 17, 0, 0, TAU); ctx.fill(); }
-  ctx.fillStyle = down ? '#e2a61e' : '#9a8a5a'; ctx.fillRect(-2 + (down ? 0 : 2), -18.5, 5, 37); ctx.restore();
+  ctx.fillStyle = down ? '#e2a61e' : '#9a8a5a'; ctx.fillRect(-2 + (down ? 0 : 2), -BH, 5, BH * 2); ctx.restore();
   ctx.drawImage(TRUCK3, -TRK.L / 2, -(TRK.W + 6) / 2, TRK.L, TRK.W + 6); ctx.restore(); ctx.imageSmoothingEnabled = false;
 }
 function miniScene(x0, y0, w, h, step, t) {

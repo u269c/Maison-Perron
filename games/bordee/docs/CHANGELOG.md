@@ -1,5 +1,17 @@
 # La Grande Embordée: what changed
 
+New in 0.27: Act I is about machinery now: eight trucks, sixteen pieces, a garage where they move around, and a man from the Caisse who wants to know how you grow.
+
+- **Eight trucks, three sizes.** Le Rouge, plus seven to buy: a milk van that goes back and forth without stopping, a tiny army 4×4, a farm truck that holds its pace, a V8, Ti-Vert, a fire truck with its bell, and a three-ton that shoves through the City's windrow. Each one has its own size on the street, its own grip, push, turning circle, speed and toughness, and its own sprite.
+- **Pieces that fit some sizes and not others.** Blades, tires, lights, hydraulics. The catalogue shows which of your trucks each one fits before you pay; what it replaces goes to the shed.
+- **The garage moves them.** Lift a piece off one truck, drop it on another, see the difference in numbers, send the lot. Small swaps share a day with the repairs. You also choose there who drives what, and sell what you don't need.
+- **Flaps that think for themselves.** They open when the blade comes down and fold, each on its own side, when a car or a wall is about to be in the way.
+- **The hose is honest.** No more dice after 2:22. Pressure climbs when the blade is asked for more than it holds and with every hit; you hear it whine before it goes. Better pumps hold longer, move the blade faster and scrape closer.
+- **The visit.** At 900 $ of machinery and six storms, M. Sansregret puts three things on the table. The key: somebody drives your other truck. The shovel: Gaétane rides with you, hops off, does the stairs on foot and climbs back on. The notebook: two subcontractors with their own trucks; you keep a third, and you drive by to sign their work or send them back. Eight nights on a path give a head start in Act III.
+- **Nids-de-poule.** They live on your street, always in the same places, and grow all winter. The snow hides them. Speed is what they charge for. Neighbours mark the worst with a chair, a cone or a Christmas tree. And speed bumps, which don't like a blade that's down.
+- **Wild turkeys**, from 2005 on: ten to fifteen of them, rare, walking down the middle of the street. Nobody can hurt them. Nobody can hurry them either.
+- Saved games from before this version don't carry over. Trophies do.
+
 New in 0.26: Every place that isn't the street is redrawn, pixel by pixel, with real materials and light.
 
 - **The kitchen, in three decades.** Old pine boards that run toward you: worn paths from the door to the table, dark stains, chips, nails, a board somebody replaced. The same boards for seventy-five years, sanded twice. Flowered wallpaper with a water stain, beadboard, a cast-iron radiator with mitts drying on it, curtains, geraniums, a lace curtain on the back door, boots on the mat.

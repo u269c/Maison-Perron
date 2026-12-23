@@ -74,7 +74,7 @@ function yearSnow(c, seed) {   // the shape of the winter was drawn; this gives 
 const GEAR2 = [
   { k: 'chauffe', y: 1965, act: 2, cost: 480, name: 'Un garage chauffé, rue d\'à côté', desc: 'Les trucks partent au premier coup, y rouillent deux fois moins vite, pis tes gars arrivent plus souvent.' },
   { k: 'cb', y: 1974, cost: 14, name: 'Un CB, canal 19', desc: 'Dix-quatre. Ton chauffeur sait où t\'es, tu sais où y est : y va plus vite.' },
-  { k: 'lamev', y: 1988, cost: 146, name: 'Une lame en V', desc: 'A s\'ouvre pis a se referme. Un quart de plus de neige dans la blade.' },   // BOSS DXT US$10,200 today is far above; a used one, game rule
+  // { k: 'lamev' moved to trucks.js, cost: 146, name: 'Une lame en V', desc: 'A s\'ouvre pis a se referme. Un quart de plus de neige dans la blade.' },   // BOSS DXT US$10,200 today is far above; a used one, game rule
   { k: 'cell', y: 1995, cost: 24, name: 'Un téléphone cellulaire', desc: 'Gros comme une brique. Le remplaçant arrive tout de suite, pis les voisins appellent plus souvent.' },
   { k: 'gps', y: 2006, cost: 26, name: 'Un GPS', desc: 'Y voit le plow de la Ville deux rues d\'avance, pis ton chauffeur se perd pus.' },
   { k: 'cam', y: 2016, cost: 31, name: 'Une caméra de recul', desc: 'Des lignes de couleur dans l\'écran : tu sais où ton cul s\'en va.' },

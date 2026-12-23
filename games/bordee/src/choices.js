@@ -4,7 +4,7 @@
 const NODRY = { local: 1, sic2: 1, fail: 1, leg: 1 };
 function tryIt(f) {
   const k = Save.d.cur, real = Save.d.slots[k], txt0 = JSON.stringify(real), after = H.after, R = []; DRY = true;
-  try { for (let i = 0; i < 9; i++) { const s = Save.d.slots[k] = JSON.parse(txt0), c = s.car, m0 = Object.values(c.mood).reduce((a, b) => a + b, 0), n0 = Object.keys(c.mood).length, b = JSON.parse(txt0).car; const M = World.clients.map((q) => moodOf(q)).reduce((a, v) => a + v, 0); f(); const d = (o) => Object.values(o || {}).reduce((a, v) => a + (+v || 0), 0);
+  try { for (let i = 0; i < 9; i++) { const s = Save.d.slots[k] = JSON.parse(txt0), c = linkCar(s.car), m0 = Object.values(c.mood).reduce((a, b) => a + b, 0), n0 = Object.keys(c.mood).length, b = linkCar(JSON.parse(txt0).car); const M = World.clients.map((q) => moodOf(q)).reduce((a, v) => a + v, 0); f(); const d = (o) => Object.values(o || {}).reduce((a, v) => a + (+v || 0), 0);
     R.push({ cash: Math.round((c.cash - b.cash) * 100) / 100, fam: (c.fw || 0) - (b.fw || 0), rep: Math.round((c.rep - b.rep) * 100) / 100, mood: World.clients.map((q) => moodOf(q)).reduce((a, v) => a + v, 0) - M, dmg: Math.round((d(c.dmg) - d(b.dmg)) * 100) / 100, rest: c.rest && !b.rest ? 1 : 0, xp: c.crew && b.crew ? (c.crew.xp || 0) - (b.crew.xp || 0) : 0, gone: b.crew && !c.crew ? 1 : 0, w: c.crew && b.crew ? (c.crew.w || 0) - (b.crew.w || 0) : 0, fav: (c.fav || 0) - (b.fav || 0), job: (c.job || 0) !== (b.job || 0) ? c.job : 0 }); } } catch (e) { R.length = 0; } finally { Save.d.slots[k] = real; H.after = after; DRY = false; }
   return R;
 }

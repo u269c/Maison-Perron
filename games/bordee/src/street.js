@@ -86,7 +86,7 @@ function loadStreet(seed, extra = []) {
   if (Bake.seed !== key) { MILKC = milkSprite(); bakeWorld(); shearBake(); Bake.seed = key; }
   for (const k of ['poles', 'trees', 'hydrants', 'cans']) for (const o of World[k]) o.y += yo(o.x);
   for (const c of World.cars) c.y += yo(c.x + c.w / 2);
-  buildConey(seed);
+  buildConey(seed); buildNids(seed);
 }
 // the street seen from the sky, for the save slots and the client list
 function shapeOf() { const W = World; return { name: W.name, yo: Array.from({ length: 97 }, (_, i) => yo(i * 40)), gaps: W.gaps.map((g) => [g.x, g.side, g.client != null ? g.client : -1]), cross: W.cross.map((q) => [q.x, q.w]), lots: W.lots.map((q) => [q.x, q.w, q.side, q.kind]), st: W.station.x, n: W.clients.length }; }

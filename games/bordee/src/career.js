@@ -5,12 +5,6 @@
 const STORMS_N = 8, SIZES = [0, 0, 1, 1, 2, 0, 2, 1], C0 = { cash: 18, rep: 3 };
 const GEAR = [
   { k: 'sable', cost: 4, name: 'Six poches de sable', desc: 'Dans la boîte, sur l\'essieu. Le cul du truck suit un peu mieux. Bon pour un hiver.' },                                              // game rule
-  { k: 'phares', cost: 14, name: 'Un spotlight sur le toit', desc: 'Tu vois venir les chars, les bancs de neige pis le monde de plus loin.' },                                                    // game rule
-  { k: 'pneus', cost: 48, name: 'Quatre pneus à neige pis des chaînes', desc: 'Ça colle : 25 % plus de grip. Tu tournes mieux pis tu glisses moins.' },                                        // game rule
-  { k: 'ailes', cost: 62, name: 'Des ailes sur la blade', desc: 'Deux panneaux soudés aux bouts. La blade pousse 35 % plus de neige avant que ça déborde.' },                                       // game rule
-  { k: 'hose', cost: 110, name: 'Pompe pis hoses neuves', desc: 'Fini l\'huile sur la neige : la hose ne pète plus.' },                                                                              // hydraulic pump US$500–1,000 today
-  { k: 'couteau', cost: 198, name: 'Un couteau au carbure', desc: 'Il gratte jusqu\'à l\'asphalte pis il s\'use deux fois moins vite.' },                                                          // carbide edge US$1,200–1,500 today
-  { k: 'quatre', cost: 930, name: 'Un 4×4 usagé, vert, 1956', desc: 'Les quatre roues tirent. Une p\'tite manette le remet en 2×4, pour le fun. Le rêve de Gérard.' },                                                 // a tenth of a new pickup and plow, US$63,500 today
 ];
 const EVES = [
   { k: 'toit', name: 'Pelleter un toit', desc: 'Cinq heures de pelle pour un voisin.', right: () => '+' + money(12.5) },          // five hours at today's $25/h
@@ -20,13 +14,13 @@ const EVES = [
   { k: 'souper', name: 'Souper en famille', desc: 'Du pâté chinois, tout le monde ensemble. ♥ +1, pis reposé : 1 $ de tip par porte verte. À ♥ 4, une journée de plus après chaque storm. À zéro, une de moins.', right: () => '♥ ' + hearts() + '/5' },
 ];
 const evesNow = () => EVES.filter((q) => !q.if || q.if());
-const cr = () => (slot() || {}).car || null, own = (k) => !!(cr() && cr().up[k]);
+const cr = () => { const s = slot(), c = s && s.car; return c ? c.linked ? c : linkCar(c) : null; }, own = (k) => !!(cr() && cr().up[k]);
 const partName = (k) => ({ blade: 'la blade', mount: 'la frame', front: 'le radiateur', lightL: 'la lumière gauche', lightR: 'la lumière droite', steer: 'la direction', body: 'la carrosserie', engine: 'le moteur' })[k];
 const DAYS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'], DAY3 = ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'], MON = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juill.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
 const dayAt = (c, d, add = 0) => new Date(Date.UTC(c.y, 11, 17 + (c.b0 || 0) + d + add)), dateS = (t, long) => (long ? DAYS : DAY3)[t.getUTCDay()] + ' ' + t.getUTCDate() + ' ' + MON[t.getUTCMonth()] + (long ? '' : ' ' + t.getUTCFullYear());
 const wName = (c) => c.y + '–' + String(c.y + 1).slice(2);
-const fixCar = (c) => { const D = { dmg: {}, up: {}, mood: {}, raise: {}, forf: {}, lost: [], hist: [], seen: [], asked: {}, fam: 0, rep: C0.rep, cash: C0.cash, eve: 2, eveN: 2 }; for (const k in D) if (c[k] == null) c[k] = D[k]; if (c.sup == null) c.sup = c.fam; if (c.fw == null) c.fw = c.fam; return c; };   // a field an older version didn't know
-function newCareer(s) { const c = { y: 1965, k: 0, cash: C0.cash, rep: C0.rep, dmg: {}, hose: 1, up: {}, mood: {}, raise: {}, forf: {}, lost: [], hist: [], eve: 2, asked: {}, news: null, seen: [], fam: 0, wn: 0 }; s.car = c; planWinter(c, s.seed); return c; }
+const fixCar = (c) => { linkCar(c); const D = { up: {}, mood: {}, raise: {}, forf: {}, lost: [], hist: [], seen: [], asked: {}, fam: 0, rep: C0.rep, cash: C0.cash, eve: 2, eveN: 2 }; for (const k in D) if (c[k] == null) c[k] = D[k]; if (c.sup == null) c.sup = c.fam; if (c.fw == null) c.fw = c.fam; return linkCar(c); };   // a field an older version didn't know
+function newCareer(s) { const c = { y: 1965, k: 0, cash: C0.cash, rep: C0.rep, up: {}, mood: {}, raise: {}, forf: {}, lost: [], hist: [], eve: 2, asked: {}, news: null, seen: [], fam: 0, wn: 0 }; s.car = c; linkCar(c); planWinter(c, s.seed); return c; }
 // the winter's eight storms: when, how much, in how many bursts. The first one of a new game is always the same small storm
 function planWinter(c, seed) {
   const r = mulberry((seed ^ (c.y * 7919)) >>> 0); let d = 0; c.plan = []; c.b0 = c.wn ? -25 + Math.floor(r() * 21) : 0;   // the first winter starts on December 17; the others anywhere from November 22 to December 12
@@ -46,12 +40,15 @@ function planWinter(c, seed) {
 // ── start and end of a night ──
 function careerNight() {   // called at the end of resetNight, once the street is there
   const c = cr(); G.date = null; if (!c) return; const p = c.plan[c.k] || c.plan[0], P = Truck; G.date = [dateS(dayAt(c, p.d)), dateS(dayAt(c, p.d, 1))];
-  G.cash = c.cash; G.rep = c.rep; if (!easy()) { for (const k of PART_KEYS) P.dmg[k] = c.dmg[k] || 0; P.hose = own('hose') ? 1 : c.hose; }
-  crewNight(); G.gar0 = garageTotal(); P.drive = own('quatre') && !c.two ? 'awd' : 'rwd'; P.cap = own('lamev') ? 3.4 : own('ailes') ? 2.7 : 2.0; paintTruck(); for (const q of World.clients) { q.raise = c.raise[q.gap.x] || 0; q.forf = c.forf[q.gap.x] || 0; }
+  G.cash = c.cash; G.rep = c.rep; if (!easy()) { for (const k of PART_KEYS) P.dmg[k] = c.dmg[k] || 0; P.hose = c.hose; }
+  crewNight(); G.gar0 = garageTotal(); P.drive = driveOf(); paintTruck(); P.cap = gv().cap; for (const q of World.clients) { q.raise = c.raise[q.gap.x] || 0; q.forf = c.forf[q.gap.x] || 0; }
 }
+const driveOf = () => { const k = myT().k; return k === 'puce' || (k === 'tivert' && !cr().two) ? 'awd' : 'rwd'; };
 function dropLost() { const c = cr(); if (!c || !c.lost.length) return; World.clients = World.clients.filter((q) => { const gone = c.lost.includes(q.gap.x); if (gone) q.gap.client = null; return !gone; }); World.clients.forEach((q, k) => { q.k = k; q.gap.client = k; }); }
-const grip = () => cr() ? (own('pneus') ? 1.25 : 1) * (own('sable') ? 1.07 : 1) * (trait('volant') ? 1.12 : 1) * (G.plan && G.plan.ice ? 0.72 : 1) : 1;
-function paintTruck() { const four = own('quatre'); if (paintTruck.now === four) return; paintTruck.now = four; TRUCKC = four ? truckSprite([46, 98, 68], [214, 210, 188]) : truckSprite(); if (TRUCK3) { const x = TRUCK3.getContext('2d'); x.clearRect(0, 0, TRUCK3.width, TRUCK3.height); x.drawImage(TRUCKC, 0, 0, TRUCK3.width, TRUCK3.height); } }
+const grip = () => cr() ? gv().grip * (own('sable') ? 1.07 : 1) * (trait('volant') ? 1.12 : 1) * (G.plan && G.plan.ice ? 0.72 : 1) : 1;
+function paintTruck() {   // the truck you'll see all night: its size, its colours, what's bolted on it
+  const t = myT(), k = tsKey(t), Z = SZ[TRKS[t.k].s]; TRK.L = Z.L; TRK.W = Z.W; BH = gv(t).half; if (paintTruck.now === k && TRUCK3) return; paintTruck.now = k; TRUCKC = truckSpr(t); const [c, x] = mk(TRUCKC.width * 3, TRUCKC.height * 3); x.imageSmoothingEnabled = false; x.drawImage(TRUCKC, 0, 0, c.width, c.height); TRUCK3 = c;
+}
 function careerEnd(net) {   // called at the end of endNight
   const c = cr(); G.left = []; if (!c) return; const s = G.st, P = Truck, p = c.plan[c.k]; c.lost = c.lost.filter((x) => !(G.signed || []).includes(x));
   net += crewEnd(); if (s.noel === 'out') { const t = 2 * s.done; G.cash += t; s.tips += t; net += t; } if (c.rest) { const t = s.done; G.cash += t; s.tips += t; c.rest = false; net += t; }
@@ -74,16 +71,16 @@ function carGarage() { const D = cr().dmg; return PART_KEYS.filter((k) => (D[k] 
 // gone takes two. Out of days before the storm? The mechanic works through the night, for half as much again.
 const BIGJOB = { engine: 0.3, mount: 0.6, steer: 0.7, front: 0.8, body: 0.85 };
 const jobDays = (k, d) => d < (BIGJOB[k] || 9) ? 0 : k === 'engine' && d >= 0.85 ? 2 : 1;
-const fixList = () => { const c = cr(), A = carGarage().map((g) => ({ ...g, days: jobDays(g.k, g.d), hrs: Math.max(0.5, Math.round(PARTS[g.k].h * g.d * 2) / 2) })); if (c.hose < 1 && !own('hose')) A.push({ k: 'hose', d: 1 - c.hose, part: 17.5, cost: 17.5, days: 0, hrs: 0.5 }); return A.sort((a, b) => b.days - a.days || b.cost - a.cost); };
+const fixList = () => { const c = cr(), A = carGarage().map((g) => ({ ...g, days: jobDays(g.k, g.d), hrs: Math.max(0.5, Math.round(PARTS[g.k].h * g.d * 2) / 2) })); if (c.hose < 1) A.push({ k: 'hose', d: 1 - c.hose, part: 17.5, cost: 17.5, days: 0, hrs: 0.5 }); return A.sort((a, b) => b.days - a.days || b.cost - a.cost); };
 function fixPlan() {   // what's ticked, how long, how much
-  const A = fixList(), no = H.fixNo || (H.fixNo = {}), S = A.filter((g) => !no[g.k]), small = S.filter((g) => !g.days).length, big = S.reduce((a, g) => a + g.days, 0), days = big + (small ? 1 : 0), base = S.reduce((a, g) => a + g.cost, 0), short = Math.max(0, days - cr().eve), rush = short ? Math.max(1, Math.round(base * 0.5 * short / days)) : 0;
+  const A = fixList(), no = H.fixNo || (H.fixNo = {}), S = A.filter((g) => !no[g.k]), small = S.filter((g) => !g.days).length, big = S.reduce((a, g) => a + g.days, 0), gd = cr().gd, days = big + (small && !(gd && gd[0] === mkKey(cr()) && gd[1] === cr().eve) ? 1 : 0), base = Math.round(S.reduce((a, g) => a + g.cost, 0) * labour()), short = Math.max(0, days - cr().eve), rush = short ? Math.max(1, Math.round(base * 0.5 * short / days)) : 0;
   return { A, S, small, big, days, base, short, rush, v: base + rush };
 }
 const dayS = (n) => n + (n > 1 ? ' journées' : ' journée');
 function garageRows() {
   const c = cr(), P = fixPlan(), no = H.fixNo; if (!P.A.length) return [];
   const why = !P.S.length ? 'Coche quelque chose.' : (P.small && P.big ? 'Les petites affaires ensemble, une journée. ' + (P.big > 1 ? 'Les grosses, ' : 'La grosse, ') + dayS(P.big) + ' de plus.' : P.small ? P.small > 1 ? 'Rien que des petites affaires : toute dans la même journée.' : 'Une petite affaire. Tant qu\'à y être, regarde ce qui traîne d\'autre.' : P.S[0].k === 'engine' && P.big > 1 ? 'Le moteur est mort. Y faut le sortir, l\'ouvrir, pis le remettre.' : 'Une grosse job. Le lift est à toi.') + (P.short ? ' Y manque ' + dayS(P.short) + ' avant la storm : le mécano va faire la nuit, +' + money(P.rush) + '.' : '');
-  const send = { name: 'Envoyer au garage', right: P.S.length ? money(P.v) : '', send: 1, days: P.days, on: P.S.length > 0 && canPay(P.v), desc: why, act: () => { pay(P.v); for (const g of P.S) if (g.k === 'hose') c.hose = 1; else c.dmg[g.k] = 0; c.eve = Math.max(0, c.eve - P.days); H.msg = [P.short ? 'Le mécano a vu le soleil se lever.' : P.days > 1 ? 'Deux, trois cafés, pis y roule.' : 'Prêt avant le souper.', '−' + money(P.v)]; H.fixNo = {}; Audio.clang(); Save.store(); } };
+  const send = { name: 'Envoyer au garage', right: P.S.length ? money(P.v) : '', send: 1, days: P.days, on: P.S.length > 0 && canPay(P.v), desc: why, act: () => { pay(P.v); for (const g of P.S) if (g.k === 'hose') c.hose = 1; else c.dmg[g.k] = 0; c.eve = Math.max(0, c.eve - P.days); c.gd = [mkKey(c), c.eve]; H.msg = [P.short ? 'Le mécano a vu le soleil se lever.' : P.days > 1 ? 'Deux, trois cafés, pis y roule.' : 'Prêt avant le souper.', '−' + money(P.v)]; H.fixNo = {}; Audio.clang(); Save.store(); } };
   return [send, ...P.A.map((g) => ({ k: g.k, name: g.k === 'hose' ? 'la hose (patchée)' : partName(g.k), tick: !no[g.k], right: money(g.cost), bar: g.d, days: g.days, hrs: g.hrs, on: true, desc: (g.k === 'hose' ? 'Le tape tient… for now.' : g.k === 'engine' && g.days > 1 ? 'Y tourne pus. C\'est pas un bruit, c\'est un silence.' : g.part ? 'Faut changer la pièce (' + money(g.part) + ') pis la poser.' : 'De la main-d\'œuvre, c\'est toute.') + (g.days ? ' Prend ' + (g.days > 1 ? 'deux journées' : 'une journée') + ' à lui tout seul.' : ' Une petite affaire : ça rentre dans la même journée que les autres.'), act: () => { no[g.k] = !no[g.k]; Audio.blip(); } }))];
 }
 const worst = () => carGarage().sort((a, b) => b.cost - a.cost)[0] || null;
@@ -121,19 +118,18 @@ const SPOTS = [   // left to right, like the room
 ];
 function hubStreet() { loadStreet(slot().seed, slot().extra || []); dropLost(); const c = cr(), p = c && c.plan[Math.min(c.k, c.plan.length - 1)]; pickFancy(slot().seed, p ? p.z : 0); }
 const GO = SPOTS.findIndex((s) => s.k === 'go'), spots = () => SPOTS.filter((s) => !s.act || (cr().act || 1) >= s.act);
-function openHub() { if (cr().fin) return showFin(); if (heirDue()) return startHeir(); if (H.after === 'parade') { H.after = null; return startParade(); } G.easyN = null; hubStreet(); paintTruck(); G.state = 'hub'; Object.assign(H, { sel: 5, open: null, cur: 0, msg: null, sure: null, sureGo: false }); H.sel = GO; Fam.A = null; H.linesN = null; Hw.tod = clamp(1 - cr().eve / Math.max(1, cr().eveN || 2), 0, 1); Hw.peds = []; Hw.car = null; if (cr().news && cr().news.r && cr().q && cr().q.length) cr().news = cr().q.shift(); if (cardOf(cr()) && !cr().news.r) { H.open = 'news'; } if (own('quatre') && !cr().act) startAct2(); Audio.musicOn = true; Audio.engine(false, 0, 0); Audio.blade(0, 0, 0); Audio.tires(0); }
-function startNight() { Save.store(); resetNight(slot().seed); miracleNight(); if (fl().nogo === cr().y && G.plan && G.plan.noel) G.st.noel = 'out'; G.state = 'play'; G.hint = 8; Audio.musicOn = false; const p = cr().plan[cr().k]; toast(dateS(dayAt(cr(), p.d), true) + ' · ' + p.cm + ' cm', 4); }
+function openHub() { if (cr().fin) return showFin(); if (heirDue()) return startHeir(); if (H.after === 'parade') { H.after = null; return startParade(); } G.easyN = null; hubStreet(); paintTruck(); G.state = 'hub'; Object.assign(H, { sel: 5, open: null, cur: 0, msg: null, sure: null, sureGo: false }); H.sel = GO; Fam.A = null; H.linesN = null; Hw.tod = clamp(1 - cr().eve / Math.max(1, cr().eveN || 2), 0, 1); Hw.peds = []; Hw.car = null; if (cr().news && cr().news.r && cr().q && cr().q.length) cr().news = cr().q.shift(); if (cardOf(cr()) && !cr().news.r) { H.open = 'news'; } Audio.musicOn = true; Audio.engine(false, 0, 0); Audio.blade(0, 0, 0); Audio.tires(0); }
+function startNight() { Save.store(); resetNight(slot().seed); miracleNight(); dindeNight(); if (fl().nogo === cr().y && G.plan && G.plan.noel) G.st.noel = 'out'; G.state = 'play'; G.hint = 8; Audio.musicOn = false; const p = cr().plan[cr().k]; toast(dateS(dayAt(cr(), p.d), true) + ' · ' + p.cm + ' cm', 4); }
 function hubRows() {   // what the open panel lists
   const c = cr();
   if (H.open === 'garage') return garageRows();
-  if (H.open === 'cata') return gearNow().map((q) => ({ name: q.name, right: own(q.k) ? '✓' : money(q.cost), done: own(q.k), on: !own(q.k) && canPay(q.cost), desc: q.desc, act: () => { if (q.cost > 500 && H.sure !== q.k) { H.sure = q.k; H.msg = ['Tu vides la jarre pour vrai ?', kbz('✕ encore')]; return Audio.blip(); } H.sure = null; pay(q.cost); c.up[q.k] = true; if (q.k === 'hose') c.hose = 1; if (q.k === 'quatre') { c.dmg = {}; paintTruck(); } H.msg = null; Audio.ding(); Save.store(); if (q.k === 'quatre' && !c.act) startAct2(); } }));
   if (H.open === 'cal') return evesNow().map((q) => ({ k: q.k, name: q.name, right: q.right(), on: c.eve > 0, desc: q.desc, act: () => evening(q.k) }));
   if (H.open === 'crew') return crewRows(); if (H.open === 'marche') return marketRows(); if (H.open === 'go') return goRows();
   if (H.open === 'phone') return World.clients.map((q) => ({ q, on: true, act: () => askForf(q) }));
   return [];
 }
 function hubInput(inp) {
-  const c = cr(), e = inp.e; H.t += 1 / 60; homeStep(1 / 60); if (H.open === 'bureau') { if (co().news && co().news.length && !Bur.newsOk) { if (e.x && H.t - (H.bt || 0) > 0.3) { co().news = null; Bur.newsOk = 1; Audio.blip(); } return; } return burInput(e); } if (H.open === 'arrive') return arriveInput(e); if (H.open !== H.lo) { H.lo = H.open; H.lt = H.t; } if (e.x && H.t - H.lt < 0.25 && H.t > 0.5) return;
+  const c = cr(), e = inp.e; H.t += 1 / 60; homeStep(1 / 60); if (H.open === 'bureau') { if (co().news && co().news.length && !Bur.newsOk) { if (e.x && H.t - (H.bt || 0) > 0.3) { co().news = null; Bur.newsOk = 1; Audio.blip(); } return; } return burInput(e); } if (H.open === 'visite') return visitInput(e); if (!H.open && H.t > 0.8 && visitDue()) return startVisit(); if (H.open === 'cata') return cataInput(e); if (H.open === 'garage') { if (e.l1 || e.r1) { H.gt = H.gt ? 0 : 1; H.msg = null; H.sure = null; H.cur = 0; if (H.gt) swOpen(); return Audio.blip(); } if (H.gt) { if (!H.sw) swOpen(); return swInput(e); } } if (H.open !== H.lo) { H.lo = H.open; H.lt = H.t; } if (e.x && H.t - H.lt < 0.25 && H.t > 0.5) return;
   if (e.opt && H.open && H.open !== 'news' && H.open !== 'act') e.o = true;
   if (H.open === 'news') { const N = cardOf(c); if (!N) { H.open = null; return; } if (H.nk !== (c.news.r ? 2 : 1)) { H.nk = c.news.r ? 2 : 1; H.nt = H.t; } if (H.t - H.nt < 0.4) return; if (c.news.r) { if (e.x || e.o) { H.nk = 0; H.nt = H.t; Audio.blip(); if (c.q && c.q.length) { c.news = c.q.shift(); H.cur = 0; Save.store(); } else { H.open = H.actN === 3 ? 'act' : null; if (H.after === 'parade') { H.after = null; return startParade(); } } } return; } if (N.b && (e.left || e.right || e.up || e.down)) { H.cur = 1 - (H.cur > 0 ? 1 : 0); Audio.blip(); } if (e.x) { c.news.r = (H.cur && N.b ? N.b : N.a)[1](); H.cur = 0; Audio.ding(); Save.store(); } return; }
   if (H.open === 'act') { if (e.x && H.actN === 3) { H.actN = 0; openBureau(); return; } if (e.x) { H.open = c.news && !c.news.r ? 'news' : 'crew'; H.cur = 0; Audio.blip(); } return; }
@@ -148,7 +144,7 @@ function hubInput(inp) {
   if (e.o) { if (H.sel !== GO) { H.sel = GO; Audio.blip(); } return; }
   if (e.opt) { Save.store(); resetNight(); G.state = 'title'; G.sel = 0; Audio.blip(); return; }
   if (e.left || e.right || e.up || e.down) H.sureGo = false;
-  if (e.x) { const k = SP[H.sel].k; Audio.blip(); if (k === 'go') { if (c.eve > 0 && c.eve === c.eveN && !H.sureGo) { H.sureGo = true; return; } H.sureGo = false; if (act2() && (c.crew || c.crew2)) { H.open = 'go'; H.cur = 0; H.msg = null; return; } return startNight(); } if (k === 'bureau') { H.bt = H.t; Bur.newsOk = 0; return openBureau(); } H.open = k; H.cur = 0; H.msg = null; }
+  if (e.x) { const k = SP[H.sel].k; Audio.blip(); if (k === 'garage') { H.gt = 0; H.sw = null; } if (k === 'cata') { H.ti = null; H.tab = H.tab || 0; } if (k === 'go') { if (c.eve > 0 && c.eve === c.eveN && !H.sureGo) { H.sureGo = true; return; } H.sureGo = false; if (act2() && (c.crew || c.crew2)) { H.open = 'go'; H.cur = 0; H.msg = null; return; } return startNight(); } if (k === 'bureau') { H.bt = H.t; Bur.newsOk = 0; return openBureau(); } H.open = k; H.cur = 0; H.msg = null; }
 }
 // the drawing lives in home.js (the room) and panels.js (what's on the table)
 // what moved in the jar between a night and the next one: gear, garage, roofs, forfaits, news
