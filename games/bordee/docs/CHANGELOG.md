@@ -1,5 +1,11 @@
 # La Grande Embordée: what changed
 
+New in 1.0.1: Facts checked, leftovers cleaned up.
+
+- **The fridge.** 23 more winters checked against sources. The long strike at the Olympic Stadium was in 1975, not 1974, so it moved. Three lines that said more than the sources do were toned down (2000, 2023, 2025). Twelve details still come from general knowledge; they're listed in `docs/HISTOIRE.md`.
+- **Screenshots.** Five old ones from before the redraws are gone; the fridge, the catalogue and the summer are in the README.
+- The four-in-one file is rebuilt with the same corrections.
+
 New in 1.0: The whole career, from 1965 to 2040, with its own music. And the first Maison Perron game that is also a book, an album and a poster, all in the same file.
 
 - **A score.** Fifteen original tunes, one per place and period: a reel for the title, a waltz for the kitchen of 1965, a slow one for the 90s, glass and bells for the 2030s, a jig for spring, an organ for the office, a march for the old Sicard, and one that only plays under the green sky of March 13, 1989. They're synthesized live, like everything else. On or off in the title menu.
