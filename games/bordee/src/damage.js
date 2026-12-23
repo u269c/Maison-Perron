@@ -102,7 +102,7 @@ function zoneParts(idx) {
   return [['body', 1], ['steer', 0.15]];
 }
 function hurt(part, amt) {
-  if (part === 'blade' && own('couteau')) amt *= 0.5;
+  { const V = gv(); amt *= V.tough; if (part === 'blade') amt *= V.hard; }
   const D = Truck.dmg, was = D[part]; D[part] = Math.min(1, D[part] + amt * (0.8 + Math.random() * 0.4));
   const crossed = (t) => was < t && D[part] >= t;
   if (easy()) { if ((part === 'lightL' || part === 'lightR') && crossed(0.5)) Audio.glass(); return; }
@@ -125,7 +125,7 @@ function impact(hit, v, idx, scrape = false) {
   const amt = (kiss ? 0 : [0, 0.05, 0.18, 0.45][lvl]) * (HARD[w.type] || 1) * (scrape ? 0.45 : 1); let main = null, mainA = 0;
   for (const [part, k] of zoneParts(idx)) { hurt(part, amt * k); if (amt * k > mainA) { mainA = amt * k; main = part; } }
   if (lvl >= 2) hurt('steer', amt * 0.12);
-  P.stress += amt * (idx >= 11 ? 1.2 : 0.4);
+  if (kmh > 23 && idx >= 8 && !scrape && !easy()) P.stress += gv().H.h * (idx >= 11 ? 1 : 0.5);
   // a dent where it touched, in the truck's own frame
   if (idx < 11 && lvl >= 1) { const c = Math.cos(P.th), s = Math.sin(P.th), dx = hit.x - P.x, dy = hit.y - P.y; P.dents.push({ x: clamp(dx * c + dy * s, -TRK.L / 2 + 2, TRK.L / 2 - 3), y: clamp(-dx * s + dy * c, -TRK.W / 2 + 1, TRK.W / 2 - 2), l: lvl, r: Math.random() }); if (P.dents.length > 24) P.dents.shift(); }
   // what happens to the other side
@@ -241,13 +241,13 @@ function drawTruckDamage() {   // inside drawTruck's transform
   const P = Truck, D = P.dmg;
   for (const d of P.dents) { ctx.fillStyle = 'rgba(16,14,18,' + (0.35 + d.l * 0.15) + ')'; ctx.fillRect(d.x - d.l, d.y - 1, 1 + d.l * 2, 2); ctx.fillStyle = 'rgba(210,214,220,0.8)'; ctx.fillRect(d.x - d.l + 1, d.y - 1, d.l, 1); }
   if (D.front > 0.25) { ctx.fillStyle = 'rgba(16,14,18,0.6)'; ctx.fillRect(TRK.L / 2 - 4, -8, 3, 16 * Math.min(1, D.front)); }
-  for (const [k, y] of [['lightL', -14], ['lightR', 10]]) if (D[k] >= 0.5) { ctx.fillStyle = 'rgb(30,30,36)'; ctx.fillRect(31, y, 3, 4); ctx.fillStyle = 'rgb(200,220,240)'; ctx.fillRect(32, y + 1, 1, 1); }
+  for (const [k, y] of [['lightL', 2 - TRK.W / 2], ['lightR', TRK.W / 2 - 6]]) if (D[k] >= 0.5) { const hx = TRK.L / 2 - 11; ctx.fillStyle = 'rgb(30,30,36)'; ctx.fillRect(hx, y, 3, 4); ctx.fillStyle = 'rgb(200,220,240)'; ctx.fillRect(hx + 1, y + 1, 1, 1); }
 }
-function drawBladeShape(lift, col, hi, lo) {   // the moldboard, bowed and nicked by what it hit
+function drawBladeShape(lift, col, hi, lo, H1 = 18.5) {   // the moldboard, bowed and nicked by what it hit
   const D = Truck.dmg, bow = D.blade * 5, x0 = -2 - lift * 0.3;
-  ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(x0, -18.5); ctx.lineTo(x0 + 5, -18.5); ctx.lineTo(x0 + 5 + bow, 0); ctx.lineTo(x0 + 5, 18.5); ctx.lineTo(x0, 18.5); ctx.lineTo(x0 + bow, 0); ctx.fill();
-  ctx.fillStyle = hi; ctx.fillRect(x0 + 3 + bow * 0.5, -18.5, 1, 37); ctx.fillStyle = lo; ctx.fillRect(x0 - 1, -18.5, 1, 37);
-  if (D.blade > 0.15) { const r = mulberry(7); ctx.fillStyle = 'rgb(40,34,24)'; for (let k = 0; k < D.blade * 8; k++) ctx.fillRect(x0 + 4 + bow * 0.4, -17 + r() * 34, 2, 2); }
+  ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(x0, -H1); ctx.lineTo(x0 + 5, -H1); ctx.lineTo(x0 + 5 + bow, 0); ctx.lineTo(x0 + 5, H1); ctx.lineTo(x0, H1); ctx.lineTo(x0 + bow, 0); ctx.fill();
+  ctx.fillStyle = hi; ctx.fillRect(x0 + 3 + bow * 0.5, -H1, 1, H1 * 2); ctx.fillStyle = lo; ctx.fillRect(x0 - 1, -H1, 1, H1 * 2);
+  if (D.blade > 0.15) { const r = mulberry(7); ctx.fillStyle = 'rgb(40,34,24)'; for (let k = 0; k < D.blade * 8; k++) ctx.fillRect(x0 + 4 + bow * 0.4, -H1 + 1.5 + r() * (H1 * 2 - 3), 2, 2); }
 }
 function drawDamageParts(cam) {   // under the lighting: dust, chips, snow, trash, water, steam
   for (const p of G.parts) { const a = clamp(p.t / (p.t0 || 1), 0, 1), x = p.x - cam;

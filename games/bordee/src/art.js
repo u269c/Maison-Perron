@@ -189,9 +189,9 @@ function facade(b, e, l, x, y, w, h, c, floors, shop, seed) {
 }
 
 // ── the pickup: 1965, two-tone, a gumball beacon on the cab, a straight blade ──
-const TRK = { L: 84, W: 32 };
+const TRK = { L: 84, W: 32 }, TRM = { L: 84, W: 32 };   // yours tonight; and the middle size, for everybody else's
 function truckSprite(col = [176, 40, 36], two = [232, 224, 196]) {
-  const L = TRK.L, Wd = TRK.W, [c, x] = mk(L, Wd + 6), o = 3;
+  const L = 84, Wd = 32, [c, x] = mk(L, Wd + 6), o = 3;
   const F = (a, b, w, h, cc) => { x.fillStyle = rgb(cc); x.fillRect(a, b, w, h); };
   const hi = col.map((v) => Math.min(255, v * 1.3)), dk = col.map((v) => v * 0.4);
   F(0, o, 77, Wd, dk); F(1, o + 1, 75, Wd - 2, col); F(2, o + 1, 73, 1, hi);
