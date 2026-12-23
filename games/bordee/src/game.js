@@ -39,7 +39,7 @@ function events(dt) {
   if (m >= 318 && !E.cityWarn) { E.cityWarn = 1; say(any(['On passe. Tassez-vous.', 'La grosse s\'en vient. Tes driveways vont y goûter.', 'La Ville ! Ce qui est clean le sera pus.', 'Trois heures et demie. C\'est notre tour.']), { w: 'La Ville', d: 4, r: 4 }); Audio.horn(); const y = Truck.y - yo(Truck.x); if (Math.abs(Truck.v) < 0.5 && y > 214 && y < 316) toast('Reste pas parké dans la rue : a va te tasser.', 4, { r: 4 }); }
   if (m >= 330 && !E.cityE) { E.cityE = 1; G.agents.push({ kind: 'plow', x: -80, y: LANE_S + 4, dir: 1, w: 120, h: 44, vmax: 9, v: 4, ang: 0.6, half: 30, honk: 0, solid: true }); }
   if (m >= 348 && !E.cityW) { E.cityW = 1; G.agents.push({ kind: 'plow', x: WW + 80, y: LANE_N - 4, dir: -1, w: 120, h: 44, vmax: 9, v: 4, ang: 0.6, half: 30, honk: 0, solid: true }); }
-  if (m >= 420 && m < 440 && !E.milk && Math.hypot(Truck.x - World.milkX, Truck.y - 222 - yo(World.milkX)) > 120) { E.milk = 1; G.agents.push({ kind: 'milk', x: World.milkX, y: 222 + yo(World.milkX), w: 70, h: 30, solid: true, until: 452 }); toast(T('tMilk'), 2.4); }
+  if (m >= 420 && m < 440 && !E.milk && Math.hypot(Truck.x - World.milkX, Truck.y - 222 - yo(World.milkX)) > 120) { E.milk = 1; G.agents.push({ kind: 'milk', x: World.milkX, y: 222 + yo(World.milkX), w: 70, h: 30, solid: true, until: 452 }); toast(DAWNER[ageNow()][0], 2.4); }
   if (Truck.fuel < 9 && !E.fuelLow) { E.fuelLow = 1; toast(T('tFuelLow'), 3.4, { r: 4 }); }
   if (Truck.fuel <= 0 ) { G.skip = 40; G.skipWhy = T('tDry'); ach('seche'); Truck.fuel = 10; bill(3); }
   // the hose: stress builds when the blade bulldozes at too little angle or the truck takes hits
@@ -263,19 +263,19 @@ function drawScene(withTruck = true) {
     if (a.marks) drawCarMarks(Object.assign({ y: a.y - a.h / 2 }, a), x - a.w / 2);
   }
   drawLife(cam);
-  if (withTruck) drawTruck(cam);
+  if (withTruck) { if (G.state === 'play') camLines(cam); drawTruck(cam); }
   drawDamageParts(cam);
   for (const p of G.parts) { if (p.kind === 'spray') { ctx.fillStyle = 'rgba(244,248,255,0.95)'; ctx.fillRect(p.x - cam, p.y, 2, 2); } else if (p.kind === 'puff') { ctx.fillStyle = `rgba(200,200,210,${p.t})`; ctx.fillRect(p.x - cam, p.y, 3, 3); } }
   ctx.drawImage(Bake.over, cam, 0, VW, VH, 0, 0, VW, VH);
   // night: ambient + lamps + headlights, multiplied in
   lx.globalCompositeOperation = 'source-over'; lx.fillStyle = ambOf(); lx.fillRect(0, 0, VW, VH);
-  lx.globalCompositeOperation = 'lighter'; if (Dw.on) lx.globalAlpha = 1 - 0.85 * Dw.sun; lx.drawImage(Bake.light, cam, 0, VW, VH, 0, 0, VW, VH);
-  if (withTruck) truckLights(lx, cam); lx.globalAlpha = 1;
+  lx.globalCompositeOperation = 'lighter'; { const bo = blackout(); if (Dw.on) lx.globalAlpha = 1 - 0.85 * Dw.sun; else if (bo > 0) lx.globalAlpha = 1 - bo * (0.93 + 0.07 * Math.sin(G.t * 31) * (bo < 1 ? 6 : 0)); } lx.drawImage(Bake.light, cam, 0, VW, VH, 0, 0, VW, VH);
+  if (!Dw.on) lx.globalAlpha = 1; if (withTruck) truckLights(lx, cam); lx.globalAlpha = 1;
   lifeLights(lx, cam);
   drawDamageLights(lx, cam);
   for (const a of G.agents) if (a.kind === 'plow') { const x = a.x - cam, fx = x + a.dir * (a.w / 2 + 6); headCone(lx, fx, a.y, (a.dir > 0 ? 0 : Math.PI) + (a.th || 0), 200, 0.75); amber(lx, x + a.dir * 18, a.y, 90, 0.5 + 0.5 * Math.sin(G.t * 9)); }
   ctx.globalCompositeOperation = 'multiply'; ctx.drawImage(LC, 0, 0); ctx.globalCompositeOperation = 'source-over';
-  ctx.drawImage(Bake.emis, cam, 0, VW, VH, 0, 0, VW, VH); drawWindows(cam);
+  { const bo = blackout(); if (bo < 1) { ctx.globalAlpha = 1 - bo; ctx.drawImage(Bake.emis, cam, 0, VW, VH, 0, 0, VW, VH); ctx.globalAlpha = 1; } } drawWindows(cam);
   if (withTruck) truckEmis(cam);
   drawDamageGlow(cam); if (withTruck && !Dw.on) { drawDoors(cam); drawJobs(cam); drawPops(cam); }
   if (withTruck && G.coach && G.coach.stage < 4) coachArrow(cam);
@@ -322,7 +322,7 @@ function truckEmis(cam) {
 
 // ── HUD and screens ────────────────────────────────────────────────────
 function panel(x, y, w, h, a = 0.86) { if (G.state === 'play') { const k = ctx.globalAlpha; plate(x, y, w, h); ctx.globalAlpha = k; return; } ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(x + 4, y + 4, w, h); ctx.fillStyle = `rgba(12,17,26,${a})`; ctx.fillRect(x, y, w, h); ctx.strokeStyle = 'rgb(244,247,250)'; ctx.lineWidth = 2; ctx.strokeRect(x + 1, y + 1, w - 2, h - 2); }
-function txt(s, x, y, size = 18, col = '#f4f7fa', align = 'left', w = 700, font = UIF) { ctx.font = `${w} ${size}px ${font}`; ctx.fillStyle = col; ctx.textAlign = align; ctx.textBaseline = 'middle'; ctx.fillText(s, x, y); ctx.textAlign = 'left'; }
+function txt(s, x, y, size = 18, col = '#f4f7fa', align = 'left', w = 700, font = UIF) { s = pz(s); ctx.font = `${w} ${size}px ${font}`; ctx.fillStyle = col; ctx.textAlign = align; ctx.textBaseline = 'middle'; ctx.fillText(s, x, y); ctx.textAlign = 'left'; }
 function house(x, y, st) { const col = { todo: '#ff8a2a', done: '#7cf59a', refilled: '#ffc94a', late: '#ff6a5a' }[st]; ctx.fillStyle = col; ctx.fillRect(x, y + 6, 14, 10); ctx.beginPath(); ctx.moveTo(x - 2, y + 7); ctx.lineTo(x + 7, y); ctx.lineTo(x + 16, y + 7); ctx.fill(); ctx.fillStyle = '#0c111a'; ctx.fillRect(x + 5, y + 10, 4, 6); }
 // the night at a glance: when it snows, when the city plow comes, and where you are in it
 function forecast(x, y, w) {
@@ -455,8 +455,8 @@ function introScreen() {
   T('intro').forEach((s, i) => wrapTxt(s, 200, 176 + i * 70, 560, 19, '#2a1a10'));
   txt(T('go'), 760, 404, 19, '#8a3a1a', 'right', 900);
 }
-function txtFit(s, x, y, size, col, max, weight = 700) { ctx.font = `${weight} ${size}px ${UIF}`; const w = ctx.measureText(s).width; txt(s, x, y, w > max ? size * max / w : size, col, 'left', weight); }
-function wrapTxt(s, x, y, w, size, col) { ctx.font = `700 ${size}px ${UIF}`; const words = s.replace(/« /g, '«\u00a0').replace(/ ([»!?:;])/g, '\u00a0$1').split(' '); let line = '', yy = y; for (const wd of words) { const t = line ? line + ' ' + wd : wd; if (ctx.measureText(t).width > w && line) { txt(line, x, yy, size, col); line = wd; yy += size + 6; } else line = t; } if (line) txt(line, x, yy, size, col); return yy; }
+function txtFit(s, x, y, size, col, max, weight = 700) { s = pz(s); ctx.font = `${weight} ${size}px ${UIF}`; const w = ctx.measureText(s).width; txt(s, x, y, w > max ? size * max / w : size, col, 'left', weight); }
+function wrapTxt(s, x, y, w, size, col) { s = pz(s); ctx.font = `700 ${size}px ${UIF}`; const words = s.replace(/« /g, '«\u00a0').replace(/ ([»!?:;])/g, '\u00a0$1').split(' '); let line = '', yy = y; for (const wd of words) { const t = line ? line + ' ' + wd : wd; if (ctx.measureText(t).width > w && line) { txt(line, x, yy, size, col); line = wd; yy += size + 6; } else line = t; } if (line) txt(line, x, yy, size, col); return yy; }
 function parchment(x, y, w, h) { sheet(x, y, w, h);
 }
 function zoomStep(dt) {   // slow: up close, 1.6×; cruising past 30 km/h: the whole street

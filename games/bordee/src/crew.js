@@ -28,7 +28,7 @@ const gone = () => G.state === 'play' && G.crew && (G.crew.st === 'dead' || (G.c
 const his = (q) => !!(act2() && cr().crew && cr().asg[q.gap.x] && !gone());
 function hire(id) { const c = cr(); c.crew = { id, xp: 0, nights: 0 }; c.cand = c.cand.filter((i) => i !== id); splitDoors(); H.msg = [GUYS[id].n + ' : « ' + any(['Quand est-ce qu\'on commence ?', 'Tu l\'regretteras pas.', 'Y chauffe-tu, au moins, ton truck ?']) + ' »', '−' + money(GUYS[id].wage) + ' la nuit']; Audio.ding(); Save.store(); }
 function fire() { const c = cr(), g = guy(); H.msg = [g.n + ' : « ' + any(['Ben, bonne chance avec tes chars.', 'J\'allais lâcher anyway.', 'Pas d\'rancune. Un peu, mettons.']) + ' »', '']; c.crew = null; if (!c.cand.length) rollGuys(c); Save.store(); }
-const lvlUp = (k) => { const c = cr(), g = drv(), sub = G.crew && G.crew.sub; return clamp(g[k] + (sub ? 0 : k === 'f' ? -2 * (c.crew.sour || 0) : Math.floor((c.crew.xp || 0) / 40)), 0, 5); };   // a point of speed and care every forty doors; refuse him his raise and he shows up less
+const lvlUp = (k) => { const c = cr(), g = drv(), sub = G.crew && G.crew.sub; return clamp(g[k] + (sub ? 0 : k === 'f' ? -2 * (c.crew.sour || 0) + (own('gps') ? 2 : 0) : Math.floor((c.crew.xp || 0) / 40) + (k === 'v' && own('cb') ? 1 : 0)), 0, 5); };   // a point of speed and care every forty doors; refuse him his raise and he shows up less
 
 // ── his night ──
 function crewNight() {   // from careerNight

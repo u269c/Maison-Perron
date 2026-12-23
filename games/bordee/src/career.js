@@ -39,15 +39,16 @@ function planWinter(c, seed) {
   }
   // Christmas Eve: always the second storm of the first winter, one winter out of two after that
   const d24 = 7 - c.b0; if (!c.wn) c.plan[1].noel = 1; else if (r() < 0.5) { const i = c.plan.findIndex((p, k) => k && c.plan[k - 1].d <= d24 - 4 && (k === STORMS_N - 1 || c.plan[k + 1].d >= d24 + 4)); if (i > 0) { c.plan[i].d = d24; c.plan[i].noel = 1; } }
+  yearSnow(c, seed);
 }
 // ── start and end of a night ──
 function careerNight() {   // called at the end of resetNight, once the street is there
   const c = cr(); G.date = null; if (!c) return; const p = c.plan[c.k] || c.plan[0], P = Truck; G.date = [dateS(dayAt(c, p.d)), dateS(dayAt(c, p.d, 1))];
   G.cash = c.cash; G.rep = c.rep; if (!easy()) { for (const k of PART_KEYS) P.dmg[k] = c.dmg[k] || 0; P.hose = own('hose') ? 1 : c.hose; }
-  crewNight(); G.gar0 = garageTotal(); P.drive = own('quatre') && !c.two ? 'awd' : 'rwd'; P.cap = own('ailes') ? 2.7 : 2.0; paintTruck(); for (const q of World.clients) { q.raise = c.raise[q.gap.x] || 0; q.forf = c.forf[q.gap.x] || 0; }
+  crewNight(); G.gar0 = garageTotal(); P.drive = own('quatre') && !c.two ? 'awd' : 'rwd'; P.cap = own('lamev') ? 3.4 : own('ailes') ? 2.7 : 2.0; paintTruck(); for (const q of World.clients) { q.raise = c.raise[q.gap.x] || 0; q.forf = c.forf[q.gap.x] || 0; }
 }
 function dropLost() { const c = cr(); if (!c || !c.lost.length) return; World.clients = World.clients.filter((q) => { const gone = c.lost.includes(q.gap.x); if (gone) q.gap.client = null; return !gone; }); World.clients.forEach((q, k) => { q.k = k; q.gap.client = k; }); }
-const grip = () => cr() ? (own('pneus') ? 1.25 : 1) * (own('sable') ? 1.07 : 1) : 1;
+const grip = () => cr() ? (own('pneus') ? 1.25 : 1) * (own('sable') ? 1.07 : 1) * (G.plan && G.plan.ice ? 0.72 : 1) : 1;
 function paintTruck() { const four = own('quatre'); if (paintTruck.now === four) return; paintTruck.now = four; TRUCKC = four ? truckSprite([46, 98, 68], [214, 210, 188]) : truckSprite(); if (TRUCK3) { const x = TRUCK3.getContext('2d'); x.clearRect(0, 0, TRUCK3.width, TRUCK3.height); x.drawImage(TRUCKC, 0, 0, TRUCK3.width, TRUCK3.height); } }
 function careerEnd(net) {   // called at the end of endNight
   const c = cr(); G.left = []; if (!c) return; const s = G.st, P = Truck, p = c.plan[c.k]; c.lost = c.lost.filter((x) => !(G.signed || []).includes(x));
@@ -77,7 +78,7 @@ function evening(k) {
   if (k === 'toit') { pay(-12.5); H.msg = ['Le toit est clean. T\'as le dos en compote.', '+12,50 $']; }
   else if (k === 'truck') { const g = worst(); if (!g) { H.msg = ['Y a rien de cassé. Profites-en !', '']; return Audio.bad(); } if (g.part > 0 && !canPay(g.part)) { H.msg = ['Y te manque le cash pour la pièce.', money(g.part)]; return Audio.bad(); } pay(g.part); c.dmg[g.k] = 0; H.msg = ['Tu répares ' + partName(g.k) + ' toi-même.', g.part ? '−' + money(g.part) : 'gratis']; Audio.clang(); }
   else if (k === 'portes') { const o = doorOdds(), F = freeGaps(); if (Math.random() < o) { const g = F[Math.random() * F.length | 0], s = slot(); s.extra = s.extra || []; s.extra.push(g.x); hubStreet(); const n = World.clients.find((q) => q.gap.x === g.x); H.msg = [(n ? n.name : 'Un voisin') + ' signe avec toi !', '+1 client']; ach('signe'); if (World.clients.length >= 10) ach('dix'); } else { for (const q of World.clients) c.mood[q.gap.x] = Math.min(5, (c.mood[q.gap.x] == null ? 3 : c.mood[q.gap.x]) + 1); H.msg = ['Pas de nouveau client, mais le monde t\'aime la face.', 'tous +♥']; } }
-  else { c.fam++; c.sup = (c.sup || 0) + 1; c.fw = (c.fw || 0) + 1; c.rest = true; H.msg = [SUPPER[(c.sup - 1) % SUPPER.length], 'reposé']; }
+  else { c.fam++; c.sup = (c.sup || 0) + 1; c.fw = (c.fw || 0) + 1; c.rest = true; H.msg = [supperNow(c.sup, c.y), 'reposé']; }
   c.eve--; Audio.ding(); Save.store();
 }
 // ── the phone ──
@@ -104,7 +105,7 @@ function startNight() { Save.store(); resetNight(slot().seed); G.state = 'play';
 function hubRows() {   // what the open panel lists
   const c = cr();
   if (H.open === 'garage') { const g = carGarage().sort((a, b) => b.cost - a.cost), all = g.reduce((a, q) => a + q.cost, 0), R = g.map((q) => ({ name: partName(q.k), right: money(q.cost), bar: q.d, on: canPay(q.cost), desc: q.part ? 'Faut changer la pièce (' + money(q.part) + ') pis la poser.' : 'De la main-d\'œuvre, c\'est toute.', act: () => { pay(q.cost); c.dmg[q.k] = 0; Audio.clang(); } })); if (g.length > 1) R.unshift({ name: 'Tout réparer', right: money(all), on: canPay(all), desc: 'Le garage au coin s\'occupe de tout. Prêt pour la prochaine storm.', act: () => { pay(all); c.dmg = {}; Audio.clang(); } }); if (c.hose < 1 && !own('hose')) R.push({ name: 'la hose (patchée)', right: money(17.5), on: canPay(17.5), desc: 'Le tape tient… for now.', act: () => { pay(17.5); c.hose = 1; Audio.clang(); } }); return R; }
-  if (H.open === 'cata') return GEAR.map((q) => ({ name: q.name, right: own(q.k) ? '✓' : money(q.cost), done: own(q.k), on: !own(q.k) && canPay(q.cost), desc: q.desc, act: () => { if (q.cost > 500 && H.sure !== q.k) { H.sure = q.k; H.msg = ['Tu vides la jarre pour vrai ?', kbz('✕ encore')]; return Audio.blip(); } H.sure = null; pay(q.cost); c.up[q.k] = true; if (q.k === 'hose') c.hose = 1; if (q.k === 'quatre') { c.dmg = {}; paintTruck(); } H.msg = null; Audio.ding(); Save.store(); if (q.k === 'quatre' && !c.act) startAct2(); } }));
+  if (H.open === 'cata') return gearNow().map((q) => ({ name: q.name, right: own(q.k) ? '✓' : money(q.cost), done: own(q.k), on: !own(q.k) && canPay(q.cost), desc: q.desc, act: () => { if (q.cost > 500 && H.sure !== q.k) { H.sure = q.k; H.msg = ['Tu vides la jarre pour vrai ?', kbz('✕ encore')]; return Audio.blip(); } H.sure = null; pay(q.cost); c.up[q.k] = true; if (q.k === 'hose') c.hose = 1; if (q.k === 'quatre') { c.dmg = {}; paintTruck(); } H.msg = null; Audio.ding(); Save.store(); if (q.k === 'quatre' && !c.act) startAct2(); } }));
   if (H.open === 'cal') return EVES.map((q) => ({ name: q.name, right: q.right(), on: c.eve > 0, desc: q.desc, act: () => evening(q.k) }));
   if (H.open === 'crew') return crewRows();
   if (H.open === 'phone') return World.clients.map((q) => ({ q, on: true, act: () => askForf(q) }));

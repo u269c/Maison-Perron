@@ -1,5 +1,25 @@
 # La Grande Embordée: what changed
 
+New in 0.21: The years. The game now runs on real winters, real prices, and a street that ages.
+
+Snow and money (src/years.js)
+- Every winter from 1965 to 2015 uses the snowfall measured in Montréal; after that, the winter 50 years earlier, give or take 20 %. A 349 cm winter has heavier nights than a 122 cm one.
+- Prices follow Statistics Canada's consumer price index (18-10-0005-01), then 2 % a year. A 31 $ job in 1965 is 116 $ in 1985 and 303 $ in 2025.
+- Five storms from history have their own night: 4 March 1971, the ice storm of January 1998, December 2007, and the winters of 2016 and 2024. In the ice storm the street lamps and the windows go out one after the other, and there's 28 % less grip.
+
+The street
+- Parked cars change shape and colour by decade, street lamps go from mercury to sodium to LED, shops change hands, and the milkman becomes the paper boy, then the parcel van.
+- The plates follow: enamel, then grey plastic, then black glass.
+- New gear arrives with its year: the CB (1974), the V-blade (1988), the cell phone (1995), the GPS (2006), the backup camera (2016).
+
+The kitchen (src/saga.js, src/home.js)
+- Louise grows up, hair turns grey, Max is born, then Rose. Cats come and go. Who talks, and what about, changes with the year.
+- About 55 new morning cards for the later years, one line for every year up to 2025, new suppers.
+- When there's no child to draw, the page of the night carries a photo of the street taken at 7:00, and spring is a page of the family album with the real snowfall. Max and Rose write their own compositions.
+
+Debug: start on 4 March 1971 or 5 January 1998, any year, all the gear of that year.
+Tested: every winter from 1965 to 2040 (plan, prices, cards, kitchen, spring), v19.py and qa18.py, and 11 careers of 9 nights started in 1965, 1978, 1995, 1997, 2010 and 2026.
+
 New in 0.20: The mornings, the night in metal, and a kitchen that's alive.
 
 7:00 (src/dawn.js)

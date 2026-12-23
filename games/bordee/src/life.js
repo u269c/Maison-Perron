@@ -55,7 +55,7 @@ function pedStep(p, dt) {
   if (p.dog) { const D = p.dog, tx = p.x + p.face * 15 + Math.sin(p.t * 0.9) * 7, ty = p.y + 4 + Math.sin(p.t * 1.3) * 3; D.x = lerp(D.x, tx, clamp(dt * 3, 0, 1)); D.y = lerp(D.y == null ? p.y : D.y, ty, clamp(dt * 3, 0, 1)); if (near2(p.x, p.y, 110)) { if (Math.random() < dt * 0.7) { Audio.tone(300, 0.09, 'sawtooth', 0.06, 0.6); Audio.tone(280, 0.09, 'sawtooth', 0.06, 0.6, 0.14); p.say = { s: 'Wouf !', t: 0.9 }; } if (Math.abs(mv) < 0.3) { p.pet = (p.pet || 0) + dt; if (p.pet > 2) ach('chien'); } } }
 }
 // ── cars that go somewhere ──
-function autoCol(o = {}) { const col = o.col || any(CARC), roof = o.roof || (Math.random() < 0.5 ? [232, 228, 214] : col.map((v) => v * 0.85)); return { col, roof }; }
+function autoCol(o = {}) { const col = o.col || carHue(any(CARC)), roof = o.roof || (!ageNow() && Math.random() < 0.5 ? [232, 228, 214] : col.map((v) => v * 0.85)); return { col, roof }; }
 function addAuto(dir, o = {}) {   // it drives itself in agentStep, like the city's machines but polite
   const c = autoCol(o), w = o.w || 84, a = Object.assign({ kind: 'auto', x: dir > 0 ? -90 : WW + 90, y0: dir > 0 ? LANE_S : LANE_N, dir, w, h: 28, vmax: rn(5, 7.5), v: 5, ang: 0, half: 0, honk: 0, solid: true, o: 0, th: 0, mode: 'go', col: c.col, roof: c.roof }, o);
   a.spr = a.spr || carSprite({ w, h: 28, col: c.col, roof: c.roof, dir }); a.y = a.y0 + yo(a.x) + a.o; a.goal = 0; G.agents.push(a); return a;
@@ -218,7 +218,8 @@ function lifeLights(l, cam) {
 function winDo(w) { const s = Math.floor((G.min + (w.x * 13 % 25)) / 25), h = ((w.x * 7.13 + w.y * 3.7 + s * 91.7) * 0.6180339) % 1; const late = G.min > 150 && G.min < 420; if (h < (late ? 0.62 : 0.14)) return 9; const k = (h * 97.3) % 1; return k < 0.2 ? 1 : k < 0.4 ? 2 : k < 0.5 ? 3 : k < 0.6 ? 4 : k < 0.72 ? 5 : k < 0.8 ? 7 : 0; }
 function drawWindows(cam) {   // above the night: lights are lights
   const t = G.t, q = L.party, D = 'rgba(26,18,22,0.88)';
-  for (const w of Bake.wins || []) { const x = w.x - cam; if (x < -20 || x > VW + 20) continue; const y = w.y + yo(w.x), h = w.h, R = (a, b, ww, hh, c) => { ctx.fillStyle = c; const x0 = clamp(a, 0, 12), x1 = clamp(a + ww, 0, 12), y0 = clamp(b, 0, h); ctx.fillRect(x + x0, y + y0, x1 - x0, clamp(b + hh, 0, h) - y0); }, man = (a, b = 0) => { R(a - 2, h - 9 + b, 4, 4, D); R(a - 3, h - 5 + b, 6, 6, D); };
+  const bo = blackout();
+  for (const w of Bake.wins || []) { const x = w.x - cam; if (x < -20 || x > VW + 20) continue; if (bo > (w.x * 37 % 100) / 100) { ctx.fillStyle = 'rgb(10,14,30)'; ctx.fillRect(x, w.y + yo(w.x), 12, w.h); if (w.lit && w.x % 5 < 2) { ctx.fillStyle = `rgba(255,190,90,${0.5 + 0.2 * Math.sin(t * 6 + w.x)})`; ctx.fillRect(x + 4, w.y + yo(w.x) + w.h - 6, 4, 5); } continue; } const y = w.y + yo(w.x), h = w.h, R = (a, b, ww, hh, c) => { ctx.fillStyle = c; const x0 = clamp(a, 0, 12), x1 = clamp(a + ww, 0, 12), y0 = clamp(b, 0, h); ctx.fillRect(x + x0, y + y0, x1 - x0, clamp(b + hh, 0, h) - y0); }, man = (a, b = 0) => { R(a - 2, h - 9 + b, 4, 4, D); R(a - 3, h - 5 + b, 6, 6, D); };
     const rave = q && q.on && w.x > q.b.x && w.x < q.b.x + q.b.w;
     if (rave) { const c = [[255, 80, 140], [90, 130, 255], [255, 200, 80], [100, 240, 160]][(t * 2.1 + w.x * 0.1 | 0) % 4]; R(0, 0, 12, h, rgb(c)); const b = Math.sin(t * 6.5 + w.x) * 2 | 0; man(4, b); man(9, -b); R(1 + b / 2, h - 10 + b, 1, 5, D); continue; }
     if (!w.lit) { if (G.min > 400 && (w.x * 31 % 100) < (G.min - 400) * 0.5) { R(0, 0, 12, h, 'rgb(255,206,120)'); R(6, 0, 1, h, 'rgb(150,110,60)'); if (w.x % 3 < 1) man(6 + Math.sin(t * 0.7 + w.x) * 4); } continue; }

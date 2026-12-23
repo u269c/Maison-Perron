@@ -8,7 +8,7 @@ A retro top-down snow-removal career game in a single HTML file, played with a P
 
 ![La cuisine, between two storms](docs/screenshots/cuisine.png)
 
-**v0.20 · Act I · un hiver complet, puis l'Acte II.** Eight storms, from Friday 17 December 1965, each played from 22:00 to 07:00 on a Montréal street that is different in every new game. Gérard Perron has a used pickup, a straight blade and six or seven clients. Their driveways have to be clear before people leave for work at 7. The city plow comes by around 3:30 and fills everything back in.
+**v0.21 · Act I · un hiver complet, puis l'Acte II.** Eight storms, from Friday 17 December 1965, each played from 22:00 to 07:00 on a Montréal street that is different in every new game. Gérard Perron has a used pickup, a straight blade and six or seven clients. Their driveways have to be clear before people leave for work at 7. The city plow comes by around 3:30 and fills everything back in.
 
 What changed, version by version: [docs/CHANGELOG.md](docs/CHANGELOG.md).
 

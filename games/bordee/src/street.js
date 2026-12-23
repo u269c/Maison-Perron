@@ -82,8 +82,8 @@ function shearBake() {
   for (const q of World.cross) for (const y of [6, WH - 16]) { g.fillStyle = 'rgb(60,50,44)'; for (const px of [14, 56, 98]) g.fillRect(q.x + px, y - 2, 4, 14); for (let i = 0; i < q.w - 8; i += 12) { g.fillStyle = (i / 12) % 2 ? 'rgb(236,232,220)' : 'rgb(236,120,30)'; g.fillRect(q.x + 4 + i, y, 12, 7); } e.fillStyle = 'rgb(255,170,60)'; e.fillRect(q.x + 14, y - 5, 4, 4); e.fillRect(q.x + 98, y - 5, 4, 4); }
 }
 function loadStreet(seed, extra = []) {
-  layoutWorld(seed, extra); const key = seed + '|' + (extra || []).join();
-  if (Bake.seed !== key) { bakeWorld(); shearBake(); Bake.seed = key; }
+  layoutWorld(seed, extra); const key = seed + '|' + (extra || []).join() + '|' + ageNow();
+  if (Bake.seed !== key) { MILKC = milkSprite(); bakeWorld(); shearBake(); Bake.seed = key; }
   for (const k of ['poles', 'trees', 'hydrants', 'cans']) for (const o of World[k]) o.y += yo(o.x);
   for (const c of World.cars) c.y += yo(c.x + c.w / 2);
 }
