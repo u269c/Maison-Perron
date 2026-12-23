@@ -1,5 +1,9 @@
 # La Grande Embordée: what changed
 
+After 1.0.1: The game ships as its HTML file, nothing else.
+
+- The book, the album, the poster file and the four-in-one file are gone from the repository, with the scripts that made them. They're still in the history, at 7f63f21. The game itself didn't change.
+
 New in 1.0.1: Facts checked, leftovers cleaned up.
 
 - **The fridge.** 23 more winters checked against sources. The long strike at the Olympic Stadium was in 1975, not 1974, so it moved. Three lines that said more than the sources do were toned down (2000, 2023, 2025). Twelve details still come from general knowledge; they're listed in `docs/HISTOIRE.md`.
