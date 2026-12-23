@@ -17,7 +17,7 @@ function newStats() { return { moved: 0, km: 0, bladeKm: 0, castMax: 0, maxLoad:
 const slot = () => Save.d.slots[Save.d.cur] || null;
 const pickFancy = (sd, lvl) => { const R = mulberry(sd + 99), L = World.clients.filter((c) => c.k > 0 && !c.car); for (let n = lvl ? 2 : 1; n > 0 && L.length; n--) L.splice(R() * L.length | 0, 1)[0].picky = true; };
 function resetNight(seed) {
-  G.easyN = null; G.conv = null; G.sprint = null; G.crewT = null;
+  G.easyN = null; G.conv = null; G.sprint = null; G.amb = null; G.crewT = null;
   if (Dmg.patched) { Bake.seed = null; Dmg.patched = false; }   // a pole came down last night: repaint the street
   const sd = seed || World.seed || newSeed(), C = slot() && slot().seed === sd ? slot().car : null; G.storm = C ? C.plan[C.k] || C.plan[0] : null; G.lvl = C ? G.storm.z : level(); G.gar0 = 0;
   loadStreet(sd, slot() && slot().seed === sd ? slot().extra : []); if (C) dropLost(); resetJobs(); initSnow(storm().d0); resetLife(); trNight(); rwNight();
@@ -142,6 +142,16 @@ function update(dt) {
   if (G.state !== G.lastS) { G.lastS = G.state; G.lastST = G.t; } if (G.t - G.lastST < ({ report: 0.7, winter: 0.8, hub: 0.4 }[G.state] || 0)) return;
   if (G.state === 'trophies') return trophiesInput(inp);
   if (G.state === 'hub') return hubInput(inp);
+  if (G.state === 'heir') { Heir.t += dt; return heirInput(inp.e); }
+  if (G.state === 'temps') return tpsStep(dt, inp);
+  if (G.state === 'parade') return paradeInput(dt, inp.e);
+  if (G.state === 'fin') return finInput(dt, inp.e);
+  if (G.state === 'depart') return depInput(inp.e);
+  if (G.state === 'winter' && Fin.menu) { const R = finRows(), e = inp.e; if (e.up || e.down || e.left || e.right) { Fin.cur = (Fin.cur + (e.up || e.left ? R.length - 1 : 1)) % R.length; Audio.blip(); } if (e.o && cr().y < LASTY) Fin.menu = false; if (e.x && G.t - Fin.mt > 0.5) { Fin.menu = false; startFin(R[Fin.cur].k); } return; }
+  if (G.state === 'winter' && Tps.menu && !skipRows().length) Tps.menu = false;
+  if (G.state === 'winter' && Tps.menu) { const R = skipRows(), e = inp.e; if (e.up || e.down) { Tps.cur = (Tps.cur + (e.up ? R.length - 1 : 1)) % R.length; Audio.blip(); } if (e.o) { Tps.menu = false; Audio.blip(); } if (e.x && G.t - Tps.mt > 0.3) { Tps.menu = false; Audio.ding(); startSkip(R[Tps.cur].n); } return; }
+  if (G.state === 'winter' && inp.e.tri && canStay() && cr().y < LASTY && skipRows().length) { Tps.menu = true; Tps.cur = 0; Tps.mt = G.t; Audio.blip(); return; }
+  if (G.state === 'winter' && inp.e.x && cr().y >= LASTY) { Fin.menu = true; Fin.cur = 0; Fin.mt = G.t; Audio.blip(); return; }
   if (G.state === 'winter') { if (inp.e.x) { Audio.blip(); if (act2()) startSummer(); else { nextWinter(); openHub(); } } return; }
   if (G.state === 'desk') return dkStep(dt, inp);
   if (G.state === 'corep') { if (inp.e.x && G.t - G.lastST > 0.5) { Audio.blip(); co().last.seen = true; if (cr().k >= STORMS_N) G.state = 'winter'; else openHub(); } return; }
@@ -175,7 +185,7 @@ function update(dt) {
   relax(Truck.x - 420, Truck.x + 420); for (const a of G.agents) if (a.kind === 'plow' || a.kind === 'chen') relax(a.x - 260, a.x + 260);
   if (G.conv) { convStep(dt); if (!G.conv) return; lifeStep(dt); dmgTick(dt); zoomStep(dt); } else {
   if ((G.t * 4 | 0) !== ((G.t - dt) * 4 | 0)) clientsCheck();
-  Night.step(dt); for (const a of crews()) withU(a.unit || 1, () => crewStart(a)); interact(inp, dt); events(dt); callsStep(); tipStep(dt); jobsStep(dt); lifeStep(dt); trStep(dt); rwStep(dt); coachStep(dt); dmgTick(dt); zoomStep(dt); }
+  Night.step(dt); for (const a of crews()) withU(a.unit || 1, () => crewStart(a)); interact(inp, dt); events(dt); callsStep(); ambStep(dt); tipStep(dt); jobsStep(dt); lifeStep(dt); trStep(dt); rwStep(dt); coachStep(dt); dmgTick(dt); zoomStep(dt); }
   if (G.sprint) { sprintStep(); if (!G.sprint) return; }
   voiceStep(dt);
   // spray from the trailing end of the blade
@@ -342,7 +352,7 @@ function forecast(x, y, w) {
 function hud() {
   const P = Truck;
   hudTruckBox();
-  drawScreenSnow(); if (G.conv) convHud(); else if (G.sprint) sprintHud(); else routePlate(); moneyPlate(); if (!G.conv) doorPlate(); if (!G.list) edgeTags(); Radio.draw(); drawDash(); rewardPlates(); voiceDraw();
+  drawScreenSnow(); if (G.conv) convHud(); else if (G.sprint) sprintHud(); else routePlate(); moneyPlate(); if (!G.conv) doorPlate(); ambHud(); if (!G.list) edgeTags(); Radio.draw(); drawDash(); rewardPlates(); voiceDraw();
   ctx.globalAlpha = 1;
   if (G.prompt) { ctx.font = '800 17px ' + UIF; const w = ctx.measureText(G.prompt.s).width + 20, x = clamp(G.prompt.x - G.camX - w / 2, 8, VW - w - 8); plate(x - 4, G.prompt.y - 32, w + 8, 34); txt(G.prompt.s, x + w / 2, G.prompt.y - 14, 17, '#ffd23f', 'center', 800); }
   ctx.globalAlpha = 1; fadeFor('coach', 324, VH - 78, 492, 64);
@@ -427,7 +437,14 @@ function slotsInput(inp) {
   if (inp.e.sq && s) { G.wipe = G.wipe === k ? -1 : k; Audio.blip(); return; }
   if (inp.e.x) {
     Audio.blip(); Save.d.cur = k;
-    if (!s || G.wipe === k) { let sd = newSeed(); while (s && sd === s.seed) sd = newSeed(); Save.d.slots[k] = { seed: sd, nights: 0, best: null, coachDone: false }; Night.drop(k); }
+    if (!s || G.wipe === k) { G.dep = 0; G.state = 'depart'; return; }
+    if (s.car && s.car.fin) { G.wipe = -1; loadStreet(s.seed, s.extra); showFin(); return; }
+    playSlot(k);
+  }
+}
+function newSlot(k) { const s = Save.d.slots[k]; let sd = newSeed(); while (s && sd === s.seed) sd = newSeed(); Save.d.slots[k] = { seed: sd, nights: 0, best: null, coachDone: false }; Night.drop(k); playSlot(k); }
+function playSlot(k) {
+  {
     const S = Save.d.slots[k]; if (!S.car) newCareer(S); fixCar(S.car); G.wipe = -1; Save.store(); resetNight(S.seed); if (Night.load()) { G.state = 'play'; Audio.musicOn = false; G.pause = { sel: 0, nerds: false }; toast('La nuit continue. ' + clock(G.min), 4); } else if (S.car.k >= STORMS_N) G.state = 'winter'; else if (S.car.hist.length) openHub(); else G.state = 'intro';
   }
 }
@@ -435,7 +452,7 @@ function slotsScreen() {
   drawScene(false); ctx.fillStyle = 'rgba(6,10,24,0.82)'; ctx.fillRect(0, 0, VW, VH); txt(T('slotT'), 40, 48, 22, '#ffd23f', 'left', 800, MONO);
   for (let i = 0; i < 3; i++) {
     const s = Save.d.slots[i], m = G.maps[i], x = 40 + i * 300, y = 90, w = 280, h = 330, on = G.slotSel === i; panel(x, y, w, h, 0.95); if (on) { ctx.strokeStyle = '#ff8a2a'; ctx.lineWidth = 4; ctx.strokeRect(x - 3, y - 3, w + 6, h + 6); }
-    txt('GAME ' + (i + 1), x + 18, y + 28, 15, on ? '#ff8a2a' : '#9aa6c8', 'left', 800, MONO);
+    txt('GAME ' + (i + 1) + (s && s.car && s.car.fin ? ' · FIN' : s && s.car && s.car.y > 1965 ? ' · ' + s.car.y : ''), x + 18, y + 28, 15, on ? '#ff8a2a' : '#9aa6c8', 'left', 800, MONO);
     if (!s || !m) { txt(T('slotNew'), x + w / 2, y + 160, 22, on ? '#ffd23f' : '#d6dee8', 'center', 800); txt(T('slotNew2'), x + w / 2, y + 190, 14, '#9aa6c8', 'center'); continue; }
     txt(m.name, x + 18, y + 60, 22, '#f4f7fa', 'left', 800); ctx.fillStyle = '#1c2530'; ctx.fillRect(x + 14, y + 84, w - 28, 96); streetMap(m, x + 14, y + 84, w - 28, 96);
     if (G.wipe === i) { wrapTxt(T('slotWipe'), x + 18, y + 212, w - 36, 16, '#ff8a7e'); continue; }
@@ -494,7 +511,12 @@ function render() {
   else if (G.state === 'howto') howtoScreen();
   else if (G.state === 'trophies') trophiesScreen();
   else if (G.state === 'hub') hubScreen();
-  else if (G.state === 'winter') winterScreen();
+  else if (G.state === 'winter') { winterScreen(); if (Tps.menu) skipMenu(); else if (Fin.menu) finMenu(); else if (canStay() && cr().y < LASTY && skipRows().length) tape(kbz('△ Laisser passer des hivers'), 160, VH - 60, 14); }
+  else if (G.state === 'heir') heirScreen();
+  else if (G.state === 'temps') tempsScreen();
+  else if (G.state === 'parade') paradeScreen();
+  else if (G.state === 'fin') finScreen();
+  else if (G.state === 'depart') depScreen();
   else if (G.state === 'ete') summerScreen();
   else if (G.state === 'desk') deskScreen();
   else if (G.state === 'corep') corepScreen();

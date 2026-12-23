@@ -1,5 +1,19 @@
 # La Grande Embordée: what changed
 
+New in 0.24: Three generations, winters that pass, side stories, three endings and quick starts.
+
+- **Generations.** Gérard hands the keys to Louise in 1990, Louise to Max in 2015. A page with what the old one did, then pick what the new one is good at (grip, talk, or the ear for engines). The old one leaves with a share; the company follows with its debts.
+- **Winters that pass.** On the spring page, △ lets one, three or five winters go by, or all of them up to the next big moment. The crew works, the summers pass, and it stops by itself when something goes wrong or a winter is worth living.
+- **The ambulance.** 43 cm, a baby on the way, an ambulance stuck at the end of the street. Open the right lane from one end to the other before the time runs out.
+- **Stories.** The 1927 Sicard in a barn (three pieces to find, then a parade), the generator during the ice storm, the brown envelope of 2011 and what it does in 2015, the winter with no snow in 2034, the bank and the seals on the door.
+- **Endings.** The child takes over, sell the company, or close it at auction, then the credits with every winter you played. The last spring is 2040.
+- **Quick starts.** A new game can start in 1965, 1971, 1998, 2011, 2025 or 2034.
+- **Trophies.** Still 99, 13 of them now in the generations and the endings.
+- A car stuck in the snow no longer blocks the ambulance's lane.
+- Debug menu: Louise in 1990, letting winters pass, the Sicard, the ambulance, the envelope, spring 2040.
+
+Tests: gens.py 10 of 10 (including 75 winters straight to 2040 and a bot driver who gets the ambulance through), office, fleet, v19, qa18 and years clean.
+
 New in 0.23: Act III: the office. Your street stays yours; around it there's a city to win.
 
 Getting there

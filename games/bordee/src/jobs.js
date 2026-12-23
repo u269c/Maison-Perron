@@ -29,7 +29,7 @@ function jobsStep(dt) {
   const m = G.min, E = G.ev, open = G.jobs.filter((j) => j.state === 'open');
   // stuck cars, a few a night, anywhere there's room; never when the city plow is due
   while (G.stuckT.length && m >= G.stuckT[0]) { const at = G.stuckT.shift(); if (m > 318 && m < 366) continue;
-    for (let k = 0; k < 40; k++) { const x = 500 + Math.random() * (WW - 900), east = Math.random() < 0.5; if (Math.abs(x - Truck.x) < 340 || Math.abs(x - World.milkX) < 240 || G.agents.some((a) => Math.abs(a.x - x) < 320)) continue; const col = CARC[Math.random() * CARC.length | 0]; G.agents.push({ kind: 'stuck', x, y: (east ? LANE_S : LANE_N) + yo(x), w: 86, h: 28, solid: true, until: Math.min(at + 85, at < 318 ? 322 : 530), spr: carSprite({ w: 86, h: 28, col, roof: [232, 228, 214], dir: east ? 1 : -1 }) }); toast(T('tStuck'), 3); break; } }
+    for (let k = 0; k < 40; k++) { const x = 500 + Math.random() * (WW - 900), east = !G.amb && Math.random() < 0.5; if (Math.abs(x - Truck.x) < 340 || Math.abs(x - World.milkX) < 240 || G.agents.some((a) => Math.abs(a.x - x) < 320)) continue; const col = CARC[Math.random() * CARC.length | 0]; G.agents.push({ kind: 'stuck', x, y: (east ? LANE_S : LANE_N) + yo(x), w: 86, h: 28, solid: true, until: Math.min(at + 85, at < 318 ? 322 : 530), spr: carSprite({ w: 86, h: 28, col, roof: [232, 228, 214], dir: east ? 1 : -1 }) }); toast(T('tStuck'), 3); break; } }
   if (!G.coach && m > 40 && m < 490 && !(m > 318 && m < 362) && !jobBusy()) {
     if (m >= G.jobT && open.filter((j) => j.kind === 'door').length < 2) { G.jobT = m + 14 + Math.random() * 12; offerDoor(); }
     if (m >= G.bigT && !open.some((j) => j.kind !== 'door')) { G.bigT = m + 90; offerBig(); }
