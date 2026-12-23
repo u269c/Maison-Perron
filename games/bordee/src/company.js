@@ -70,12 +70,15 @@ function coSettle(res, how) {
 // ── a winter's worth ──
 const staffW = () => { const S = co().staff; return STAFF.disp.w[S.disp] + STAFF.meca.w[S.meca] + STAFF.ger.w[S.ger]; }, RENT = 240, rateI = () => 0.075;
 const ebitdaOf = (y = cr().y) => { const q = co().led[y] || {}; return ['rev', 'pen', 'wage', 'gas', 'sub', 'staff', 'rent', 'ins', 'fix', 'city', 'ete'].reduce((a, k) => a + (q[k] || 0), 0); };
-const multOf = () => { const c = cr(), g = c.gaz || 0; return +(4 + Math.min(1.6, coN() * 0.12) + (co().rep - 2) * 0.55 + (g >= 8 ? 2.4 : g >= 4 ? 1 : 0) + Math.min(1.5, co().cities.length * 0.3)).toFixed(1); }, valueOf = () => Math.max(0, Math.round((ebitdaOf() * multOf() - co().debt) / 10) * 10);   // 4–9 times the profit, 8–11 with a summer (Plowbook)
+// what a normal winter leaves: this one once it's nearly over, last one before that; the cities always at what they bring, never at zero
+const cityE = () => co().cities.reduce((a, q) => a + q.e * (q.g || 1), 0);
+const runE = () => { const c = cr(), C = co(), y = c.k > 5 || !C.led[c.y - 1] ? c.y : c.y - 1, q = C.led[y] || {}; return ebitdaOf(y) - (q.city || 0) + cityE() - (q.rent ? 0 : staffW() + RENT + 22 * C.T.length); };
+const multOf = () => { const c = cr(), g = c.gaz || 0; return +(4 + Math.min(1.6, coN() * 0.12) + (co().rep - 2) * 0.55 + (g >= 8 ? 2.4 : g >= 4 ? 1 : 0) + Math.min(0.9, co().cities.length * 0.15)).toFixed(1); }, valueOf = () => Math.max(0, Math.round((runE() * multOf() - co().debt) / 10) * 10);   // 4–9 times the profit, 8–11 with a summer (Plowbook)
 function coYear() {   // called when the winter turns: the bills that come once, the people who leave, the cities
   const c = cr(), C = co(), N = []; coPay('staff', -staffW()); coPay('rent', -RENT); coPay('ins', -Math.round(22 * C.T.length * [1, 1.8, 3.75][c.ins ? c.ins.lv : 0]));
   for (const t of C.T) if (t.d && Math.random() < 0.13) { N.push(t.d.n + ' est parti' + (/^(Denise|Sonia|Line|Carole|Manon|Guylaine|Rosa|Julie|Josée|Claudette|Thuy|Marisol)$/.test(t.d.n) ? 'e' : '') + '. ' + t.n + ' est vide.'); t.d = null; }   // 13 % a year (Plowbook)
   if (C.debt > 0) { const i = Math.round(C.debt * rateI()), k = Math.min(C.debt, Math.round(C.debt * 0.08)); coPay('int', -i); coPay('cap', -k); C.debt = Math.max(0, C.debt - k); }
-  for (const q of C.cities) { const snow = (c.cmY || 210) / 210, v = Math.round(q.e * (q.g || 1) * (0.7 + Math.random() * 0.45) * (0.75 + snow * 0.3)); coPay('city', v); q.last = v; q.e = Math.round(q.e * (1 + (Math.random() - 0.42) * 0.09)); }
+  for (const q of C.cities) { const snow = (c.cmY || 210) / 210, v = Math.round(q.e * (q.g || 1) * (0.82 + Math.random() * 0.36) * clamp(1 + (snow - 1) * 1.7, -0.25, 1.35));   /* their bills don't melt when the snow does */ coPay('city', v); q.last = v; q.g = Math.max(0.5, (q.g || 1) - 0.03 - Math.random() * 0.06);   /* nobody visits: it slips */ q.e = Math.round(q.e * (1 + (Math.random() - 0.42) * 0.09)); }
   for (const s of C.S.slice()) { s.yrs--; if (s.yrs > 0) continue; if (s.hap >= 3.4) { s.yrs = s.k === 'ville' ? 3 : 2; if (s.hap >= 4.4) s.p = Math.round(s.p * 1.04); N.push(s.n + ' renouvelle.'); } else { C.S.splice(C.S.indexOf(s), 1); N.push(s.n + ' va voir ailleurs.'); } }
   C.news = N; C.val = valueOf(); C.vals = C.vals || []; C.vals.push([c.y, C.val, Math.round(ebitdaOf()), coN(), C.T.length + C.cities.reduce((a, q) => a + (q.t || 0), 0)]); if (C.vals.length > 80) C.vals.shift(); C.tend = null; C.h = hoursN(); if (C.val >= 60000) ach('valeur');
 }

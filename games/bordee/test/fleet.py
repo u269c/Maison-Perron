@@ -1,5 +1,5 @@
 """v0.22, one check each: market, subs, insurance, convoy, summer, the crew alone. ONLY=text to filter. GAME=path"""
-import asyncio, sys, os; sys.path.insert(0, '/home/claude/qa')
+import os, asyncio, sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from rig import Rig
 S = "if(!DBG.real)DBG.enter();DBG.on=true;DBG.open=false;const S=(o={})=>{DBG.start(Object.assign({seed:777,y:1968,k:3,cash:3000,act:2,doors:14,crew:4,up:['pneus']},o));cr().news=null;cr().q=[];H.open=null;H.sure=null;return cr()};const F=(n)=>{for(let i=0;i<n;i++)QA.frame()};const ans=(id,k)=>{const c=cr();c.news={s:id,r:null};const N=cardOf(c);tOf(N.h);tOf(N.t);return N[k][1]()};"
 T = {

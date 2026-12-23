@@ -1,4 +1,4 @@
-import asyncio, sys, json
+import os, asyncio, sys, json
 from playwright.async_api import async_playwright
 FILE = 'file:///home/claude/bordee/out/bordee.html'
 INIT = """window.__flat = true; window.__calm = true; 

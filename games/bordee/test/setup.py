@@ -1,6 +1,6 @@
 """setup.py: trucks, gear, flaps, oil, the visit, the three paths, potholes, turkeys. v0.27"""
-import asyncio, json, os, sys
-sys.path.insert(0, '/home/claude/qa')
+import os, asyncio, json, os, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from rig import Rig
 S = """const D=(o)=>{DBG.start(Object.assign({seed:777,y:1965,k:3,cash:900},o));cr().news=null;cr().q=[];H.open=null;H.sure=null};const F=(n)=>{for(let i=0;i<n;i++)QA.frame()};
 const N=(o)=>{D(o);startNight();F(3);G.modal=null;G.coach=null;window.__calm=true};const flat=(v)=>{for(let i=0;i<Snow.D.length;i++)if(!Snow.M[i])Snow.D[i]=v};const at=(x,y=264,th=0)=>{Object.assign(Truck,{x,y:y+yo(x),th,v:0,vh:null,steer:0,load:0,prev:null,trail:null,pinT:0});G.camX=clamp(x-480,0,WW-VW)};const bad=()=>G.err||!isFinite(Truck.x)||!isFinite(cr().cash);"""

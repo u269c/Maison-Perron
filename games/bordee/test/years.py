@@ -1,5 +1,5 @@
 """v0.21: every winter from 1965 to 2040 plans, prices, talks and draws without an error. GAME=path python3 years.py"""
-import asyncio, sys, json; sys.path.insert(0, '/home/claude/qa')
+import os, asyncio, sys, json; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from rig import Rig
 async def main():
     async with Rig(seed=5) as r:

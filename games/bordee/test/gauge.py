@@ -1,5 +1,5 @@
 # The snow gauge: full exactly when a door goes yellow, never full while green; what a real back-drag leaves; how it fills.
-import asyncio, pathlib
+import os, asyncio, pathlib
 from playwright.async_api import async_playwright
 HERE = pathlib.Path(__file__).resolve().parent
 INIT = open(HERE / 'run.py').read().split('INIT = """')[1].split('"""')[0]

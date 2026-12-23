@@ -1,7 +1,7 @@
 # The career. 1) 800 winters planned: eight storms, dates in order, bursts inside the night, never in the plow's hour, the right
 # amount of snow. 2) A bot plays whole winters at three speeds, repairs, buys gear: is the 4x4 a goal, not a gift? 3) The cheats:
 # sell every flat rate and stay home; drive with a wreck forever; save and reload; restart the night.
-import asyncio, json, pathlib, sys
+import os, asyncio, json, pathlib, sys
 from playwright.async_api import async_playwright
 HERE = pathlib.Path(__file__).resolve().parent
 INIT = open(HERE / 'run.py').read().split('INIT = """')[1].split('"""')[0]

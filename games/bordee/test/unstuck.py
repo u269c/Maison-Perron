@@ -1,5 +1,5 @@
 # Drives into driveway walls at many angles, then holds reverse: the truck must always back out.
-import asyncio, json, sys
+import os, asyncio, json, sys
 from playwright.async_api import async_playwright
 import pathlib
 HERE = pathlib.Path(__file__).resolve().parent

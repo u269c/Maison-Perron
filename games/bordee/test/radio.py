@@ -1,5 +1,5 @@
 # The radio against a fake directory and fake streams: tuning, band change, dead stations skipped, off, and no network at all.
-import asyncio, json, pathlib, struct, math
+import os, asyncio, json, pathlib, struct, math
 from playwright.async_api import async_playwright
 HERE = pathlib.Path(__file__).resolve().parent
 GAME = HERE.parent / 'bordee.html'

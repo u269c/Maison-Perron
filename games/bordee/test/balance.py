@@ -1,6 +1,6 @@
 # Plays whole nights at three speeds and prints what they earn. The driver back-drags doors for real; the trips between
 # doors and the fumbling are time lost (seconds per door). Usage: balance.py [streets per case]
-import asyncio, json, pathlib, sys
+import os, asyncio, json, pathlib, sys
 from playwright.async_api import async_playwright
 HERE = pathlib.Path(__file__).resolve().parent
 INIT = open(HERE / 'run.py').read().split('INIT = """')[1].split('"""')[0]

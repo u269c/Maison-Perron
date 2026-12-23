@@ -1,5 +1,5 @@
 # Fuzz: random driving, reversing and blade swinging next to buildings. The truck must never end up inside one.
-import asyncio, json, pathlib, sys
+import os, asyncio, json, pathlib, sys
 from playwright.async_api import async_playwright
 HERE = pathlib.Path(__file__).resolve().parent
 INIT = open(HERE / 'run.py').read().split('INIT = """')[1].split('"""')[0]

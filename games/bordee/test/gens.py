@@ -1,5 +1,5 @@
 """v0.24: generations, winters that go by, stories, ends, quick starts. ONLY=text. GAME=path"""
-import asyncio, sys, os; sys.path.insert(0, '/home/claude/qa')
+import os, asyncio, sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from rig import Rig
 S = "if(!DBG.real)DBG.enter();DBG.on=true;DBG.open=false;const F=(n)=>{for(let i=0;i<n;i++)QA.frame()};const D=(o)=>{DBG.start(Object.assign({seed:777,y:1968,k:3,cash:900,act:2,doors:12,crew:4,crew2:2,up:['pneus','ailes']},o||{}));cr().news=null;cr().q=[];H.open=null;return cr()};const bad=()=>{const c=cr();return G.err||!isFinite(c.cash)||(c.co&&[...c.co.S.map(s=>s.p),c.co.rep,c.co.debt].some(v=>!isFinite(v)))};const ans=(id,k)=>{const c=cr();c.news={s:id,r:null};const N=cardOf(c);tOf(N.h);const t=tOf(N.t),l=tOf(N[k][0]),r=N[k][1]();if(/undefined|NaN/.test(t+l+r))throw new Error(id+t+l+r);c.news=null;return r};"
 T = {

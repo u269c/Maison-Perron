@@ -1,6 +1,6 @@
 # How often does something nice happen? A bot plays the first nights of a career at three levels of skill, on a live street, and
 # we measure the seconds between rewards. Tiny = grades and coins, small = everything that shows its own banner.
-import asyncio, json, pathlib, sys
+import os, asyncio, json, pathlib, sys
 from playwright.async_api import async_playwright
 HERE = pathlib.Path(__file__).resolve().parent
 INIT = open(HERE / 'run.py').read().split('INIT = """')[1].split('"""')[0].replace('window.__calm = true;', '')

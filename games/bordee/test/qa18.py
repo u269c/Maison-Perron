@@ -1,5 +1,5 @@
 """The bugs the ten QA players found on v0.17, one check each.  GAME=path python3 qa18.py  → ok / BUG per line"""
-import asyncio, sys; sys.path.insert(0, '/home/claude/qa')
+import os, asyncio, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from rig import Rig
 CAR = "QA.batch();const S=(car={})=>{QA.slot(777,{coachDone:true,car:Object.assign({},car)});resetNight(777);G.state='play';G.coach=null;QA.wait(.2)};"
 T = {

@@ -1,5 +1,5 @@
 """v0.23: Act III. One check each, then thousands of random buttons in the office, the envelopes and the Storm Desk. ONLY=text. GAME=path"""
-import asyncio, sys, os; sys.path.insert(0, '/home/claude/qa')
+import os, asyncio, sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from rig import Rig
 S = "if(!DBG.real)DBG.enter();DBG.on=true;DBG.open=false;const F=(n)=>{for(let i=0;i<n;i++)QA.frame()};const CO=(y=1978,st=1,n=9,t=8,k=0)=>{DBG.co(y,st,n,t,k);cr().news=null;cr().q=[];H.open=null;return co()};const bad=()=>{const c=cr(),C=co();const V=[c.cash,C.h,C.debt,C.rep,...C.S.flatMap(s=>[s.p,s.u,s.hap,s.yrs]),...C.T.map(t=>t.dmg)];return V.some(v=>!isFinite(v))||c.cash===undefined||G.err};"
 T = {

@@ -1,5 +1,5 @@
 # Act II: the hired driver works whole nights on many streets while you sit in a side spot, or drive around in his way.
-import asyncio, json, pathlib, sys
+import os, asyncio, json, pathlib, sys
 from playwright.async_api import async_playwright
 HERE = pathlib.Path(__file__).resolve().parent
 INIT = open(HERE / 'run.py').read().split('INIT = """')[1].split('"""')[0]

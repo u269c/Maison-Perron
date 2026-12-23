@@ -11,7 +11,7 @@ function startAct2(k = 'cle') {
   if (k === 'cle' && c.tks.length < 2) { pay(140); c.tks.push(newTruck('pick', 0.35, { col: [150, 130, 96], n: 'Le Beige', paid: 140 })); }
   if (k === 'pelle') { c.help = { xp: 0, n: 0 }; fillPrem(); } if (k !== 'pelle') { const F = freeGaps(); s.extra = s.extra || []; for (let i = 0; i < (k === 'carnet' ? 4 : 3) && F.length && World.clients.length + i < sideMax(); i++) c.actN++, s.extra.push(F.splice(Math.random() * F.length | 0, 1)[0].x); }
   hubStreet(); if (k === 'carnet') { const L1 = c.cand.slice().sort((a, b) => GUYS[b].f - GUYS[a].f); c.crew = { id: L1[0], xp: 0, nights: 0, sub: 1 }; c.crew2 = { id: L1[1], xp: 0, nights: 0, sub: 1 }; c.cand = c.cand.filter((i) => i !== L1[0] && i !== L1[1]); } splitDoors(); ach('visite');
-  H.sel = GO; H.open = 'act'; H.cur = 0; H.msg = null; H.at = null; Save.store(); [392, 523, 659, 784].forEach((f, i) => Audio.tone(f, 0.4, 'triangle', 0.16, 0, i * 0.14));
+  H.actN = 0; H.sel = GO; H.open = 'act'; H.cur = 0; H.msg = null; H.at = null; Save.store(); [392, 523, 659, 784].forEach((f, i) => Audio.tone(f, 0.4, 'triangle', 0.16, 0, i * 0.14));
 }
 function fillPrem() { const c = cr(); if (!c || c.path !== 'pelle') return; const L1 = World.clients.map((q) => q.gap.x); c.pre = (c.pre || []).filter((x) => L1.includes(x)); for (const q of World.clients.slice().sort((a, b) => moodOf(b) - moodOf(a) || a.gap.x - b.gap.x)) if (c.pre.length < 4 && !c.pre.includes(q.gap.x)) c.pre.push(q.gap.x); }
 function changePath(k) { const c = cr(); pay(100); for (const u of ['crew', 'crew2']) c[u] = null; const x0 = c.actN; startAct2(k); c.actN = x0; H.open = 'act'; }

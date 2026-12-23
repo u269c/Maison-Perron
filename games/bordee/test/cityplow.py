@@ -1,6 +1,6 @@
 # The truck parked in the way of the city plow and the sidewalk tractor: they back up and go around, or push through and bill;
 # never inside a wall or a parked car, never sliding sideways on the spot, always out the other end.
-import asyncio, pathlib
+import os, asyncio, pathlib
 from playwright.async_api import async_playwright
 HERE = pathlib.Path(__file__).resolve().parent
 INIT = open(HERE / 'run.py').read().split('INIT = """')[1].split('"""')[0]

@@ -1,5 +1,5 @@
 # Generates many streets and checks each one: 6 or 7 doors, all reachable and clearable, station open, no overlap.
-import asyncio, json, pathlib
+import os, asyncio, json, pathlib
 from playwright.async_api import async_playwright
 HERE = pathlib.Path(__file__).resolve().parent
 INIT = open(HERE / 'run.py').read().split('INIT = """')[1].split('"""')[0]
