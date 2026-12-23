@@ -1,5 +1,18 @@
 # La Grande Embordée: what changed
 
+New in 0.26: Every place that isn't the street is redrawn, pixel by pixel, with real materials and light.
+
+- **The kitchen, in three decades.** Old pine boards that run toward you: worn paths from the door to the table, dark stains, chips, nails, a board somebody replaced. The same boards for seventy-five years, sanded twice. Flowered wallpaper with a water stain, beadboard, a cast-iron radiator with mitts drying on it, curtains, geraniums, a lace curtain on the back door, boots on the mat.
+- **Light.** Morning comes in through the window and falls on the floor with the dust in it; at night the lamp over the table does the work.
+- **The office.** Panelling and old floor in 1978, painted block and linoleum in 1996, brick and concrete in 2022. Keys on their nails, a tire-shop calendar, a filing cabinet that won't close.
+- **The Storm Desk.** The city from the sky: rows of flat roofs back to back, alleys, parks, a lamp at every corner.
+- **Summer.** Brick triplexes with balconies and flowers, a real lawn, tomatoes, a fence. The lawn you mow is long grass and cut grass.
+- **The parade, the winters that go by, the endings and the credits** use the same houses.
+- **The cat is a cat.** Four legs with a real gait (a paw stays put on the floor until the body has passed it). It walks around the table, crouches, jumps on it, then onto the windowsill; it sits, washes, stretches, eats and sleeps by the stove. The office dog has the same bones.
+- **People** have twice the detail.
+
+Nothing changes in the rules. Tests: v19, fleet, office, gens, coney clean. Each room paints in under 0.4 s on the test machine, then draws in about 4 ms a frame.
+
 New in 0.25: The city is now called Coney Island. Signs, cones, holes in the street that outlive everybody, choices that show their price, and a garage that costs days.
 
 - **Coney Island.** Up to 50 posts of stacked signs per street (no parking, street cleaning, permit zones, exceptions to the exceptions), readable and contradicting each other. 13 at first, more every decade. Posts fold when you hit them.
