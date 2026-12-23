@@ -8,18 +8,7 @@
 
 You start in the winter of 1965 with a used pickup, a straight blade, eighteen dollars and six or seven driveways on one street. People leave for work at 7. The City plow comes by around 3:30 and fills everything back in. Seventy-five winters later your family might be running a company in eight cities, or you might have sold it, or closed it with the whole street watching.
 
-## One file, four things
-
-It's the same file under four names. Rename it and it becomes something else.
-
-| | |
-|---|---|
-| **[Jouer](release/La_Grande_Embordee.html)** | the game |
-| **[Le livre](release/La_Grande_Embordee.pdf)** | 53 pages: the story, how to play, how it was made |
-| **[La musique](release/La_Grande_Embordee.mp3)** | the album, 15 tunes, 20 minutes |
-| **[L'affiche](release/La_Grande_Embordee.png)** | the poster, 1200 × 1800 |
-
-Just the game, without the rest (1.3 MB): [`bordee.html`](bordee.html). Some mail filters don't like files that are several things at once; share a link instead. Some music players show the wrong length.
+The game is one HTML file: [`bordee.html`](bordee.html) (1.3 MB).
 
 What changed, version by version: [docs/CHANGELOG.md](docs/CHANGELOG.md). The real history on the fridge, and its sources: [docs/HISTOIRE.md](docs/HISTOIRE.md).
 
@@ -76,10 +65,8 @@ Bots played it before people did: 1,526 full nights for v0.18, then checks for e
 ```
 bordee/
 ├── bordee.html          the game (built: do not edit by hand)
-├── release/             the same file under four names
 ├── src/                 about forty modules, joined in the order given in tools/build.py
 ├── tools/build.py       src/ → bordee.html
-├── tools/release/       build.sh: poster, album, book, then the four-in-one file
 ├── test/                headless Chrome with a fake DualSense (rig.py, pilot.js)
 └── docs/
 ```
@@ -88,7 +75,6 @@ bordee/
 python3 tools/build.py            # writes bordee.html
 python3 test/qa18.py              # each test file runs by itself; needs playwright and Chrome
 python3 test/fuzz.py 500 1        # random hands on every screen
-tools/release/build.sh 1.0        # the release kit
 ```
 
 ## License

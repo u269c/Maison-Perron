@@ -69,7 +69,7 @@ more. Known limits: some players show the wrong length for the album, and chapte
 
 ## The build step
 
-The first game out this way is La Grande Embordée 1.0. A shared tool, [`tools/polyglot/`](../tools/polyglot), takes the game's single HTML file, the book
+La Grande Embordée 1.0 was built this way, then went back to the HTML file alone (Francis, 23 December 2026). A shared tool, [`tools/polyglot/`](../tools/polyglot), takes the game's single HTML file, the book
 (pages written as data and rendered to PDF), the rendered soundtrack, and the rendered poster, and writes the polyglot. It
 must check, every build:
 
