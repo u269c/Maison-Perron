@@ -1,5 +1,5 @@
 # Gas to the floor and the wheel cranked in the snow, blade up: does she go round? On which spots, how fast; and never in a driveway.
-import asyncio, pathlib
+import os, asyncio, pathlib
 from playwright.async_api import async_playwright
 HERE = pathlib.Path(__file__).resolve().parent
 INIT = open(HERE / 'run.py').read().split('INIT = """')[1].split('"""')[0]

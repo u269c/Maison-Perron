@@ -1,5 +1,5 @@
 # every answer on every card: what the price tag says. Lists the choices that aren't one.
-import asyncio,sys; sys.path.insert(0,'/home/claude/qa')
+import os, asyncio,sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from rig import Rig
 async def main():
     async with Rig(seed=5) as r:

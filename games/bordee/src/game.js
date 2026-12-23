@@ -190,8 +190,8 @@ function update(dt) {
   G.parts = G.parts.filter((p) => p.t > 0).slice(-400);
   G.lead = lerp(G.lead || 0, clamp(Math.cos(P.th) * P.v * 14, -200, 200), clamp(dt * 1.2, 0, 1)); G.camX = lerp(G.camX, clamp(P.x - VW / 2 + G.lead, 0, WW - VW), clamp(dt * 4, 0, 1)); G.shake *= Math.pow(0.02, dt);
 }
-const TITLE_ITEMS = ['start', 'ach', 'dash', 'rumble', 'cam', 'doors', 'mode'];   // Commencer, then Options
-const TITLE_Y = [236, 272, 333, 363, 393, 423, 453];
+const TITLE_ITEMS = ['start', 'ach', 'dash', 'rumble', 'cam', 'doors', 'mode', 'mus'];   // Commencer, then Options
+const TITLE_Y = [232, 266, 322, 349, 376, 403, 430, 457];
 const doorsOn = () => Save.d.doors !== false, doorsLabel = () => 'ALLEY INDICATOR : ' + (doorsOn() ? 'ON' : 'OFF');
 const modeLabel = () => T('modeL') + ' : ' + (Save.d.easy === true ? T('modeE') : T('modeN')) + (G.pause && G.easyN != null && G.easyN !== (Save.d.easy === true) ? ' · la prochaine nuit' : '');
 const dynCam = () => Save.d.dynCam !== false;
@@ -200,7 +200,7 @@ function titleInput(inp) {
   if (Radio.on) Radio.off();
   if (inp.e.up) { G.sel = (G.sel + TITLE_ITEMS.length - 1) % TITLE_ITEMS.length; Audio.blip(); } if (inp.e.down) { G.sel = (G.sel + 1) % TITLE_ITEMS.length; Audio.blip(); }
   const it = TITLE_ITEMS[G.sel];
-  if (inp.e.x || ((inp.e.left || inp.e.right) && (it === 'dash' || it === 'rumble' || it === 'cam' || it === 'doors' || it === 'mode'))) {
+  if (inp.e.x || ((inp.e.left || inp.e.right) && (it === 'dash' || it === 'rumble' || it === 'cam' || it === 'doors' || it === 'mode' || it === 'mus'))) {
     Audio.wake(); Audio.musicOn = true; Audio.blip();
     if (it === 'start' && inp.e.x) openSlots(); else if (it === 'ach' && inp.e.x) openTrophies('title');
     else if (it === 'ctl' && inp.e.x) { G.state = 'controls'; G.ctlFrom = 'title'; }
@@ -208,6 +208,7 @@ function titleInput(inp) {
     else if (it === 'rumble') { Save.d.rumble = (Save.d.rumble + (inp.e.left ? 2 : 1)) % 3; Save.store(); rumble(0.5, 0.8, 200); }
     else if (it === 'doors') { Save.d.doors = !doorsOn(); Save.store(); }
     else if (it === 'cam') { Save.d.dynCam = !dynCam(); Save.store(); }
+    else if (it === 'mus') { Save.d.nomus = Save.d.nomus ? 0 : 1; Save.store(); }
     else if (it === 'mode') { Save.d.easy = !(Save.d.easy === true); Save.store(); }
   }
   G.camX = (Math.sin(G.t * 0.05) * 0.5 + 0.5) * (WW - VW);
@@ -414,9 +415,9 @@ function titleScreen() {
   ctx.textBaseline = 'alphabetic'; for (const [s, y, f, cl] of [['LA GRANDE', 66, 44, 0], ['EMBORDÉE', 168, 112, 112]]) { ctx.font = `900 ${f}px ${UIF}`; const k = f / 112, W = (c, dx, dy) => { ctx.fillStyle = c; ctx.fillText(s, 48 + dx * k, y + dy * k); };
     W('#1a0d08', 8, 8); W('#f4f8ff', 0, -7); W('#c8d6f0', 0, -5); W('#ff8a2a', 0, 0); if (cl) { ctx.save(); ctx.beginPath(); ctx.rect(0, 0, VW, cl); ctx.clip(); W('#ffb060', 0, 0); ctx.restore(); } }
   txt(T('sub'), 52, 196, 20, '#ffd23f', 'left', 700);
-  TITLE_ITEMS.forEach((it, i) => { const on = G.sel === i; const s = it === 'start' ? T('start') : it === 'ach' ? T('trT') + ' · ' + trN() + '/99' : it === 'dash' ? dashLabel() : it === 'cam' ? camLabel() : it === 'doors' ? doorsLabel() : it === 'mode' ? modeLabel() : T('vib') + ' : ' + [T('rOff'), T('rSoft'), T('rStrong')][Save.d.rumble], y = TITLE_Y[i];
-    if (i === 2) txt(T('opts'), 64, 306, 15, '#ffd23f', 'left', 800, MONO);
-    if (on) { ctx.fillStyle = '#ff8a2a'; ctx.fillRect(52, y - 16, 480, 32); } txt((on ? '▶ ' : '   ') + s, 64, y, i ? 18 : 22, on ? '#1a0d08' : '#f4f7fa', 'left', 800, MONO); });
+  TITLE_ITEMS.forEach((it, i) => { const on = G.sel === i; const s = it === 'start' ? T('start') : it === 'ach' ? T('trT') + ' · ' + trN() + '/99' : it === 'dash' ? dashLabel() : it === 'cam' ? camLabel() : it === 'doors' ? doorsLabel() : it === 'mode' ? modeLabel() : it === 'mus' ? 'MUSIQUE : ' + (Save.d.nomus ? 'OFF' : 'ON') : T('vib') + ' : ' + [T('rOff'), T('rSoft'), T('rStrong')][Save.d.rumble], y = TITLE_Y[i];
+    if (i === 2) txt(T('opts'), 64, 297, 15, '#ffd23f', 'left', 800, MONO);
+    if (on) { ctx.fillStyle = '#ff8a2a'; ctx.fillRect(52, y - 14, 480, 28); } txt((on ? '▶ ' : '   ') + s, 64, y, i ? 18 : 22, on ? '#1a0d08' : '#f4f7fa', 'left', 800, MONO); });
   const [ps, pc] = padStatus(); txt(ps, 52, VH - 54, 15, pc, 'left', 800, MONO);
   if (!Audio.ac || Audio.ac.state !== 'running') txt(T('snd'), VW - 24, VH - 54, 14, '#ffd27a', 'right', 700, MONO);
   txt('LES PRODUCTIONS MAISON PERRON · ' + T('v01'), 52, VH - 28, 13, '#9aa6c8', 'left', 700, MONO);
@@ -440,7 +441,7 @@ function slotsInput(inp) {
 function newSlot(k) { const s = Save.d.slots[k]; let sd = newSeed(); while (s && sd === s.seed) sd = newSeed(); Save.d.slots[k] = { seed: sd, nights: 0, best: null, coachDone: false }; Night.drop(k); playSlot(k); }
 function playSlot(k) {
   {
-    const S = Save.d.slots[k]; Save.d.wiped = 0; if (!S.car) newCareer(S); fixCar(S.car); G.wipe = -1; Save.store(); resetNight(S.seed); if (Night.load()) { G.state = 'play'; Audio.musicOn = false; G.pause = { sel: 0, nerds: false }; toast('La nuit continue. ' + clock(G.min), 4); } else if (S.car.k >= STORMS_N) G.state = 'winter'; else if (S.car.hist.length) openHub(); else G.state = 'intro';
+    const S = Save.d.slots[k]; Save.d.wiped = 0; if (!S.car) newCareer(S); fixCar(S.car); H.actN = 0; G.wipe = -1; Save.store(); resetNight(S.seed); if (Night.load()) { G.state = 'play'; Audio.musicOn = false; G.pause = { sel: 0, nerds: false }; toast('La nuit continue. ' + clock(G.min), 4); } else if (S.car.k >= STORMS_N) G.state = 'winter'; else if (S.car.hist.length) openHub(); else G.state = 'intro';
   }
 }
 function slotsScreen() {

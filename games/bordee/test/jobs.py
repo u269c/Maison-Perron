@@ -1,5 +1,5 @@
 # Checks the side jobs: every kind can be finished with real passes, pays once, signs neighbours up, and the nap lands on time.
-import asyncio, json, pathlib
+import os, asyncio, json, pathlib
 from playwright.async_api import async_playwright
 HERE = pathlib.Path(__file__).resolve().parent
 INIT = open(HERE / 'run.py').read().split('INIT = """')[1].split('"""')[0]

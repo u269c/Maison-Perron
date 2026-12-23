@@ -1,5 +1,5 @@
 """What one hired driver really does with n doors and c cm, you being nowhere. Used to set odds() in fleet.js."""
-import asyncio, sys; sys.path.insert(0, '/home/claude/qa')
+import os, asyncio, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from rig import Rig
 async def one(r, id, n, cm, seed):
     return await r.js("""([id,n,cm,seed])=>{DBG.on=true;DBG.start({seed,y:1968,k:3,cash:900,act:2,doors:12,crew:id,up:[]});const c=cr(),p=c.plan.slice().sort((a,b)=>Math.abs(a.cm-cm)-Math.abs(b.cm-cm))[0];c.k=c.plan.indexOf(p);window.__nodawn=1;startNight();G.modal=null;const D=World.clients.slice().sort((a,b)=>b.gap.x-a.gap.x);c.asg={};D.slice(0,n).forEach(q=>c.asg[q.gap.x]=1);if(G.crew)Object.assign(G.crew,{at:2,why:'',call:false});Truck.x=150;Truck.y=190+yo(150);

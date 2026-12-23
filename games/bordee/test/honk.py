@@ -1,5 +1,5 @@
 # Honk, and people clear the way: folks in the road or in front of the truck, the cyclist, a car nose to nose. And 50+ shouts.
-import asyncio, pathlib
+import os, asyncio, pathlib
 from playwright.async_api import async_playwright
 HERE = pathlib.Path(__file__).resolve().parent
 INIT = open(HERE / 'run.py').read().split('INIT = """')[1].split('"""')[0]

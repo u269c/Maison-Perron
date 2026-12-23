@@ -62,9 +62,14 @@ IEND                                          ← PNG ends
 after IEND:    the PDF index and trailer, then -->     ← PDF's %%EOF in the last 1024 bytes
 ```
 
+*As built (December 2026):* the music doesn't get its own chunk. It is the first object inside the PDF, about 200 bytes
+from the start, so an MP3 player meets it before anything that looks like sound. The book's index comes after `IEND`, with
+offsets counted from `%PDF-`, and an ID3v1 tag closes the file. A picture that happens to contain `-->` is compressed once
+more. Known limits: some players show the wrong length for the album, and chapters only show in the plain MP3.
+
 ## The build step
 
-A shared tool, `tools/polyglot/` (to write with the first game that uses it), takes the game's single HTML file, the book
+The first game out this way is La Grande Embordée 1.0. A shared tool, [`tools/polyglot/`](../tools/polyglot), takes the game's single HTML file, the book
 (pages written as data and rendered to PDF), the rendered soundtrack, and the rendered poster, and writes the polyglot. It
 must check, every build:
 

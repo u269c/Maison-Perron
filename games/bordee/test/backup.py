@@ -1,5 +1,5 @@
 # A car right in front of you decides to back up: it must stop at your blade, in every one of its reversing modes, facing either way.
-import asyncio, pathlib, sys
+import os, asyncio, pathlib, sys
 from playwright.async_api import async_playwright
 HERE = pathlib.Path(__file__).resolve().parent
 INIT = open(HERE / 'run.py').read().split('INIT = """')[1].split('"""')[0]

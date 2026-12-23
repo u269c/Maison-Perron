@@ -2,7 +2,7 @@
 // ── LA GRANDE EMBORDÉE · Les Productions Maison Perron ─────────────────────
 // Act I slice: the first storm of winter 1965–66, rue Masson, one pickup, twelve driveways.
 // Everything is drawn in code and every sound is synthesized live. One file, no dependencies.
-const VERSION = '0.28';
+const VERSION = '1.0';
 const VW = 960, VH = 540;                 // the screen, in game pixels
 let DRY = false;                          // true while the game tries an answer on a copy of your life (choices.js)
 const PXM = 16;                           // pixels per metre
@@ -34,7 +34,7 @@ const TXT = {
     dashL: 'DASH', dash0: 'FORD 65', dash1: 'GRAPPE RADIALE',
     rOff: 'OFF', rSoft: 'SOFT', rStrong: 'FULL PIN', press: 'Pèse sur ✕',
     padOk: 'CONTROLLER OK', padNone: 'CONTROLLER : PÈSE SUR UN PITON', padFocus: 'CONTROLLER : CLIQUE DANS LA GAME D\'ABORD', padBlocked: 'CONTROLLER : BLOQUÉ PAR CETTE PAGE',
-    v01: 'v0.28 · soixante-quinze hivers sur le frigo',
+    v01: 'v1.0 · toute l\'embordée',
     introT: 'HIVER 1965–66',
     intro: ['Gérard Perron a 34 ans, un pick-up usagé, une blade droite pis {Nw} clients sur {st}.',
       'Il neige depuis le souper. Le monde part travailler à 7 h. Leurs driveways doivent être clean.',
@@ -157,7 +157,7 @@ const Audio = {
     const mk = (type, f, q) => { const s = ac.createBufferSource(); s.buffer = nb; s.loop = true; const fl = ac.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q; const g = ac.createGain(); g.gain.value = 0; s.connect(fl); fl.connect(g); g.connect(m); s.start(); return { g, fl }; };
     this.scrape = mk('bandpass', 2400, 3); this.whoosh = mk('lowpass', 700, 0.7); this.wind = mk('bandpass', 420, 0.6);
     this.spin = mk('bandpass', 900, 1.6); this.spinLo = mk('lowpass', 260, 1.2);   // tires spinning in snow: a hiss on a growl
-    this.music = ac.createGain(); this.music.gain.value = 0.22; const mlp = ac.createBiquadFilter(); mlp.type = 'lowpass'; mlp.frequency.value = 2600; this.music.connect(mlp); mlp.connect(m);
+    this.music = ac.createGain(); this.music.gain.value = 0.42; const mlp = ac.createBiquadFilter(); mlp.type = 'lowpass'; mlp.frequency.value = 4200; this.music.connect(mlp); mlp.connect(m);
   },
   set(p, v, t = 0.06) { if (this.ac) p.setTargetAtTime(v, this.ac.currentTime, t); },
   engine(on, rpm, load) {
@@ -179,19 +179,6 @@ const Audio = {
   ding() { this.tone(880, 0.12, 'triangle', 0.2); this.tone(1320, 0.3, 'triangle', 0.18, 0, 0.1); },
   bad() { this.tone(110, 0.35, 'sawtooth', 0.22, 0.7); this.tone(104, 0.35, 'square', 0.12, 0.7); },
   blip() { this.tone(660, 0.06, 'triangle', 0.08); },
-  brush() { const ac = this.ac, t = ac.currentTime, n = ac.createBufferSource(), g = ac.createGain(), f = ac.createBiquadFilter(); n.buffer = this.nb; f.type = 'bandpass'; f.frequency.value = 3200; f.Q.value = 0.8; g.gain.setValueAtTime(0.025, t); g.gain.exponentialRampToValueAtTime(0.0005, t + 0.07); n.connect(f); f.connect(g); g.connect(this.music); n.start(t); n.stop(t + 0.08); },
   hiss() { const ac = this.ac; if (!ac) return; const t = ac.currentTime, n = ac.createBufferSource(), g = ac.createGain(), f = ac.createBiquadFilter(); n.buffer = this.nb; f.type = 'highpass'; f.frequency.value = 2500; g.gain.setValueAtTime(0.4, t); g.gain.exponentialRampToValueAtTime(0.001, t + 1.4); n.connect(f); f.connect(g); g.connect(this.master); n.start(t); n.stop(t + 1.5); },
-  // a little reel for the title and the almanac: square lead, triangle bass, a ticking hi-hat
-  REEL: [[69, 45], [72, 0], [76, 52], [72, 0], [74, 50], [71, 0], [67, 43], [71, 0], [69, 45], [72, 0], [76, 52], [79, 0], [81, 53], [79, 0], [76, 48], [74, 0],
-    [72, 45], [74, 0], [76, 52], [77, 0], [76, 48], [74, 0], [72, 43], [71, 0], [69, 45], [71, 0], [72, 40], [74, 0], [72, 45], [71, 0], [69, 45], [0, 0]],
-  tick(dt) {
-    if (!this.ac || !this.musicOn) return; this.mtime -= dt; const step = 60 / 132 / 2;
-    while (this.mtime <= 0) {
-      const [n, b] = this.REEL[this.mstep % this.REEL.length], f = (m) => 440 * Math.pow(2, (m - 69) / 12);
-      if (n) { this.tone(f(n), step * 0.95, 'triangle', 0.16, 0, 0, this.music); this.tone(f(n) * 2, step * 0.5, 'sine', 0.025, 0, 0, this.music); }
-      if (b) this.tone(f(b - 12), step * 1.8, 'sine', 0.34, 0, 0, this.music);
-      if (this.mstep % 2 === 1) this.brush();
-      this.mstep++; this.mtime += step;
-    }
-  },
+  tick() { Mus.tick(); },   // the tunes are in musique.js
 };

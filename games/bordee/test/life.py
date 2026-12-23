@@ -1,6 +1,6 @@
 # The neighbourhood on its own, whole nights at speed: everything happens at least once, no car in a wall, a parked car or
 # another car, nobody inside the truck, the city plow still gets through. Then the 99 trophies: count, ids, triggers.
-import asyncio, pathlib, re, sys, json
+import os, asyncio, pathlib, re, sys, json
 from playwright.async_api import async_playwright
 HERE = pathlib.Path(__file__).resolve().parent
 INIT = open(HERE / 'run.py').read().split('INIT = """')[1].split('"""')[0].replace('window.__calm = true;', '').replace('window.__flat = true;', '')

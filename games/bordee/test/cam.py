@@ -1,4 +1,4 @@
-import asyncio
+import os, asyncio
 from playwright.async_api import async_playwright
 INIT = open('/home/claude/bordee/test/run.py').read().split('INIT = """')[1].split('"""')[0]
 async def main():

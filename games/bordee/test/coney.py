@@ -1,5 +1,5 @@
 # signs, cones, holes, honest choices
-import asyncio,sys,os; sys.path.insert(0,'/home/claude/qa')
+import os, asyncio,sys,os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from rig import Rig
 S="""const D=(o)=>{DBG.start(Object.assign({seed:777,y:1985,k:2,cash:900,act:2,doors:9,up:['pneus']},o));};const F=(n)=>{for(let i=0;i<n;i++)QA.frame()};const bad=()=>G.err||!isFinite(cr().cash);"""
 T={

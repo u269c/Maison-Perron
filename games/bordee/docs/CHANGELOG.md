@@ -1,5 +1,16 @@
 # La Grande Embordée: what changed
 
+New in 1.0: The whole career, from 1965 to 2040, with its own music. And the first Maison Perron game that is also a book, an album and a poster, all in the same file.
+
+- **A score.** Fifteen original tunes, one per place and period: a reel for the title, a waltz for the kitchen of 1965, a slow one for the 90s, glass and bells for the 2030s, a jig for spring, an organ for the office, a march for the old Sicard, and one that only plays under the green sky of March 13, 1989. They're synthesized live, like everything else. On or off in the title menu.
+- **One file, four things.** `release/La_Grande_Embordee` is the game (.html), the book (.pdf, 53 pages), the album (.mp3, 20 minutes) and the poster (.png). Same bytes, four names. The tool that builds and checks it is in `tools/polyglot/`.
+- **The value of the company was wrong.** During the winter it ignored the cities you own: someone who had bought five on credit saw 0 $ and lost the option to sell. Fixed.
+- **Cities need you.** A branch nobody visits slips a little every year, and a winter without snow cuts its profit in half or worse. They also cost a bit more to buy.
+- **Fixed:** the debug menu's list of cards crashed when you owed nobody money; Act II could open on the Act III page after visiting another save.
+- **Three ways to grow, compared:** same street, same trucks, 96 nights. Between 164 $ and 198 $ a night for all three, so nothing changed there.
+
+Tests: random hands on every debug entry and on 26 winters, three seeds, ends with no error and no broken text; two careers of 30 nights by bots just before the last changes and two of 5 nights after, with no crash; musique, histoire, setup, coney, fleet, gens, office, qa18, prices and v19 clean. The test rig now comes with the repository.
+
 New in 0.28: Every winter leaves a clipping on the fridge, and up to 2026 it's something that really happened here.
 
 - **The fridge.** This winter's clipping is pinned to it. Open it to read the news, what the family thought of it, and how the Canadiens did in the spring; go left to turn back through every winter you've lived, to 1965. 75 clippings with 45 small drawings. The paper yellows with age. From 2027 on the news is made up, and the fridge says so. Sources, and which facts still need one, are in `docs/HISTOIRE.md`.
