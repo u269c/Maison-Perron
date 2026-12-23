@@ -6,7 +6,7 @@ const L = { peds: [], bikes: [], balls: [], splats: [], screen: [], shops: [], e
 const COATS = [[40, 60, 120], [150, 40, 44], [70, 96, 70], [120, 84, 50], [90, 70, 120], [190, 150, 70], [60, 62, 72], [176, 96, 60]], HATS = [[200, 40, 40], [40, 90, 170], [240, 236, 226], [60, 120, 70], [230, 160, 40], [40, 36, 40]];
 const rn = (a, b) => a + Math.random() * (b - a), any = (a) => a[Math.random() * a.length | 0], near2 = (x, y, r) => Math.hypot(x - Truck.x, y + yo(x) - Truck.y) < r, offView = (x, m = 80) => x < G.camX - m || x > G.camX + VW + m;
 const hearing = (x, r = 700) => clamp(1 - Math.abs(x - Truck.x) / r, 0, 1);
-const quiet = () => G.min > 268 && G.min < 376;   // the city plow is due: no traffic
+const quiet = () => !!G.conv || (G.min > 268 && G.min < 376);   // the city plow is due: no traffic
 function resetLife() {
   Object.assign(L, { peds: [], bikes: [], balls: [], splats: [], screen: [], ev: {}, party: null, wreck: null, coon: null, dodged: 0, spawnT: 0, bikeT: rn(4, 14), carT: rn(5, 12), parkT: rn(12, 24), foodT: rn(16, 40), digT: rn(6, 16), hornN: 0, cinema: 0 });
   L.shops = (Bake.shops || []).map((s, i) => ({ ...s, at: /TAVERNE|BAR/.test(s.name) ? 300 : 12 + ((s.x * 7 + i * 31) % 88), shut: false }));
@@ -14,6 +14,8 @@ function resetLife() {
   const B = World.buildings.filter((b) => !b.shop && b.w > 100 && b.x > 500 && b.x < WW - 600); if (B.length && Math.random() < 0.85) { const b = any(B), t = rn(55, 95); L.party = { b, x: b.x + b.w / 2, from: t, to: Math.min(262, t + rn(120, 160)), on: false }; }
   if (Math.random() < 0.85) L.drunkAt = rn(105, 205);
 }
+// shouts come out of a shuffled bag: you hear them all before one comes back
+const BAG = {}; function shout(k) { if (!BAG[k] || !BAG[k].length) BAG[k] = T(k).slice().sort(() => Math.random() - 0.5); return BAG[k].pop(); }
 // ── people: each one has a list of things to do ──
 function ped(x, y, q, o = {}) { const p = Object.assign({ x, y, q, sp: rn(17, 25), coat: any(COATS), hat: any(HATS), t: rn(0, 9), dv: 0, face: 1, white: 0 }, o); L.peds.push(p); return p; }
 const go = (x, y) => ({ go: [x, y] }), wait = (t, a) => ({ wait: t, anim: a }), act = (f) => ({ act: f });
@@ -37,10 +39,12 @@ function pedStep(p, dt) {
   // out of the way: people see a plow coming, and they jump
   const P = Truck, X = p.x, Yp = p.y + yo(p.x), c = Math.cos(P.th), s = Math.sin(P.th), dx = X - P.x, dy = Yp - P.y, al = dx * c + dy * s, la = -dx * s + dy * c, mv = P.v, front = 60 + Math.max(0, mv) * 11, back = -52 - Math.max(0, -mv) * 14;
   if (!p.ride && Math.abs(la) < 30 && al < front && al > back) {
-    const fast = Math.abs(mv) > 1.2; if (fast && p.dv <= 0 && al < 60 + mv * 7) { p.say = { s: any(T('heille')), t: 1.3 }; bump('dodge'); Audio.tone(rn(380, 560), 0.16, 'triangle', 0.05, 1.3); }
+    const fast = Math.abs(mv) > 1.2; if (fast && p.dv <= 0 && al < 60 + mv * 7) { p.say = { s: shout('heille'), t: 1.7 }; bump('dodge'); Audio.tone(rn(380, 560), 0.16, 'triangle', 0.05, 1.3); }
     if (fast) p.dv = 0.5; const sg = la >= 0 ? 1 : -1, v = fast ? 125 : 45; let nx = p.x - s * sg * v * dt, ny = p.y + c * sg * v * dt; if (ny < 151 || ny > 384) { ny = clamp(ny, 151, 384); nx += c * Math.sign(mv || 1) * Math.max(60, Math.abs(mv) * 17) * dt; } p.x = nx; p.y = ny; return;
   }
-  for (const a of G.agents) if ((a.kind === 'chen' || a.kind === 'plow' || a.kind === 'auto') && a.v > 0.5) { const ax = (p.x - a.x) * a.dir; if (ax > -a.w / 2 && ax < a.w / 2 + 46 && Math.abs(Yp - a.y) < a.h / 2 + 9 && a !== p.own) { p.y += (Yp > a.y ? 1 : -1) * 60 * dt; p.y = clamp(p.y, 151, 384); return; } }
+  // honked at: off the road, or at least out of the headlights
+  if (p.sc > 0) { p.sc -= dt; const d = p.scY - p.y; p.anim = 'walk'; if (p.scX != null && Math.abs(p.scX - p.x) > 2) { p.face = Math.sign(p.scX - p.x); p.x += p.face * Math.min(Math.abs(p.scX - p.x), 85 * dt); return; } if (Math.abs(d) > 1.5) { p.y += Math.sign(d) * Math.min(Math.abs(d), 85 * dt); return; } if (p.sc > 0.1 && p.q[0] && p.q[0].go && p.q[0].go[1] > 176 !== p.scY > 260) return; }
+  for (const a of G.agents) if ((a.kind === 'chen' || a.kind === 'plow' || a.kind === 'auto' || a.kind === 'crew') && Math.abs(a.v) > 0.5) { const ax = (p.x - a.x) * a.dir; if (ax > -a.w / 2 && ax < a.w / 2 + 46 && Math.abs(Yp - a.y) < a.h / 2 + 9 && a !== p.own) { p.y += (Yp > a.y ? 1 : -1) * 60 * dt; p.y = clamp(p.y, 151, 384); return; } }
   p.dv = Math.max(0, p.dv - dt);
   // a blade throwing snow buries whoever stands on the wrong side of it
   if (P.down && mv > 2.2 && Math.abs(P.ang) > 0.12 && al > 0 && al < 120 && la * Math.sign(P.ang) > 26 && la * Math.sign(P.ang) < 96 && P.load > 0.02 && p.white <= 0) { p.white = 5; p.say = { s: any(T('burr')), t: 1.6 }; bump('shower'); if (p.party) { ach('revanche'); p.cool = 9; } puff('snow', p.x, Yp, 16, 60, 0.7); }
@@ -51,7 +55,7 @@ function pedStep(p, dt) {
   if (p.dog) { const D = p.dog, tx = p.x + p.face * 15 + Math.sin(p.t * 0.9) * 7, ty = p.y + 4 + Math.sin(p.t * 1.3) * 3; D.x = lerp(D.x, tx, clamp(dt * 3, 0, 1)); D.y = lerp(D.y == null ? p.y : D.y, ty, clamp(dt * 3, 0, 1)); if (near2(p.x, p.y, 110)) { if (Math.random() < dt * 0.7) { Audio.tone(300, 0.09, 'sawtooth', 0.06, 0.6); Audio.tone(280, 0.09, 'sawtooth', 0.06, 0.6, 0.14); p.say = { s: 'Wouf !', t: 0.9 }; } if (Math.abs(mv) < 0.3) { p.pet = (p.pet || 0) + dt; if (p.pet > 2) ach('chien'); } } }
 }
 // ── cars that go somewhere ──
-function autoCol(o = {}) { const col = o.col || any(CARC), roof = o.roof || (Math.random() < 0.5 ? [232, 228, 214] : col.map((v) => v * 0.85)); return { col, roof }; }
+function autoCol(o = {}) { const col = o.col || carHue(any(CARC)), roof = o.roof || (!ageNow() && Math.random() < 0.5 ? [232, 228, 214] : col.map((v) => v * 0.85)); return { col, roof }; }
 function addAuto(dir, o = {}) {   // it drives itself in agentStep, like the city's machines but polite
   const c = autoCol(o), w = o.w || 84, a = Object.assign({ kind: 'auto', x: dir > 0 ? -90 : WW + 90, y0: dir > 0 ? LANE_S : LANE_N, dir, w, h: 28, vmax: rn(5, 7.5), v: 5, ang: 0, half: 0, honk: 0, solid: true, o: 0, th: 0, mode: 'go', col: c.col, roof: c.roof }, o);
   a.spr = a.spr || carSprite({ w, h: 28, col: c.col, roof: c.roof, dir }); a.y = a.y0 + yo(a.x) + a.o; a.goal = 0; G.agents.push(a); return a;
@@ -59,7 +63,7 @@ function addAuto(dir, o = {}) {   // it drives itself in agentStep, like the cit
 const laneFree = (dir) => !G.agents.some((a) => (a.kind === 'auto' && a.dir === dir) || (a.kind === 'stuck' && (a.y - yo(a.x) > 264) === dir > 0) || a.kind === 'plow' || (a.kind === 'wreck' && Math.abs(a.y - yo(a.x) - (dir > 0 ? LANE_S : LANE_N)) < 34) || (a.kind === 'bad' && a.dbl && dir < 0));
 // a parked car's cells: free them when it leaves, take them when one arrives
 function carCells(x, y, w, h, f) { for (let cy = y / CS | 0; cy < (y + h) / CS; cy++) for (let cx = x / CS | 0; cx < (x + w) / CS; cx++) if (cx >= 0 && cx < GW && cy >= 0 && cy < GH) f(cy * GW + cx); }
-function unpark(c) { carCells(c.x - 2, c.y - 2, c.w + 4, c.h + 4, (i) => { if (Snow.M[i] === 2 && World.cars[Snow.CID[i]] === c) { Snow.M[i] = 0; Snow.D[i] = 1.5; } }); c.home = { x: c.x, y: c.y }; c.x = -9999; c.fall = c.thrown = 0; }
+function unpark(c) { carCells(c.x - 2, c.y - 2, c.w + 4, c.h + 4, (i) => { if (Snow.M[i] === 2 && World.cars[Snow.CID[i]] === c) { Snow.M[i] = 0; Snow.D[i] = 1.5; } }); c.home = { x: c.x, y: c.y }; c.x = -9999; c.fall = c.thrown = c.mine = 0; }
 function repark(c, a) { c.x = c.home.x; c.y = c.home.y; c.fall = c.thrown = 0; c.marks = null; c.dmg = 0; c.col = a.col; c.roof = a.roof; c.seed = 1 + Math.random() * 1e6 | 0; c.spr = carSprite(c); c.cap = capSprite(c, 0); c.mound = capSprite(c, 9); carCells(c.x + 1, c.y + 1, c.w - 2, c.h - 2, (i) => { if (!Snow.M[i]) { Snow.M[i] = 2; Snow.CID[i] = World.cars.indexOf(c); Snow.D[i] = 0; } }); c.home = null; }
 function lanePast(c, dir, len) {   // is the curb empty for a while in front of (or behind) this car?
   const x0 = dir > 0 ? c.x + c.w : c.x - len, x1 = x0 + len; if (x0 < 20 || x1 > WW - 20) return false; for (let x = x0 + 3; x < x1; x += 6) for (const y of [c.y + 3, c.y + 14, c.y + 25]) { const i = cellAt(x, y); if (i < 0 || Snow.M[i]) return false; } return !World.clients.some((k) => k.car && k.gap.x + 56 > x0 && k.gap.x < x1 && (k.gap.side === 's') === c.y > 260); }
@@ -72,7 +76,7 @@ function digOut() {   // a man, a shovel, and a car under the snow
   const c = any(curbCars().filter((k) => !k.dig && !offView(k.x + k.w / 2, -60) && k.fall + k.thrown > 3)); if (!c) return; const n = c.y < 260, d = homeOf(c.x), cy = c.y - yo(c.x + c.w / 2), yw = n ? 170 : 358, cx = c.x + c.w / 2; c.dig = 1;
   const dig = (sx) => ({ wait: rn(4, 6), anim: 'shovel', tick: (p, dt) => { const k = Math.pow(0.72, dt); c.fall *= k; c.thrown *= k; if (Math.random() < dt * 2.2) { const ry = cy + (n ? 46 : -18); deposit(sx + rn(-14, 14), ry + yo(sx), 0.012, 8, 't'); for (let q = 0; q < 5; q++) G.parts.push({ kind: 'snow', x: p.x, y: p.y + yo(p.x), vx: rn(-26, 26), vy: (n ? 1 : -1) * rn(50, 95), t: 0.5, t0: 0.5 }); } } });
   const out = lanePast(c, c.dir, 130) && Math.random() < 0.75;
-  ped(d[0], n ? 151 : 384, [go(c.x - 5, yw), dig(c.x + 8), go(cx, yw), dig(cx), go(c.x + c.w + 5, yw), dig(c.x + c.w - 8), act(() => { c.fall = Math.min(c.fall, 0.4); c.thrown = 0; c.dug = G.t; }), ...(out ? [go(cx, n ? 176 : 352), wait(1.5, 'in'), act((p) => { if (!leaveCar(c)) p.q.push(go(cx, yw), go(d[0], n ? 151 : 384)); })] : [wait(2, 'proud'), go(d[0], n ? 151 : 384)])], { shovel: true, kind: 'dig' });
+  ped(d[0], n ? 151 : 384, [go(c.x - 5, yw), dig(c.x + 8), go(cx, yw), dig(cx), go(c.x + c.w + 5, yw), dig(c.x + c.w - 8), act(() => { c.fall = Math.min(c.fall, 0.4); c.thrown = 0; c.mine = 0; c.dug = G.t; }), ...(out ? [go(cx, n ? 176 : 352), wait(1.5, 'in'), act((p) => { if (!leaveCar(c)) p.q.push(go(cx, yw), go(d[0], n ? 151 : 384)); })] : [wait(2, 'proud'), go(d[0], n ? 151 : 384)])], { shovel: true, kind: 'dig' });
 }
 function comeHome() {   // somebody takes an empty spot and walks in
   const free = World.cars.filter((c) => c.x < 0 && c.home), c = any(free.filter((k) => { const t = { x: k.home.x, y: k.home.y, w: k.w, h: k.h }; return lanePast(t, -k.dir, 125); })); if (!c || !laneFree(c.dir)) return false;
@@ -111,6 +115,13 @@ function freeBad(a) { if (a.kind !== 'bad') return; Object.assign(a, { kind: 'au
 function lifeHorn() {
   bump('horns'); const t = G.t; L.hornL = (L.hornL || []).filter((q) => t - q < 10); L.hornL.push(t); if (L.hornL.length >= 10) ach('klaxon'); L.honked = true;
   if (L.coon && !L.coon.run && near2(L.coon.x, L.coon.y, 260)) { L.coon.run = true; ach('raton'); }
+  // people get out of the way, and have opinions; cars ahead hurry up, a car nose to nose with you backs out
+  let said = 0; const P = Truck, c = Math.cos(P.th), s = Math.sin(P.th), ahead = (x, y, r) => { const dx = x - P.x, dy = y - P.y, al = dx * c + dy * s, la = -dx * s + dy * c; return al > -70 && al < r && Math.abs(la) < 58; };
+  for (const p of L.peds) { const Yp = p.y + yo(p.x), d = Math.hypot(p.x - P.x, Yp - P.y); if (d > 340 || p.party || p.anim === 'in') continue; const road = p.y > 173 && p.y < 355, way = ahead(p.x, Yp, 330);
+    if (road || way) { const n = p.y < 264; p.scY = n ? rn(155, 166) : rn(363, 374); if (!(p.sc > 0)) rwCount('scoot'); p.sc = 3.5; if (p.shovel) p.sc = 2; if (!road) { p.scX = p.x + (p.x >= P.x ? 1 : -1) * 70; }  else p.scX = null; }
+    if (!p.say && said < 3 && Math.random() < (road || way ? 0.75 : 0.3)) { said++; p.say = { s: shout('tasse'), t: 1.9 }; } }
+  for (const b of L.bikes) if (Math.hypot(b.x - P.x, b.y + yo(b.x) - P.y) < 340) { if (!(b.pull > 0)) rwCount('scoot'); b.pull = 4; if (!b.say) b.say = { s: shout('tasse'), t: 1.9 }; }
+  for (const a of G.agents) if (a.kind === 'auto' && !a.drunk && !a.hold && ahead(a.x, a.y, 420)) { if (a.dir * c > 0) a.hurry = 5; else if (a.v < 0.6 && a.mode === 'go' && !a.slot) { a.mode = 'leave'; a.mt = 0; } }
   for (const a of G.agents) if (a.kind === 'bad' && Math.hypot(a.x - Truck.x, a.y - Truck.y) < 210) { a.honks++; if (a.honks >= 3 && !a.called) { a.called = true; toast(T('tMove'), 2.4); ped(L.party ? L.party.x : a.x, 152, [go(a.x, a.o < -30 ? 172 : 200), act(() => { freeBad(a); ach('tasse'); })], { run: true, hat: null, own: a, say: { s: 'J\'arrive, j\'arrive !', t: 2 } }); } else if (a.honks < 3) toast(T('tHonk') + ' ' + a.honks + '/3', 1.2); }
   if (L.party && L.party.on && Math.abs(L.party.x - Truck.x) < 330) { L.party.mad = 9; L.party.horn = (L.party.horn || 0) + 1; if (L.party.horn >= 5) ach('pooper'); }
 }
@@ -133,7 +144,7 @@ function crash(a, car) {   // into a parked car, at a run
 function drunkHitsUs(a) { puff('glass', a.x + a.dir * 40, a.y, 14, 60, 0.8); Audio.crunch(2, 'car'); G.shake = 9; rumble(1, 1, 400); hurt(Math.cos(Truck.th) * a.dir > 0 ? 'body' : 'front', 0.12); G.cash += 15; G.st.tips += 15; toast(T('tDrunkUs') + ' +' + money(15), 4); ach('place'); }
 // ── the hook inside agentStep: what a car does beyond "drive on and don't touch the truck" ──
 function autoBrain(a, dt, vt) {
-  const P = Truck; if (a.hold) return 0;
+  const P = Truck; if (a.hold) return 0; if (a.hurry > 0) { a.hurry -= dt; if (vt > 1) vt *= 1.6; }
   if (a.drunk) { const c = L.wreck.car, D = (c.x + (a.dir > 0 ? 0 : c.w) - a.x) * a.dir - a.w / 2, off = c.y + 14 - a.y0 - yo(c.x + c.w / 2); a.wob = (a.wob || 0) + dt; a.tgt = D < Math.abs(off) * 2 + 60 ? off * 1.15 : Math.sin(a.wob * 2.1) * 20; if ((a.wob * 1.1 | 0) !== ((a.wob - dt) * 1.1 | 0) && Math.random() < 0.4) Audio.tone(300, 0.7, 'sawtooth', 0.05 * hearing(a.x));
     for (const [u, v] of [[a.w / 2 + 3, 0], [a.w / 2, -12], [a.w / 2, 12]]) { const i = cellAt(a.x + a.dir * u, a.y + v); if (i >= 0 && Snow.M[i] === 2) { crash(a, World.cars[Snow.CID[i]]); return 0; } if (i >= 0 && Snow.M[i] === 1) { crash(a, null); return 0; } }
     if (Math.abs((P.x - a.x) * a.dir - a.w / 2 - 30) < 22 && Math.abs(P.y - a.y) < 34) { drunkHitsUs(a); crash(a, null); return 0; } return a.vmax; }
@@ -156,15 +167,15 @@ function lifeStep(dt0) {
     L.foodT -= dt * pace; if (L.foodT <= 0 && m < 200) { L.foodT = rn(50, 95); deliver(); }
     L.parkT -= dt * pace; if (L.parkT <= 0) { L.parkT = rn(16, 34); if (Math.random() < (World.cars.filter((c) => c.home && c.x < 0).length > 1 ? 0.35 : 0.7) || !comeHome()) { const c = any(curbCars().filter((k) => !k.dig && !offView(k.x, 300) && k.fall + k.thrown < 7 && lanePast(k, k.dir, 130))); if (c && laneFree(c.dir)) { c.dig = 1; const n = c.y < 260, d = homeOf(c.x), cx = c.x + c.w / 2; ped(d[0], d[1] < 200 === n ? d[1] : n ? 151 : 384, [go(cx, n ? 168 : 360), go(cx, n ? 175 : 353), wait(1.5, 'in'), act(() => leaveCar(c))], {}); } } } }
   L.digT -= dt * pace; if (L.digT <= 0) { L.digT = rn(20, 42); if (L.peds.filter((p) => p.shovel).length < 3) digOut(); }
-  for (const c of World.cars) if (c.dug && c.thrown > 3) { c.dug = 0; ach('rebouche'); const p = L.peds.find((q) => q.kind === 'dig' && Math.abs(q.x - c.x) < 260); if (p) p.say = { s: any(T('burr')), t: 2.4 }; }
+  for (const c of World.cars) if (c.dug && (c.mine || 0) > 3) { c.dug = 0; ach('rebouche'); const p = L.peds.find((q) => q.kind === 'dig' && Math.abs(q.x - c.x) < 260); if (p) p.say = { s: any(T('burr')), t: 2.4 }; }
   const M = G.agents.find((a) => a.kind === 'milk'); if (M && Math.hypot(M.x - Truck.x, M.y - Truck.y) < 130 && Math.abs(Truck.v) < 1) ach('lait');
   // a free movie: stop in front of a window where they dance
   if (Math.abs(Truck.v) < 0.2 && !G.modal) { L.cinema += dt; if (L.cinema > 8 && (Bake.wins || []).some((w) => w.lit && Math.abs(w.x - Truck.x) < 90 && winDo(w) === 3)) ach('cinema'); } else L.cinema = 0;
 }
 function bikeStep(b, dt) {
   b.t += dt; const P = Truck, X = b.x, Yb = b.y + yo(X), c = Math.cos(P.th), s = Math.sin(P.th), dx = X - P.x, dy = Yb - P.y, al = dx * c + dy * s, la = -dx * s + dy * c; let v = b.v;
-  if (Math.abs((P.x - X) * b.dir - 60) < 70 && Math.abs(Yb - P.y) < 34) { v *= 0.35; b.y += (Yb < P.y ? -1 : 1) * 40 * dt; if (Math.random() < dt * 1.6) { Audio.tone(1900, 0.18, 'sine', 0.07); Audio.tone(1900, 0.2, 'sine', 0.06, 0, 0.16); } } else b.y = lerp(b.y, b.y0, clamp(dt * 1.4, 0, 1));
-  if (Math.abs(la) < 28 && al < 64 + Math.max(0, P.v) * 10 && al > -54 + Math.min(0, P.v) * 12) { const g = la >= 0 ? 1 : -1; b.x -= s * g * 120 * dt; b.y += c * g * 120 * dt; if (!b.yell) { b.yell = true; b.say = { s: any(T('heille')), t: 1.4 }; bump('dodge'); } } b.y = clamp(b.y, 156, 380);
+  if (Math.abs((P.x - X) * b.dir - 60) < 70 && Math.abs(Yb - P.y) < 34) { v *= 0.35; b.y += (Yb < P.y ? -1 : 1) * 40 * dt; if (Math.random() < dt * 1.6) { Audio.tone(1900, 0.18, 'sine', 0.07); Audio.tone(1900, 0.2, 'sine', 0.06, 0, 0.16); } } else if (b.pull > 0) { b.pull -= dt; b.y = lerp(b.y, b.y0 < 264 ? 196 : 332, clamp(dt * 2.5, 0, 1)); } else b.y = lerp(b.y, b.y0, clamp(dt * 1.4, 0, 1));
+  if (Math.abs(la) < 28 && al < 64 + Math.max(0, P.v) * 10 && al > -54 + Math.min(0, P.v) * 12) { const g = la >= 0 ? 1 : -1; b.x -= s * g * 120 * dt; b.y += c * g * 120 * dt; if (!b.yell) { b.yell = true; b.say = { s: shout('heille'), t: 1.7 }; bump('dodge'); } } b.y = clamp(b.y, 156, 380);
   for (const a of G.agents) if (a.solid && Math.abs(a.x - b.x) < a.w / 2 + 26 && Math.abs(a.y - Yb) < a.h / 2 + 9) b.y += (Yb >= a.y ? 1 : -1) * 70 * dt;
   const x0 = b.x; b.x += b.dir * v * dt; if (near2(b.x, b.y, 120)) ach('cyclo'); trackLine(x0, Yb, b.x, b.y + yo(b.x), 0.6); if (b.say && (b.say.t -= dt) <= 0) b.say = null; if (b.x < -60 || b.x > WW + 60 || Math.abs(b.x - P.x) > 1600) b.gone = true;
 }
@@ -198,6 +209,7 @@ function drawLife(cam) {   // on the street, under the light
 }
 function drawSplats() { for (const q of L.splats) { ctx.fillStyle = `rgba(244,248,255,${clamp(q.t / 3, 0, 1)})`; ctx.beginPath(); ctx.arc(q.al, q.la, q.r, 0, TAU); ctx.arc(q.al + 3, q.la - 2, q.r * 0.5, 0, TAU); ctx.fill(); } }   // in the truck's frame
 function lifeLights(l, cam) {
+  crewLights(l, cam); convLights(l, cam);
   for (const a of G.agents) { if (a.kind !== 'auto' && a.kind !== 'wreck') continue; const x = a.x - cam; if (x < -340 || x > VW + 340) continue; const th = (a.dir > 0 ? 0 : Math.PI) + a.th; if (!a.hold || a.police) headCone(l, x + Math.cos(th) * a.w / 2, a.y + Math.sin(th) * a.w / 2, th, a.kind === 'wreck' ? 120 : 190, a.kind === 'wreck' ? 0.3 + Math.random() * 0.15 : 0.5); if (a.food && a.hold && Math.sin(G.t * 7) > 0) amber(l, x, a.y, 70, 0.8);
     if (a.police) { const on = Math.sin(G.t * 9), g = l.createRadialGradient(x, a.y, 0, x, a.y, 190); g.addColorStop(0, on > 0 ? 'rgba(255,40,40,0.95)' : 'rgba(255,90,70,0.35)'); g.addColorStop(1, 'rgba(0,0,0,0)'); l.fillStyle = g; l.fillRect(x - 190, a.y - 190, 380, 380); } }
   const q = L.party; if (q && q.on) { const x = q.x - cam; if (x > -260 && x < VW + 260) { const k = G.t * 2.1 | 0, c = [[255, 60, 120], [80, 120, 255], [255, 190, 60], [90, 240, 150]][k % 4], y = 165 + yo(q.x), g = l.createRadialGradient(x, y, 0, x, y, 150); g.addColorStop(0, `rgba(${c},0.7)`); g.addColorStop(1, 'rgba(0,0,0,0)'); l.fillStyle = g; l.fillRect(x - 150, y - 150, 300, 300); } }
@@ -206,7 +218,8 @@ function lifeLights(l, cam) {
 function winDo(w) { const s = Math.floor((G.min + (w.x * 13 % 25)) / 25), h = ((w.x * 7.13 + w.y * 3.7 + s * 91.7) * 0.6180339) % 1; const late = G.min > 150 && G.min < 420; if (h < (late ? 0.62 : 0.14)) return 9; const k = (h * 97.3) % 1; return k < 0.2 ? 1 : k < 0.4 ? 2 : k < 0.5 ? 3 : k < 0.6 ? 4 : k < 0.72 ? 5 : k < 0.8 ? 7 : 0; }
 function drawWindows(cam) {   // above the night: lights are lights
   const t = G.t, q = L.party, D = 'rgba(26,18,22,0.88)';
-  for (const w of Bake.wins || []) { const x = w.x - cam; if (x < -20 || x > VW + 20) continue; const y = w.y + yo(w.x), h = w.h, R = (a, b, ww, hh, c) => { ctx.fillStyle = c; const x0 = clamp(a, 0, 12), x1 = clamp(a + ww, 0, 12), y0 = clamp(b, 0, h); ctx.fillRect(x + x0, y + y0, x1 - x0, clamp(b + hh, 0, h) - y0); }, man = (a, b = 0) => { R(a - 2, h - 9 + b, 4, 4, D); R(a - 3, h - 5 + b, 6, 6, D); };
+  const bo = blackout();
+  for (const w of Bake.wins || []) { const x = w.x - cam; if (x < -20 || x > VW + 20) continue; if (bo > (w.x * 37 % 100) / 100) { ctx.fillStyle = 'rgb(10,14,30)'; ctx.fillRect(x, w.y + yo(w.x), 12, w.h); if (w.lit && w.x % 5 < 2) { ctx.fillStyle = `rgba(255,190,90,${0.5 + 0.2 * Math.sin(t * 6 + w.x)})`; ctx.fillRect(x + 4, w.y + yo(w.x) + w.h - 6, 4, 5); } continue; } const y = w.y + yo(w.x), h = w.h, R = (a, b, ww, hh, c) => { ctx.fillStyle = c; const x0 = clamp(a, 0, 12), x1 = clamp(a + ww, 0, 12), y0 = clamp(b, 0, h); ctx.fillRect(x + x0, y + y0, x1 - x0, clamp(b + hh, 0, h) - y0); }, man = (a, b = 0) => { R(a - 2, h - 9 + b, 4, 4, D); R(a - 3, h - 5 + b, 6, 6, D); };
     const rave = q && q.on && w.x > q.b.x && w.x < q.b.x + q.b.w;
     if (rave) { const c = [[255, 80, 140], [90, 130, 255], [255, 200, 80], [100, 240, 160]][(t * 2.1 + w.x * 0.1 | 0) % 4]; R(0, 0, 12, h, rgb(c)); const b = Math.sin(t * 6.5 + w.x) * 2 | 0; man(4, b); man(9, -b); R(1 + b / 2, h - 10 + b, 1, 5, D); continue; }
     if (!w.lit) { if (G.min > 400 && (w.x * 31 % 100) < (G.min - 400) * 0.5) { R(0, 0, 12, h, 'rgb(255,206,120)'); R(6, 0, 1, h, 'rgb(150,110,60)'); if (w.x % 3 < 1) man(6 + Math.sin(t * 0.7 + w.x) * 4); } continue; }
@@ -218,6 +231,6 @@ function drawWindows(cam) {   // above the night: lights are lights
   for (const a of G.agents) { if (a.kind !== 'auto' && a.kind !== 'wreck' && a.kind !== 'bad') continue; const x = a.x - cam; if (x < -80 || x > VW + 80) continue; ctx.save(); ctx.translate(x, a.y); ctx.rotate(a.th + (a.dir < 0 ? Math.PI : 0)); if (a.kind !== 'bad') { ctx.fillStyle = a.v < 1 ? 'rgb(255,60,40)' : 'rgb(170,30,24)'; ctx.fillRect(-a.w / 2, -11, 2, 4); ctx.fillRect(-a.w / 2, 7, 2, 4); ctx.fillStyle = 'rgb(255,246,210)'; ctx.fillRect(a.w / 2 - 3, -11, 3, 4); if (a.kind !== 'wreck') ctx.fillRect(a.w / 2 - 3, 7, 3, 4); }
     if (a.taxi) { ctx.fillStyle = 'rgb(255,226,120)'; ctx.fillRect(-3, -4, 6, 8); } if (a.food) { ctx.fillStyle = 'rgb(255,90,40)'; ctx.fillRect(-7, -5, 12, 10); ctx.fillStyle = '#fff'; ctx.fillRect(-4, -2, 6, 4); } if (a.police) { ctx.fillStyle = Math.sin(t * 9) > 0 ? 'rgb(255,60,50)' : 'rgb(120,20,20)'; ctx.fillRect(-3, -3, 6, 6); } ctx.restore(); }
   for (const b of L.balls) { ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(b.x - cam, b.y - b.z, 2.6, 0, TAU); ctx.fill(); }
-  ctx.font = '800 12px ' + UIF; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; for (const p of [...L.peds, ...L.bikes]) if (p.say) { const x = p.x - cam, y = p.y + yo(p.x) - 22, w = ctx.measureText(p.say.s).width + 12; if (x < -40 || x > VW + 40) continue; ctx.fillStyle = 'rgba(250,250,244,0.94)'; rrect(ctx, x - w / 2, y - 9, w, 18, 7); ctx.fill(); ctx.fillStyle = '#1a2030'; ctx.fillText(p.say.s, x, y + 1); } ctx.textAlign = 'left';
+  ctx.font = '800 12px ' + UIF; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; for (const p of [...L.peds, ...L.bikes, ...G.agents.filter((a) => a.kind === 'conv' && a.say).map((a) => ({ x: a.x, y: a.y - yo(a.x) - 14, say: a.say })), ...(crews().some((a) => a.say && a.st !== 'off') ? crews().filter((a) => a.say && a.st !== 'off').map((a) => ({ x: a.x, y: a.y - yo(a.x) - 14, say: a.say })) : [])]) if (p.say) { const x0 = p.x - cam, y = p.y + yo(p.x) - 22, w = ctx.measureText(p.say.s).width + 12; if (x0 < -40 || x0 > VW + 40) continue; const x = clamp(x0, w / 2 + 6, VW - w / 2 - 6); ctx.fillStyle = 'rgba(250,250,244,0.94)'; rrect(ctx, x - w / 2, y - 9, w, 18, 7); ctx.fill(); ctx.fillStyle = '#1a2030'; ctx.fillText(p.say.s, x, y + 1); } ctx.textAlign = 'left';
 }
 function drawScreenSnow() { for (const q of L.screen) { const a = clamp(q.t / 1.4, 0, 1), r = mulberry(q.s * 1000 | 0); ctx.fillStyle = `rgba(240,246,255,${0.85 * a})`; ctx.beginPath(); ctx.arc(q.x, q.y + (2.6 - q.t) * 9, q.r, 0, TAU); for (let k = 0; k < 9; k++) { const g = r() * TAU, d = q.r * (0.8 + r() * 0.7); ctx.moveTo(q.x + Math.cos(g) * d + 9, q.y + Math.sin(g) * d + (2.6 - q.t) * 9); ctx.arc(q.x + Math.cos(g) * d, q.y + Math.sin(g) * d + (2.6 - q.t) * 9, q.r * (0.12 + r() * 0.2), 0, TAU); } ctx.fill(); } }

@@ -6,31 +6,11 @@
 
 A retro top-down snow-removal career game in a single HTML file, played with a PlayStation controller. In Montréal Franglais.
 
-**v0.12 · Act I · la première bordée.** Winter 1965–66, Friday 17 December, 22:00 to 07:00 on a Montréal street that is different in every new game. Gérard Perron has a used pickup, a straight blade and six or seven clients. Their driveways have to be clear before people leave for work at 7. The city plow comes by around 3:30 and fills everything back in.
+![La cuisine, between two storms](docs/screenshots/cuisine.png)
 
-New in 0.12: the game is now called La Grande Embordée (the folder, the file name and the saves keep the name bordee). The street is alive (src/life.js): folks walking home, dogs, a cyclist in the storm, people digging their car out, cars that drive by, park and leave, chicken deliveries, stores closing and the tavern emptying, lives behind the windows, a loud party with snowballs and badly parked cars you can honk away, a raccoon, and some nights a drunk driver, the crash and the police. Nobody on foot can be hurt, they jump. 99 trophies (src/trophies.js), on the title menu and in the pause menu. Gas to the floor and the wheel cranked in snow, blade up, makes a donut. The sidewalk tractors are patient and never bill you. New tests: life.py plays whole nights and checks every car, donut.py.
+**v0.26 · Act I · un hiver complet, puis l'Acte II.** Eight storms, from Friday 17 December 1965, each played from 22:00 to 07:00 on a Montréal street that is different in every new game. Gérard Perron has a used pickup, a straight blade and six or seven clients. Their driveways have to be clear before people leave for work at 7. The city plow comes by around 3:30 and fills everything back in.
 
-New in 0.11: something to do in the lulls. Neighbours wave from their door for a quick cash job (two of them sign one up as a client for the next storm), the station trades free gas for a cleared lot, there are empty lots and hydrants to clear, and stuck cars turn up at random. When every door is green and the snow has stopped you can sleep in the truck until the next burst. Every door has a snow gauge that is full exactly when it goes yellow, and one or two fancy clients pay double when you scrape down to their line. The truck radio plays live stations (Montréal, Québec and ten countries) through the free Radio Browser directory; it needs the internet and does not work inside a Claude artifact. Snowed-in cars are round mounds you can see. The city plow and the sidewalk tractors honk, back up and steer around you, or push through and bill you when there is no room. New tests: jobs.py, radio.py, gauge.py, cityplow.py.
-
-New in 0.10: a fairer night. Every pass pays 3 $, a green door at 7:00 pays 6 $ more and a yellow one 3 $; only doors you never cleared complain. The first storm is 12 cm in two bursts with a lull between; it grows to 17 and then 21 cm each time you finish a night in the black. A strip under the clock shows the snow, the city plow and 7:00. Gas is billed for what you burned, bumps under 11 km/h are free, and the hose no longer bursts on schedule in the first storm. test/balance.py plays whole nights at three skill levels and prints what they earn.
-
-New in 0.9: every new game gets its own street (src/street.js): the bend, cross streets, parks, empty lots, the gas station, driveways and parking all come from a seed. The first contract is six or seven doors. Three save slots, each with its own street, nights and best night. The grappe radiale is the default dash. New keyboard layout: arrows steer, gas and brake; W/S lift and drop the blade, A/D angle it, E acts, Q lists the clients, F honks, R fast-forwards, Esc pauses.
-
-New in 0.8: the game speaks one language, Montréal Franglais. The truck can no longer drive through buildings: it is pushed off whatever it touches (test/walls.py drives 260 random runs at the walls). A full blade slows the truck to a crawl instead of stalling it. A second dash, the « grappe radiale », can be picked in Options or the pause menu.
-
-New in 0.7: a proper 1965 dash. Chrome-ringed dials for speed and blade angle, the blade seen from above with the snow it pushes, the load in m³, and a third dial for fuel and engine temperature with warning lamps that blink when either gets low or hot.
-
-New in 0.6: grip. The 1965 pickup is rear-wheel drive on snow tires: past the front tires' grip it pushes wide (about 0.3 g on packed snow, 0.55 on a plowed street, 0.12 on ice), on the gas the rear steps out and it drifts, hard braking in snow locks the wheels and it slides straight. Wheelspin hisses and growls and throws snow; 4×4 trucks, for later, grip better. You can always back out of a wall you drove into, the blade can't be swung into one, the sidewalk tractors and the city plow honk three times and then go around you, and the gas station has a roof.
-
-New in 0.5: all twelve driveways can now be cleared. Poles no longer stand in a driveway's mouth, the car parked across one leaves room to squeeze in, and where a client's car is parked deep in the driveway you clear up to its bumper. A driveway counts as clear when most of it is under 4 cm (the blade is narrower than a driveway, so the edges may stay); during the storm it stays green about an hour before it needs another pass. Trucks and the city's machines leave tire tracks that fresh snow fills in. The controller no longer has to report itself as connected to be read.
-
-New in 0.4.1: the twelve client houses moved under the clock, and every panel fades out when the truck drives under it, so the back of a driveway is never hidden.
-
-New in 0.4: the title menu is just « Commencer », then Options (langue, vibrations de la manette, caméra, mode). An easy mode (Options or the pause menu, « Mode : facile · sans frais »). Every knock still shows, on the street and on the truck, but nothing costs money or reputation, the truck drives like new and the engine never overheats. Easy nights don't count for the best-night record.
-
-New in 0.3: knocks have three levels (accroché, bosse, gros coup) set by impact speed, and everything on the street can be hit. Cars get scratched, dented or wrecked, poles flicker or come down (lamp out, wires sagging, an Hydro bill), hydrants tilt or shear off and freeze the street, walls crack, trees drop their snow, garbage cans fly. The truck takes its share on the part that touched: a bent cutting edge leaves snow behind, a bent blade frame sits crooked and then locks, the steering pulls, a smashed headlight goes dark, a leaking radiator overheats the engine. The report adds the garage's estimate and a knock log. Optional dynamic camera: close in at low speed, the whole street once you cruise.
-
-New in 0.2: a picture card that shows how to clear a driveway (also in the pause menu), a coach that walks you through your first one, smoother steering and camera, the truck slides along walls instead of stopping dead, and the menu music is soft (the engine no longer hums under it).
+What changed, version by version: [docs/CHANGELOG.md](docs/CHANGELOG.md).
 
 ## Play
 
@@ -46,6 +26,8 @@ Open `bordee.html` in Chrome, click inside the game once (for sound), then press
 | Client list | □ | Q or Tab |
 | Horn | △ | F |
 | Fast-forward ×4 | touchpad | R |
+| 2×4 / 4×4 (once you own the 4×4) | R3 | T |
+| Debug panel (debug game only) | L3 or Create | G |
 | Pause, stats for nerds, rumble | Options | Esc |
 
 **How to do a driveway:** drive in nose first with the blade up, drop the blade at the back and reverse out: the blade drags the snow into the street. Lift it, then push the pile away with some angle. Straight blade pushing piles up in front and strains the hydraulics.
@@ -63,7 +45,7 @@ From the Plowbook research. 2026 prices are taken back to 1965 with the consumer
 
 ## Not yet
 
-The rest of the winter, the season hub, hiring and Act II, era research before 2000, the polyglot release (book, soundtrack, poster).
+Real yearly snowfall and prices, the trucks and tools of each decade, a second driver, the convoy, summers, Act III (streets, City contracts, a fleet), the three generations, the polyglot release (book, soundtrack, poster).
 
 ## Screens
 

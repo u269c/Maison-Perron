@@ -20,7 +20,7 @@ function initSnow(start) {
   for (const p of World.poles) solid(p.x - 3, p.y - 3, 6, 6, 3);
   for (const h of World.hydrants) solid(h.x - 3, h.y - 3, 7, 7, 3);
   for (const t of World.trees) solid(t.x - 3, t.y - 3, 6, 6, 3);
-  for (const c of World.cars) { solid(c.x + 1, c.y + 1, c.w - 2, c.h - 2, 2, c.id); c.cells = 0; c.fall = start; c.thrown = 0; c.compl = false; c.hit = false; }
+  coneySolid(solid); for (const c of World.cars) { solid(c.x + 1, c.y + 1, c.w - 2, c.h - 2, 2, c.id); c.cells = 0; c.fall = start; c.thrown = 0; c.mine = 0; c.compl = false; c.hit = false; }
   for (let i = 0; i < S.D.length; i++) if (S.M[i] === 2) World.cars[S.CID[i]].cells++;
   for (let cy = 0; cy < GH; cy++) for (let cx = 0; cx < GW; cx++) { const i = cy * GW + cx; if (S.M[i]) continue; const x = cx * CS, y = cy * CS - yo(x);
     let d = start * (0.92 + 0.16 * (S.noise[i] / 255));
@@ -44,17 +44,18 @@ function deposit(x, y, m3, sigma, who) {
   let tot = 0; const W = [];
   for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { const cx = cx0 + dx, cy = cy0 + dy; if (cx < 0 || cy < 0 || cx >= GW || cy >= GH) continue; const i = cy * GW + cx, m = S.M[i]; if (m !== 0 && m !== 2) continue; const w = Math.exp(-(dx * dx + dy * dy) / s2); W.push(i, w); tot += w; }
   if (!tot) return; const cmc = m3 / CELLM3;
-  for (let k = 0; k < W.length; k += 2) { const i = W[k], a = cmc * W[k + 1] / tot; if (S.M[i] === 0) S.D[i] += a; else { const car = World.cars[S.CID[i]]; car.thrown += a / Math.max(1, car.cells); if (who === 'p') carCheck(car); } }
+  for (let k = 0; k < W.length; k += 2) { const i = W[k], a = cmc * W[k + 1] / tot; if (S.M[i] === 0) S.D[i] += a; else { const car = World.cars[S.CID[i]]; car.thrown += a / Math.max(1, car.cells); if (who === 'p') { car.mine = (car.mine || 0) + a / Math.max(1, car.cells); carCheck(car); } } }
 }
 function carCheck(car) {
-  if (!car.compl && car.thrown > 7) { car.compl = true; G.st.carsBuried++; complain('car', car.x + car.w / 2, car.y + car.h / 2); }
+  if (!car.compl && (car.mine || 0) > 7) { car.compl = true; G.st.carsBuried++; complain('car', car.x + car.w / 2, car.y + car.h / 2); }
 }
 // slump anything steeper than the angle of repose, in a window around the action
 function relax(x0, x1) {
   const S = Snow, D = S.D, M = S.M; const c0 = clamp(x0 / CS | 0, 1, GW - 2), c1 = clamp(x1 / CS | 0, 1, GW - 2);
   for (let cy = 1; cy < GH - 1; cy++) { const row = cy * GW;
     for (let cx = c0; cx < c1; cx++) { const i = row + cx; if (M[i]) continue; const d = D[i]; if (d < REPOSE) continue;
-      for (const j of [i + 1, i + GW, i - 1, i - GW]) {
+      if (d - REPOSE < 1e-9) continue; let j = i + 1;
+      for (let q = 0; q < 4; q++, j = q === 1 ? i + GW : q === 2 ? i - 1 : i - GW) {   // no array here: this runs a few million times a second
         const m = M[j];
         if (m === 0) { const diff = D[i] - D[j]; if (diff > REPOSE) { const mv = (diff - REPOSE) * 0.25; D[i] -= mv; D[j] += mv; } }
         else if (m === 2 && D[i] > REPOSE * 2.2) { const car = World.cars[S.CID[j]], mv = (D[i] - REPOSE * 2.2) * 0.12; D[i] -= mv; car.thrown += mv / Math.max(1, car.cells); }   // slumping is nobody's fault: only what you throw counts
@@ -161,16 +162,16 @@ function updateTruck(dt, inp, gameMin) {
   P.steer = lerp(P.steer, steerT, clamp(dt * (Math.abs(steerT) > Math.abs(P.steer) ? 9 : 12), 0, 1));
   // longitudinal: an old V8, a three-speed and snow tires
   let acc = 0;
-  const power = P.cooked ? 0.55 : 1;
+  const power = P.cooked ? 0.55 : easy() ? 1 : 1 - 0.35 * clamp(((P.dmg.engine || 0) - 0.3) / 0.7, 0, 1);
   if (P.v >= -0.2 && !P.rev) { acc = Math.pow(gas, 1.3) * 3.0 * power - brake * 6.0 * (P.v > 0 ? 1 : 0); if (P.v < 0.25 && brake > 0.3 && gas < 0.1) { P.rev = true; } }
-  else { acc = -brake * 2.0 + gas * 5.0 * (P.v < 0 ? 1 : 0); if (P.v > -0.25 && gas > 0.3) P.rev = false; if (P.v > -0.25 && brake < 0.05 && gas < 0.05) P.rev = false; }
+  else { acc = -(P.fuel > 0 ? brake : 0) * 2.0 + gas * 5.0 * (P.v < 0 ? 1 : 0); if (P.v > -0.25 && gas > 0.3) P.rev = false; if (P.v > -0.25 && brake < 0.05 && gas < 0.05) P.rev = false; }
   // resistance: rolling, the snow under the wheels, the pile in front of the blade
   const fxv = Math.cos(P.th), fyv = Math.sin(P.th); let under = 0, cnt = 0;
   for (const [ox, oy] of [[0.3, 0.45], [0.3, -0.45], [-0.3, 0.45], [-0.3, -0.45]]) { const px = P.x + fxv * ox * TRK.L - fyv * oy * TRK.W, py = P.y + fyv * ox * TRK.L + fxv * oy * TRK.W, i = cellAt(px, py); if (i >= 0 && !Snow.M[i]) { under += Snow.D[i]; cnt++; Snow.D[i] = Math.max(Snow.D[i] * (1 - 0.35 * dt * Math.min(1, sp)), Math.min(Snow.D[i], 3)); Snow.DIRT[i] = Math.min(255, Snow.DIRT[i] + (sp > 1 ? 2 : 0)); } }
   under = cnt ? under / cnt : 0;
   const drag = 0.2 + under * 0.026 + (P.down ? (P.load / P.cap) * (P.v < 0 || P.rev ? 0.9 : 1.25) : 0) + 0.004 * P.v * P.v + Math.abs(P.slip || 0) * 3.5;   // sliding sideways scrubs speed
   // grip: snow tires on a rear-wheel-drive 1965 pickup. A plowed street holds about 0.55 g, packed snow 0.28, the hydrant's ice 0.12.
-  const mu0 = (ice ? 0.12 : lerp(0.55, 0.28, clamp(under / 6, 0, 1))) * (P.drive === 'awd' ? 1.15 : 1);
+  const mu0 = (ice ? 0.12 : lerp(0.55, 0.28, clamp(under / 6, 0, 1))) * (P.drive === 'awd' ? 1.15 : 1) * grip();
   const spin = clamp(gas * gas * clamp((0.62 - mu0) / 0.34, 0, 1) * (P.drive === 'awd' ? 0.35 : 1) * (sp < 5 ? 1 : 0.3), 0, 1);   // the rear wheels break loose on the gas
   acc *= 1 - 0.35 * spin;
   if (ice) acc *= 0.3;   // a frozen hydrant puddle: no grip
@@ -218,7 +219,7 @@ function updateTruck(dt, inp, gameMin) {
   const geo = bladeGeom(P.x, P.y, P.th, P.ang, TRK.L / 2 + 9, 18.5);
   let castNow = 0, scrape = 0;
   if (P.down && P.v > 0.25) {
-    const prev = P.prev || geo, r = sweep(prev, geo, 0.35 + dmgEff().blade * 2.8, true), s = Math.min(0.92, Math.abs(Math.sin(P.ang)) * 1.8);
+    const prev = P.prev || geo, r = sweep(prev, geo, (own('couteau') ? 0.12 : 0.35) + dmgEff().blade * 2.8, true), s = Math.min(0.92, Math.abs(Math.sin(P.ang)) * 1.8);
     G.st.moved += r.m3; scrape = clamp(r.scraped / 60, 0, 1);
     const side = r.m3 * s; P.load += r.m3 * (1 - s);
     const leak = P.load * s * Math.min(1, P.v / 4) * dt * 2.2; P.load -= leak;
@@ -228,7 +229,7 @@ function updateTruck(dt, inp, gameMin) {
     if (scrape > 0.2 && Math.random() < dt * 8) rumble(0.08 + scrape * 0.1, 0, 60);
   } else if (P.down && P.v < -0.25) {
     // back-dragging: reversing with the blade down pulls the snow along, the way you clear a driveway with a pickup
-    const prev = P.prev || geo, r = sweep(prev, geo, 1.1 + dmgEff().blade * 2.4, true); P.load += r.m3; G.st.moved += r.m3; G.st.dragKm = (G.st.dragKm || 0) + Math.abs(P.v) * dt / 1000;
+    const prev = P.prev || geo, r = sweep(prev, geo, (own('couteau') ? 0.6 : 1.1) + dmgEff().blade * 2.4, true); P.load += r.m3; G.st.moved += r.m3; G.st.dragKm = (G.st.dragKm || 0) + Math.abs(P.v) * dt / 1000;
     if (P.load > P.cap) { const over = P.load - P.cap; P.load = P.cap; deposit(geo.ax + geo.fx * 6 - geo.dx * 4, geo.ay + geo.fy * 6 - geo.dy * 4, over / 2, 8, 'p'); deposit(geo.bx + geo.fx * 6 + geo.dx * 4, geo.by + geo.fy * 6 + geo.dy * 4, over / 2, 8, 'p'); }
     scrape = clamp(r.scraped / 80, 0, 1);
   }
@@ -237,7 +238,7 @@ function updateTruck(dt, inp, gameMin) {
   G.lastPlayerCell = P.x / CS | 0;
   // fuel: litres per game hour
   const lph = 2.5 + gas * 6 + (P.down ? (P.load / P.cap) * 4 + 1 : 0);   // about 35–45 L a night
-  if (!frozen) { const used = lph * gameMin / 60; P.fuel = Math.max(0, P.fuel - used); G.st.litres += used; }
+  if (!frozen) { const used = lph * gameMin / 60 * (P.drive === 'awd' ? 1.15 : 1); P.fuel = Math.max(0, P.fuel - used); G.st.litres += used; }
   P.beacon += dt * 7;
   Audio.engine(P.fuel > 0, clamp(Math.abs(P.v) / 14 * 0.7 + gas * 0.3, 0, 1), P.down ? P.load / P.cap : 0);
   Audio.tires(frozen ? 0 : P.spin || 0);
@@ -262,6 +263,8 @@ function agentDetour(a, o, x) {
 }
 const agentDetourAny = (a) => { const s = a.y0 < 264 ? 1 : -1; for (const o of [s * 44, s * 58, -s * 30]) if (agentFits(a, o, a.x + a.dir * (a.w / 2 + 10), a.x + a.dir * (a.w * 2.2 + 90))) return o; return null; };   // around another car
 function agentStep(a, dt) {
+  if (a.kind === 'conv') { if (a.say && (a.say.t -= dt) <= 0) a.say = null; return; }
+  if (a.kind === 'crew') return crewStep(a, G.skip > 0 ? dt * 50 / 7 : dt * (G.fast ? 2 : 1));   // a skipped hour is an hour of work for him too
   if (a.kind === 'plow' || a.kind === 'chen' || a.kind === 'auto') {
     const car = a.kind === 'auto';
     if (a.y0 == null) { a.y0 = a.y; a.o = 0; a.y += yo(a.x); }
@@ -269,7 +272,8 @@ function agentStep(a, dt) {
     const nose = a.w / 2 + 14, gap = (P.x - a.x) * a.dir - nose - hx, lat = Math.abs(P.y - a.y) - a.h / 2 - hy, past = (P.x - a.x) * a.dir < -a.w / 2 - hx, inWay = !past && lat < 2;
     const horn = () => { Audio.tone(220, 0.4, 'sawtooth', 0.1); Audio.tone(277, 0.4, 'sawtooth', 0.08); };
     let goal = a.goal || 0, vt = a.vmax; a.mt = (a.mt || 0) + dt; const set = (q) => { a.mode = q; a.mt = 0; };
-    if (m === 'go') { a.goal = goal = a.tgt || 0; if (inWay && gap < 60) { vt = Math.max(0, gap - 14) / 60 * a.vmax; if (gap < 24) { vt = 0; a.honk -= dt; if (a.honk <= 0) { a.honk = a.kind === 'chen' ? 3.5 : 1.5; a.honks = (a.honks || 0) + 1; horn(); if (a.honks > (a.kind === 'chen' ? 9 : 4)) { a.honks = 0; a.tries = a.tries || 0; set('back'); } } } } else if (!inWay) { a.honks = 0; if (past) a.tries = 0; } }
+    if (m === 'go') { a.goal = goal = a.tgt || 0; if (inWay && gap < 150) { vt = Math.min(a.vmax, Math.sqrt(Math.max(0, gap - 14) / PXM * 9));   // 4.5 m/s²: it stops in its own length and a bit
+      if (gap < 24) { vt = 0; a.honk -= dt; if (a.honk <= 0) { a.honk = a.kind === 'chen' ? 3.5 : 1.5; a.honks = (a.honks || 0) + 1; horn(); if (a.honks > (a.kind === 'chen' ? 9 : 4)) { a.honks = 0; a.tries = a.tries || 0; set('back'); } } } } else if (!inWay) { a.honks = 0; if (past) a.tries = 0; } }
     else if (m === 'back') {   // reverse to get an angle, beeping, then look for a way around
       vt = -2.6; if ((a.mt * 1.6 | 0) !== ((a.mt - dt) * 1.6 | 0)) Audio.tone(980, 0.16, 'square', 0.035);
       if (gap > 105 || a.mt > 4.5) { a.tries++; const need = (s) => P.y + s * (a.h / 2 + hy + 8) - (a.y0 + yo(P.x)), c = [need(-1), need(1)].sort((p, q) => Math.abs(p) - Math.abs(q)).find((o) => agentDetour(a, o, P.x + a.dir * (hx + a.w))); if (!inWay) set('go'); else if (c != null && a.tries < 3) { a.goal = goal = c; set('around'); } else if (car) set('leave'); else { set('shove'); horn(); } }
@@ -281,14 +285,19 @@ function agentStep(a, dt) {
     }
     else if (m === 'leave') { vt = -3.4; if (Math.abs(a.x - Truck.x) > 1300) a.done = true; const rx = (P.x - a.x) * a.dir; if (rx < 0 && rx > -a.w / 2 - hx - 20 && Math.abs(P.y - a.y) < a.h / 2 + hy) vt = 0; }   // no way through: it backs all the way out
     // whoever is ahead in the same line comes first; after a while a car backs up and goes around, if there's room
-    if ((m === 'go' || m === 'around2') && !a.drunk) { let q = null; for (const b of G.agents) if (b !== a && b.solid) { const g = (b.x - a.x) * a.dir - (a.w + b.w) / 2 - (car ? 0 : 14); if (g > -30 && g < 140 && Math.abs(b.y - a.y) < (a.h + b.h) / 2 + 2 && (q == null || g < q)) q = g; }
+    if ((m === 'go' || m === 'around2' || (m === 'around' && car)) && !a.drunk) { let q = null, qb = null; for (const b of G.agents) if (b !== a && b.solid) { const g = (b.x - a.x) * a.dir - (a.w + b.w) / 2 - (car ? 0 : 14); if (g > -30 && g < 140 && Math.abs(b.y - a.y) < (a.h + b.h) / 2 + 2 && (q == null || g < q)) { q = g; qb = b; } }
+      if (!car && qb && qb.kind === 'auto' && !qb.drunk && q < 60 && a.v < 0.3) { a.behT = (a.behT || 0) + dt; if (a.behT > 8) { a.behT = 0; if (offView(qb.x, 100)) qb.done = true; else { qb.mode = 'leave'; qb.mt = 0; } } }
+      if (!car && qb && qb.kind === 'crew' && q < 60 && a.v < 0.3 && (qb.st === 'dead' || (qb.st === 'idle' && !qb.inDoor))) { a.towT = (a.towT || 0) + dt; if (a.towT > 4) { a.towT = 0; qb.done = true; if (qb.st === 'dead') toast('La Ville a tassé le vieux rouge.', 3); else { qb.st = 'off'; qb.home = true; } } }
       if (m === 'go') { if (q != null) vt = Math.min(vt, q < 46 ? 0 : a.vmax * (q - 40) / 70); if (q != null && a.v < 0.2) { a.waitT = (a.waitT || 0) + dt; if (car && a.waitT > 9) { a.waitT = 0; const b = agentDetourAny(a); if (b != null) { a.out = b; a.tries = 0; a.ph = 0; set('around2'); } else set('leave'); } } else a.waitT = 0; }
+      else if (m === 'around') { if (q != null && q < 14) { vt = 0; a.jam = (a.jam || 0) + dt; if (a.jam > 4) { a.jam = 0; set('leave'); } } }
       else if (!a.ph) { goal = a.o; vt = -2.4; if (q == null || q > 118 || a.mt > 7) { a.ph = 1; a.mt = 0; } }
       else { goal = a.goal = a.out; vt = a.vmax * 0.4; if ((q != null && q < 6) || (inWay && gap < 14)) vt = 0; if (a.mt > 5 && agentFits(a, 0, a.x - a.dir * a.w / 2, a.x + a.dir * 110)) set('go'); if (a.mt > 25) set('leave'); } }
     if (vt < 0) for (const b of G.agents) if (b !== a && b.solid) { const g = (a.x - b.x) * a.dir - (a.w + b.w) / 2; if (g > -40 && g < 34 && Math.abs(b.y - a.y) < (a.h + b.h) / 2 + 3) vt = 0; }   // somebody's bumper behind
     if (car) { vt = m === 'go' || m === 'around2' ? autoBrain(a, dt, vt) : vt; if (vt && !a.drunk && !a.done) { const e = Math.sign(vt) * a.dir * (a.w / 2 + 5); if ([-17, 0, 17].some((k) => { const c = cellAt(a.x + e, a.y + k); return c >= 0 && Snow.M[c] === 2; }) && !(a.slot && m === 'go')) { vt = 0; a.jam = (a.jam || 0) + dt; if (a.jam > 3) { a.jam = 0; set(m === 'go' || m === 'around2' ? 'leave' : 'go'); } } } if (m === 'leave' && !vt && a.mt > 14) set('go'); }
     if (a.mode === 'go' && !a.tgt && !a.slow && !a.slot && Math.abs(a.o) > 1 && !agentFits(a, 0, a.x - a.dir * a.w / 2, a.x + a.dir * (a.w / 2 + 50)) && agentFits(a, a.o, a.x + a.dir * a.w / 2, a.x + a.dir * (a.w / 2 + 70))) goal = a.o;   // stay out until the way back in is free
-    a.v += clamp(vt - a.v, -dt * 7, dt * (a.v < 0 ? 9 : 2.5)); const dx = a.v * dt * PXM, turn = clamp((goal - a.o) / 40, -1, 1) * 0.5; a.st = lerp(a.st || 0, a.v > 0.1 ? turn : 0, clamp(dt * 3, 0, 1));   // it steers: sideways only as far as it rolls forward
+    a.v += clamp(vt - a.v, -dt * 7, dt * (a.v < 0 ? 9 : 2.5)); let dx = a.v * dt * PXM; const turn = clamp((goal - a.o) / 40, -1, 1) * 0.5; a.st = lerp(a.st || 0, a.v > 0.1 ? turn : 0, clamp(dt * 3, 0, 1));   // it steers: sideways only as far as it rolls forward
+    // the last word, whatever the plan was: no car rolls into the truck, and nothing backs into it. Only the City pushes, forward
+    if (dx < 0 || (a.mode !== 'shove' && !a.drunk && dx > 0)) { const tx = a.x + a.dir * dx, hitUs = (x, m) => truckPts(P.x, P.y, P.th, P.ang).some(([u, v]) => Math.abs(u - x) < a.w / 2 + m && Math.abs(v - a.y) < a.h / 2 + 4), m = dx < 0 ? 12 : 4; if (hitUs(tx, m) && Math.sign(P.x - a.x) === Math.sign(a.dir * dx)) { dx = 0; a.v = 0; a.jam = (a.jam || 0) + dt; if (dx === 0 && a.jam > 2.5) { a.jam = 0; set(m === 12 ? 'go' : car ? 'leave' : 'back'); } } }
     a.x += a.dir * dx; if (dx > 0) a.o += Math.tan(a.st) * dx; a.y = a.y0 + yo(a.x) + a.o; a.th = yoTh(a.x) + a.st * a.dir * 0.8;
     const th = (a.dir > 0 ? 0 : Math.PI) + a.th, geo = bladeGeom(a.x, a.y, th, a.ang, a.w / 2 + 10, a.half);
     if (a.v > 0.05) { if (a.prev && !car) { const r = sweep(a.prev, geo, a.kind === 'chen' ? 1.5 : 1.0, true); cast(geo, a.ang, a.v, r.m3, 'c'); } a.prev = geo; } else a.prev = null;

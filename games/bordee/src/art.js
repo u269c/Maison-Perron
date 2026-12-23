@@ -10,12 +10,13 @@ const World = { gaps: [], buildings: [], botRoofs: [], cars: [], poles: [], tree
 const BRICK = [[142, 62, 48], [120, 54, 44], [156, 84, 58], [98, 66, 60], [168, 120, 84], [110, 48, 40], [134, 96, 78], [150, 70, 52]];
 const CARC = [[64, 168, 166], [222, 206, 168], [196, 110, 104], [138, 190, 150], [120, 36, 44], [30, 32, 36], [118, 160, 206], [190, 176, 140], [70, 90, 140], [210, 210, 204], [150, 60, 40]];
 function makeCarRec(x, y, w, h, dir, vertical = false) {
-  const c = pick(CARC), roof = rnd() < 0.5 ? [232, 228, 214] : c.map((v) => v * 0.85);
+  const c = carHue(pick(CARC)), roof = rnd() < 0.5 ? [232, 228, 214] : c.map((v) => v * 0.85);
   const r = { x, y, w, h, dir, vertical, col: c, roof, fall: 0, thrown: 0, compl: false, hit: false, id: World.cars.length, cells: 0, seed: ri(1, 1e6), tow: false };
   r.spr = carSprite(r); r.cap = capSprite(r, 0); r.mound = capSprite(r, 9); return r;
 }
 // a 1960s car seen from above: long hood, fins, chrome bumpers, two-tone roof
 function carSprite(r) {
+  if (ageNow()) return carLater(r);
   const L = r.vertical ? r.h : r.w, Wd = r.vertical ? r.w : r.h;
   const [c, x] = mk(L, Wd); const col = r.col, dk = col.map((v) => v * 0.45), lt = col.map((v) => Math.min(255, v * 1.22 + 14));
   const F = (a, b, w, h, cc) => { x.fillStyle = typeof cc === 'string' ? cc : rgb(cc); x.fillRect(a, b, w, h); };
@@ -74,7 +75,7 @@ function bakeWorld() {
   for (let i = 0; i < 8; i++) { const x = ri(100, WW - 100), y = pick([LANE_N, LANE_S]); F(x, y, 10, 10, [40, 42, 48]); F(x + 1, y + 1, 8, 8, [70, 72, 78]); F(x + 3, y + 3, 4, 4, [44, 46, 54]); }
   // the south roofs and the north row
   for (const r of World.botRoofs) roof(b, e, l, r.x, Y.bot, r.w, WH - Y.bot, false, r.seed);
-  for (const bd of World.buildings) { roof(b, e, l, bd.x, 0, bd.w, 38, true, bd.seed); facade(b, e, l, bd.x, 38, bd.w, Y.face - 38, bd.c, bd.floors, bd.shop, bd.seed); }
+  for (const bd of World.buildings) { roof(b, e, l, bd.x, 0, bd.w, 38, true, bd.seed); facade(b, e, l, bd.x, 38, bd.w, Y.face - 38, bd.c, bd.floors, shopOf(bd.shop), bd.seed); }
   // driveways: asphalt between the houses, a shed at the back
   for (const g of World.gaps) {
     const y0 = g.side === 'n' ? 30 : Y.bot, y1 = g.side === 'n' ? Y.face : WH - 24;
@@ -97,8 +98,8 @@ function bakeWorld() {
   // poles, lamps, wires (over layer), hydrants, trees
   for (const p of World.poles) {
     F(p.x - 3, p.y - 3, 6, 6, [86, 66, 48]); F(p.x - 2, p.y - 2, 4, 4, [110, 84, 60]);
-    const ay = p.side === 'n' ? 1 : -1, hy = p.y + ay * 26; F(p.x - 1, Math.min(p.y, hy), 2, 26, [70, 72, 78], o); F(p.x - 4, hy - 2, 8, 4, [150, 154, 160], o); F(p.x - 3, hy - 1, 6, 2, [230, 236, 255], e);
-    lamp(l, p.x, hy + ay * 12, 150, [0.82, 0.88, 1.0], 0.62);   // mercury vapour: a cold white
+    const ay = p.side === 'n' ? 1 : -1, hy = p.y + ay * 26; F(p.x - 1, Math.min(p.y, hy), 2, 26, [70, 72, 78], o); F(p.x - 4, hy - 2, 8, 4, [150, 154, 160], o); F(p.x - 3, hy - 1, 6, 2, LAMPS[ageNow()][2], e);
+    lamp(l, p.x, hy + ay * 12, 150, ...LAMPS[ageNow()]);   // mercury, sodium or LED
   }
   for (const side of ['n', 's']) { const ps = World.poles.filter((p) => p.side === side); for (let i = 0; i + 1 < ps.length; i++) for (const off of [-2, 1]) wire(o, ps[i].x, ps[i].y + off, ps[i + 1].x, ps[i + 1].y + off); }
   for (const h of World.hydrants) { F(h.x - 3, h.y - 3, 7, 7, [150, 28, 28]); F(h.x - 2, h.y - 2, 5, 5, [214, 48, 40]); F(h.x - 1, h.y - 1, 2, 2, [240, 230, 220]); }
@@ -221,7 +222,7 @@ function citySprite() {   // the city's plow truck: big, orange, a one-way blade
 }
 function milkSprite() {
   const [c, x] = mk(70, 30), F = (a, b, w, h, cc) => { x.fillStyle = rgb(cc); x.fillRect(a, b, w, h); };
-  F(0, 1, 70, 28, [60, 60, 66]); F(1, 2, 68, 26, [238, 236, 226]); F(4, 12, 46, 6, [40, 110, 180]); F(56, 4, 8, 22, [36, 52, 82]); F(66, 4, 3, 4, [255, 246, 200]); F(66, 22, 3, 4, [255, 246, 200]);
+  F(0, 1, 70, 28, [60, 60, 66]); F(1, 2, 68, 26, DAWNER[ageNow()][1]); F(4, 12, 46, 6, DAWNER[ageNow()][2]); F(56, 4, 8, 22, [36, 52, 82]); F(66, 4, 3, 4, [255, 246, 200]); F(66, 22, 3, 4, [255, 246, 200]);
   return c;
 }
 function chenSprite() {   // a sidewalk tractor on tracks, Bombardier-style

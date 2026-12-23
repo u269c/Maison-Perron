@@ -2,8 +2,9 @@
 // ── LA GRANDE EMBORDÉE · Les Productions Maison Perron ─────────────────────
 // Act I slice: the first storm of winter 1965–66, rue Masson, one pickup, twelve driveways.
 // Everything is drawn in code and every sound is synthesized live. One file, no dependencies.
-const VERSION = '0.12';
+const VERSION = '0.26';
 const VW = 960, VH = 540;                 // the screen, in game pixels
+let DRY = false;                          // true while the game tries an answer on a copy of your life (choices.js)
 const PXM = 16;                           // pixels per metre
 const CS = 2;                             // snow cell size in pixels (12.5 cm)
 const WW = 3840, WH = 540;                // the world: 240 m of street
@@ -15,14 +16,16 @@ function mulberry(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5
 let rnd = mulberry(1965);
 const ri = (a, b) => a + Math.floor(rnd() * (b - a + 1));
 const pick = (arr) => arr[Math.floor(rnd() * arr.length)];
-const UIF = '"Trebuchet MS", "Segoe UI", system-ui, sans-serif';
-const MONO = 'ui-monospace, "SF Mono", Menlo, Consolas, monospace';
+const UIF = '"Perron", "Trebuchet MS", "Segoe UI", system-ui, sans-serif';   // the typefaces travel inside the file: the same page everywhere
+const MONO = '"PerronMono", ui-monospace, "SF Mono", Menlo, Consolas, monospace';
 
 // ── SAVE ──────────────────────────────────────────────────────────────
 const Save = { d: { rumble: 2, cur: 0, slots: [null, null, null] },   // three games; each one keeps its street (a seed), its nights and its best
-  load() { try { const s = JSON.parse(localStorage.getItem('bordee.v1') || 'null'), o = s || JSON.parse(localStorage.getItem('bordee.v0') || '{}'); if (s) Object.assign(this.d, s); else for (const k of ['rumble', 'dynCam', 'easy']) if (k in o) this.d[k] = o[k]; if (!Array.isArray(this.d.slots) || this.d.slots.length !== 3) this.d.slots = [null, null, null]; } catch (e) { /* private mode */ } },
-  store() { try { localStorage.setItem('bordee.v1', JSON.stringify(this.d)); } catch (e) { /* full */ } } };
+  load() { try { const s = JSON.parse(localStorage.getItem('bordee.v1') || 'null'), o = s || JSON.parse(localStorage.getItem('bordee.v0') || '{}'); if (s) Object.assign(this.d, s); else for (const k of ['rumble', 'dynCam', 'easy']) if (k in o) this.d[k] = o[k]; if (!Array.isArray(this.d.slots) || this.d.slots.length !== 3) this.d.slots = [null, null, null]; } catch (e) { try { const bad = localStorage.getItem('bordee.v1'); if (bad) localStorage.setItem('bordee.v1.bad', bad); } catch (_) { /* private mode */ } } },
+  store() { if (DRY) return; if (typeof DBG !== 'undefined' && DBG.on) return DBG.store(); const s = JSON.stringify(this.d); try { localStorage.setItem('bordee.v1', s); } catch (e) { try { for (const i of [0, 1, 2]) localStorage.removeItem('bordee.nuit.' + i); localStorage.setItem('bordee.v1', s); } catch (f) { /* no room at all, or a private window */ } } } };   // no room left: the careers go before the nights put aside
 Save.load();
+// another tab saved: take its version, but stay on your own slot. Last one to write used to wipe the other
+addEventListener('storage', (e) => { if (e.key !== 'bordee.v1' || !e.newValue || (typeof DBG !== 'undefined' && DBG.on)) return; const cur = Save.d.cur; Save.load(); Save.d.cur = cur; });
 
 // ── WORDS (FR first, EN a toggle away) ─────────────────────────────────
 // One language, the city's: Franglais. No French or English version.
@@ -31,14 +34,14 @@ const TXT = {
     dashL: 'DASH', dash0: 'FORD 65', dash1: 'GRAPPE RADIALE',
     rOff: 'OFF', rSoft: 'SOFT', rStrong: 'FULL PIN', press: 'Pèse sur ✕',
     padOk: 'CONTROLLER OK', padNone: 'CONTROLLER : PÈSE SUR UN PITON', padFocus: 'CONTROLLER : CLIQUE DANS LA GAME D\'ABORD', padBlocked: 'CONTROLLER : BLOQUÉ PAR CETTE PAGE',
-    v01: 'v0.12 · Acte I · la première storm',
+    v01: 'v0.26 · toute est repeinturé',
     introT: 'HIVER 1965–66',
     intro: ['Gérard Perron a 34 ans, un pick-up usagé, une blade droite pis {Nw} clients sur {st}.',
       'Il neige depuis le souper. Le monde part travailler à 7 h. Leurs driveways doivent être clean.',
       'Le plow de la Ville passe vers 3 h 30. Y va toute reboucher ça.'],
     go: '✕ Start le truck',
     ctlT: 'LE CONTROLLER', c: [['Stick gauche', 'steerer'], ['R2 / L2', 'gaz / brake, pis reculer une fois stoppé'], ['Stick droit ou L1 / R1', 'l\'angle de la blade'], ['✕', 'blade up / down'],
-      ['○', 'donner un coup de main, faire le plein'], ['□', 'la liste des clients'], ['△', 'le horn'], ['Touchpad', 'fast-forward ×4'], ['Options', 'pause']],
+      ['○', 'donner un coup de main, faire le plein'], ['□', 'la liste des clients'], ['△', 'le horn'], ['Touchpad', 'fast-forward ×4'], ['R3', 'Ti-Vert : 2×4 / 4×4'], ['Options', 'pause']],
     pause: 'PAUSE', resume: 'Back au volant', nerds: 'Stats for nerds', quit: 'Recommencer la nuit', toMenu: 'Menu principal', slotT: 'CHOISIS TA GAME', slotNew: 'NOUVELLE GAME', slotNew2: 'une rue toute neuve, juste pour toi', slotN: 'Clients', slotP: 'Nuits jouées', slotL: 'Prochaine storm', slotB: 'Meilleure nuit', slotWipe: 'Scrapper cette game pis repartir sur une nouvelle rue ?', slotK1: '✕ Starter la game · ○ Back', slotK2: '✕ Jouer · □ Repartir à neuf · ○ Back', slotK3: '✕ Oui, scrappe ça · ○ Non', back: '○ Back',
     clients: 'LES CLIENTS', done: 'clean', todo: 'à faire', refilled: 'rebouché', blocked: 'bloqué',
     tCity: 'Le plow de la Ville s\'en vient. Tes driveways vont se faire reboucher.', tCity2: 'Rebouché ! Repasse avant 7 h.',
@@ -54,22 +57,17 @@ const TXT = {
     rCompl: 'Plaintes', rRepu: 'Réputation', rSnow: 'Neige tombée', rMoved: 'Neige tassée', rKm: 'Km roulés', rBlade: 'Blade down', rCast: 'Plus long cast',
     rMaxLoad: 'Plus gros load', rHits: 'Accrochages', rLitres: 'Gaz brûlé', rTop: 'Top speed', rAngle: 'Angle moyen',
     cont: '✕ Continuer', again: '✕ Rejouer la nuit · ○ Menu',
-    alm: (s) => [`Première storm de l'hiver : ${s.fall} cm sur ${s.st}.`,
-      s.done === s.n ? 'Tous les driveways clean avant 7 h. Le monde est ben content.' : `${s.done} driveways sur ${s.n} faits à temps. ${s.n - s.done === 1 ? 'Un client pas content' : s.n - s.done + ' clients pas contents'} pantoute.`,
-      s.compl ? `${s.compl} plainte${s.compl > 1 ? 's' : ''}. Ça va jaser sur la rue.` : 'Pas une maudite plainte. Ça va jaser de ça aussi.',
-      s.broke ? 'La hose a lâché en plein milieu du shift.' : 'Le vieux pick-up a toughé la nuit.',
-      'To be continued : le reste de l\'hiver.'],
     endNote: 'C\'est tout pour l\'Acte I so far. Le reste de l\'hiver s\'en vient.',
-    week: ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'], date: '17 déc. 1965', date2: '18 déc. 1965', nap: 'Dormir dans le truck', napping: 'Zzz… le heater au boutte', rSide: 'Jobs à côté', sign1: 'Un voisin signe avec toi pour la prochaine storm !', signN: '{k} voisins signent pour la prochaine storm !', rdNet: 'Radio : pas de signal ici. Joue avec le fichier téléchargé, avec internet.', rdNone: 'rien que du static', rdClick: 'clique une fois dans la game', howRadK: 'Radio : V on/off · Z / X change de poste · C change de pays (Montréal, France, 日本…), en direct', howRadP: 'Radio : D-pad ↓ on/off · ← → change de poste · ↑ change de pays (Montréal, France, 日本…), en direct', picky: 'fancy', tPicky: ' : « Ça c\'est clean ! »', howPicky: '★ Client fancy : gratte jusqu\'à la ligne sur sa jauge, pis la passe paye le double.', tShove: 'La Ville te tasse, pis t\'envoie le bill !', trT: 'TROPHÉES', donut: ['Un beigne !', 'Deux beignes !', 'LA TOUPIE !'], heille: ['Heille !', 'Woh !', 'Wô menute !', 'T\'es malade !', 'Attention !', 'Ayoye !'], burr: ['Ben voyons donc !', 'Brrr !', 'Ah ben là !', 'Mon char !'], drunk: ['J\'ai rien bu !', 'Y était pas là, lui…', 'Chu correct, chu correct'], tCrash: 'BANG ! Un gars chaud vient de rentrer dans un char.', tDrunkUs: 'Le gars chaud te rentre dedans. Il paye cash, pas de police', tMove: 'Le gars s\'en vient tasser son char', tHonk: 'Mal parké ! Klaxonne', jDone: 'Job faite', jFree: 'gaz gratis pour la nuit !', jGas: 'GAZ GRATIS', jDoor: ['Hey, tu ferais-tu la mienne ?', 'Mon gars m\'a lâché. T\'as-tu deux minutes ?', 'Cash, là, tout de suite !', 'J\'ai le dos fini. Tu me sauves la vie ?'], jStation: 'La station : cleane ma cour, ton gaz est gratis à soir', jLot: 'L\'épicier : faut que ma cour soit clean pour l\'ouverture', jHyd: 'La Ville : une borne-fontaine à dégager', km: 'km/h', blade: 'BLADE', up: 'UP', down: 'DOWN',
+    week: ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'], date: '17 déc. 1965', date2: '18 déc. 1965', nap: 'Dormir dans le truck', napping: 'Zzz… le heater au boutte', rSide: 'Jobs à côté', sign1: 'Un voisin signe avec toi pour la prochaine storm !', signN: '{k} voisins signent pour la prochaine storm !', rdNet: 'Radio : pas de signal ici. Joue avec le fichier téléchargé, avec internet.', rdNone: 'rien que du static', rdClick: 'clique une fois dans la game', howRadK: 'Radio : V on/off · Z / X change de poste · C change de pays (Coney Island, France, 日本…), en direct', howRadP: 'Radio : D-pad ↓ on/off · ← → change de poste · ↑ change de pays (Montréal, France, 日本…), en direct', picky: 'fancy', tPicky: ' : « Ça c\'est clean ! »', howPicky: '★ Client fancy : gratte jusqu\'à la ligne sur sa jauge, pis y paye 3 $ de plus la passe, 6 $ de plus à 7 h.', tShove: 'La Ville te tasse, pis t\'envoie le bill !', trT: 'TROPHÉES', donut: ['Un beigne !', 'Deux beignes !', 'LA TOUPIE !'], heille: ['Heille !', 'Woh !', 'Wô menute !', 'T\'es malade !', 'Attention !', 'Ayoye !', 'Es-tu tombé sur la tête ?', 'Woh les moteurs !', 'Wô bec !', 'R\'garde où tu vas !', 'Ôte-toi d\'là !', 'Maudit fou !', 'Espèce de cornichon !', 'Gros nono !', 'Grand niaiseux !', 'Tabarouette !', 'Tabarnouche !', 'Câline de bine !', 'Saperlipopette !', 'Mautadit !', 'Bout d\'viarge !', 'Torrieu !', 'Batinse !', 'Bonyenne !', 'Cré maudit !', 'Ben là là !', 'T\'as-tu ton permis ?', 'Yé où, ton permis ?', 'Apprends à chauffer !', 'Chauffard !', 'Les yeux, c\'est pour voir !', 'Mets tes lunettes !', 'C\'t un trottoir, ça !', 'Va jouer dans l\'trafic !', 'T\'es pas tout seul !', 'J\'ai failli mourir !', 'Mon cœur !', 'Mes bottes neuves !', 'Mon foulard !', 'Ma tuque !', 'Tu vas m\'tuer !', 'Slaque un peu !', 'Pogne pas les nerfs !', 'Capote pas !', 'Franchement !', 'Voyons, toé !', 'Ça va pas, non ?', 'T\'as l\'air fin, là !', 'Fais attention, épais !', 'Tête de pioche !', 'Tête d\'eau !', 'Pas d\'allure !', 'J\'vas l\'dire à ta mère !', 'J\'appelle la police !', 'J\'ai pris ta plaque !', 'Retourne à Laval !'], tasse: ['Correct, correct !', 'Les nerfs !', 'On t\'a entendu !', 'Y a du monde qui dort !', 'Oui, oui, j\'me tasse !', 'Minute, papillon !', 'Klaxonne pas après moé !', 'Ça va, ça va !', 'Deux secondes !', 'Bon, bon, bon…'], burr: ['Ben voyons donc !', 'Brrr !', 'Ah ben là !', 'Mon char !'], drunk: ['J\'ai rien bu !', 'Y était pas là, lui…', 'Chu correct, chu correct'], tCrash: 'BANG ! Un gars chaud vient de rentrer dans un char.', tDrunkUs: 'Le gars chaud te rentre dedans. Il paye cash, pas de police', tMove: 'Le gars s\'en vient tasser son char', tHonk: 'Mal parké ! Klaxonne', jDone: 'Job faite', jFree: 'gaz gratis pour la nuit !', jGas: 'GAZ GRATIS', jDoor: ['Hey, tu ferais-tu la mienne ?', 'Mon gars m\'a lâché. T\'as-tu deux minutes ?', 'Cash, là, tout de suite !', 'J\'ai le dos fini. Tu me sauves la vie ?'], jStation: 'La station : cleane ma cour, ton gaz est gratis à soir', jLot: 'L\'épicier : faut que ma cour soit clean pour l\'ouverture', jHyd: 'La Ville : une borne-fontaine à dégager', km: 'km/h', blade: 'BLADE', up: 'UP', down: 'DOWN',
     names: ['Mme Gagnon', 'M. Tremblay', 'Les Lapointe', 'M. Roy', 'Mme Côté', 'M. Bouchard', 'Les Gauthier', 'M. Morin', 'Mme Lavoie', 'M. Fortin', 'Les Gagné', 'M. Ouellet'],
     near: '○ ', help: 'Pousser le char', fill: 'Faire le plein', shopN: ['ÉPICERIE', 'BARBIER', 'TAVERNE', 'PHARMACIE', 'CORDONNIER', 'CASSE-CROÛTE', 'QUINCAILLERIE', 'NETTOYEUR'],
     station: 'STATION-SERVICE', plainte: 'plainte',
-    howT: 'COMMENT CLEANER UN DRIVEWAY', howGoal: '3 $ la passe, 6 $ de plus si c\'est vert à 7 h, 3 $ si c\'est jaune. Pas de neige sur les chars !', howHow: 'How to',
+    howT: 'COMMENT CLEANER UN DRIVEWAY', howGoal: '6 $ la passe, 12 $ de plus si c\'est vert à 7 h, 6 $ si c\'est jaune. Pas de neige sur les chars !', howHow: 'How to',
     how: [['Rentre le nez first', 'blade up'], ['✕ : drop la blade', 'dans le fond du driveway'], ['L2 : recule', 'la blade tire la neige jusque dans la rue'], ['✕ lève, tasse le tas', 'stick droit : angle · loin des chars']],
     coach: ['Va au driveway de {n}. Rentre le nez first.', '✕ : drop la blade dans le fond.', 'L2 : recule jusque dans la rue. La blade tire la neige.', '✕ : lève la blade. Le tas reste dans la rue.', 'Nice ! Maison verte. Encore {R} · □ pour la liste.'],
     coachK: ['Va au driveway de {n}. Rentre le nez first, avec les flèches.', 'S : drop la blade dans le fond.', '↓ : recule jusque dans la rue. La blade tire la neige.', 'W : lève la blade. Le tas reste dans la rue.', 'Nice ! Maison verte. Encore {R} · Q pour la liste.'],
     howK: [['Rentre le nez first', 'flèches · blade up'], ['S : drop la blade', 'dans le fond du driveway'], ['↓ : recule', 'la blade tire la neige jusque dans la rue'], ['W lève, tasse le tas', 'A / D : angle · loin des chars']],
-    howKeys: 'Flèches : steerer, gaz, brake · W/S : blade up/down · A/D : angle · E : action · Q : clients · F : horn · R : fast-forward · Esc : pause', howPad: 'R2 gaz · L2 brake · ✕ blade · stick droit : angle · ○ action · □ clients · △ horn · Touchpad : fast-forward · Options : pause',
+    howKeys: 'Flèches : steerer, gaz, brake · W/S : blade up/down · A/D : angle · E : action · Q : clients · F : horn · R : fast-forward · T : 2×4 / 4×4 · Esc : pause', howPad: 'R2 gaz · L2 brake · ✕ blade · stick droit : angle · ○ action · □ clients · △ horn · Touchpad : fast-forward · Options : pause',
     hintPad: 'R2 gaz · ✕ blade · stick droit : angle · □ clients', hintKey: 'Flèches : drive · W/S : blade · A/D : angle · Q : clients', snd: '♪ Clique une fois dans la game pour le son', keys: '',
 };
 // on the keyboard the PlayStation signs turn into keys, and the text knows which street and how many doors
@@ -78,7 +76,7 @@ const kbz = (s) => Input.last === 'pad' ? s : s.replace(/[✕○□△]/g, (c) =
 const WORDS = { st: () => (World.name[0] === 'a' ? 'l\'' : 'la ') + World.name, Nw: () => NW[World.clients.length], N: () => World.clients.length, R: () => World.clients.length - 1 };
 const fillT = (v) => typeof v === 'string' ? kbz(v).replace(/\{(st|N|Nw|R)\}/g, (_, k) => WORDS[k]()) : Array.isArray(v) ? v.map(fillT) : v;
 const T = (k) => fillT(TXT[k]);
-const money = (v) => { if (Math.abs(v) < 0.005) v = 0; return v.toFixed(2).replace('.', ',').replace('-', '−') + ' $'; };
+const money = (v) => fmtD(v * pxk());   // dollars of 1965 in, dollars of the day out (years.js)
 const num = (v, d = 0) => v.toFixed(d).replace('.', ',');
 
 // ── INPUT · PlayStation controller first ───────────────────────────────
@@ -97,7 +95,7 @@ function dz(v) { const a = Math.abs(v); if (a < 0.12) return 0; const n = (a - 0
 function readInput() {
   const K = Input.keys;
   const S = { steer: 0, gas: 0, brake: 0, angle: null, angStep: 0 };
-  const raw = { x: false, o: false, sq: false, tri: false, opt: false, pad: false, up: false, down: false, left: false, right: false, l1: false, r1: false, rl: false, rr: false, ru: false, rd: false };
+  const raw = { x: false, o: false, sq: false, tri: false, opt: false, pad: false, up: false, down: false, left: false, right: false, l1: false, r1: false, rl: false, rr: false, ru: false, rd: false, lev: false, dbg: false };
   // right hand on the arrows drives; left hand on WASD works the blade and the rest
   const now = performance.now(), kd = Math.min(0.05, (now - (Input.kt || now)) / 1000); Input.kt = now;
   const ramp = (k, to, up, dn) => { const v = Input[k] || 0, r = (Math.abs(to) > Math.abs(v) && to * v >= 0 ? up : dn) * kd; return Input[k] = Math.abs(to - v) <= r ? to : v + Math.sign(to - v) * r; };
@@ -107,7 +105,7 @@ function readInput() {
   const kw = !!K.KeyW, kz = !!K.KeyS; S.bl = kw && !Input.pw ? 1 : kz && !Input.ps ? -1 : 0; Input.pw = kw; Input.ps = kz;
   raw.x = !!(K.Space || K.Enter); raw.o = !!(K.KeyE || K.Backspace); raw.sq = !!(K.KeyQ || K.Tab); raw.tri = !!K.KeyF; raw.opt = !!(K.Escape || K.KeyP); raw.pad = !!K.KeyR;
   raw.up = !!(K.ArrowUp || kw); raw.down = !!(K.ArrowDown || kz); raw.left = !!(K.ArrowLeft || K.KeyA); raw.right = !!(K.ArrowRight || K.KeyD);
-  raw.rl = !!K.KeyZ; raw.rr = !!K.KeyX; raw.ru = !!K.KeyC; raw.rd = !!K.KeyV;
+  raw.rl = !!K.KeyZ; raw.rr = !!K.KeyX; raw.ru = !!K.KeyC; raw.rd = !!K.KeyV; raw.lev = !!K.KeyT; raw.r1 = !!K.KeyC; raw.dbg = !!K.KeyG;
   let seen = false;
   for (const gp of getPads()) {
     seen = true; Input.padId = String(gp.id || '').toUpperCase().replace(/[^A-Z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 26);
@@ -117,9 +115,9 @@ function readInput() {
     S.steer += lx; S.gas = Math.max(S.gas, bv(7)); S.brake = Math.max(S.brake, bv(6));
     if (Math.abs(ax[2] || 0) > 0.2) S.angle = clamp(rx * 1.15, -1, 1);
     S.angStep += (b(5) ? 1 : 0) - (b(4) ? 1 : 0);
-    raw.x ||= b(0); raw.o ||= b(1); raw.sq ||= b(2); raw.tri ||= b(3); raw.opt ||= b(9); raw.pad ||= b(17) || b(8);
+    raw.x ||= b(0); raw.o ||= b(1); raw.sq ||= b(2); raw.tri ||= b(3); raw.opt ||= b(9); raw.pad ||= b(17) || (gp.buttons.length < 18 && b(8));   // the touchpad; Share only where there's no touchpad
     raw.up ||= b(12) || (ax[1] || 0) < -0.6; raw.down ||= b(13) || (ax[1] || 0) > 0.6; raw.left ||= b(14) || (ax[0] || 0) < -0.6; raw.right ||= b(15) || (ax[0] || 0) > 0.6;
-    raw.l1 ||= b(4); raw.r1 ||= b(5); raw.rl ||= b(14); raw.rr ||= b(15); raw.ru ||= b(12); raw.rd ||= b(13);
+    raw.l1 ||= b(4); raw.r1 ||= b(5); raw.rl ||= b(14); raw.rr ||= b(15); raw.ru ||= b(12); raw.rd ||= b(13); raw.lev ||= b(11); raw.dbg ||= b(10) || (gp.buttons.length >= 18 && b(8));
   }
   Input.padOn = seen; S.steer = clamp(S.steer, -1, 1);
   const E = {}; for (const k in raw) E[k] = raw[k] && !Input.prev[k];
