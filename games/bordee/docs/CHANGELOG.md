@@ -1,5 +1,31 @@
 # La Grande Embordée: what changed
 
+New in 0.23: Act III: the office. Your street stays yours; around it there's a city to win.
+
+Getting there
+- With two hired drivers, about 1,700 $ in the jar (1965 dollars) and one winter behind you, there's a room to rent over the garage. It comes with two contracts and a tired truck. A briefcase in the kitchen leads to the office.
+
+Le bureau (src/company.js, src/office.js)
+- A room that ages with the decades: a map with a pin for every contract, the people behind the counter, your fleet in the window, a dog.
+- Time is what you spend: eight boss hours between two storms, more with a manager and a dispatcher, fewer when you drove all night.
+- Nine neighbourhoods, each with its own pace and pay. Streets, parking lots, plazas, City sectors, the hospital.
+- Pickups, ten-wheelers and loaders, each with a name, a driver who learns, and wear. A dispatcher, a mechanic and a manager in three grades.
+- Three plans: king of the neighbourhood, City contracts, or the platform, which borrows from the bank to buy companies in eight other cities, from Laval to Helsinki.
+- Something to do with the money: a hockey team, a rink, a kitchen, a hospital wing, a subway station.
+
+Les soumissions (src/bids.js)
+- Three calls for tenders after every storm, and a month of them in summer. Choose a price, how you're paid, and whether you go and shake hands. The envelopes open one by one against four rivals.
+
+Le Storm Desk (src/desk.js)
+- The whole night on a map that turns white, in about three minutes: point at a place, send a truck. Deadlines, breakdowns, a radio that never stops, thirteen kinds of phone calls.
+- Once a night you can take the wheel: one hour, five doors, on the real street of that contract.
+- Or drive your own street as before while the company runs on what the dispatcher can do.
+
+Prices come from the Plowbook, in 1965 dollars that follow inflation; company sizes and speeds are game rules.
+Trophies: fourteen more of the 99 moved to Act III.
+Debug: the first day of the office, ten contracts, the Storm Desk, the platform with three cities, boss hours, one more contract.
+Tested: 13 new checks with 14,000 random button presses (test/office.py), 24-winter runs of each plan by a simple boss (test/company.py), and all the older checks.
+
 New in 0.22: The rest of Act II: a fleet, a convoy, summers, and nights off.
 
 The street with three trucks (src/crew.js, src/fleet.js)

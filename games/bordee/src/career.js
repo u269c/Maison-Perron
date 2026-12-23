@@ -58,12 +58,12 @@ function careerEnd(net) {   // called at the end of endNight
   c.grn = c.grn || {}; for (const q of World.clients) if (q.forf) { const x = q.gap.x, k = c.grn[x] || (c.grn[x] = { n: 0, g: 0 }); k.n++; if (q.ok) k.g++; }
   c.hc = c.hc || {}; for (const q of World.clients) { const x = q.gap.x, m = c.mood[x] == null ? 3 : c.mood[x]; (c.hc[x] = c.hc[x] || []).push(q.ok ? 'g' : q.everDone ? 'y' : 'r'); if (c.hc[x].length > 10) c.hc[x].shift(); let n = m + (q.ok ? 1 : q.everDone ? 0 : -2); if (q.picky && q.ok && q.passes && q.pickN === q.passes) n++;
     if (q.forf && !q.everDone && !easy()) { const v = FORF(x); G.cash -= v; s.claims += v; net -= v; } c.mood[x] = clamp(n, 0, 5); if (n <= 0 && !easy() && World.clients.length - G.left.length > 4) { G.left.push(q.name); (c.lostN = c.lostN || []).push(q.name); c.lost.push(x); delete c.hc[x]; if (q.forf) { const v = (STORMS_N - 1 - c.k) * FORF(x); G.cash -= v; s.claims += v; net -= v; } delete c.mood[x]; delete c.forf[x]; delete c.raise[x]; const S = slot(); if (S.extra) S.extra = S.extra.filter((e) => e !== x); } }
-  c.cash = +G.cash.toFixed(2); c.rep = G.rep; for (const k of PART_KEYS) c.dmg[k] = easy() ? c.dmg[k] || 0 : +P.dmg[k].toFixed(3); if (!easy()) { if (P.hose > 0) c.hose = P.hose; else { c.hose = 0.6; } }
+  c.cash = +G.cash.toFixed(2); if (act3() && co().settled !== mkKey(c)) coSettle(coAuto(p.cm), c.auto ? 'auto' : 'volant'); if (act3()) { co().last.seen = false; if (c.auto === 2) co().last.seen = true; } c.rep = G.rep; for (const k of PART_KEYS) c.dmg[k] = easy() ? c.dmg[k] || 0 : +P.dmg[k].toFixed(3); if (!easy()) { if (P.hose > 0) c.hose = P.hose; else { c.hose = 0.6; } }
   c.hist.push({ noel: s.noel, y: c.y, k: c.k, d: p.d, cm: Math.round(G.fell), done: s.done, n: World.clients.length, net: +net.toFixed(2), cash: c.cash, moved: +s.moved.toFixed(1), passes: s.passes, side: s.sideN, hits: s.hits, L: +s.litres.toFixed(1), km: +s.km.toFixed(2), top: Math.round(s.top) }); if (c.hist.length > 640) c.hist.shift();
   c.k++; c.asked = {}; const gap = c.k < STORMS_N ? c.plan[c.k].d - p.d : 0; c.eve = gap >= 9 ? 3 : 2; c.eveN = c.eve; if (c.k < STORMS_N) morning(c); else c.news = null; c.phase = 'hub'; Save.store(); return net;
 }
 function nextWinter() {
-  const c = cr(), R = { n: [], v: 0 }, F = {}; if (act2()) summerOver(c); for (const q of World.clients) { const x = q.gap.x; if (c.forf[x] && renews(x) && !c.lost.includes(x)) { const v = Math.round(STORMS_N * FORF(x)); R.n.push(q.name); R.v += v; F[x] = v; } }
+  const c = cr(), R = { n: [], v: 0 }, F = {}; if (act2()) summerOver(c); if (act3()) coYear(); for (const q of World.clients) { const x = q.gap.x; if (c.forf[x] && renews(x) && !c.lost.includes(x)) { const v = Math.round(STORMS_N * FORF(x)); R.n.push(q.name); R.v += v; F[x] = v; } }
   c.lostN = []; c.y++; c.k = 0; c.wn++; c.fw = 0; c.forf = F; c.grn = {}; c.rn = R.n.length ? R : null; c.up.sable = false; c.rest = false; c.asked = {}; c.eve = c.eveN = 3; for (const x in c.mood) c.mood[x] = Math.max(2, c.mood[x]); planWinter(c, slot().seed); c.cash = +(c.cash + R.v).toFixed(2); morning(c); Save.store();
 }
 
@@ -98,6 +98,7 @@ const H = { sel: 5, open: null, cur: 0, msg: null, sure: null, t: 0 };
 const SPOTS = [   // left to right, like the room
   { k: 'cal', name: 'Les soirées', x: 40, y: 52, w: 150, h: 188 }, { k: 'phone', name: 'Le téléphone', x: 196, y: 80, w: 90, h: 124 }, { k: 'garage', name: 'Le garage', x: 326, y: 68, w: 292, h: 168 },
   { k: 'cata', name: 'Le catalogue', x: 354, y: 346, w: 134, h: 78 }, { k: 'livre', name: 'Le livre de Thérèse', x: 526, y: 346, w: 142, h: 88 }, { k: 'go', name: 'Les clés', x: 800, y: 162, w: 52, h: 66 },
+  { k: 'bureau', name: 'Le bureau', x: 40, y: 438, w: 100, h: 72, act: 3 },
   { k: 'marche', name: 'Les petites annonces', x: 240, y: 350, w: 110, h: 74, act: 2 },
   { k: 'crew', name: 'L\'équipe', x: 890, y: 118, w: 66, h: 66, act: 2 },
 ];
@@ -115,10 +116,10 @@ function hubRows() {   // what the open panel lists
   return [];
 }
 function hubInput(inp) {
-  const c = cr(), e = inp.e; H.t += 1 / 60; homeStep(1 / 60); if (H.open === 'arrive') return arriveInput(e); if (H.open !== H.lo) { H.lo = H.open; H.lt = H.t; } if (e.x && H.t - H.lt < 0.25 && H.t > 0.5) return;
+  const c = cr(), e = inp.e; H.t += 1 / 60; homeStep(1 / 60); if (H.open === 'bureau') { if (co().news && co().news.length && !Bur.newsOk) { if (e.x && H.t - (H.bt || 0) > 0.3) { co().news = null; Bur.newsOk = 1; Audio.blip(); } return; } return burInput(e); } if (H.open === 'arrive') return arriveInput(e); if (H.open !== H.lo) { H.lo = H.open; H.lt = H.t; } if (e.x && H.t - H.lt < 0.25 && H.t > 0.5) return;
   if (e.opt && H.open && H.open !== 'news' && H.open !== 'act') e.o = true;
-  if (H.open === 'news') { const N = cardOf(c); if (!N) { H.open = null; return; } if (H.nk !== (c.news.r ? 2 : 1)) { H.nk = c.news.r ? 2 : 1; H.nt = H.t; } if (H.t - H.nt < 0.4) return; if (c.news.r) { if (e.x || e.o) { H.nk = 0; H.nt = H.t; Audio.blip(); if (c.q && c.q.length) { c.news = c.q.shift(); H.cur = 0; Save.store(); } else H.open = null; } return; } if (N.b && (e.left || e.right || e.up || e.down)) { H.cur = 1 - (H.cur > 0 ? 1 : 0); Audio.blip(); } if (e.x) { c.news.r = (H.cur && N.b ? N.b : N.a)[1](); H.cur = 0; Audio.ding(); Save.store(); } return; }
-  if (H.open === 'act') { if (e.x) { H.open = c.news && !c.news.r ? 'news' : 'crew'; H.cur = 0; Audio.blip(); } return; }
+  if (H.open === 'news') { const N = cardOf(c); if (!N) { H.open = null; return; } if (H.nk !== (c.news.r ? 2 : 1)) { H.nk = c.news.r ? 2 : 1; H.nt = H.t; } if (H.t - H.nt < 0.4) return; if (c.news.r) { if (e.x || e.o) { H.nk = 0; H.nt = H.t; Audio.blip(); if (c.q && c.q.length) { c.news = c.q.shift(); H.cur = 0; Save.store(); } else H.open = H.actN === 3 ? 'act' : null; } return; } if (N.b && (e.left || e.right || e.up || e.down)) { H.cur = 1 - (H.cur > 0 ? 1 : 0); Audio.blip(); } if (e.x) { c.news.r = (H.cur && N.b ? N.b : N.a)[1](); H.cur = 0; Audio.ding(); Save.store(); } return; }
+  if (H.open === 'act') { if (e.x && H.actN === 3) { H.actN = 0; openBureau(); return; } if (e.x) { H.open = c.news && !c.news.r ? 'news' : 'crew'; H.cur = 0; Audio.blip(); } return; }
   if (H.open) {
     if (H.open === 'livre') { if (e.left || e.right) { H.page = 1 - (H.page || 0); Audio.blip(); } if (e.o || e.x) { H.open = null; Audio.blip(); } return; }
     const R = hubRows(), n = R.length; if (n) { if (e.up) { H.cur = (H.cur + n - 1) % n; H.sure = null; H.msg = null; Audio.blip(); } if (e.down) { H.cur = (H.cur + 1) % n; H.sure = null; H.msg = null; Audio.blip(); } H.cur = Math.min(H.cur, n - 1); }
@@ -126,11 +127,11 @@ function hubInput(inp) {
     if (e.x && n) { const r = R[H.cur]; if (r.on) { if (H.open !== 'phone' && H.open !== 'crew' && H.open !== 'marche') H.msg = null; r.act(); if (G.state !== 'hub') return; H.cur = Math.min(H.cur, Math.max(0, hubRows().length - 1)); } else Audio.bad(); } return;
   }
   const SP = spots(), n = SP.length; if (e.left || e.right) { const O = SP.map((q, i) => i).sort((p, q) => SP[p].x - SP[q].x), k = O.indexOf(H.sel); H.sel = O[(k + (e.left ? n - 1 : 1)) % n]; Audio.blip(); }
-  { const k0 = SP[H.sel].k, to = e.down ? { cal: 'cata', phone: act2() ? 'marche' : 'cata', garage: 'cata', go: 'livre', crew: 'livre' }[k0] : e.up ? { cata: 'garage', livre: 'garage', marche: 'phone' }[k0] : null; if (to) { H.sel = SP.findIndex((q) => q.k === to); Audio.blip(); } }
+  { const k0 = SP[H.sel].k, to = e.down ? { cal: 'cata', phone: act2() ? 'marche' : 'cata', garage: 'cata', go: 'livre', crew: 'livre', marche: act3() ? 'bureau' : null, cata: act3() ? 'bureau' : null }[k0] : e.up ? { cata: 'garage', livre: 'garage', marche: 'phone', bureau: 'marche' }[k0] : null; if (to) { H.sel = SP.findIndex((q) => q.k === to); Audio.blip(); } }
   if (e.o) { if (H.sel !== GO) { H.sel = GO; Audio.blip(); } return; }
   if (e.opt) { Save.store(); resetNight(); G.state = 'title'; G.sel = 0; Audio.blip(); return; }
   if (e.left || e.right || e.up || e.down) H.sureGo = false;
-  if (e.x) { const k = SP[H.sel].k; Audio.blip(); if (k === 'go') { if (c.eve > 0 && c.eve === c.eveN && !H.sureGo) { H.sureGo = true; return; } H.sureGo = false; if (act2() && (c.crew || c.crew2)) { H.open = 'go'; H.cur = 0; H.msg = null; return; } return startNight(); } H.open = k; H.cur = 0; H.msg = null; }
+  if (e.x) { const k = SP[H.sel].k; Audio.blip(); if (k === 'go') { if (c.eve > 0 && c.eve === c.eveN && !H.sureGo) { H.sureGo = true; return; } H.sureGo = false; if (act2() && (c.crew || c.crew2)) { H.open = 'go'; H.cur = 0; H.msg = null; return; } return startNight(); } if (k === 'bureau') { H.bt = H.t; Bur.newsOk = 0; return openBureau(); } H.open = k; H.cur = 0; H.msg = null; }
 }
 // the drawing lives in home.js (the room) and panels.js (what's on the table)
 // what moved in the jar between a night and the next one: gear, garage, roofs, forfaits, news

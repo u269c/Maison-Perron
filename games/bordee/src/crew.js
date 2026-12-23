@@ -28,7 +28,7 @@ const isF = (g) => !!(g && g.fem);
 let CU = 1; const withU = (u, f) => { const k = CU; CU = u; try { return f(); } finally { CU = k; } }, crews = () => [G.crew, G.crew2, G.crew3].filter(Boolean);
 const cw = (u = CU) => { const c = cr(); return !c || u === 3 ? null : u === 2 ? c.crew2 : c.crew; }, rd = (u = CU) => u === 2 ? cr().t3 : cr().red, cu = (u = CU) => u === 3 ? G.crew3 : u === 2 ? G.crew2 : G.crew, anyCrew = () => !!(cr() && (cr().crew || cr().crew2 || G.crew3));
 const crewAt = (c) => crews().find((a) => a.st !== 'off' && a.st !== 'dead' && (a.q === c || a.inDoor === c)) || null;
-const act2 = () => !!(cr() && cr().act === 2), guy = () => { const w = cw(); return w ? GUYS[w.id] : null; }, sideMax = () => act2() ? (cr().t3 ? 16 : 14) : SIDE_MAX;
+const act2 = () => !!(cr() && cr().act >= 2), guy = () => { const w = cw(); return w ? GUYS[w.id] : null; }, sideMax = () => act2() ? (cr().t3 ? 16 : 14) : SIDE_MAX;
 const RED_COST = 6 * MECH;   // the old pickup, fixed from wreck to fine: six hours of a mechanic (game rule)
 function startAct2() {
   const c = cr(); c.act = 2; c.act2y = c.y; c.red = { dmg: 0.1 }; c.asg = {}; c.crew = null; rollGuys(c); const F = freeGaps(), s = slot(); s.extra = s.extra || []; c.actN = 0;   // the news travels: up to three more doors

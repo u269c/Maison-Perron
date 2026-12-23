@@ -12,7 +12,7 @@ const Night = { t: 0, due: false,
   peek(i) { try { const s = localStorage.getItem(nKey(i)); if (!s) return null; const n = JSON.parse(s), S = Save.d.slots[i]; return S && S.car && n.v === 2 && n.seed === S.seed && n.y === S.car.y && n.k === S.car.k && n.hn === S.car.hist.length ? n : null; } catch (e) { return null; } },
   drop(i) { try { localStorage.removeItem(nKey(i)); } catch (e) { /* private mode */ } this.t = 0; },
   save() {
-    const c = cr(), S = Snow, P = Truck; if (G.state !== 'play' || !c || G.conv || G.coach || G.skip > 0 || (G.modal && G.modal.kind === 'call') || G.min > END_MIN - 1) return false; this.t = 0; this.due = false;
+    const c = cr(), S = Snow, P = Truck; if (G.state !== 'play' || !c || G.conv || G.sprint || G.coach || G.skip > 0 || (G.modal && G.modal.kind === 'call') || G.min > END_MIN - 1) return false; this.t = 0; this.due = false;
     let lD = 0, lT = 0; const DD = pack(S.D.length, (i) => S.M[i] ? lD : (lD = q8(S.D[i]))), DR = pack(S.D.length, (i) => S.M[i] ? lT : (lT = Math.round(S.DIRT[i]) & 255));   // 2 mm steps, 4 mm once it's deep, 51 cm at most
     const pickK = (o, K) => Object.fromEntries(K.map((k) => [k, o[k]]));
     const n = { v: 2, seed: slot().seed, y: c.y, k: c.k, hn: c.hist.length, D: DD, DT: DR,

@@ -61,5 +61,5 @@ const T_back = () => T('back'), T_sign = () => T(G.signed.length > 1 ? 'signN' :
 const almData = () => ({ fall: Math.round(G.fell), done: G.st.done, compl: G.st.compl, broke: G.broke, garage: G.st.garage || 0, late: World.clients.length - G.st.done - G.st.half, truck: own('quatre') ? 'Ti-Vert' : 'Le vieux pick-up', noel: G.st.noel, bets: G.st.bets || 0, n: World.clients.length, st: (World.name[0] === 'a' ? 'l\'' : 'la ') + World.name, k: cr() ? cr().k : 1 });
 function pageInput(e) {
   if (G.slip) { if (e.x || e.o || e.sq) { G.slip = false; Audio.blip(); } return; } if (G.carnet) { if (e.x || e.o || e.tri) { G.carnet = false; Audio.blip(); } return; }
-  if (e.sq) { G.slip = true; Audio.blip(); } else if (e.tri) { G.carnet = true; Audio.blip(); } else if (e.x) { Audio.blip(); if (cr() && cr().k >= STORMS_N) G.state = 'winter'; else if (cr()) openHub(); else { resetNight(); G.state = 'title'; } }
+  if (e.sq) { G.slip = true; Audio.blip(); } else if (e.tri) { G.carnet = true; Audio.blip(); } else if (e.x) { Audio.blip(); if (act3() && co().last && !co().last.seen) { G.state = 'corep'; return; } if (cr() && cr().k >= STORMS_N) G.state = 'winter'; else if (cr()) openHub(); else { resetNight(); G.state = 'title'; } }
 }

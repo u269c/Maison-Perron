@@ -15,6 +15,7 @@ const DBG = { on: false, open: false, tab: 0, cur: 0, sm: 0, god: false, info: t
     if (o.set) o.set(c, s); this.store();
     if (o.end) { G.state = 'winter'; hubStreet(); } else if (o.night) { startNight(); if (o.tuto) G.state = 'intro'; } else { if (c.k && !c.news) morning(c); openHub(); } this.open = false;
   },
+  co(y, st, n, t, cities) { this.start({ y, k: 3, cash: 9000, act: 2, doors: 12, crew: y < 1984 ? 4 : 7, crew2: y < 1984 ? 2 : 9, up: ['pneus', 'ailes'], own: 1 }); startAct3(); H.actN = 0; const C = co(); C.st = st; C.staff = { disp: 2, meca: 1, ger: 1 }; C.rep = 3.4; const K = st === 1 ? ['ville', 'lot', 'plaza', 'rue', 'hop'] : ['rue', 'lot', 'rue', 'plaza', 'hop']; while (C.S.length < n) C.S.push(mkContract(K[C.S.length % (C.S.some((q) => q.k === 'hop') ? 4 : 5)], C.S.length % HOODS.length, 1 + C.S.length % 4)); while (C.T.length < t) addTruck(['pickup', 'tandem', 'pickup', 'chargeuse'][C.T.length % 4], Math.random() * 0.4); for (let i = 0; i < (cities || 0); i++) C.cities.push({ i, e: CITIES[i].p, g: 1, t: 8, mg: 'Farah' }); for (let i = 1; i < 9; i++) { C.vals = C.vals || []; C.vals.push([y - 9 + i, 4000 * i, 900 * i, i, i]); } C.led[y] = { rev: 4200, wage: -900, gas: -160, pen: -210 }; C.h = hoursN(); this.open = false; },
   say(s) { this.msg = s; this.msgT = G.t; },
   hub() { return G.state === 'hub'; }, play() { return G.state === 'play'; },
   tabs: [
@@ -32,6 +33,10 @@ const DBG = { on: false, open: false, tab: 0, cur: 0, sm: 0, god: false, info: t
       ['Le chargement : le convoi', '', () => { DBG.start({ y: 1968, k: 3, cash: 900, act: 2, doors: 12, crew: 4, crew2: 2, own: 1 }); startConvoy(); DBG.open = false; }],
       ['L\'été', '', () => { DBG.start({ y: 1968, k: 7, cash: 400, act: 2, doors: 12, crew: 4 }); cr().k = STORMS_N; startSummer(); DBG.open = false; }],
       ['Le gazon', '', () => { DBG.start({ y: 1968, k: 7, cash: 400, act: 2, doors: 12, crew: 4 }); cr().k = STORMS_N; startSummer(); startMow(); DBG.open = false; }],
+      ['Acte III, le bureau, premier jour', '', () => { DBG.start({ y: 1970, k: 2, cash: 4200, act: 2, doors: 12, crew: 4, crew2: 2, up: ['pneus', 'ailes'] }); startAct3(); H.open = 'act'; DBG.open = false; }],
+      ['Acte III, dix contrats', '', () => { DBG.co(1978, 1, 10, 9); openBureau(); }],
+      ['Le Storm Desk', '', () => { DBG.co(1978, 1, 9, 8); startDesk(); }],
+      ['La plateforme, trois villes', '', () => { DBG.co(1996, 2, 12, 12, 3); openBureau(); }],
       ['4 mars 1971 : la tempête du siècle', '', () => DBG.start({ y: 1970, k: 7, cash: 300, leg: 1, night: 1 })],
       ['5 janvier 1998 : le verglas', '', () => DBG.start({ y: 1997, leg: 1, cash: 500, act: 2, doors: 10, crew: 4, up: ['cb', 'lamev', 'cell'], night: 1 })],
       ['Dans le trou', '−120 $', () => DBG.start({ k: 4, cash: -120, set: (c) => { c.deb = 0; } })],
@@ -61,6 +66,8 @@ const DBG = { on: false, open: false, tab: 0, cur: 0, sm: 0, god: false, info: t
       ['Le driver', () => c.crew ? guy().n : c.act >= 2 ? 'personne' : 'Acte II', null, (d) => { if (!(c.act >= 2)) return DBG.say('Commence par l\'Acte II.'); const i = c.crew ? c.crew.id : -1; hire((i + d + GUYS.length) % GUYS.length); H.msg = null; }],
       ['Le deuxième driver', () => c.crew2 ? GUYS[c.crew2.id].n : 'personne', null, (d) => { if (!(c.act >= 2) || !c.crew) return DBG.say('Ça prend un premier driver.'); c.t3 = c.t3 || { n: 'le bleu', col: [58, 96, 160], dmg: 0.1 }; const i = c.crew2 ? c.crew2.id : -1; let k = (i + d + GUYS.length) % GUYS.length; if (k === c.crew.id) k = (k + d + GUYS.length) % GUYS.length; c.crew2 = null; hire(k); H.msg = null; }],
       ['La souffleuse pis deux dix-roues', () => c.blow && nDix() === 2 ? 'à toi' : 'non', () => { const on = c.blow && nDix() === 2; c.blow = on ? null : { dmg: 0.1 }; c.dix = on ? null : { n: 2, dmg: 0.1 }; }],
+      ['Heures de boss', () => act3() ? co().h + ' h' : 'Acte III', () => { if (act3()) co().h = 40; }],
+      ['Un contrat de plus', () => act3() ? coN() + ' contrats' : 'Acte III', () => { if (act3()) co().S.push(mkContract(any(['rue', 'lot', 'plaza', 'ville']), Math.random() * 9 | 0, 3)); }],
       ['Finir l\'hiver sans toi', '', () => { if (!canStay()) return DBG.say('Ça prend une équipe.'); DBG.open = false; autoWinter(); }],
       ['L\'expérience du driver', () => c.crew ? (c.crew.xp || 0) + ' driveways' : '—', null, (d) => { if (c.crew) c.crew.xp = Math.max(0, (c.crew.xp || 0) + d * 20); }],
     ]; }],

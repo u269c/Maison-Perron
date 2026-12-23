@@ -17,7 +17,7 @@ function newStats() { return { moved: 0, km: 0, bladeKm: 0, castMax: 0, maxLoad:
 const slot = () => Save.d.slots[Save.d.cur] || null;
 const pickFancy = (sd, lvl) => { const R = mulberry(sd + 99), L = World.clients.filter((c) => c.k > 0 && !c.car); for (let n = lvl ? 2 : 1; n > 0 && L.length; n--) L.splice(R() * L.length | 0, 1)[0].picky = true; };
 function resetNight(seed) {
-  G.easyN = null; G.conv = null; G.crewT = null;
+  G.easyN = null; G.conv = null; G.sprint = null; G.crewT = null;
   if (Dmg.patched) { Bake.seed = null; Dmg.patched = false; }   // a pole came down last night: repaint the street
   const sd = seed || World.seed || newSeed(), C = slot() && slot().seed === sd ? slot().car : null; G.storm = C ? C.plan[C.k] || C.plan[0] : null; G.lvl = C ? G.storm.z : level(); G.gar0 = 0;
   loadStreet(sd, slot() && slot().seed === sd ? slot().extra : []); if (C) dropLost(); resetJobs(); initSnow(storm().d0); resetLife(); trNight(); rwNight();
@@ -143,6 +143,8 @@ function update(dt) {
   if (G.state === 'trophies') return trophiesInput(inp);
   if (G.state === 'hub') return hubInput(inp);
   if (G.state === 'winter') { if (inp.e.x) { Audio.blip(); if (act2()) startSummer(); else { nextWinter(); openHub(); } } return; }
+  if (G.state === 'desk') return dkStep(dt, inp);
+  if (G.state === 'corep') { if (inp.e.x && G.t - G.lastST > 0.5) { Audio.blip(); co().last.seen = true; if (cr().k >= STORMS_N) G.state = 'winter'; else openHub(); } return; }
   if (G.state === 'ete') return summerInput(inp);
   if (G.state === 'tonte') return mowStep(dt, inp);
   if (G.state === 'convoi') { if (inp.e.x && G.t - G.lastST > 0.8) { Audio.blip(); resetNight(slot().seed); openHub(); } return; }
@@ -174,6 +176,7 @@ function update(dt) {
   if (G.conv) { convStep(dt); if (!G.conv) return; lifeStep(dt); dmgTick(dt); zoomStep(dt); } else {
   if ((G.t * 4 | 0) !== ((G.t - dt) * 4 | 0)) clientsCheck();
   Night.step(dt); for (const a of crews()) withU(a.unit || 1, () => crewStart(a)); interact(inp, dt); events(dt); callsStep(); tipStep(dt); jobsStep(dt); lifeStep(dt); trStep(dt); rwStep(dt); coachStep(dt); dmgTick(dt); zoomStep(dt); }
+  if (G.sprint) { sprintStep(); if (!G.sprint) return; }
   voiceStep(dt);
   // spray from the trailing end of the blade
   const P = Truck;
@@ -210,7 +213,7 @@ function pauseInput(inp) {
   const P = G.pause, n = 11;
   if (P.nerds) { if (inp.e.left || inp.e.right) { P.page = 1 - (P.page || 0); Audio.blip(); } else if (inp.e.o || inp.e.x || inp.e.opt) { P.nerds = false; Audio.blip(); } return; }
   if (inp.e.up || inp.e.down) P.sure = null; if (inp.e.up) P.sel = (P.sel + n - 1) % n; if (inp.e.down) P.sel = (P.sel + 1) % n;
-  if (inp.e.x && P.sel === 9 && (G.conv || !canRedo())) { Audio.bad(); return; }
+  if (inp.e.x && P.sel === 9 && (G.conv || G.sprint || !canRedo())) { Audio.bad(); return; }
   if (inp.e.x && P.sel === 10 && Night.save()) P.sure = 10;   // kept: nothing to ask
   if (inp.e.x && P.sel >= 9 && P.sure !== P.sel) { P.sure = P.sel; Audio.blip(); return; }   // a night is fifteen minutes: ask twice
   if (inp.e.opt || inp.e.o) { G.pause = null; return; }
@@ -339,7 +342,7 @@ function forecast(x, y, w) {
 function hud() {
   const P = Truck;
   hudTruckBox();
-  drawScreenSnow(); if (G.conv) convHud(); else routePlate(); moneyPlate(); if (!G.conv) doorPlate(); if (!G.list) edgeTags(); Radio.draw(); drawDash(); rewardPlates(); voiceDraw();
+  drawScreenSnow(); if (G.conv) convHud(); else if (G.sprint) sprintHud(); else routePlate(); moneyPlate(); if (!G.conv) doorPlate(); if (!G.list) edgeTags(); Radio.draw(); drawDash(); rewardPlates(); voiceDraw();
   ctx.globalAlpha = 1;
   if (G.prompt) { ctx.font = '800 17px ' + UIF; const w = ctx.measureText(G.prompt.s).width + 20, x = clamp(G.prompt.x - G.camX - w / 2, 8, VW - w - 8); plate(x - 4, G.prompt.y - 32, w + 8, 34); txt(G.prompt.s, x + w / 2, G.prompt.y - 14, 17, '#ffd23f', 'center', 800); }
   ctx.globalAlpha = 1; fadeFor('coach', 324, VH - 78, 492, 64);
@@ -493,6 +496,8 @@ function render() {
   else if (G.state === 'hub') hubScreen();
   else if (G.state === 'winter') winterScreen();
   else if (G.state === 'ete') summerScreen();
+  else if (G.state === 'desk') deskScreen();
+  else if (G.state === 'corep') corepScreen();
   else if (G.state === 'tonte') mowScreen();
   else if (G.state === 'convoi') convScreen();
   else if (G.state === 'play') { zoomOn(); drawScene(true); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = false; hud(); }
