@@ -4,7 +4,7 @@
 
 *Une business de déneigement. Montréal, 1965 → 2040.*
 
-**v1.0 · Act I, II, III.** A retro top-down snow-removal career game in a single HTML file, in Montréal Franglais, made for a PlayStation controller.
+**v1.0.1 · Act I, II, III.** A retro top-down snow-removal career game in a single HTML file, in Montréal Franglais, made for a PlayStation controller.
 
 You start in the winter of 1965 with a used pickup, a straight blade, eighteen dollars and six or seven driveways on one street. People leave for work at 7. The City plow comes by around 3:30 and fills everything back in. Seventy-five winters later your family might be running a company in eight cities, or you might have sold it, or closed it with the whole street watching.
 
@@ -61,7 +61,9 @@ Open it in Chrome, click inside the game once (for sound), then press a button o
 | ![The kitchen, January 1967](docs/screenshots/cuisine.png) | ![Plowing at night, 1965](docs/screenshots/plowing.png) |
 | ![The garage: a blade in the air](docs/screenshots/garage.png) | ![Coney Island, 2015](docs/screenshots/coney-island.png) |
 | ![The turkeys have priority](docs/screenshots/dindes.png) | ![March 13, 1989, 2:57](docs/screenshots/ciel-vert.png) |
+| ![The fridge: one clipping per winter](docs/screenshots/frigo.png) | ![The catalogue: eight trucks](docs/screenshots/catalogue.png) |
 | ![The dispatch desk](docs/screenshots/desk.png) | ![The parade of the old Sicard](docs/screenshots/parade.png) |
+| ![Summer: lawns and tomatoes](docs/screenshots/ete.png) | ![The title screen](docs/screenshots/title.png) |
 
 ## Where the numbers come from
 
