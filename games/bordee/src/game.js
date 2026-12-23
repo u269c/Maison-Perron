@@ -270,7 +270,7 @@ function drawScene(withTruck = true) {
     } else if (a.kind === 'stuck') { ctx.fillStyle = 'rgba(10,14,30,0.35)'; ctx.fillRect(x - a.w / 2 + 3, a.y - a.h / 2 + 3, a.w, a.h); ctx.drawImage(a.spr, x - a.w / 2, a.y - a.h / 2); if (Math.random() < 0.5) G.parts.push({ kind: 'puff', x: a.x - a.w / 2 - 4, y: a.y + (Math.random() - 0.5) * 10, vx: -20 - Math.random() * 30, vy: (Math.random() - 0.5) * 20, t: 0.6 }); }
     else if (a.kind === 'crew') drawCrew(a, cam); else if (a.kind === 'conv') drawConv(a, cam);
     else if (a.kind === 'milk') { ctx.fillStyle = 'rgba(10,14,30,0.35)'; ctx.fillRect(x - a.w / 2 + 3, a.y - a.h / 2 + 3, a.w, a.h); ctx.save(); ctx.translate(x, a.y); ctx.scale(-1, 1); ctx.drawImage(MILKC, -a.w / 2, -a.h / 2); ctx.restore(); }
-    else if (a.kind === 'auto' || a.kind === 'wreck' || a.kind === 'bad') { ctx.save(); ctx.translate(x, a.y); ctx.rotate(a.th || 0); ctx.fillStyle = 'rgba(8,12,34,0.4)'; rrect(ctx, -a.w / 2 + 2, -a.h / 2 + 3, a.w + 2, a.h + 2, 6); ctx.fill(); ctx.drawImage(a.spr, -a.w / 2, -a.h / 2); ctx.restore(); if (a.kind === 'wreck' && Math.random() < 0.3) G.parts.push({ kind: 'puff', x: a.x + a.dir * 34, y: a.y, vx: rn(-8, 8), vy: -18, t: 0.9 }); }
+    else if (a.kind === 'auto' || a.kind === 'wreck' || a.kind === 'bad') { ctx.save(); ctx.translate(x, a.y); ctx.rotate(a.th || 0); ctx.fillStyle = 'rgba(8,12,34,0.4)'; rrect(ctx, -a.w / 2 + 2, -a.h / 2 + 3, a.w + 2, a.h + 2, 6); ctx.fill(); ctx.drawImage(a.spr, -a.w / 2, -a.h / 2); if (a.flag) for (const s of [-1, 1]) { const w = Math.sin(G.t * 17 + s) * 1.4, X = -a.dir * 6 - (a.dir > 0 ? 12 : 0), Y1 = s * a.h / 2 + w; fill(X, Y1 - 2, 12, 2, '#b8242c'); fill(X, Y1, 12, 1.4, '#f4f4f0'); fill(X, Y1 + 1.4, 12, 2, '#24408a'); } ctx.restore(); if (a.kind === 'wreck' && Math.random() < 0.3) G.parts.push({ kind: 'puff', x: a.x + a.dir * 34, y: a.y, vx: rn(-8, 8), vy: -18, t: 0.9 }); }
     if (a.marks) drawCarMarks(Object.assign({ y: a.y - a.h / 2 }, a), x - a.w / 2);
   }
   drawCones(cam); convSigns(cam); drawLife(cam); drawAide(cam);
@@ -282,7 +282,7 @@ function drawScene(withTruck = true) {
   lx.globalCompositeOperation = 'source-over'; lx.fillStyle = ambOf(); lx.fillRect(0, 0, VW, VH);
   lx.globalCompositeOperation = 'lighter'; { const bo = blackout(); if (Dw.on) lx.globalAlpha = 1 - 0.85 * Dw.sun; else if (bo > 0) lx.globalAlpha = 1 - bo * (0.93 + 0.07 * Math.sin(G.t * 31) * (bo < 1 ? 6 : 0)); } lx.drawImage(Bake.light, cam, 0, VW, VH, 0, 0, VW, VH);
   if (!Dw.on) lx.globalAlpha = 1; if (withTruck) truckLights(lx, cam); lx.globalAlpha = 1;
-  lifeLights(lx, cam); aideLights(lx, cam); coneyLights(lx, cam);
+  lifeLights(lx, cam); aideLights(lx, cam); aurora(lx, cam); coneyLights(lx, cam);
   drawDamageLights(lx, cam);
   for (const a of G.agents) if (a.kind === 'plow') { const x = a.x - cam, fx = x + a.dir * (a.w / 2 + 6); headCone(lx, fx, a.y, (a.dir > 0 ? 0 : Math.PI) + (a.th || 0), 200, 0.75); amber(lx, x + a.dir * 18, a.y, 90, 0.5 + 0.5 * Math.sin(G.t * 9)); }
   ctx.globalCompositeOperation = 'multiply'; ctx.drawImage(LC, 0, 0); ctx.globalCompositeOperation = 'source-over';

@@ -23,7 +23,7 @@ const sideY = (n) => n ? rn(157, 168) : rn(361, 371);
 function doorNear(x, r = 500) { const D = (Bake.doors || []).filter((d) => Math.abs(d - x) < r); return D.length ? any(D) : null; }
 function homeOf(x) { const n = Math.random() < 0.6, d = n ? doorNear(x, 700) : null; return d != null ? [d, 151] : [x + rn(-300, 300), 384]; }
 function walkBy() {
-  const n = Math.random() < 0.55, dir = Math.random() < 0.5 ? 1 : -1, y = sideY(n), x = clamp(dir > 0 ? G.camX - 60 : G.camX + VW + 60, 4, WW - 4), r = Math.random(), end = clamp(x + dir * rn(700, 1700), -30, WW + 30);
+  const n = Math.random() < 0.55, dir = Math.random() < 0.5 ? 1 : -1, y = sideY(n), x = clamp(dir > 0 ? G.camX - 60 : G.camX + VW + 60, 4, WW - 4), r = curfew() ? 0.1 : Math.random(), end = clamp(x + dir * rn(700, 1700), -30, WW + 30);
   if (r < 0.2) ped(x, y, [go(end, y)], { dog: { x: x - dir * 14, c: any([[120, 80, 40], [40, 36, 34], [210, 190, 150]]) }, kind: 'dog' });
   else if (r < 0.32 && G.min > 60) ped(x, y, [go(end, y)], { drunk: true, sp: 14 });
   else if (r < 0.5) { const d = homeOf(x + dir * 500), c = any(COATS); ped(x, sideY(d[1] < 200), [go(d[0], sideY(d[1] < 200)), go(d[0], d[1])], { bag: true, coat: c }); }
@@ -31,6 +31,7 @@ function walkBy() {
   else ped(x, y, [go(end, y)]);
 }
 function stepOut() {   // somebody comes out: a smoke on the stoop, a broom on the stairs, or off to work
+  if (curfew() && Math.random() < 0.8) return;
   const d = doorNear(G.camX + rn(80, VW - 80), 300); if (d == null) return; const r = Math.random();
   if (r < 0.4) ped(d, 151, [go(d + 6, 155), wait(rn(8, 16), 'smoke'), go(d, 151)], { hat: null }); else if (r < 0.75) ped(d, 151, [go(d + 5, 156), wait(rn(8, 15), 'sweep'), go(d, 151)]); else { const e = d + any([-1, 1]) * 900; ped(d, 151, [go(d, 163), go(e, 163)], { bag: true }); }
 }
@@ -58,7 +59,7 @@ function pedStep(p, dt) {
 function autoCol(o = {}) { const col = o.col || carHue(any(CARC)), roof = o.roof || (!ageNow() && Math.random() < 0.5 ? [232, 228, 214] : col.map((v) => v * 0.85)); return { col, roof }; }
 function addAuto(dir, o = {}) {   // it drives itself in agentStep, like the city's machines but polite
   const c = autoCol(o), w = o.w || 84, a = Object.assign({ kind: 'auto', x: dir > 0 ? -90 : WW + 90, y0: dir > 0 ? LANE_S : LANE_N, dir, w, h: 28, vmax: rn(5, 7.5), v: 5, ang: 0, half: 0, honk: 0, solid: true, o: 0, th: 0, mode: 'go', col: c.col, roof: c.roof }, o);
-  a.spr = a.spr || carSprite({ w, h: 28, col: c.col, roof: c.roof, dir }); a.y = a.y0 + yo(a.x) + a.o; a.goal = 0; G.agents.push(a); return a;
+  a.spr = a.spr || carSprite({ w, h: 28, col: c.col, roof: c.roof, dir }); a.y = a.y0 + yo(a.x) + a.o; a.goal = 0; const hy = hockOf(Math.min(2039, yearNow())); if (yearNow() >= 1990 && 'CFsq'.includes(hy || 'x') && Math.random() < 0.3) a.flag = 1; G.agents.push(a); return a;
 }
 const laneFree = (dir) => !G.agents.some((a) => (a.kind === 'auto' && a.dir === dir) || (a.kind === 'stuck' && (a.y - yo(a.x) > 264) === dir > 0) || a.kind === 'plow' || (a.kind === 'wreck' && Math.abs(a.y - yo(a.x) - (dir > 0 ? LANE_S : LANE_N)) < 34) || (a.kind === 'bad' && a.dbl && dir < 0));
 // a parked car's cells: free them when it leaves, take them when one arrives
@@ -158,7 +159,7 @@ function lifeStep(dt0) {
   const dt = Math.min(0.1, dt0 * (G.fast ? 3 : 1)), m = G.min; partyStep(dt); ballsStep(dt); drunkStep(dt);
   for (const p of L.peds) { pedStep(p, dt); p.throwT = Math.max(0, (p.throwT || 0) - dt); if (!p.party && !p.own && Math.abs(p.x - Truck.x) > 1500) p.gone = true; } L.peds = L.peds.filter((p) => !p.gone);
   for (const b of L.bikes) bikeStep(b, dt); L.bikes = L.bikes.filter((b) => !b.gone);
-  shopsStep(); coonStep(dt); dindeStep(dt); if (m > 312 && m < 376) for (const a of G.agents) if ((a.kind === 'auto' || a.kind === 'bad') && offView(a.x, 130)) a.done = true;   // the City is coming through
+  shopsStep(); coonStep(dt); dindeStep(dt); histStep(dt); if (m > 312 && m < 376) for (const a of G.agents) if ((a.kind === 'auto' || a.kind === 'bad') && offView(a.x, 130)) a.done = true;   // the City is coming through
   if (window.__calm || G.coach || G.skip > 0) return; const pace = m < 120 ? 1 : m < 210 ? 0.6 : m < 390 ? 0.32 : 1.1;
   L.spawnT -= dt * pace; if (L.spawnT <= 0) { L.spawnT = rn(1.6, 5); if (L.peds.length < 26) (Math.random() < 0.66 ? walkBy : stepOut)(); }
   L.bikeT -= dt * pace; if (L.bikeT <= 0) { L.bikeT = rn(26, 60); if (!L.bikes.length) { const dir = any([1, -1]); L.bikes.push({ x: clamp(dir > 0 ? G.camX - 70 : G.camX + VW + 70, 0, WW), y: dir > 0 ? 314 : 214, y0: dir > 0 ? 314 : 214, dir, v: rn(52, 72), t: 0, coat: any(COATS), hat: any(HATS) }); } }
@@ -198,6 +199,7 @@ function drawPerson(p, cam) {
   if (p.throwT > 0) F(f > 0 ? 4 : -7, -8, 3, 6, coat); else if (p.anim === 'dance') { F(-6, -6 + dn, 2, 6, coat); F(4, -6 - dn, 2, 6, coat); } else if (p.anim === 'proud' || p.anim === 'wave') F(4, -8, 2, 7, coat);
   if (p.anim === 'smoke') { F(3 * f, -5, 3, 1, '#fff'); if (Math.sin(p.t * 2) > 0.4) { F(6 * f, -9 - (p.t * 3 % 6), 2, 2, 'rgba(210,214,226,0.6)'); } }
   if (p.shovel || p.anim === 'sweep') { const k = p.anim === 'shovel' || p.anim === 'sweep' ? Math.sin(p.t * 5) * 4 : 0; ctx.strokeStyle = 'rgb(150,110,60)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x + 3 * f, y - 2); ctx.lineTo(x + (8 + k) * f, y + 6 - k / 2); ctx.stroke(); F((7 + k) * f - 2, 5 - k / 2, 5, 3, p.shovel ? 'rgb(170,176,188)' : 'rgb(200,170,90)'); }
+  if (p.torch) { F(6 * f - 1, -10, 2, 9, '#c8a050'); const w = Math.sin(p.t * 14); F(6 * f - 2, -15 + w, 4, 5, '#ff8a2a'); F(6 * f - 1, -14 + w, 2, 3, '#ffe06a'); } if (p.pot) { F(5 * f - 3, -4, 7, 5, '#9aa2ac'); F(5 * f - 4 + Math.sin(p.t * 11) * 3, -8, 2, 6, '#a8703a'); }
   if (p.bag) F(5 * f - 1, 0, 4, 5, 'rgb(176,140,90)'); if (p.box) { F(3 * f - 3, -1, 8, 5, 'rgb(250,246,230)'); F(3 * f - 3, -1, 8, 2, 'rgb(230,60,40)'); }
   if (p.dog && p.dog.y != null) { const dx = Math.round(p.dog.x - cam), dy = Math.round(p.dog.y + yo(p.dog.x)), w = Math.sin(p.t * 9) * 1.5; ctx.strokeStyle = 'rgba(40,30,30,0.7)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x + 3 * f, y); ctx.lineTo(dx, dy); ctx.stroke(); ctx.fillStyle = rgb(p.dog.c); ctx.fillRect(dx - 5, dy - 2, 9, 4); ctx.fillRect(dx + (f > 0 ? 3 : -7), dy - 5, 4, 4); ctx.fillRect(dx - 4 + w, dy + 2, 2, 3); ctx.fillRect(dx + 2 - w, dy + 2, 2, 3); ctx.fillRect(dx - 6 * f, dy - 4 + w / 2, 2, 2); }
 }
@@ -222,6 +224,7 @@ function drawWindows(cam) {   // above the night: lights are lights
   for (const w of Bake.wins || []) { const x = w.x - cam; if (x < -20 || x > VW + 20) continue; if (bo > (w.x * 37 % 100) / 100) { ctx.fillStyle = 'rgb(10,14,30)'; ctx.fillRect(x, w.y + yo(w.x), 12, w.h); if (w.lit && w.x % 5 < 2) { ctx.fillStyle = `rgba(255,190,90,${0.5 + 0.2 * Math.sin(t * 6 + w.x)})`; ctx.fillRect(x + 4, w.y + yo(w.x) + w.h - 6, 4, 5); } continue; } const y = w.y + yo(w.x), h = w.h, R = (a, b, ww, hh, c) => { ctx.fillStyle = c; const x0 = clamp(a, 0, 12), x1 = clamp(a + ww, 0, 12), y0 = clamp(b, 0, h); ctx.fillRect(x + x0, y + y0, x1 - x0, clamp(b + hh, 0, h) - y0); }, man = (a, b = 0) => { R(a - 2, h - 9 + b, 4, 4, D); R(a - 3, h - 5 + b, 6, 6, D); };
     const rave = q && q.on && w.x > q.b.x && w.x < q.b.x + q.b.w;
     if (rave) { const c = [[255, 80, 140], [90, 130, 255], [255, 200, 80], [100, 240, 160]][(t * 2.1 + w.x * 0.1 | 0) % 4]; R(0, 0, 12, h, rgb(c)); const b = Math.sin(t * 6.5 + w.x) * 2 | 0; man(4, b); man(9, -b); R(1 + b / 2, h - 10 + b, 1, 5, D); continue; }
+    if (yearNow() === 2020 && (w.x * 13 + (w.y | 0)) % 5 < 2) { R(0, 0, 12, h, 'rgb(250,240,214)'); ['#e8504a', '#f4a03a', '#f4d84a', '#5ab868', '#4a90d8'].forEach((c, i) => { ctx.strokeStyle = c; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(x + 6, y + h - 3, 6 - i * 1.1, Math.PI, TAU); ctx.stroke(); }); continue; }
     if (!w.lit) { if (G.min > 400 && (w.x * 31 % 100) < (G.min - 400) * 0.5) { R(0, 0, 12, h, 'rgb(255,206,120)'); R(6, 0, 1, h, 'rgb(150,110,60)'); if (w.x % 3 < 1) man(6 + Math.sin(t * 0.7 + w.x) * 4); } continue; }
     const k = winDo(w); if (k === 9) { R(0, 0, 12, h, 'rgb(12,17,36)'); R(1, 1, 3, 2, 'rgb(26,36,60)'); continue; }
     if (k === 1) { const p = (t * 0.5 + w.x) % 4; if (p < 2) man(p * 8 - 2); } else if (k === 2) { const f = 0.35 + 0.3 * Math.abs(Math.sin(t * 5.3 + w.x) * Math.sin(t * 2.7)); R(0, 0, 12, h, `rgba(90,140,255,${f})`); man(4, 2); } else if (k === 3) { const s = Math.sin(t * 1.6 + w.x) * 2; man(4 + s); man(8 + s); } else if (k === 4) { const e = Math.sin(t * 0.8 + w.x) > 0.3 ? 1 : 0; R(3, h - 4, 6, 4, D); R(7, h - 7, 4, 4, D); R(7, h - 8, 1, 1, D); R(10, h - 8, 1, 1, D); R(1 + e, h - 6, 1, 4, D); }

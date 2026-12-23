@@ -100,4 +100,4 @@ function albumPage(c, Q, net, s) {
   tape(kbz(y >= 2039 ? '✕ Le printemps 2040' : '✕ L\'hiver ' + (y + 1) + '–' + String(y + 2).slice(2)), 820, 514, 18);
 }
 // ── the ice storm: the lamps go out one after the other ──
-const blackout = () => { const p = G.plan; return p && p.ice && G.state === 'play' ? clamp((G.min - 70) / 60, 0, 1) : 0; };
+const blackout = () => { const p = G.plan; return p && p.ice && G.state === 'play' ? clamp((G.min - 70) / 60, 0, 1) : Math.max(darkNow(), Hi.dark > 0 ? (Math.sin(G.t * 40) > 0 ? 0.9 : 0.4) : 0); };

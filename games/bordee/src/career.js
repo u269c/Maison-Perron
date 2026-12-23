@@ -114,12 +114,13 @@ const SPOTS = [   // left to right, like the room
   { k: 'cata', name: 'Le catalogue', x: 354, y: 346, w: 134, h: 78 }, { k: 'livre', name: 'Le livre de Thérèse', x: 526, y: 346, w: 142, h: 88 }, { k: 'go', name: 'Les clés', x: 800, y: 162, w: 52, h: 66 },
   { k: 'bureau', name: 'Le bureau', x: 40, y: 438, w: 100, h: 72, act: 3 },
   { k: 'marche', name: 'Les petites annonces', x: 240, y: 350, w: 110, h: 74, act: 2 },
-  { k: 'crew', name: 'L\'équipe', x: 890, y: 118, w: 66, h: 66, act: 2 },
+  { k: 'crew', name: 'L\'équipe', x: 890, y: 118, w: 66, h: 60, act: 2 },
+  { k: 'frigo', name: 'Le frigo', x: 889, y: 183, w: 68, h: 54 },
 ];
 function hubStreet() { loadStreet(slot().seed, slot().extra || []); dropLost(); const c = cr(), p = c && c.plan[Math.min(c.k, c.plan.length - 1)]; pickFancy(slot().seed, p ? p.z : 0); }
 const GO = SPOTS.findIndex((s) => s.k === 'go'), spots = () => SPOTS.filter((s) => !s.act || (cr().act || 1) >= s.act);
 function openHub() { if (cr().fin) return showFin(); if (heirDue()) return startHeir(); if (H.after === 'parade') { H.after = null; return startParade(); } G.easyN = null; hubStreet(); paintTruck(); G.state = 'hub'; Object.assign(H, { sel: 5, open: null, cur: 0, msg: null, sure: null, sureGo: false }); H.sel = GO; Fam.A = null; H.linesN = null; Hw.tod = clamp(1 - cr().eve / Math.max(1, cr().eveN || 2), 0, 1); Hw.peds = []; Hw.car = null; if (cr().news && cr().news.r && cr().q && cr().q.length) cr().news = cr().q.shift(); if (cardOf(cr()) && !cr().news.r) { H.open = 'news'; } Audio.musicOn = true; Audio.engine(false, 0, 0); Audio.blade(0, 0, 0); Audio.tires(0); }
-function startNight() { Save.store(); resetNight(slot().seed); miracleNight(); dindeNight(); if (fl().nogo === cr().y && G.plan && G.plan.noel) G.st.noel = 'out'; G.state = 'play'; G.hint = 8; Audio.musicOn = false; const p = cr().plan[cr().k]; toast(dateS(dayAt(cr(), p.d), true) + ' · ' + p.cm + ' cm', 4); }
+function startNight() { Save.store(); resetNight(slot().seed); miracleNight(); dindeNight(); histNight(); if (fl().nogo === cr().y && G.plan && G.plan.noel) G.st.noel = 'out'; G.state = 'play'; G.hint = 8; Audio.musicOn = false; const p = cr().plan[cr().k]; toast(dateS(dayAt(cr(), p.d), true) + ' · ' + p.cm + ' cm', 4); }
 function hubRows() {   // what the open panel lists
   const c = cr();
   if (H.open === 'garage') return garageRows();
@@ -129,7 +130,7 @@ function hubRows() {   // what the open panel lists
   return [];
 }
 function hubInput(inp) {
-  const c = cr(), e = inp.e; H.t += 1 / 60; homeStep(1 / 60); if (H.open === 'bureau') { if (co().news && co().news.length && !Bur.newsOk) { if (e.x && H.t - (H.bt || 0) > 0.3) { co().news = null; Bur.newsOk = 1; Audio.blip(); } return; } return burInput(e); } if (H.open === 'visite') return visitInput(e); if (!H.open && H.t > 0.8 && visitDue()) return startVisit(); if (H.open === 'cata') return cataInput(e); if (H.open === 'garage') { if (e.l1 || e.r1) { H.gt = H.gt ? 0 : 1; H.msg = null; H.sure = null; H.cur = 0; if (H.gt) swOpen(); return Audio.blip(); } if (H.gt) { if (!H.sw) swOpen(); return swInput(e); } } if (H.open !== H.lo) { H.lo = H.open; H.lt = H.t; } if (e.x && H.t - H.lt < 0.25 && H.t > 0.5) return;
+  const c = cr(), e = inp.e; H.t += 1 / 60; homeStep(1 / 60); if (H.open === 'bureau') { if (co().news && co().news.length && !Bur.newsOk) { if (e.x && H.t - (H.bt || 0) > 0.3) { co().news = null; Bur.newsOk = 1; Audio.blip(); } return; } return burInput(e); } if (H.open === 'visite') return visitInput(e); if (H.open === 'frigo') return frigoInput(e); if (!H.open && H.t > 0.8 && visitDue()) return startVisit(); if (H.open === 'cata') return cataInput(e); if (H.open === 'garage') { if (e.l1 || e.r1) { H.gt = H.gt ? 0 : 1; H.msg = null; H.sure = null; H.cur = 0; if (H.gt) swOpen(); return Audio.blip(); } if (H.gt) { if (!H.sw) swOpen(); return swInput(e); } } if (H.open !== H.lo) { H.lo = H.open; H.lt = H.t; } if (e.x && H.t - H.lt < 0.25 && H.t > 0.5) return;
   if (e.opt && H.open && H.open !== 'news' && H.open !== 'act') e.o = true;
   if (H.open === 'news') { const N = cardOf(c); if (!N) { H.open = null; return; } if (H.nk !== (c.news.r ? 2 : 1)) { H.nk = c.news.r ? 2 : 1; H.nt = H.t; } if (H.t - H.nt < 0.4) return; if (c.news.r) { if (e.x || e.o) { H.nk = 0; H.nt = H.t; Audio.blip(); if (c.q && c.q.length) { c.news = c.q.shift(); H.cur = 0; Save.store(); } else { H.open = H.actN === 3 ? 'act' : null; if (H.after === 'parade') { H.after = null; return startParade(); } } } return; } if (N.b && (e.left || e.right || e.up || e.down)) { H.cur = 1 - (H.cur > 0 ? 1 : 0); Audio.blip(); } if (e.x) { c.news.r = (H.cur && N.b ? N.b : N.a)[1](); H.cur = 0; Audio.ding(); Save.store(); } return; }
   if (H.open === 'act') { if (e.x && H.actN === 3) { H.actN = 0; openBureau(); return; } if (e.x) { H.open = c.news && !c.news.r ? 'news' : 'crew'; H.cur = 0; Audio.blip(); } return; }
@@ -140,7 +141,7 @@ function hubInput(inp) {
     if (e.x && n) { const r = R[H.cur]; if (r.on) { if (H.open !== 'phone' && H.open !== 'crew' && H.open !== 'marche') H.msg = null; r.act(); if (G.state !== 'hub') return; H.cur = Math.min(H.cur, Math.max(0, hubRows().length - 1)); } else Audio.bad(); } return;
   }
   const SP = spots(), n = SP.length; if (e.left || e.right) { const O = SP.map((q, i) => i).sort((p, q) => SP[p].x - SP[q].x), k = O.indexOf(H.sel); H.sel = O[(k + (e.left ? n - 1 : 1)) % n]; Audio.blip(); }
-  { const k0 = SP[H.sel].k, to = e.down ? { cal: 'cata', phone: act2() ? 'marche' : 'cata', garage: 'cata', go: 'livre', crew: 'livre', marche: act3() ? 'bureau' : null, cata: act3() ? 'bureau' : null }[k0] : e.up ? { cata: 'garage', livre: 'garage', marche: 'phone', bureau: 'marche' }[k0] : null; if (to) { H.sel = SP.findIndex((q) => q.k === to); Audio.blip(); } }
+  { const k0 = SP[H.sel].k, to = e.down ? { cal: 'cata', phone: act2() ? 'marche' : 'cata', garage: 'cata', go: 'livre', crew: 'frigo', frigo: 'livre', marche: act3() ? 'bureau' : null, cata: act3() ? 'bureau' : null }[k0] : e.up ? { cata: 'garage', livre: 'garage', marche: 'phone', bureau: 'marche', frigo: act2() ? 'crew' : null }[k0] : null; if (to) { H.sel = SP.findIndex((q) => q.k === to); Audio.blip(); } }
   if (e.o) { if (H.sel !== GO) { H.sel = GO; Audio.blip(); } return; }
   if (e.opt) { Save.store(); resetNight(); G.state = 'title'; G.sel = 0; Audio.blip(); return; }
   if (e.left || e.right || e.up || e.down) H.sureGo = false;
