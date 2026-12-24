@@ -24,7 +24,7 @@ canvas{image-rendering:pixelated;image-rendering:crisp-edges;display:block}
 // ── LA GRANDE EMBORDÉE · Les Productions Maison Perron ─────────────────────
 // Act I slice: the first storm of winter 1965–66, rue Masson, one pickup, twelve driveways.
 // Everything is drawn in code and every sound is synthesized live. One file, no dependencies.
-const VERSION = '1.0.1';
+const VERSION = '1.0.2';
 const VW = 960, VH = 540;                 // the screen, in game pixels
 let DRY = false;                          // true while the game tries an answer on a copy of your life (choices.js)
 const PXM = 16;                           // pixels per metre
@@ -56,7 +56,7 @@ const TXT = {
     dashL: 'DASH', dash0: 'FORD 65', dash1: 'GRAPPE RADIALE',
     rOff: 'OFF', rSoft: 'SOFT', rStrong: 'FULL PIN', press: 'Pèse sur ✕',
     padOk: 'CONTROLLER OK', padNone: 'CONTROLLER : PÈSE SUR UN PITON', padFocus: 'CONTROLLER : CLIQUE DANS LA GAME D\'ABORD', padBlocked: 'CONTROLLER : BLOQUÉ PAR CETTE PAGE',
-    v01: 'v1.0.1 · toute l\'embordée',
+    v01: 'v1.0.2 · toute l\'embordée',
     introT: 'HIVER 1965–66',
     intro: ['Gérard Perron a 34 ans, un pick-up usagé, une blade droite pis {Nw} clients sur {st}.',
       'Il neige depuis le souper. Le monde part travailler à 7 h. Leurs driveways doivent être clean.',
@@ -2563,7 +2563,7 @@ const PANELS = {   // y: from which year · w: how often · h: height · d(g, w,
 const cAny = (r, A) => A[Math.floor(r() * A.length)];
 function pcirc(g, x, y, col, s, bar, q = 5.5) { g.strokeStyle = col; g.lineWidth = 1.6; if (s) c35(g, s, x + 0.5, y - 2, bar ? SINK : col); g.beginPath(); g.arc(x, y, q, 0, TAU); g.stroke(); if (bar) { g.beginPath(); g.moveTo(x - q * 0.7, y - q * 0.7); g.lineTo(x + q * 0.7, y + q * 0.7); g.stroke(); } }
 function broom(g, x, y) { g.fillStyle = SRED; for (let i = 0; i < 7; i++) g.fillRect(x + 11 - i, y + i, 1.6, 1.6); g.fillRect(x + 1, y + 6, 6, 2); for (let i = 0; i < 4; i++) g.fillRect(x + i * 2, y + 8, 1, 4); }
-const SGW = 30;
+const SGW = 30, SGS = 0.42;
 function stackOf(y, r) {
   const K = Object.keys(PANELS).filter((k) => 0 + PANELS[k].y <= y && (!PANELS[k].to || y < PANELS[k].to)), tot = K.reduce((a, k) => a + PANELS[k].w, 0), n = Math.round(lerp(1, 3.6, conK(y)) + r() * lerp(1.2, 2.6, conK(y))), A = [];
   for (let i = 0; i < n; i++) { let u = r() * tot; for (const k of K) if ((u -= PANELS[k].w) <= 0) { A.push(k); break; } } return A;
@@ -2574,7 +2574,8 @@ function signSpr(q) {
   A.forEach((k, i) => { const P = PANELS[k], [p, x] = mk(SGW, P.h); x.fillStyle = '#2a2e36'; x.fillRect(0, 0, SGW, P.h); x.fillStyle = P.bg || '#eef0ee'; x.fillRect(1, 1, SGW - 2, P.h - 2); P.d(x, SGW, r);
     const a = r(); if (P.h > 14 && k !== 'snow' && k !== 'sc') { x.fillStyle = P.bg ? '#fff' : SRED; const L = a < 0.62, R = a > 0.38; if (L) { x.fillRect(2, P.h - 4, 5, 1); x.fillRect(3, P.h - 5, 1, 3); } if (R) { x.fillRect(SGW - 7, P.h - 4, 5, 1); x.fillRect(SGW - 4, P.h - 5, 1, 3); } }
     g.save(); g.translate(ox + SGW / 2, y + P.h / 2); g.rotate(r() < 0.28 ? (r() - 0.5) * 0.22 : 0); g.drawImage(p, -SGW / 2, -P.h / 2); if (r() < 0.12) { g.fillStyle = cAny(r, ['#ff5a9a', '#4ac0ff', '#ffd23f']); g.fillRect(-9 + r() * 12, -P.h / 2 + 3, 6, 5); } g.fillStyle = 'rgba(240,246,255,.95)'; for (let xx = 0; xx < SGW; xx += 2) if (r() < 0.8) g.fillRect(-SGW / 2 + xx, -P.h / 2 - 1, 2, 1 + (r() < 0.4)); g.restore(); y += P.h + 1; });
-  return c;
+  // street size: a panel is a third of a truck's width, not a billboard
+  const [c2, g2] = mk(Math.round(c.width * SGS), Math.round(c.height * SGS)); g2.imageSmoothingEnabled = true; g2.imageSmoothingQuality = 'high'; g2.drawImage(c, 0, 0, c2.width, c2.height); return c2;
 }
 
 // ── cones ──
@@ -2708,8 +2709,8 @@ function drawCones(cam) {
 }
 function carCones(c, x) { if (!c.cone) return; const s = coneSpr(c.cone === 2 ? 1 : 0); ctx.drawImage(s, Math.round(x + c.w * 0.44 - s.width / 2), Math.round(c.y + 13 - s.height)); }
 function drawSigns(cam) {   // standing up, over the people and the machines
-  for (const q of Cny.signs) { const x = Math.round(q.x - cam); if (x < -40 || x > VW + 40) continue; const s = q.spr || (q.spr = signSpr(q)), n = q.side === 'n', H = s.height; ctx.fillStyle = 'rgba(8,12,34,.3)'; ctx.fillRect(x - 1, q.y, 12, 3);
-    if (!q.bent) { ctx.drawImage(s, x - s.width / 2, n ? q.y - H + 2 : q.y - 10); continue; } ctx.save(); ctx.translate(x, n ? q.y : q.y - 8); ctx.rotate((q.dir || 1) * 1.42 * (1 - Math.pow(1 - q.t, 3))); if (n) ctx.drawImage(s, -s.width / 2, -H + 2); else { ctx.rotate(Math.PI * 0); ctx.drawImage(s, -s.width / 2, -2); } ctx.restore(); }
+  for (const q of Cny.signs) { const x = Math.round(q.x - cam); if (x < -40 || x > VW + 40) continue; const s = q.spr || (q.spr = signSpr(q)), n = q.side === 'n', H = s.height; ctx.fillStyle = 'rgba(8,12,34,.3)'; ctx.fillRect(x - 1, q.y, 6, 2);
+    if (!q.bent) { ctx.drawImage(s, Math.round(x - s.width / 2), Math.round(n ? q.y - H + 2 : q.y - 5)); continue; } ctx.save(); ctx.translate(x, n ? q.y : q.y - 8); ctx.rotate((q.dir || 1) * 1.42 * (1 - Math.pow(1 - q.t, 3))); if (n) ctx.drawImage(s, -s.width / 2, -H + 2); else { ctx.rotate(Math.PI * 0); ctx.drawImage(s, -s.width / 2, -2); } ctx.restore(); }
   for (const [k, X] of [[0, Cny.tx[0]], [1, Cny.tx[1]]]) { const x = X - cam; if (x > -130 && x < VW + 10) { const b = townSpr(k); ctx.drawImage(b, Math.round(x), 354 + yo(X + 60)); } }
   for (const q of Cny.sites) { const b = boardSpr(q), x = Math.round(q.x + 10 - cam); if (x > VW || x < -90) continue; ctx.drawImage(b, x, (q.side === "n" ? 176 - b.height : 351) + yo(q.x + 40)); }
 }
