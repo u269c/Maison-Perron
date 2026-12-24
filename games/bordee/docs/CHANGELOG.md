@@ -1,5 +1,7 @@
 # La Grande Embordée: what changed
 
+New in 1.1.2: - **The clock-and-street plate is rebuilt as a dashboard instrument.** A chrome case with screws in 1965, grey plastic with a green screen in 1990, dark glass in 2031. The clock glows; the storm bar greys out what is behind you, has a tick per hour and a sun at 7 h that lights up in the last hour; the street is a road with two sidewalks and a centre line, the part on screen is lit, and your truck has its headlights. Snow piles up on top of the case as the night goes.
+
 New in 1.1.1: - The city is Montréal. The welcome and "vous quittez" boards, the radio band, the snow almanac, the credits and the borough of the first city contract all say so (it was "Coney Island").
 
 New in 1.1.0: The street at night, first pass, plus side views of the trucks.
