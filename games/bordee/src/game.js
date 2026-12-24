@@ -189,8 +189,8 @@ function update(dt) {
   G.parts = G.parts.filter((p) => p.t > 0).slice(-900);
   G.lead = lerp(G.lead || 0, clamp(Math.cos(P.th) * P.v * 14, -200, 200), clamp(dt * 1.2, 0, 1)); G.camX = lerp(G.camX, clamp(P.x - VW / 2 + G.lead, 0, WW - VW), clamp(dt * 4, 0, 1)); G.shake *= Math.pow(0.02, dt);
 }
-const TITLE_ITEMS = ['start', 'ach', 'dash', 'rumble', 'cam', 'doors', 'mode', 'mus'];   // Commencer, then Options
-const TITLE_Y = [232, 266, 322, 349, 376, 403, 430, 457];
+const TITLE_ITEMS = ['start', 'ach', 'dash', 'rumble', 'cam', 'doors', 'mode', 'mus', 'lux'];   // Commencer, then Options
+const TITLE_Y = [232, 266, 318, 342, 366, 390, 414, 438, 462];
 const doorsOn = () => Save.d.doors !== false, doorsLabel = () => 'ALLEY INDICATOR : ' + (doorsOn() ? 'ON' : 'OFF');
 const modeLabel = () => T('modeL') + ' : ' + (Save.d.easy === true ? T('modeE') : T('modeN')) + (G.pause && G.easyN != null && G.easyN !== (Save.d.easy === true) ? ' · la prochaine nuit' : '');
 const dynCam = () => Save.d.dynCam !== false;
@@ -199,7 +199,7 @@ function titleInput(inp) {
   if (Radio.on) Radio.off();
   if (inp.e.up) { G.sel = (G.sel + TITLE_ITEMS.length - 1) % TITLE_ITEMS.length; Audio.blip(); } if (inp.e.down) { G.sel = (G.sel + 1) % TITLE_ITEMS.length; Audio.blip(); }
   const it = TITLE_ITEMS[G.sel];
-  if (inp.e.x || ((inp.e.left || inp.e.right) && (it === 'dash' || it === 'rumble' || it === 'cam' || it === 'doors' || it === 'mode' || it === 'mus'))) {
+  if (inp.e.x || ((inp.e.left || inp.e.right) && (it === 'dash' || it === 'rumble' || it === 'cam' || it === 'doors' || it === 'mode' || it === 'mus' || it === 'lux'))) {
     Audio.wake(); Audio.musicOn = true; Audio.blip();
     if (it === 'start' && inp.e.x) openSlots(); else if (it === 'ach' && inp.e.x) openTrophies('title');
     else if (it === 'ctl' && inp.e.x) { G.state = 'controls'; G.ctlFrom = 'title'; }
@@ -208,6 +208,7 @@ function titleInput(inp) {
     else if (it === 'doors') { Save.d.doors = !doorsOn(); Save.store(); }
     else if (it === 'cam') { Save.d.dynCam = !dynCam(); Save.store(); }
     else if (it === 'mus') { Save.d.nomus = Save.d.nomus ? 0 : 1; Save.store(); }
+    else if (it === 'lux') { Save.d.nolux = Save.d.nolux ? 0 : 1; Save.store(); Bake.seed = null; if (World.buildings && World.buildings.length) { bakeWorld(); shearBake(); } }   // the light is painted into the street: paint it again
     else if (it === 'mode') { Save.d.easy = !(Save.d.easy === true); Save.store(); }
   }
   G.camX = (Math.sin(G.t * 0.05) * 0.5 + 0.5) * (WW - VW);
@@ -231,13 +232,16 @@ function pauseInput(inp) {
 }
 
 // ── drawing ────────────────────────────────────────────────────────────
+// the drifts the wind leaves: slopes to add to the snow's own, long along the street. Built once
+function snowDrift() { const A = new Float32Array(GW * GH), r = mulberry(1966), gw = (GW >> 4) + 2, gh = (GH >> 2) + 2, Nz = new Float32Array(gw * gh); for (let i = 0; i < Nz.length; i++) Nz[i] = r(); const at = (x, y) => { const x0 = x | 0, y0 = y | 0, fx = x - x0, fy = y - y0, a = Nz[y0 * gw + x0], b = Nz[y0 * gw + x0 + 1], c = Nz[(y0 + 1) * gw + x0], e = Nz[(y0 + 1) * gw + x0 + 1]; return (a + (b - a) * fx) * (1 - fy) + (c + (e - c) * fx) * fy; };
+  for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) A[y * GW + x] = (at((x + 1) / 16, y / 4) - at(x / 16, y / 4)) * 26 + (at(x / 16, (y + 1) / 4) - at(x / 16, y / 4)) * 9; return A; }
 function drawSnow(cx0) {
-  const S = Snow, D = S.D, M = S.M, DT = S.DIRT, TR = S.TR, N = S.noise, w = SC.width, h = SC.height, d = SNOWID.data;
+  const S = Snow, D = S.D, M = S.M, DT = S.DIRT, TR = S.TR, N = S.noise, w = SC.width, h = SC.height, d = SNOWID.data, LX = LUX.on, DR = LX ? (S.drift || (S.drift = snowDrift())) : null;
   for (let cy = 0; cy < h; cy++) { const row = cy * GW;
     for (let k = 0; k < w; k++) { const cx = cx0 + k, o = (cy * w + k) * 4; if (cx >= GW) { d[o + 3] = 0; continue; } const i = row + cx;
       if (M[i]) { d[o + 3] = 0; continue; } const v = D[i]; if (v < 0.12) { d[o + 3] = 0; continue; }
       const gx = (cx > 0 && !M[i - 1] ? D[i - 1] : v) - (cx < GW - 1 && !M[i + 1] ? D[i + 1] : v), gy = (cy > 0 && !M[i - GW] ? D[i - GW] : v) - (cy < GH - 1 && !M[i + GW] ? D[i + GW] : v);
-      const lam = clamp(1 + (gx + gy) * 0.032, 0.55, 1.2), n = (N[i] - 128) / 128 * 7, dirt = DT[i] / 255 * 0.55, deep = v > 26 ? 6 : 0;
+      const lam = LX ? clamp(1 + (gx + gy + (v > 2.5 ? DR[i] : 0)) * 0.07, 0.42, 1.36) : clamp(1 + (gx + gy) * 0.032, 0.55, 1.2), n = (N[i] - 128) / 128 * 7, dirt = DT[i] / 255 * 0.55, deep = v > 26 ? 6 : 0;
       const tr = TR[i] ? TR[i] / 255 * (0.26 + ((cx + cy) & 1) * 0.08) : 0, tl = lam * (1 - tr);   // packed snow in a tire track: darker, a little bluer, with a tread
       d[o] = (226 * (1 - dirt) + 128 * dirt + n + deep) * tl; d[o + 1] = (233 * (1 - dirt) + 118 * dirt + n + deep) * tl; d[o + 2] = (247 * (1 - dirt) + 108 * dirt + n + deep) * (tl + tr * 0.12);
       d[o + 3] = clamp(v / 2.2, 0, 1) * 255; } }
@@ -246,7 +250,7 @@ function drawSnow(cx0) {
 function drawScene(withTruck = true) {
   const cam = Math.round(G.camX + (G.shake ? (Math.random() - 0.5) * G.shake : 0)), cx0 = Math.floor(cam / CS), off = cam - cx0 * CS;
   ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = '#10141c'; ctx.fillRect(0, 0, VW, VH); ctx.drawImage(Bake.base, cam, 0, VW, VH, 0, 0, VW, VH);
-  drawNids(cam); drawSnow(cx0); ctx.drawImage(SC, 0, 0, SC.width, SC.height, -off, 0, SC.width * CS, SC.height * CS);
+  drawNids(cam); drawSnow(cx0); ctx.drawImage(SC, 0, 0, SC.width, SC.height, -off, 0, SC.width * CS, SC.height * CS); luxGround(cam, off);
   // oil from a burst hose
   for (const p of G.parts) if (p.kind === 'oil') { ctx.fillStyle = 'rgba(40,30,20,0.55)'; ctx.fillRect(p.x - cam, p.y, 3, 2); }
   wisps(cam); drawNidsTop(cam); drawDamageGround(cam); drawSites(cam); drawStairs(cam); drawCans(cam);
@@ -274,25 +278,25 @@ function drawScene(withTruck = true) {
     if (a.marks) drawCarMarks(Object.assign({ y: a.y - a.h / 2 }, a), x - a.w / 2);
   }
   drawCones(cam); convSigns(cam); drawLife(cam); drawAide(cam);
-  if (withTruck) { if (G.state === 'play') camLines(cam); drawTruck(cam); }
+  if (withTruck) { if (G.state === 'play') camLines(cam); luxTruckShadow(cam); drawTruck(cam); }
   drawDamageParts(cam);
   partsDraw(cam); breaths(cam);
   drawSigns(cam); ctx.drawImage(Bake.over, cam, 0, VW, VH, 0, 0, VW, VH); roofSteam(cam);
   // night: ambient + lamps + headlights, multiplied in
-  lx.globalCompositeOperation = 'source-over'; lx.fillStyle = ambOf(); lx.fillRect(0, 0, VW, VH);
+  lx.globalCompositeOperation = 'source-over'; if (LUX.on) luxAmb(lx); else { lx.fillStyle = ambOf(); lx.fillRect(0, 0, VW, VH); }
   lx.globalCompositeOperation = 'lighter'; { const bo = blackout(); if (Dw.on) lx.globalAlpha = 1 - 0.85 * Dw.sun; else if (bo > 0) lx.globalAlpha = 1 - bo * (0.93 + 0.07 * Math.sin(G.t * 31) * (bo < 1 ? 6 : 0)); } lx.drawImage(Bake.light, cam, 0, VW, VH, 0, 0, VW, VH);
   lx.globalAlpha = 1; lampsOut(lx, cam); if (withTruck) truckLights(lx, cam); lx.globalAlpha = 1; dawnWash(lx);
   lifeLights(lx, cam); aideLights(lx, cam); aurora(lx, cam); coneyLights(lx, cam);
   drawDamageLights(lx, cam);
   for (const a of G.agents) if (a.kind === 'plow') { const x = a.x - cam, fx = x + a.dir * (a.w / 2 + 6); headCone(lx, fx, a.y, (a.dir > 0 ? 0 : Math.PI) + (a.th || 0), 200, 0.75); amber(lx, x + a.dir * 18, a.y, 90, 0.5 + 0.5 * Math.sin(G.t * 9)); }
   ctx.globalCompositeOperation = 'multiply'; ctx.drawImage(LC, 0, 0); ctx.globalCompositeOperation = 'source-over';
-  { const bo = blackout(); if (bo < 1) { ctx.globalAlpha = 1 - bo; ctx.drawImage(Bake.emis, cam, 0, VW, VH, 0, 0, VW, VH); ctx.globalAlpha = 1; } } lampHeads(cam); drawWindows(cam); coneyEmis(cam);
+  { const bo = blackout(); if (bo < 1) { ctx.globalAlpha = 1 - bo; ctx.drawImage(Bake.emis, cam, 0, VW, VH, 0, 0, VW, VH); ctx.globalAlpha = 1; } } luxAir(cam); lampHeads(cam); drawWindows(cam); coneyEmis(cam);
   if (withTruck) truckEmis(cam); sprayGlow(cam);
   drawDamageGlow(cam); if (withTruck && !Dw.on) { drawDoors(cam); drawSigs(cam); drawJobs(cam); drawPops(cam); }
   if (withTruck && G.coach && G.coach.stage < 4) coachArrow(cam);
   for (const p of G.parts) if (p.kind === 'bang') { ctx.fillStyle = `rgba(255,90,70,${clamp(p.t, 0, 1)})`; ctx.font = '900 22px ' + UIF; ctx.textAlign = 'center'; ctx.fillText('!', p.x - cam, p.y - 6 - (1.6 - p.t) * 20); ctx.textAlign = 'left'; }
   // falling snow
-  fallingSnow2();
+  fallingSnow2(); luxLens();
 }
 // every flake has its own size, speed, sway and, each time it comes back to the top, a new place to fall from; the wind gusts
 // carry them all, the near ones more. How thick it falls follows the storm and eases in and out
@@ -415,7 +419,7 @@ function titleScreen() {
   ctx.textBaseline = 'alphabetic'; for (const [s, y, f, cl] of [['LA GRANDE', 66, 44, 0], ['EMBORDÉE', 168, 112, 112]]) { ctx.font = `900 ${f}px ${UIF}`; const k = f / 112, W = (c, dx, dy) => { ctx.fillStyle = c; ctx.fillText(s, 48 + dx * k, y + dy * k); };
     W('#1a0d08', 8, 8); W('#f4f8ff', 0, -7); W('#c8d6f0', 0, -5); W('#ff8a2a', 0, 0); if (cl) { ctx.save(); ctx.beginPath(); ctx.rect(0, 0, VW, cl); ctx.clip(); W('#ffb060', 0, 0); ctx.restore(); } }
   txt(T('sub'), 52, 196, 20, '#ffd23f', 'left', 700);
-  TITLE_ITEMS.forEach((it, i) => { const on = G.sel === i; const s = it === 'start' ? T('start') : it === 'ach' ? T('trT') + ' · ' + trN() + '/99' : it === 'dash' ? dashLabel() : it === 'cam' ? camLabel() : it === 'doors' ? doorsLabel() : it === 'mode' ? modeLabel() : it === 'mus' ? 'MUSIQUE : ' + (Save.d.nomus ? 'OFF' : 'ON') : T('vib') + ' : ' + [T('rOff'), T('rSoft'), T('rStrong')][Save.d.rumble], y = TITLE_Y[i];
+  TITLE_ITEMS.forEach((it, i) => { const on = G.sel === i; const s = it === 'start' ? T('start') : it === 'ach' ? T('trT') + ' · ' + trN() + '/99' : it === 'dash' ? dashLabel() : it === 'cam' ? camLabel() : it === 'doors' ? doorsLabel() : it === 'mode' ? modeLabel() : it === 'mus' ? 'MUSIQUE : ' + (Save.d.nomus ? 'OFF' : 'ON') : it === 'lux' ? 'LUMIÈRE : ' + (Save.d.nolux ? 'CLASSIQUE' : 'NEUVE') : T('vib') + ' : ' + [T('rOff'), T('rSoft'), T('rStrong')][Save.d.rumble], y = TITLE_Y[i];
     if (i === 2) txt(T('opts'), 64, 297, 15, '#ffd23f', 'left', 800, MONO);
     if (on) { ctx.fillStyle = '#ff8a2a'; ctx.fillRect(52, y - 14, 480, 28); } txt((on ? '▶ ' : '   ') + s, 64, y, i ? 18 : 22, on ? '#1a0d08' : '#f4f7fa', 'left', 800, MONO); });
   const [ps, pc] = padStatus(); txt(ps, 52, VH - 54, 15, pc, 'left', 800, MONO);

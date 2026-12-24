@@ -24,7 +24,7 @@ canvas{image-rendering:pixelated;image-rendering:crisp-edges;display:block}
 // ── LA GRANDE EMBORDÉE · Les Productions Maison Perron ─────────────────────
 // Act I slice: the first storm of winter 1965–66, rue Masson, one pickup, twelve driveways.
 // Everything is drawn in code and every sound is synthesized live. One file, no dependencies.
-const VERSION = '1.2.0';
+const VERSION = '1.3.0';
 const VW = 960, VH = 540;                 // the screen, in game pixels
 let DRY = false;                          // true while the game tries an answer on a copy of your life (choices.js)
 const PXM = 16;                           // pixels per metre
@@ -56,7 +56,7 @@ const TXT = {
     dashL: 'DASH', dash0: 'FORD 65', dash1: 'GRAPPE RADIALE',
     rOff: 'OFF', rSoft: 'SOFT', rStrong: 'FULL PIN', press: 'Pèse sur ✕',
     padOk: 'CONTROLLER OK', padNone: 'CONTROLLER : PÈSE SUR UN PITON', padFocus: 'CONTROLLER : CLIQUE DANS LA GAME D\'ABORD', padBlocked: 'CONTROLLER : BLOQUÉ PAR CETTE PAGE',
-    v01: 'v1.2.0 · toute l\'embordée',
+    v01: 'v1.3.0 · toute l\'embordée',
     introT: 'HIVER 1965–66',
     intro: ['Gérard Perron a 34 ans, un pick-up usagé, une blade droite pis {Nw} clients sur {st}.',
       'Il neige depuis le souper. Le monde part travailler à 7 h. Leurs driveways doivent être clean.',
@@ -327,6 +327,7 @@ function makeCarRec(x, y, w, h, dir, vertical = false) {
 }
 // a 1960s car seen from above: long hood, fins, chrome bumpers, two-tone roof
 function carSprite(r) {
+  return carNew(r);   // since 1.3: autos.js. What follows is the old drawing, kept for reference
   if (ageNow()) return carLater(r);
   const L = r.vertical ? r.h : r.w, Wd = r.vertical ? r.w : r.h;
   const [c, x] = mk(L, Wd); const col = r.col, dk = col.map((v) => v * 0.45), lt = col.map((v) => Math.min(255, v * 1.22 + 14));
@@ -370,7 +371,7 @@ function capSprite(r, pad) {
 // ── baking ─────────────────────────────────────────────────────────────
 const Bake = {}, pick2 = (r, A) => A[Math.floor(r() * A.length)];
 function bakeWorld() {
-  Bake.wins = []; Bake.doors = []; Bake.shops = []; Bake.vents = [];
+  Bake.wins = []; Bake.doors = []; Bake.shops = []; Bake.vents = []; Bake.lux = null;
   const [base, b] = mk(WW, WH), [emis, e] = mk(WW, WH), [light, l] = mk(WW, WH), [over, o] = mk(WW, WH);
   Bake.base = base; Bake.emis = emis; Bake.light = light; Bake.over = over;
   rnd = mulberry(4242);
@@ -471,6 +472,12 @@ function roofLife(b, e, l, x, y, w, h, north, r) {
   // the lights someone strung on a terrasse, from the nineties on
   if (!north && a >= 3 && w > 110 && r() < 0.4) { const tx = x + 12 + r() * (w - 100), ty = y0 + 8 + r() * Math.max(1, hh - 60), C = ['rgb(255,214,140)', 'rgb(255,120,110)', 'rgb(140,220,255)', 'rgb(160,255,170)']; F(tx, ty, 70, 40, 'rgba(120,92,62,0.55)'); for (let q = 2; q < 70; q += 6) F(tx + q, ty, 1, 40, 'rgba(60,46,34,0.4)'); F(tx, ty, 70, 3, 'rgb(236,240,248)'); for (let q = 0; q < 9; q++) { const lx1 = tx + 3 + q * 8, ly = ty - 2 + Math.sin(q / 8 * Math.PI) * 5; F(lx1, ly, 2, 2, C[q % 4], e); } lamp(l, tx + 35, ty + 10, 60, [1, 0.8, 0.55], 0.4); F(tx + 44, ty + 16, 12, 12, 'rgb(90,70,50)'); F(tx + 20, ty + 22, 8, 8, 'rgb(236,240,248)'); }
 }
+// a store's sign: a dark frame, enamel that catches the light at the top, lit letters. Painted once with the facade and once
+// more in one piece after the street is bent (the bend was cutting the letters)
+function shopSign(b, e, x, y, w, sc, name) {
+  b.fillStyle = 'rgb(22,22,26)'; b.fillRect(x + 3, y - 1, w - 6, 15); e.clearRect(x + 3, y - 1, w - 6, 15); const g = b.createLinearGradient(0, y + 1, 0, y + 12); g.addColorStop(0, rgb(sc.map((v) => Math.min(255, v * 1.4 + 14)))); g.addColorStop(0.5, rgb(sc)); g.addColorStop(1, rgb(sc.map((v) => v * 0.58))); b.fillStyle = g; b.fillRect(x + 4, y + 1, w - 8, 11); b.fillStyle = 'rgba(255,255,255,0.35)'; b.fillRect(x + 4, y + 1, w - 8, 1);
+  for (const c of [b, e]) { c.font = '700 9px ' + MONO; c.textBaseline = 'top'; c.textAlign = 'center'; c.fillStyle = c === b ? 'rgb(255,248,220)' : 'rgb(255,240,200)'; c.fillText(name, x + w / 2, y + 2); c.textAlign = 'left'; }
+}
 function facade(b, e, l, x, y, w, h, c, floors, shop, seed) {
   const r = mulberry(seed), F = (a, cc, ww, hh, col, ctx = b) => { ctx.fillStyle = typeof col === 'string' ? col : rgb(col); ctx.fillRect(a, cc, ww, hh); };
   for (let row = 0; row < h; row += 2) { const off = (row / 2 % 2) * 2; for (let bx = -off; bx < w; bx += 4) F(Math.max(x, x + bx), y + row, Math.min(4, x + w - Math.max(x, x + bx)), 2, c.map((v) => v * (0.86 + r() * 0.24))); }
@@ -489,15 +496,17 @@ function facade(b, e, l, x, y, w, h, c, floors, shop, seed) {
   const fh = (h - 8) / floors | 0, nw = Math.max(1, (w - 12) / 22 | 0);
   for (let f = 0; f < floors; f++) {
     const fy = y + 8 + f * fh, ground = f === floors - 1;
-    if (ground && shop) {
-      F(x + 3, fy + 1, w - 6, 13, [40, 40, 44]); const sc = pick([[30, 90, 160], [170, 40, 36], [40, 110, 80], [120, 70, 30], [90, 60, 140]]); F(x + 4, fy + 2, w - 8, 11, sc);
-      b.font = '700 9px ' + MONO; e.font = '700 9px ' + MONO; b.textBaseline = e.textBaseline = 'top'; b.textAlign = e.textAlign = 'center'; b.fillStyle = 'rgb(255,248,220)'; e.fillStyle = 'rgb(255,240,200)';
-      b.fillText(shop, x + w / 2, fy + 3); e.fillText(shop, x + w / 2, fy + 3); b.textAlign = e.textAlign = 'left';
-      for (let i = x + 3; i < x + w - 3; i += 6) { F(i, fy + 14, 3, 4, [200, 50, 44]); F(i + 3, fy + 14, 3, 4, [240, 236, 226]); }
-      snowline(b, x + 3, fy + 14, w - 6, 2, r);
-      const wy = fy + 19, wh = fh - 20; Bake.shops.push({ name: shop, x, y: wy, w, h: wh, sy: fy + 1, sc }); F(x + 5, wy, w - 10, wh, [244, 200, 124], e); F(x + 5, wy, w - 10, wh, [120, 100, 70]);
-      for (let i = x + 8; i < x + w - 10; i += 7) F(i, wy + wh - (3 + r() * (wh - 4) | 0), 4, 3 + r() * (wh - 6) | 0, pick([[190, 130, 80], [150, 104, 70], [210, 90, 70], [110, 150, 120]]), e);
-      F(x + w / 2 - 6, wy, 12, wh + 1, [70, 46, 34]); F(x + w / 2 - 6, wy, 12, wh + 1, [70, 46, 34], e);
+    if (ground && shop) {   // a store: an enamel sign, a striped awning with a scalloped hem, glass you can see into, a door
+      const sc = pick([[30, 90, 160], [170, 40, 36], [40, 110, 80], [120, 70, 30], [90, 60, 140]]), wy = fy + 19, wh = fh - 20, dw = 14, dx = x + (w / 2 | 0) - 7, E2 = (a, cc, ww, hh, col) => { F(a, cc, ww, hh, col); F(a, cc, ww, hh, col, e); };
+      Bake.shops.push({ name: shop, x, y: wy, w, h: wh, sy: fy + 1, sc }); F(x + 2, fy, w - 4, fh, [58, 44, 40]);
+      for (const [a, ww] of [[x + 5, dx - x - 8], [dx + dw + 3, x + w - 5 - (dx + dw + 3)]]) { if (ww < 8) continue; const gi = b.createLinearGradient(0, wy, 0, wy + wh); gi.addColorStop(0, 'rgb(255,217,138)'); gi.addColorStop(1, 'rgb(232,168,80)'); for (const k of [b, e]) { k.fillStyle = gi; k.fillRect(a, wy, ww, wh); }
+        E2(a, wy + wh - 4, ww, 1, 'rgb(138,90,48)'); for (let i = a + 2; i < a + ww - 4; i += 4 + (r2() * 3 | 0)) { const hh = 2 + (r2() * (wh - 8) | 0), col = rgb(pick2(r2, [[190, 70, 50], [70, 120, 150], [220, 200, 120], [90, 140, 90], [150, 90, 140], [236, 236, 226]])); E2(i, wy + wh - 4 - hh, 3, hh, col); F(i, wy + wh - 4 - hh, 1, hh, 'rgba(255,255,255,0.3)'); }
+        if (ww > 34 && r2() < 0.7) { const px = a + (ww * (0.3 + r2() * 0.4) | 0); E2(px, wy + 3, 4, 4, 'rgb(90,58,42)'); E2(px - 1, wy + 7, 6, wh - 11, rgb(pick2(r2, [[58, 74, 106], [120, 50, 60], [70, 100, 70]]))); }   // somebody inside
+        E2(a, wy, ww, 3, 'rgba(60,30,20,0.45)'); E2(a + (ww / 2 | 0), wy, 1, wh, 'rgb(58,42,32)'); F(a - 1, wy - 1, ww + 2, 1, [26, 20, 16]); F(a - 1, wy + wh, ww + 2, 1, [200, 204, 212]);
+        b.fillStyle = 'rgba(220,236,255,0.2)'; b.beginPath(); b.moveTo(a + 3, wy); b.lineTo(a + 10, wy); b.lineTo(a + 3, wy + wh); b.lineTo(a, wy + wh); b.lineTo(a, wy + 7); b.fill(); }
+      F(dx - 1, wy - 1, dw + 2, wh + 2, [42, 28, 22]); F(dx, wy, dw, wh + 1, [122, 74, 44]); F(dx, wy, 2, wh + 1, [154, 98, 56]); E2(dx + 3, wy + 2, dw - 6, wh - 5, 'rgb(255,207,128)'); F(dx + 3, wy + 2, 2, wh - 5, 'rgba(220,236,255,0.3)'); E2(dx + 4, wy + 3, dw - 8, 3, 'rgb(192,36,30)'); E2(dx + 5, wy + 4, dw - 10, 1, 'rgb(255,255,255)'); F(dx + dw - 4, wy + (wh / 2 | 0) + 2, 2, 2, [232, 200, 104]); F(dx - 3, y + h - 2, dw + 6, 2, [240, 244, 250]);
+      for (let i = x + 3, k = 0; i < x + w - 3; i += 6, k++) { const col = k % 2 ? [236, 230, 216] : [196, 48, 44], ww = Math.min(6, x + w - 3 - i); F(i, fy + 14, ww, 2, col.map((v) => Math.min(255, v * 1.08))); F(i, fy + 16, ww, 2, col.map((v) => v * 0.88)); F(i, fy + 18, ww, 1, col.map((v) => v * 0.7)); b.fillStyle = rgb(col.map((v) => v * 0.7)); b.beginPath(); b.arc(i + 3, fy + 19, 3, 0, Math.PI); b.fill(); }
+      snowline(b, x + 3, fy + 14, w - 6, 2, r); shopSign(b, e, x, fy + 1, w, sc, shop); for (const q of [0.3, 0.7]) { const lx1 = x + (w * q | 0); F(lx1, fy - 2, 2, 3, [22, 22, 26]); F(lx1, fy, 2, 1, [255, 233, 168]); F(lx1, fy, 2, 1, [255, 233, 168], e); }
       lamp(l, x + w / 2, Y.face + 14, 64, [1, 0.82, 0.55], 0.5);
       continue;
     }
@@ -771,6 +780,50 @@ function sideBig(kind) {
     else { F(4, 22, 70, 24, [210, 60, 40]); F(4, 21, 70, 2, [250, 120, 90]); F(40, 6, 26, 18, [210, 60, 40]); F(43, 9, 20, 11, [150, 190, 220]); F(74, 16, 40, 34, [60, 64, 74]); F(76, 18, 36, 30, [90, 96, 108]); for (let i = 22; i < 46; i += 6) F(80, i, 28, 2, [200, 206, 216]); F(86, 0, 9, 18, [60, 64, 74]); F(84, 0, 20, 6, [60, 64, 74]); F(102, 2, 14, 3, [238, 243, 250]); F(50, 3, 5, 3, [255, 170, 40]); wh(18, 10); wh(56, 10); } });
 }
 
+// ── LES CHARS ──────────────────────────────────────────────────────────
+// Every parked or passing car, drawn from above with round bodies, shaded paint, glass that reflects and the chrome or the
+// plastic of its decade. Nose to the right; carSprite turns it for the cars that park across.
+const CSPEC = {   // nf, nr: how long the nose and the tail round off; g: rear glass, roof start, roof end, windshield end (parts of the length)
+  fin: { nf: 14, nr: 5, g: [0.24, 0.33, 0.56, 0.67], chrome: 1, fins: 1, hl: 'round' },
+  boat: { nf: 8, nr: 6, g: [0.2, 0.3, 0.6, 0.7], chrome: 1, hl: 'rect' },
+  box: { nf: 4, nr: 4, g: [0.15, 0.23, 0.58, 0.66], black: 1, hl: 'rect' },
+  soap: { nf: 16, nr: 10, g: [0.15, 0.26, 0.56, 0.69], hl: 'oval' },
+  van: { nf: 10, nr: 4, g: [0.04, 0.1, 0.7, 0.81], hl: 'rect', rails: 1 },
+  suv: { nf: 8, nr: 5, g: [0.05, 0.12, 0.6, 0.72], hl: 'rect', rails: 1 },
+  ev: { nf: 18, nr: 12, g: [0.11, 0.23, 0.6, 0.75], hl: 'led', glass: 1, bar: 1 } };
+function carKind(r) { const a = ageNow(); if (!a) return 'fin'; const u = mulberry((r.seed || r.w * 7 + r.col[0] * 13) >>> 0)(); return a === 1 ? (u < 0.65 ? 'boat' : 'box') : a === 2 ? (u < 0.5 ? 'box' : u < 0.7 ? 'van' : u < 0.8 ? 'boat' : 'soap') : a === 3 ? (u < 0.62 ? 'soap' : u < 0.84 ? 'van' : 'suv') : a === 4 ? (u < 0.5 ? 'soap' : u < 0.62 ? 'van' : 'suv') : (u < 0.55 ? 'suv' : u < 0.8 ? 'ev' : 'soap'); }
+function carNew(r) {
+  const kind = carKind(r), S = CSPEC[kind], L = r.vertical ? r.h : r.w, W = r.vertical ? r.w : r.h, [c, x] = mk(L, W), m = W / 2, col = r.col, led = ageNow() === 5, rr2 = mulberry(((r.seed || 7) * 3 + 11) >>> 0);
+  const C = (q, k = 1, add = 0) => `rgb(${q.map((v) => clamp(v * k + add, 0, 255) | 0).join(',')})`, rr = (a, b, w, h, rad) => { x.beginPath(); x.roundRect(a, b, w, h, rad); };
+  x.fillStyle = '#101014'; for (const wx of [Math.round(L * 0.16), Math.round(L * 0.74)]) { x.fillRect(wx, 0, 11, 2); x.fillRect(wx, W - 2, 11, 2); }   // the tires, under the body
+  const g = x.createLinearGradient(0, 1, 0, W - 1); g.addColorStop(0, C(col, 0.5)); g.addColorStop(0.14, C(col, 1.05)); g.addColorStop(0.3, C(col, 1.3, 18)); g.addColorStop(0.5, C(col, 1.02)); g.addColorStop(0.8, C(col, 0.82)); g.addColorStop(1, C(col, 0.42));
+  const nf = S.nf, nr = S.nr; x.beginPath(); x.moveTo(nr, 1.5); x.lineTo(L - nf, 1.5); x.quadraticCurveTo(L - 1, 1.8, L - 1, m); x.quadraticCurveTo(L - 1, W - 1.8, L - nf, W - 1.5); x.lineTo(nr, W - 1.5); x.quadraticCurveTo(1, W - 1.8, 1, m); x.quadraticCurveTo(1, 1.8, nr, 1.5); x.closePath(); x.fillStyle = g; x.fill(); x.strokeStyle = 'rgba(8,8,16,.85)'; x.lineWidth = 1; x.stroke();
+  if (S.fins) { x.fillStyle = C(col, 1.15, 10); x.beginPath(); x.moveTo(1, 2); x.lineTo(16, 2.5); x.lineTo(16, 5); x.lineTo(1, 4); x.fill(); x.beginPath(); x.moveTo(1, W - 2); x.lineTo(16, W - 2.5); x.lineTo(16, W - 5); x.lineTo(1, W - 4); x.fill(); }
+  // tail lights: two small ones, wide ones on the boxes, one bar across on the electrics
+  x.fillStyle = '#e02a26'; if (S.bar) x.fillRect(1, 4, 1.5, W - 8); else if (S.black || kind === 'van' || kind === 'suv') { x.fillRect(1, 3, 2, 6); x.fillRect(1, W - 9, 2, 6); } else { x.fillRect(1, 2.5, 3, 3); x.fillRect(1, W - 5.5, 3, 3); } x.fillStyle = '#ff8a7a'; x.fillRect(1, 3, 1, 1); x.fillRect(1, W - 5, 1, 1);
+  // bumpers: chrome until the eighties, then black plastic, then the body's own colour
+  if (S.chrome) { const ch = x.createLinearGradient(0, 0, 0, W); ch.addColorStop(0, '#8e96a4'); ch.addColorStop(0.3, '#f4f6fa'); ch.addColorStop(0.6, '#c2c8d2'); ch.addColorStop(1, '#6e7684'); x.fillStyle = ch; rr(0, 5, 2, W - 10, 1); x.fill(); rr(L - 3, 5, 3, W - 10, 1.5); x.fill(); x.fillStyle = 'rgba(240,244,250,.8)'; x.fillRect(8, 4, L - 24, 0.8); x.fillStyle = 'rgba(20,20,30,.5)'; x.fillRect(8, W - 4.6, L - 24, 0.8); }
+  else if (S.black) { x.fillStyle = '#26282e'; rr(0, 3, 2.5, W - 6, 1); x.fill(); rr(L - 3, 3, 3, W - 6, 1); x.fill(); x.fillStyle = 'rgba(20,20,26,.7)'; x.fillRect(3, 4.5, L - 7, 1); x.fillRect(3, W - 5.5, L - 7, 1); }
+  // the grille and the headlights of the decade
+  if (kind !== 'ev') { x.fillStyle = '#2a2e38'; x.fillRect(L - 5, 8, 2, W - 16); x.fillStyle = S.chrome ? '#aab0bc' : '#50545e'; for (let i = 9; i < W - 9; i += 2) x.fillRect(L - 5, i, 2, 1); }
+  const hc = led ? '#e6f0ff' : '#fff8d8'; for (const yy of [4, W - 8]) { if (S.hl === 'round') { x.fillStyle = hc; x.beginPath(); x.arc(L - 5.5, yy + 2, 2.3, 0, TAU); x.fill(); x.strokeStyle = '#d8dce4'; x.lineWidth = 0.8; x.stroke(); } else if (S.hl === 'rect') { x.fillStyle = hc; x.fillRect(L - 5, yy, 3, 4); x.fillStyle = 'rgba(8,8,16,.6)'; x.fillRect(L - 5, yy + 4, 3, 0.6); } else if (S.hl === 'oval') { x.fillStyle = hc; x.beginPath(); x.ellipse(L - 6.5, yy + 2, 3, 1.8, yy < m ? 0.5 : -0.5, 0, TAU); x.fill(); } else { x.fillStyle = hc; x.fillRect(L - 9, yy + (yy < m ? 0 : 3), 6, 1.2); } }
+  // hood and trunk: a crease on each side, a shine across
+  x.strokeStyle = C(col, 0.6); x.lineWidth = 0.8; x.beginPath(); x.moveTo(L * S.g[3], 4); x.lineTo(L - nf * 0.6, 5.5); x.moveTo(L * S.g[3], W - 4); x.lineTo(L - nf * 0.6, W - 5.5); if (S.g[0] > 0.12) { x.moveTo(6, 6); x.lineTo(L * (S.g[0] - 0.02), 5); x.moveTo(6, W - 6); x.lineTo(L * (S.g[0] - 0.02), W - 5); } x.stroke();
+  const hw = L - nf * 0.5 - L * S.g[3]; if (hw > 8) { const sh = x.createLinearGradient(L * S.g[3], 0, L * S.g[3] + hw, 0); sh.addColorStop(0, 'rgba(255,255,255,0)'); sh.addColorStop(0.5, 'rgba(255,255,255,.28)'); sh.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = sh; x.fillRect(L * S.g[3], 7, hw, 3); }
+  // the glass all round, then the roof on top of it
+  const a0 = L * S.g[0], a1 = L * S.g[1], b0 = L * S.g[2], b1 = L * S.g[3], gl = x.createLinearGradient(0, 3, 0, W - 3); gl.addColorStop(0, '#5f86b4'); gl.addColorStop(0.35, '#22344e'); gl.addColorStop(1, '#0e1826');
+  x.fillStyle = gl; x.beginPath(); x.moveTo(a0, 5.5); x.lineTo(b1, 4.5); x.quadraticCurveTo(b1 + 3, m, b1, W - 4.5); x.lineTo(a0, W - 5.5); x.quadraticCurveTo(a0 - 2.5, m, a0, 5.5); x.fill(); x.strokeStyle = 'rgba(8,8,16,.7)'; x.lineWidth = 0.7; x.stroke();
+  x.fillStyle = 'rgba(210,230,255,.55)'; x.beginPath(); x.moveTo(b0 + 3, 6); x.lineTo(b1 - 1, 5.5); x.lineTo(b1 - 3, 9); x.lineTo(b0 + 2, 8.5); x.fill(); x.fillStyle = 'rgba(210,230,255,.3)'; x.fillRect(a0 + 1, 6.5, Math.min(4, a1 - a0 - 1), 3);
+  const roof = kind === 'fin' ? (r.roof || col) : kind === 'boat' && rr2() < 0.55 ? [50, 44, 40] : S.glass ? [26, 32, 44] : col.map((v) => Math.min(255, v * 1.06 + 4)), rg = x.createLinearGradient(0, 5, 0, W - 5); rg.addColorStop(0, C(roof, 0.8)); rg.addColorStop(0.28, C(roof, 1.16, 14)); rg.addColorStop(0.6, C(roof, 0.98)); rg.addColorStop(1, C(roof, 0.62));
+  x.fillStyle = rg; rr(a1, 5.5, b0 - a1, W - 11, kind === 'box' || kind === 'van' ? 1.5 : 3.5); x.fill(); x.strokeStyle = 'rgba(8,8,16,.55)'; x.stroke(); x.fillStyle = 'rgba(255,255,255,.32)'; rr(a1 + 3, 7, Math.max(2, b0 - a1 - 8), 2, 1); x.fill();
+  if (S.glass) { x.fillStyle = 'rgba(120,160,210,.35)'; rr(a1 + 4, 8, b0 - a1 - 8, W - 16, 2); x.fill(); } if (S.rails) { x.fillStyle = '#b4bac4'; x.fillRect(a1 + 3, 6.2, b0 - a1 - 6, 0.9); x.fillRect(a1 + 3, W - 7.1, b0 - a1 - 6, 0.9); for (const q of [0.3, 0.7]) { x.fillStyle = '#3a3e48'; x.fillRect(a1 + (b0 - a1) * q, 6, 1, W - 12); } }
+  // pillars, wipers, mirrors, handles
+  x.fillStyle = C(roof, 0.7); x.fillRect(b0 + 3, 4.8, 1, 2); x.fillRect(b0 + 3, W - 6.8, 1, 2); x.strokeStyle = '#0c0c12'; x.lineWidth = 0.6; x.beginPath(); x.moveTo(b1 - 1, m - 5); x.lineTo(b0 + 4, m - 1); x.moveTo(b1 - 1, m + 2); x.lineTo(b0 + 4, m + 6); x.stroke();
+  x.fillStyle = S.chrome ? '#d8dce4' : C(col, 0.7); x.fillRect(b0 + 5, 0.6, 2.5, 1.6); x.fillRect(b0 + 5, W - 2.2, 2.5, 1.6); x.fillStyle = S.chrome ? '#d8dce4' : 'rgba(10,10,16,.6)'; x.fillRect(L * 0.44, 3, 2, 0.8); x.fillRect(L * 0.44, W - 3.8, 2, 0.8);
+  if (!r.vertical) { if (r.dir < 0) { const [c2, x2] = mk(L, W); x2.translate(L, 0); x2.scale(-1, 1); x2.drawImage(c, 0, 0); return c2; } return c; }
+  const [c3, x3] = mk(r.w, r.h); x3.translate(r.w / 2, r.h / 2); x3.rotate(r.dir > 0 ? -Math.PI / 2 : Math.PI / 2); x3.drawImage(c, -L / 2, -W / 2); return c3;
+}
+
 // ── INK ────────────────────────────────────────────────────────────────
 // Paper means the clock is stopped, metal means it runs. Everything the screens are made of: the family's handwriting,
 // school-pad crayon, masking tape, the big book, and the dark enamel plates of the night.
@@ -948,8 +1001,7 @@ function shearBake() {
   // the ends of the cross streets are closed for the night
   const g = Bake.base.getContext('2d'), e = Bake.emis.getContext('2d');
   // a store's sign is painted again in one piece: the bend of the street was cutting the letters
-  for (const s of Bake.shops || []) { if (s.sc == null) continue; const y = s.sy + YO[clamp(Math.round(s.x + s.w / 2), 0, WW - 1)]; g.fillStyle = 'rgb(40,40,44)'; g.fillRect(s.x + 3, y - 1, s.w - 6, 15); g.fillStyle = rgb(s.sc); g.fillRect(s.x + 4, y + 1, s.w - 8, 11); g.fillStyle = rgb(s.sc.map((v) => Math.min(255, v * 1.3 + 10))); g.fillRect(s.x + 4, y + 1, s.w - 8, 1); e.clearRect(s.x + 3, y - 2, s.w - 6, 16);
-    for (const c of [g, e]) { c.font = '700 9px ' + MONO; c.textBaseline = 'top'; c.textAlign = 'center'; c.fillStyle = c === g ? 'rgb(255,248,220)' : 'rgb(255,240,200)'; c.fillText(s.name, s.x + s.w / 2, y + 2); c.textAlign = 'left'; } }
+  for (const s of Bake.shops || []) { if (s.sc == null) continue; shopSign(g, e, s.x, s.sy + YO[clamp(Math.round(s.x + s.w / 2), 0, WW - 1)], s.w, s.sc, s.name); }
   for (const q of World.cross) for (const y of [6, WH - 16]) { g.fillStyle = 'rgb(60,50,44)'; for (const px of [14, 56, 98]) g.fillRect(q.x + px, y - 2, 4, 14); for (let i = 0; i < q.w - 8; i += 12) { g.fillStyle = (i / 12) % 2 ? 'rgb(236,232,220)' : 'rgb(236,120,30)'; g.fillRect(q.x + 4 + i, y, 12, 7); } e.fillStyle = 'rgb(255,170,60)'; e.fillRect(q.x + 14, y - 5, 4, 4); e.fillRect(q.x + 98, y - 5, 4, 4); }
 }
 function loadStreet(seed, extra = []) {
@@ -2029,18 +2081,31 @@ function coonStep(dt) {
 }
 
 // ── drawing ──
+// a person on the sidewalk: tuque and pompom, scarf, mitts, boots, a coat lit from the left; a dark line all round so they read
+// on the snow. The walk has its arms against its legs. Same place and same size as before, four pixels taller for the pompom
+const PSCARF = [[226, 190, 60], [90, 170, 170], [236, 236, 236], [200, 70, 50], [240, 220, 180], [120, 190, 120], [230, 140, 190]], PLEGS = [[40, 44, 60], [50, 40, 50], [60, 50, 40], [36, 40, 48], [70, 74, 90]], PPARTS = [];
+function pBody(x, y, p, f, sw, dn) {
+  const st = p.pst || (p.pst = (() => { const h = lhash((p.coat ? p.coat[0] * 3 + p.coat[1] * 7 + p.coat[2] : 5) + (p.x0 || 0)), h2 = lhash(h * 91 + 3); return { scarf: PSCARF[h * PSCARF.length | 0], legs: PLEGS[h2 * PLEGS.length | 0], long: h2 < 0.3, hair: h < 0.5 ? [70, 46, 30] : [36, 30, 30] }; })());
+  const wk = p.anim === 'walk', sn = wk ? Math.sin(p.t * 7) : 0, ph = sn > 0.4 ? 1 : sn < -0.4 ? -1 : 0, W = p.white, K = (q, k = 1) => W ? `rgb(${236 * Math.min(1, k + 0.1) | 0},${242 * Math.min(1, k + 0.1) | 0},${250 * Math.min(1, k + 0.06) | 0})` : `rgb(${Math.min(255, q[0] * k) | 0},${Math.min(255, q[1] * k) | 0},${Math.min(255, q[2] * k) | 0})`;
+  const coat = p.coat || [90, 90, 110], hat = p.hat || (W ? [255, 255, 255] : null), n = PPARTS; n.length = 0; const R = (a, b, w, h, c) => n.push(x + a - 4, y + b - 12, w, h, c), tx = sw, ty = dn / 2 | 0, hx = Math.round(sw * 1.5), sit = p.anim === 'sit';
+  if (!sit) { R(1 - ph * 1.5 | 0, 14, 3, 5 - (ph > 0 ? 1 : 0), K(st.legs)); R(5 + ph * 1.5 | 0, 14, 3, 5 - (ph < 0 ? 1 : 0), K(st.legs, 0.8)); R(-ph * 2 | 0, 18 + (ph > 0 ? -1 : 0), 4, 2, '#1c1a20'); R(5 + ph * 2 | 0, 18 + (ph < 0 ? -1 : 0), 4, 2, '#1c1a20'); } else { R(1, 15, 8, 3, K(st.legs)); R(8 * (f > 0 ? 1 : 0) - (f > 0 ? 0 : 3), 16, 4, 2, '#1c1a20'); }
+  const ch = st.long ? 11 : 9; R(tx, 6 + ty, 9, ch, K(coat)); R(tx, 6 + ty, 3, ch, K(coat, 1.25)); R(7 + tx, 6 + ty, 2, ch, K(coat, 0.68)); R(4 + tx, 7 + ty, 1, 7, K(coat, 0.6)); if (!W) { R(4 + tx, 9 + ty, 1, 1, '#e8d8a0'); R(4 + tx, 12 + ty, 1, 1, '#e8d8a0'); }
+  if (!(p.throwT > 0) && p.anim !== 'dance' && p.anim !== 'proud' && p.anim !== 'wave') { R(-2 + tx, 7 + ty + (ph > 0 ? 1 : 0), 2, 6, K(coat, 0.85)); R(9 + tx, 7 + ty + (ph < 0 ? 1 : 0), 2, 6, K(coat, 0.6)); R(-2 + tx, 12 + ty + (ph > 0 ? 1 : 0), 2, 2, K(st.scarf, 0.9)); R(9 + tx, 12 + ty + (ph < 0 ? 1 : 0), 2, 2, K(st.scarf, 0.7)); }
+  R(1 + tx, 5 + ty, 7, 2, K(st.scarf)); R((f > 0 ? 6 : 1) + tx, 6 + ty, 2, 4, K(st.scarf, 0.82)); R(2 + hx, 1 + ty, 6, 5, W ? '#f2f6fc' : 'rgb(240,198,164)'); if (!W) { R((f > 0 ? 6 : 2) + hx, 3 + ty, 1, 1, '#2a2020'); R((f > 0 ? 7 : 1) + hx, 4 + ty, 1, 1, 'rgb(226,150,130)'); }
+  if (hat) { R(1 + hx, -1 + ty, 8, 3, K(hat)); R(1 + hx, 1 + ty, 8, 1, K(hat, 0.7)); R(2 + hx, -1 + ty, 3, 1, K(hat, 1.3)); R(4 + hx, -3 + ty, 2, 2, '#f4f4f4'); } else { R(2 + hx, ty, 6, 2, K(st.hair)); R((f > 0 ? 2 : 6) + hx, 1 + ty, 2, 3, K(st.hair)); R(1 + hx, 2 + ty, 1, 2, 'rgb(200,60,60)'); R(8 + hx, 2 + ty, 1, 2, 'rgb(200,60,60)'); }   // no tuque: hair, and earmuffs
+  ctx.fillStyle = 'rgba(8,8,18,0.88)'; for (let i = 0; i < n.length; i += 5) ctx.fillRect(n[i] - 1, n[i + 1] - 1, n[i + 2] + 2, n[i + 3] + 2); for (let i = 0; i < n.length; i += 5) { ctx.fillStyle = n[i + 4]; ctx.fillRect(n[i], n[i + 1], n[i + 2], n[i + 3]); }
+}
 function drawPerson(p, cam) {
   const x = Math.round(p.x - cam), bob = p.anim === 'walk' ? Math.abs(Math.sin(p.t * 7)) * 1.5 : 0, y = Math.round(p.y + yo(p.x) - bob), f = p.face || 1; if (p.anim === 'in' || x < -30 || x > VW + 30) return; const F = (a, b, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(x + a, y + b, w, h); };
   const sw = p.drunk ? Math.sin(p.t * 2.2) * 2 | 0 : 0, dn = p.anim === 'dance' ? Math.round(Math.sin(p.t * 6.5) * 2) : 0, coat = p.white ? 'rgb(236,242,250)' : rgb(p.coat), skin = 'rgb(236,196,160)';
   ctx.fillStyle = 'rgba(8,12,30,0.4)'; ctx.beginPath(); ctx.ellipse(x + 2, y + 7 + bob, 6, 2.6, 0, 0, TAU); ctx.fill();
-  const lg = p.anim === 'walk' ? Math.sin(p.t * 7) * 2.4 : 0; F(-3 + lg, 4, 3, 4, 'rgb(30,30,40)'); F(1 - lg, 4, 3, 4, 'rgb(30,30,40)');
-  F(-4 + sw, -3 + dn / 2, 8, 8, coat); F(-4 + sw, -3 + dn / 2, 8, 2, 'rgba(255,255,255,0.2)'); F(-2 + sw * 1.5, -7 + dn / 2, 5, 4, skin); if (p.white) F(-3 + sw, -10, 7, 4, '#fff'); else if (p.hat) { F(-3 + sw * 1.5, -9 + dn / 2, 7, 3, rgb(p.hat)); F(-1 + sw * 1.5, -11 + dn / 2, 3, 2, '#fff'); } else F(-2 + sw * 1.5, -8 + dn / 2, 5, 2, 'rgb(70,46,30)');
+  pBody(x, y, p, f, sw, dn);
   if (p.throwT > 0) F(f > 0 ? 4 : -7, -8, 3, 6, coat); else if (p.anim === 'dance') { F(-6, -6 + dn, 2, 6, coat); F(4, -6 - dn, 2, 6, coat); } else if (p.anim === 'proud' || p.anim === 'wave') F(4, -8, 2, 7, coat);
   if (p.anim === 'smoke') { F(3 * f, -5, 3, 1, '#fff'); if (Math.sin(p.t * 2) > 0.4) { F(6 * f, -9 - (p.t * 3 % 6), 2, 2, 'rgba(210,214,226,0.6)'); } }
   if (p.shovel || p.anim === 'sweep') { const k = p.anim === 'shovel' || p.anim === 'sweep' ? Math.sin(p.t * 5) * 4 : 0; ctx.strokeStyle = 'rgb(150,110,60)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x + 3 * f, y - 2); ctx.lineTo(x + (8 + k) * f, y + 6 - k / 2); ctx.stroke(); F((7 + k) * f - 2, 5 - k / 2, 5, 3, p.shovel ? 'rgb(170,176,188)' : 'rgb(200,170,90)'); }
   if (p.torch) { F(6 * f - 1, -10, 2, 9, '#c8a050'); const w = Math.sin(p.t * 14); F(6 * f - 2, -15 + w, 4, 5, '#ff8a2a'); F(6 * f - 1, -14 + w, 2, 3, '#ffe06a'); } if (p.pot) { F(5 * f - 3, -4, 7, 5, '#9aa2ac'); F(5 * f - 4 + Math.sin(p.t * 11) * 3, -8, 2, 6, '#a8703a'); }
   if (p.bag) F(5 * f - 1, 0, 4, 5, 'rgb(176,140,90)'); if (p.box) { F(3 * f - 3, -1, 8, 5, 'rgb(250,246,230)'); F(3 * f - 3, -1, 8, 2, 'rgb(230,60,40)'); }
-  if (p.dog && p.dog.y != null) { const dx = Math.round(p.dog.x - cam), dy = Math.round(p.dog.y + yo(p.dog.x)), w = Math.sin(p.t * 9) * 1.5; ctx.strokeStyle = 'rgba(40,30,30,0.7)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x + 3 * f, y); ctx.lineTo(dx, dy); ctx.stroke(); ctx.fillStyle = rgb(p.dog.c); ctx.fillRect(dx - 5, dy - 2, 9, 4); ctx.fillRect(dx + (f > 0 ? 3 : -7), dy - 5, 4, 4); ctx.fillRect(dx - 4 + w, dy + 2, 2, 3); ctx.fillRect(dx + 2 - w, dy + 2, 2, 3); ctx.fillRect(dx - 6 * f, dy - 4 + w / 2, 2, 2); }
+  if (p.dog && p.dog.y != null) { const dx = Math.round(p.dog.x - cam), dy = Math.round(p.dog.y + yo(p.dog.x)), w = Math.sin(p.t * 9) * 1.5; ctx.strokeStyle = 'rgba(40,30,30,0.7)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x + 3 * f, y); ctx.lineTo(dx, dy); ctx.stroke(); const dc = rgb(p.dog.c), dd = rgb(p.dog.c.map((v) => v * 0.6)), hx = dx + (f > 0 ? 3 : -8), R = [[dx - 5, dy - 2, 10, 4, dc], [dx - 5, dy + 1, 10, 1, dd], [hx, dy - 6, 5, 5, dc], [hx + (f > 0 ? 0 : 3), dy - 7, 2, 2, dd], [hx + (f > 0 ? 4 : 0), dy - 3, 1, 1, '#141014'], [hx + (f > 0 ? 3 : 1), dy - 5, 1, 1, '#141014'], [dx - 4 + w, dy + 2, 2, 3, dd], [dx + 2 - w, dy + 2, 2, 3, dd], [dx - 6 * f - (f > 0 ? 0 : 1), dy - 5 + w / 2, 2, 3, dc]]; ctx.fillStyle = 'rgba(8,8,18,.85)'; for (const q of R) ctx.fillRect(Math.round(q[0]) - 1, Math.round(q[1]) - 1, q[2] + 2, q[3] + 2); for (const q of R) { ctx.fillStyle = q[4]; ctx.fillRect(Math.round(q[0]), Math.round(q[1]), q[2], q[3]); } }
 }
 function drawLife(cam) {   // on the street, under the light
   drawDindes(cam); const S = L.peds.slice().sort((a, b) => a.y - b.y); for (const p of S) drawPerson(p, cam);
@@ -3594,6 +3659,62 @@ function partsDraw(cam) {
     else if (k === 'mist') { const u = clamp(p.t / p.t0, 0, 1), s = 4 + (1 - u) * 9; ctx.fillStyle = `rgba(232,240,255,${0.3 * u})`; ctx.fillRect(p.x - cam - s / 2, p.y - (p.z || 0) - s / 2, s, s * 0.8); }
     else if (k === 'exh') { const u = clamp(p.t / p.t0, 0, 1), s = 3 + (1 - u) * 9; ctx.fillStyle = `rgba(196,200,214,${0.4 * u})`; ctx.fillRect(p.x - cam - s / 2, p.y - s / 2, s, s * 0.8); }
     else if (k === 'puff') { ctx.fillStyle = `rgba(200,200,210,${p.t})`; ctx.fillRect(p.x - cam, p.y, 3, 3); } }
+}
+
+// ── LUX ────────────────────────────────────────────────────────────────
+// The second light: a darker night with pools of light, shadows cast by every lamp, wet asphalt that mirrors the lights, halos,
+// sparkle and glow. Nearly all of it is painted once when the street is baked; a frame only adds a handful of drawImage.
+const LUX = { f: null, get on() { return this.f != null ? this.f : !(Save.d && Save.d.nolux); }, set on(v) { this.f = v; } };   // on unless the title menu says « LUMIÈRE : CLASSIQUE »
+let RC = null, rcx = null, VIG = null, HALO = {}, DISC = null;
+function luxBake() {
+  const X = Bake.lux = {}, l = Bake.light.getContext('2d'), quad = (c, P) => { c.beginPath(); c.moveTo(P[0][0], P[0][1]); for (let i = 1; i < P.length; i++) c.lineTo(P[i][0], P[i][1]); c.closePath(); c.fill(); };
+  // warm pools under the windows that are lit, wider ones in front of the stores
+  for (const w of Bake.wins || []) if (w.lit && w.y > Y.face - 46) lamp(l, w.x + 6, Y.face + yo(clamp(w.x, 0, WW - 1)) + 12, 54, [1, 0.76, 0.46], 0.34);
+  for (const s of Bake.shops || []) for (const k of [0.3, 0.7]) lamp(l, s.x + s.w * k, Y.face + yo(clamp(s.x | 0, 0, WW - 1)) + 20, 84, [1, 0.8, 0.5], 0.36);
+  // what stands in a lamp's pool throws a shadow away from it
+  for (const p of World.poles) { const L1 = poleLamp(p); l.save(); l.beginPath(); l.arc(L1.x, L1.y, 150, 0, TAU); l.clip(); l.globalCompositeOperation = 'multiply'; l.filter = 'blur(3px)'; l.fillStyle = 'rgb(92,100,126)'; l.strokeStyle = 'rgb(92,100,126)';
+    for (const c of World.cars) { if (Math.abs(c.x + c.w / 2 - L1.x) > 210 || Math.abs(c.y + c.h / 2 - L1.y) > 170) continue; const P = [[c.x, c.y], [c.x + c.w, c.y], [c.x + c.w, c.y + c.h], [c.x, c.y + c.h]], F = P.map(([a, b]) => { const d = Math.hypot(a - L1.x, b - L1.y) || 1, e = clamp(d * 0.5, 12, 64); return [a + (a - L1.x) / d * e, b + (b - L1.y) / d * e]; }); quad(l, F); for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; quad(l, [P[i], P[j], F[j], F[i]]); } }
+    const stick = (bx, by, w) => { const d = Math.hypot(bx - L1.x, by - L1.y); if (d < 10 || d > 190) return; const e = Math.min(d * 0.9, 120); l.lineWidth = w; l.beginPath(); l.moveTo(bx, by); l.lineTo(bx + (bx - L1.x) / d * e, by + (by - L1.y) / d * e); l.stroke(); };
+    for (const t of World.trees || []) stick(t.x, t.y + yo(clamp(t.x | 0, 0, WW - 1)), 5); for (const q of World.poles) if (q !== p) stick(q.x, q.y, 2); for (const h of World.hydrants || []) stick(h.x, h.y, 4);
+    l.restore(); }
+  l.filter = 'none'; l.globalCompositeOperation = 'lighter';
+  // the glow of everything that shines
+  { const [g, gx] = mk(WW, VH); gx.filter = 'blur(5px)'; gx.drawImage(Bake.emis, 0, 0); gx.filter = 'blur(18px)'; gx.globalAlpha = 0.9; gx.drawImage(Bake.emis, 0, 0); X.plain = (() => { const [c0, x0] = mk(WW, VH); x0.drawImage(Bake.emis, 0, 0); return c0; })(); const e = Bake.emis.getContext('2d'); e.globalCompositeOperation = 'destination-over'; e.globalAlpha = 0.6; e.drawImage(g, 0, 0); e.globalAlpha = 1; e.globalCompositeOperation = 'source-over'; }
+  // the lights mirrored in wet asphalt: everything that shines, smeared down the street, kept to the ground
+  { const A = LAMPS[ageNow()], [t, tx] = mk(WW, VH), [s, sx2] = mk(WW, 30), [r, rx] = mk(WW, VH); tx.drawImage(X.plain, 0, 0); X.plain = null; tx.fillStyle = rgb(A[2]); for (const p of World.poles) { const L1 = poleLamp(p); tx.beginPath(); tx.arc(L1.x, L1.y, 6, 0, TAU); tx.fill(); }
+    sx2.imageSmoothingEnabled = true; sx2.drawImage(t, 0, 0, WW, VH, 0, 0, WW, 30); rx.imageSmoothingEnabled = true; rx.filter = 'blur(2px)'; rx.drawImage(s, 0, 0, WW, 30, 0, 14, WW, VH); rx.globalCompositeOperation = 'lighter'; for (let k = 0; k < 3; k++) rx.drawImage(r, 0, 0); rx.filter = 'none'; rx.globalCompositeOperation = 'source-over';
+    for (let x = 0; x < WW; x += 4) { const o = yo(x); rx.clearRect(x, 0, 4, Y.face + o + 3); rx.clearRect(x, Y.bot + o - 3, 4, VH); } X.refl = r; }
+}
+// ground: the mirrored lights where there is no snow left. Before the cars and the truck, which sit on top of it
+function luxGround(cam, off) {
+  if (!LUX.on) return; if (!Bake.lux) luxBake(); if (!RC) [RC, rcx] = mk(VW, VH);
+  const o0 = yo(clamp(cam, 0, WW - 1)), o1 = yo(clamp(cam + VW / 2, 0, WW - 1)), o2 = yo(clamp(cam + VW, 0, WW - 1)), y0 = Math.max(0, (Y.r1 + Math.min(o0, o1, o2) - 38) & ~1), y1 = Math.min(VH, (Y.r2 + Math.max(o0, o1, o2) + 40) & ~1), hh = y1 - y0;   // the road and its two parking lanes: the only rows where asphalt shows
+  rcx.globalCompositeOperation = 'copy'; rcx.drawImage(Bake.lux.refl, cam, y0, VW, hh, 0, 0, VW, hh); rcx.globalCompositeOperation = 'destination-out'; rcx.drawImage(SC, 0, y0 / CS, SC.width, hh / CS, -off, 0, SC.width * CS, hh);
+  ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(RC, 0, 0, VW, hh, 0, y0, VW, hh); ctx.globalCompositeOperation = 'source-over';
+}
+// your truck's own shadow, from the lamps it passes
+function luxTruckShadow(cam) {
+  if (!LUX.on || blackout() >= 1) return; const P = Truck, c = Math.cos(P.th), s = Math.sin(P.th), hl = TRK.L / 2, hw = TRK.W / 2, Q = [[-hl, -hw], [hl, -hw], [hl, hw], [-hl, hw]].map(([a, b]) => [P.x - cam + c * a - s * b, P.y + s * a + c * b]);
+  for (const p of World.poles) { if (p.down || Math.abs(p.x - P.x) > 190 || lampOff(p)) continue; const L1 = poleLamp(p), lx1 = L1.x - cam, d0 = Math.hypot(P.x - L1.x, P.y - L1.y); if (d0 > 185) continue; ctx.fillStyle = `rgba(6,10,32,${0.26 * (1 - d0 / 185)})`;
+    const F = Q.map(([a, b]) => { const d = Math.hypot(a - lx1, b - L1.y) || 1, e = clamp(d * 0.5, 10, 60); return [a + (a - lx1) / d * e, b + (b - L1.y) / d * e]; }); ctx.beginPath(); for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; ctx.moveTo(Q[i][0], Q[i][1]); ctx.lineTo(Q[j][0], Q[j][1]); ctx.lineTo(F[j][0], F[j][1]); ctx.lineTo(F[i][0], F[i][1]); ctx.closePath(); } ctx.moveTo(F[0][0], F[0][1]); for (let i = 1; i < 4; i++) ctx.lineTo(F[i][0], F[i][1]); ctx.closePath(); ctx.fill(); }
+}
+// the ambient light, darker than before and darker still in the corners: a small picture stretched over the light canvas
+let LAMBC = null, LAMBK = '';
+function luxAmb(l) { if (Dw.on) { l.fillStyle = ambOf(); l.fillRect(0, 0, VW, VH); return; } const B = dawnAmb(AMB0[ageNow()]), k = lerp(0.6, 1, dawnK()), key = (B[0] * k | 0) + ',' + (B[1] * k | 0) + ',' + (B[2] * k | 0);
+  if (key !== LAMBK) { LAMBK = key; let x; if (!LAMBC) LAMBC = mk(96, 54); x = LAMBC[1]; const g = x.createRadialGradient(48, 27, 22, 48, 27, 60), c = key.split(',').map(Number); g.addColorStop(0, `rgb(${key})`); g.addColorStop(1, `rgb(${c[0] * 0.5 | 0},${c[1] * 0.52 | 0},${c[2] * 0.58 | 0})`); x.fillStyle = g; x.fillRect(0, 0, 96, 54); }
+  l.imageSmoothingEnabled = true; l.drawImage(LAMBC[0], 0, 0, 96, 54, 0, 0, VW, VH); }
+// air: glow, a halo at every lamp that is on, sparkle in its pool
+function luxAir(cam) {
+  if (!LUX.on || !Bake.lux) return; const bo = blackout(); if (bo >= 1) return; ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 1 - bo;
+  const a = ageNow(), H = HALO[a] || (HALO[a] = (() => { const [c, x] = mk(128, 128), A = LAMPS[a][2], g = x.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, `rgba(${A[0]},${A[1]},${A[2]},0.6)`); g.addColorStop(0.16, `rgba(${A[0]},${A[1]},${A[2]},0.2)`); g.addColorStop(0.5, `rgba(${A[0]},${A[1]},${A[2]},0.05)`); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); return c; })());
+  const t = G.t; ctx.fillStyle = '#fff'; for (const p of World.poles) { const x = p.x - cam; if (x < -70 || x > VW + 70 || p.down || lampOff(p)) continue; const L1 = poleLamp(p), ay = p.side === 'n' ? 1 : -1; ctx.drawImage(H, x - 64, p.y + ay * 26 - 64);
+    for (let i = 0; i < 16; i++) { const h1 = lhash(p.x + i * 7.3), h2 = lhash(p.x * 1.7 + i * 3.1), tw = Math.sin(t * (1.5 + h1 * 3) + i * 2.4); if (tw < 0.55) continue; const r = 14 + h2 * 100, an = h1 * TAU; ctx.fillRect((x + Math.cos(an) * r) | 0, (L1.y + Math.sin(an) * r * 0.8) | 0, tw > 0.9 ? 2 : 1, tw > 0.9 ? 2 : 1); } }
+  ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+}
+// the last coat: a few big flakes out of focus, right against the lens, and darker corners
+function luxLens() {
+  if (!LUX.on) return; if (!DISC) DISC = [12, 18, 26].map((n) => { const [c, x] = mk(n, n), d = x.createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n / 2); d.addColorStop(0, 'rgba(236,242,255,0.09)'); d.addColorStop(0.6, 'rgba(236,242,255,0.05)'); d.addColorStop(1, 'rgba(236,242,255,0)'); x.fillStyle = d; x.fillRect(0, 0, n, n); return c; });
+  const n = Math.round(clamp((G.snowRate || 0) * 7, 0, 30)), t = G.t, w = windAt(t); for (let i = 0; i < n; i++) { const q = FLK2[i], y = ((q.y * (VH + 60) + t * (150 + q.v)) % (VH + 60)) - 30, x = (((q.x * (VW + 60) + w * 2.2 + Math.sin(t * q.f + q.p) * 20) % (VW + 60)) + VW + 60) % (VW + 60) - 30; ctx.drawImage(DISC[i % 3], x | 0, y | 0); }
 }
 
 // ── LA PAGE DE LA NUIT ─────────────────────────────────────────────────
@@ -5455,8 +5576,8 @@ function update(dt) {
   G.parts = G.parts.filter((p) => p.t > 0).slice(-900);
   G.lead = lerp(G.lead || 0, clamp(Math.cos(P.th) * P.v * 14, -200, 200), clamp(dt * 1.2, 0, 1)); G.camX = lerp(G.camX, clamp(P.x - VW / 2 + G.lead, 0, WW - VW), clamp(dt * 4, 0, 1)); G.shake *= Math.pow(0.02, dt);
 }
-const TITLE_ITEMS = ['start', 'ach', 'dash', 'rumble', 'cam', 'doors', 'mode', 'mus'];   // Commencer, then Options
-const TITLE_Y = [232, 266, 322, 349, 376, 403, 430, 457];
+const TITLE_ITEMS = ['start', 'ach', 'dash', 'rumble', 'cam', 'doors', 'mode', 'mus', 'lux'];   // Commencer, then Options
+const TITLE_Y = [232, 266, 318, 342, 366, 390, 414, 438, 462];
 const doorsOn = () => Save.d.doors !== false, doorsLabel = () => 'ALLEY INDICATOR : ' + (doorsOn() ? 'ON' : 'OFF');
 const modeLabel = () => T('modeL') + ' : ' + (Save.d.easy === true ? T('modeE') : T('modeN')) + (G.pause && G.easyN != null && G.easyN !== (Save.d.easy === true) ? ' · la prochaine nuit' : '');
 const dynCam = () => Save.d.dynCam !== false;
@@ -5465,7 +5586,7 @@ function titleInput(inp) {
   if (Radio.on) Radio.off();
   if (inp.e.up) { G.sel = (G.sel + TITLE_ITEMS.length - 1) % TITLE_ITEMS.length; Audio.blip(); } if (inp.e.down) { G.sel = (G.sel + 1) % TITLE_ITEMS.length; Audio.blip(); }
   const it = TITLE_ITEMS[G.sel];
-  if (inp.e.x || ((inp.e.left || inp.e.right) && (it === 'dash' || it === 'rumble' || it === 'cam' || it === 'doors' || it === 'mode' || it === 'mus'))) {
+  if (inp.e.x || ((inp.e.left || inp.e.right) && (it === 'dash' || it === 'rumble' || it === 'cam' || it === 'doors' || it === 'mode' || it === 'mus' || it === 'lux'))) {
     Audio.wake(); Audio.musicOn = true; Audio.blip();
     if (it === 'start' && inp.e.x) openSlots(); else if (it === 'ach' && inp.e.x) openTrophies('title');
     else if (it === 'ctl' && inp.e.x) { G.state = 'controls'; G.ctlFrom = 'title'; }
@@ -5474,6 +5595,7 @@ function titleInput(inp) {
     else if (it === 'doors') { Save.d.doors = !doorsOn(); Save.store(); }
     else if (it === 'cam') { Save.d.dynCam = !dynCam(); Save.store(); }
     else if (it === 'mus') { Save.d.nomus = Save.d.nomus ? 0 : 1; Save.store(); }
+    else if (it === 'lux') { Save.d.nolux = Save.d.nolux ? 0 : 1; Save.store(); Bake.seed = null; if (World.buildings && World.buildings.length) { bakeWorld(); shearBake(); } }   // the light is painted into the street: paint it again
     else if (it === 'mode') { Save.d.easy = !(Save.d.easy === true); Save.store(); }
   }
   G.camX = (Math.sin(G.t * 0.05) * 0.5 + 0.5) * (WW - VW);
@@ -5497,13 +5619,16 @@ function pauseInput(inp) {
 }
 
 // ── drawing ────────────────────────────────────────────────────────────
+// the drifts the wind leaves: slopes to add to the snow's own, long along the street. Built once
+function snowDrift() { const A = new Float32Array(GW * GH), r = mulberry(1966), gw = (GW >> 4) + 2, gh = (GH >> 2) + 2, Nz = new Float32Array(gw * gh); for (let i = 0; i < Nz.length; i++) Nz[i] = r(); const at = (x, y) => { const x0 = x | 0, y0 = y | 0, fx = x - x0, fy = y - y0, a = Nz[y0 * gw + x0], b = Nz[y0 * gw + x0 + 1], c = Nz[(y0 + 1) * gw + x0], e = Nz[(y0 + 1) * gw + x0 + 1]; return (a + (b - a) * fx) * (1 - fy) + (c + (e - c) * fx) * fy; };
+  for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) A[y * GW + x] = (at((x + 1) / 16, y / 4) - at(x / 16, y / 4)) * 26 + (at(x / 16, (y + 1) / 4) - at(x / 16, y / 4)) * 9; return A; }
 function drawSnow(cx0) {
-  const S = Snow, D = S.D, M = S.M, DT = S.DIRT, TR = S.TR, N = S.noise, w = SC.width, h = SC.height, d = SNOWID.data;
+  const S = Snow, D = S.D, M = S.M, DT = S.DIRT, TR = S.TR, N = S.noise, w = SC.width, h = SC.height, d = SNOWID.data, LX = LUX.on, DR = LX ? (S.drift || (S.drift = snowDrift())) : null;
   for (let cy = 0; cy < h; cy++) { const row = cy * GW;
     for (let k = 0; k < w; k++) { const cx = cx0 + k, o = (cy * w + k) * 4; if (cx >= GW) { d[o + 3] = 0; continue; } const i = row + cx;
       if (M[i]) { d[o + 3] = 0; continue; } const v = D[i]; if (v < 0.12) { d[o + 3] = 0; continue; }
       const gx = (cx > 0 && !M[i - 1] ? D[i - 1] : v) - (cx < GW - 1 && !M[i + 1] ? D[i + 1] : v), gy = (cy > 0 && !M[i - GW] ? D[i - GW] : v) - (cy < GH - 1 && !M[i + GW] ? D[i + GW] : v);
-      const lam = clamp(1 + (gx + gy) * 0.032, 0.55, 1.2), n = (N[i] - 128) / 128 * 7, dirt = DT[i] / 255 * 0.55, deep = v > 26 ? 6 : 0;
+      const lam = LX ? clamp(1 + (gx + gy + (v > 2.5 ? DR[i] : 0)) * 0.07, 0.42, 1.36) : clamp(1 + (gx + gy) * 0.032, 0.55, 1.2), n = (N[i] - 128) / 128 * 7, dirt = DT[i] / 255 * 0.55, deep = v > 26 ? 6 : 0;
       const tr = TR[i] ? TR[i] / 255 * (0.26 + ((cx + cy) & 1) * 0.08) : 0, tl = lam * (1 - tr);   // packed snow in a tire track: darker, a little bluer, with a tread
       d[o] = (226 * (1 - dirt) + 128 * dirt + n + deep) * tl; d[o + 1] = (233 * (1 - dirt) + 118 * dirt + n + deep) * tl; d[o + 2] = (247 * (1 - dirt) + 108 * dirt + n + deep) * (tl + tr * 0.12);
       d[o + 3] = clamp(v / 2.2, 0, 1) * 255; } }
@@ -5512,7 +5637,7 @@ function drawSnow(cx0) {
 function drawScene(withTruck = true) {
   const cam = Math.round(G.camX + (G.shake ? (Math.random() - 0.5) * G.shake : 0)), cx0 = Math.floor(cam / CS), off = cam - cx0 * CS;
   ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = '#10141c'; ctx.fillRect(0, 0, VW, VH); ctx.drawImage(Bake.base, cam, 0, VW, VH, 0, 0, VW, VH);
-  drawNids(cam); drawSnow(cx0); ctx.drawImage(SC, 0, 0, SC.width, SC.height, -off, 0, SC.width * CS, SC.height * CS);
+  drawNids(cam); drawSnow(cx0); ctx.drawImage(SC, 0, 0, SC.width, SC.height, -off, 0, SC.width * CS, SC.height * CS); luxGround(cam, off);
   // oil from a burst hose
   for (const p of G.parts) if (p.kind === 'oil') { ctx.fillStyle = 'rgba(40,30,20,0.55)'; ctx.fillRect(p.x - cam, p.y, 3, 2); }
   wisps(cam); drawNidsTop(cam); drawDamageGround(cam); drawSites(cam); drawStairs(cam); drawCans(cam);
@@ -5540,25 +5665,25 @@ function drawScene(withTruck = true) {
     if (a.marks) drawCarMarks(Object.assign({ y: a.y - a.h / 2 }, a), x - a.w / 2);
   }
   drawCones(cam); convSigns(cam); drawLife(cam); drawAide(cam);
-  if (withTruck) { if (G.state === 'play') camLines(cam); drawTruck(cam); }
+  if (withTruck) { if (G.state === 'play') camLines(cam); luxTruckShadow(cam); drawTruck(cam); }
   drawDamageParts(cam);
   partsDraw(cam); breaths(cam);
   drawSigns(cam); ctx.drawImage(Bake.over, cam, 0, VW, VH, 0, 0, VW, VH); roofSteam(cam);
   // night: ambient + lamps + headlights, multiplied in
-  lx.globalCompositeOperation = 'source-over'; lx.fillStyle = ambOf(); lx.fillRect(0, 0, VW, VH);
+  lx.globalCompositeOperation = 'source-over'; if (LUX.on) luxAmb(lx); else { lx.fillStyle = ambOf(); lx.fillRect(0, 0, VW, VH); }
   lx.globalCompositeOperation = 'lighter'; { const bo = blackout(); if (Dw.on) lx.globalAlpha = 1 - 0.85 * Dw.sun; else if (bo > 0) lx.globalAlpha = 1 - bo * (0.93 + 0.07 * Math.sin(G.t * 31) * (bo < 1 ? 6 : 0)); } lx.drawImage(Bake.light, cam, 0, VW, VH, 0, 0, VW, VH);
   lx.globalAlpha = 1; lampsOut(lx, cam); if (withTruck) truckLights(lx, cam); lx.globalAlpha = 1; dawnWash(lx);
   lifeLights(lx, cam); aideLights(lx, cam); aurora(lx, cam); coneyLights(lx, cam);
   drawDamageLights(lx, cam);
   for (const a of G.agents) if (a.kind === 'plow') { const x = a.x - cam, fx = x + a.dir * (a.w / 2 + 6); headCone(lx, fx, a.y, (a.dir > 0 ? 0 : Math.PI) + (a.th || 0), 200, 0.75); amber(lx, x + a.dir * 18, a.y, 90, 0.5 + 0.5 * Math.sin(G.t * 9)); }
   ctx.globalCompositeOperation = 'multiply'; ctx.drawImage(LC, 0, 0); ctx.globalCompositeOperation = 'source-over';
-  { const bo = blackout(); if (bo < 1) { ctx.globalAlpha = 1 - bo; ctx.drawImage(Bake.emis, cam, 0, VW, VH, 0, 0, VW, VH); ctx.globalAlpha = 1; } } lampHeads(cam); drawWindows(cam); coneyEmis(cam);
+  { const bo = blackout(); if (bo < 1) { ctx.globalAlpha = 1 - bo; ctx.drawImage(Bake.emis, cam, 0, VW, VH, 0, 0, VW, VH); ctx.globalAlpha = 1; } } luxAir(cam); lampHeads(cam); drawWindows(cam); coneyEmis(cam);
   if (withTruck) truckEmis(cam); sprayGlow(cam);
   drawDamageGlow(cam); if (withTruck && !Dw.on) { drawDoors(cam); drawSigs(cam); drawJobs(cam); drawPops(cam); }
   if (withTruck && G.coach && G.coach.stage < 4) coachArrow(cam);
   for (const p of G.parts) if (p.kind === 'bang') { ctx.fillStyle = `rgba(255,90,70,${clamp(p.t, 0, 1)})`; ctx.font = '900 22px ' + UIF; ctx.textAlign = 'center'; ctx.fillText('!', p.x - cam, p.y - 6 - (1.6 - p.t) * 20); ctx.textAlign = 'left'; }
   // falling snow
-  fallingSnow2();
+  fallingSnow2(); luxLens();
 }
 // every flake has its own size, speed, sway and, each time it comes back to the top, a new place to fall from; the wind gusts
 // carry them all, the near ones more. How thick it falls follows the storm and eases in and out
@@ -5681,7 +5806,7 @@ function titleScreen() {
   ctx.textBaseline = 'alphabetic'; for (const [s, y, f, cl] of [['LA GRANDE', 66, 44, 0], ['EMBORDÉE', 168, 112, 112]]) { ctx.font = `900 ${f}px ${UIF}`; const k = f / 112, W = (c, dx, dy) => { ctx.fillStyle = c; ctx.fillText(s, 48 + dx * k, y + dy * k); };
     W('#1a0d08', 8, 8); W('#f4f8ff', 0, -7); W('#c8d6f0', 0, -5); W('#ff8a2a', 0, 0); if (cl) { ctx.save(); ctx.beginPath(); ctx.rect(0, 0, VW, cl); ctx.clip(); W('#ffb060', 0, 0); ctx.restore(); } }
   txt(T('sub'), 52, 196, 20, '#ffd23f', 'left', 700);
-  TITLE_ITEMS.forEach((it, i) => { const on = G.sel === i; const s = it === 'start' ? T('start') : it === 'ach' ? T('trT') + ' · ' + trN() + '/99' : it === 'dash' ? dashLabel() : it === 'cam' ? camLabel() : it === 'doors' ? doorsLabel() : it === 'mode' ? modeLabel() : it === 'mus' ? 'MUSIQUE : ' + (Save.d.nomus ? 'OFF' : 'ON') : T('vib') + ' : ' + [T('rOff'), T('rSoft'), T('rStrong')][Save.d.rumble], y = TITLE_Y[i];
+  TITLE_ITEMS.forEach((it, i) => { const on = G.sel === i; const s = it === 'start' ? T('start') : it === 'ach' ? T('trT') + ' · ' + trN() + '/99' : it === 'dash' ? dashLabel() : it === 'cam' ? camLabel() : it === 'doors' ? doorsLabel() : it === 'mode' ? modeLabel() : it === 'mus' ? 'MUSIQUE : ' + (Save.d.nomus ? 'OFF' : 'ON') : it === 'lux' ? 'LUMIÈRE : ' + (Save.d.nolux ? 'CLASSIQUE' : 'NEUVE') : T('vib') + ' : ' + [T('rOff'), T('rSoft'), T('rStrong')][Save.d.rumble], y = TITLE_Y[i];
     if (i === 2) txt(T('opts'), 64, 297, 15, '#ffd23f', 'left', 800, MONO);
     if (on) { ctx.fillStyle = '#ff8a2a'; ctx.fillRect(52, y - 14, 480, 28); } txt((on ? '▶ ' : '   ') + s, 64, y, i ? 18 : 22, on ? '#1a0d08' : '#f4f7fa', 'left', 800, MONO); });
   const [ps, pc] = padStatus(); txt(ps, 52, VH - 54, 15, pc, 'left', 800, MONO);
