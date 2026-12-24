@@ -112,7 +112,7 @@ const H = { sel: 5, open: null, cur: 0, msg: null, sure: null, t: 0 };
 const SPOTS = [   // left to right, like the room
   { k: 'cal', name: 'Les journées', x: 40, y: 52, w: 150, h: 188 }, { k: 'phone', name: 'Le téléphone', x: 196, y: 80, w: 90, h: 124 }, { k: 'garage', name: 'Le garage', x: 326, y: 68, w: 292, h: 168 },
   { k: 'cata', name: 'Le catalogue', x: 354, y: 346, w: 134, h: 78 }, { k: 'livre', name: 'Le livre de Thérèse', x: 526, y: 346, w: 142, h: 88 }, { k: 'go', name: 'Les clés', x: 800, y: 162, w: 52, h: 66 },
-  { k: 'bureau', name: 'Le bureau', x: 40, y: 438, w: 100, h: 72, act: 3 },
+  { k: 'bureau', get name() { const c = cr(); return 'Le bureau' + (c && c.co ? ' · ' + c.co.h + ' h' : ''); }, x: 40, y: 438, w: 100, h: 72, act: 3 },
   { k: 'marche', name: 'Les petites annonces', x: 240, y: 350, w: 110, h: 74, act: 2 },
   { k: 'crew', name: 'L\'équipe', x: 890, y: 118, w: 66, h: 60, act: 2 },
   { k: 'frigo', name: 'Le frigo', x: 889, y: 183, w: 68, h: 54 },

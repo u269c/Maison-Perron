@@ -6,7 +6,7 @@ const BSPOT = [{ k: 'door', n: 'La cuisine', x: 14, y: 70, w: 70, h: 230 }, { k:
 const bSpots = () => BSPOT.filter((s) => s.st == null || co().st === s.st || co().cities.length), brow = (o) => o;
 function openBureau() { Object.assign(Bur, { open: null, cur: 0, msg: null, sure: null, env: null }); Bur.sel = 1; H.open = 'bureau'; H.cur = 0; Audio.blip(); }
 const bMsg = (a, b = '') => { Bur.msg = [a, b]; Bur.mt = G.t; }, ask = (id, s) => { if (Bur.sure === id) { Bur.sure = null; return true; } Bur.sure = id; bMsg(s, kbz('✕ encore')); Audio.blip(); return false; };
-const hUse = (n) => { const C = co(); if (C.h < n) { bMsg('Pus d\'heures aujourd\'hui. La journée en a juste vingt-quatre, pis t\'en dors trois.'); Audio.bad(); return false; } C.h -= n; return true; };
+const hUse = (n) => { const C = co(); if (C.h < n) { bMsg('Pus d\'heures de bureau d\'ici la prochaine storm. La cuisine, le soir, c\'est un autre compte.'); Audio.bad(); return false; } C.h -= n; return true; };
 // every panel is a list on the left and, on the right, what you can do about it: b = [symbol, label, small print, amount, possible, action]
 const BP = {
   carte: { t: 'Les contrats', rows() { return co().S.map((s) => ({ s, name: s.n, right: num(s.p, 0) + ' $', col: s.hap >= 3.4 ? GREEN : s.hap <= 1.2 ? RED : '#2a1a10', d(y) { txt(HOODS[s.hood].n, 512, y, 15, SEP, 'left', 700); hrt(790, y, Math.round(s.hap), 17); wrapTxt(HOODS[s.hood].t, 512, y + 28, 372, 14.5, '#5a3a20'); txt(KIND[s.k].n + ' · ' + num(s.u, 1) + ' heures de pickup à 12 cm', 512, y + 78, 14.5, '#2a1a10', 'left', 600); txt('Fini pour ' + clock(s.due) + ' · ' + (s.m === 'e' ? 'payé à la storm' : 'forfait') + ' · encore ' + s.yrs + (s.yrs > 1 ? ' hivers' : ' hiver'), 512, y + 100, 14.5, '#2a1a10', 'left', 600); },
@@ -47,6 +47,16 @@ function burStep(dt) {
   const B = Bur; B.t += dt; if ((B.nx -= dt) <= 0) { B.nx = rn(6, 12); if (co().staff.disp || Math.random() < 0.5) B.say = [any(CHAT3), 4.6]; } if (B.say && (B.say[1] -= dt) <= 0) B.say = null; const D = B.dog; if (D.go != null) { const d = D.go - D.x; D.f = Math.sign(d); if (Math.abs(d) < 60 * dt) { D.x = D.go; D.go = null; D.w = rn(8, 20); } else D.x += D.f * 56 * dt; } else if ((D.w -= dt) <= 0) D.go = rn(330, 780);
   if (!B.w.length || Math.random() < dt * 0.22) if (B.w.length < 4) { const d = any([-1, 1]); B.w.push({ x: d > 0 ? -16 : 332, d, v: rn(22, 38), c: any(COATS), k: any(['', 'wrench', 'tire', 'shovel', 'box']) }); } for (const p of B.w) p.x += p.d * p.v * dt; B.w = B.w.filter((p) => p.x > -20 && p.x < 340);
 }
+// the clock on the wall: the office hours you have before the next storm. The hands sit where your time is at; the amber
+// slice is what's left; it closes when the slice is gone.
+function burClock(C) {
+  const N = hoursN(), left = clamp(C.h, 0, N), x = 548, y = 128, R = 27, a0 = -Math.PI / 2 + (N - left) / N * TAU; fill(x - 34, y - 34, 68, 68, '#c9b48a');
+  ctx.fillStyle = '#3a2a1c'; ctx.beginPath(); ctx.arc(x, y, R + 4, 0, TAU); ctx.fill(); ctx.fillStyle = '#f6efdc'; ctx.beginPath(); ctx.arc(x, y, R, 0, TAU); ctx.fill();
+  if (left > 0) { ctx.fillStyle = left <= 2 ? '#e8563a' : '#ffb84a'; ctx.beginPath(); ctx.moveTo(x, y); ctx.arc(x, y, R - 3, a0, -Math.PI / 2 + TAU); ctx.fill(); }
+  for (let i = 0; i < N; i++) { const a = -Math.PI / 2 + i / N * TAU; fill(x + Math.cos(a) * (R - 3) - 1, y + Math.sin(a) * (R - 3) - 1, 2, 2, '#3a2a1c'); }
+  ctx.strokeStyle = '#1a1210'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(a0) * (R - 7), y + Math.sin(a0) * (R - 7)); ctx.stroke(); fill(x - 2, y - 2, 4, 4, '#1a1210');
+  ctx.fillStyle = 'rgba(20,14,10,.85)'; rrect(ctx, x - 50, y + 36, 100, 22, 4); ctx.fill(); txt(left ? 'reste ' + left + ' h' : 'fermé', x, y + 51, 14, left ? (left <= 2 ? '#ff8a6a' : '#ffd23f') : '#ff8a6a', 'center', 700);
+}
 function burScreen() {
   const B = Bur, C = co(), c = cr(), e = eraOf(c.y), t = G.t; burStep(1 / 60); ctx.imageSmoothingEnabled = false; ctx.drawImage(burBake(e), 0, 0); mapMini(108, 48, 308, 198, false);
   // the yard: every truck you own, snow, people carrying things
@@ -65,7 +75,7 @@ function burScreen() {
   { const u = t * 0.5; for (let k = 0; k < 3; k++) { const q = (u + k / 3) % 1; fill(880 + Math.sin(q * 6 + k) * 4, 274 - q * 30, 4, 6, `rgba(255,255,255,${0.4 * (1 - q)})`); } }
   officeLight(); if (B.say && !B.open) bub(B.say[0], 520, 176, 15.5, 470);
   // hours left in the day, as a punch clock
-  fill(742, 484, 206, 44, 'rgba(20,14,10,.82)'); txt('heures de boss', 756, 497, 12, '#d8c8a8', 'left', 700); for (let i = 0; i < hoursN(); i++) fill(756 + i * Math.min(11, 176 / hoursN()), 507, Math.min(8, 176 / hoursN() - 2), 13, i < C.h ? '#ffb84a' : 'rgba(255,255,255,.14)');
+  fill(742, 484, 206, 44, 'rgba(20,14,10,.82)'); burClock(C); txt('heures de bureau d\'ici la storm', 756, 497, 12, '#d8c8a8', 'left', 700); for (let i = 0; i < hoursN(); i++) fill(756 + i * Math.min(11, 176 / hoursN()), 507, Math.min(8, 176 / hoursN() - 2), 13, i < C.h ? '#ffb84a' : 'rgba(255,255,255,.14)');
   if (B.env) return envScreen(B.env); if (B.open === 'soum') return soumPanel(); if (B.open) return burPanel(); const s = bSpots()[B.sel] || bSpots()[0], z = 1 + Math.sin(t * 5) * 0.012; ctx.strokeStyle = '#ff8a2a'; ctx.lineWidth = 4; rrect(ctx, s.x - 4 * z, s.y - 4 * z, s.w + 8 * z, s.h + 8 * z, 8); ctx.stroke(); tape(s.n, clamp(s.x + s.w / 2, 90, 860), Math.min(s.y + s.h + 24, 510), 18);
   if (C.news && C.news.length && !B.newsOk) { const L1 = C.news.slice(0, 5); sheet(250, 120, 460, 90 + L1.length * 34); txt('En ton absence', 284, 160, 22, '#5a2a14', 'left', 600, HP); L1.forEach((l, i) => txtFit(l, 284, 196 + i * 30, 16.5, '#2a1a10', 400, 600)); }
 }
