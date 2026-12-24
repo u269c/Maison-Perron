@@ -326,7 +326,7 @@ function drawTruck(cam) {
   if (P.down && P.load > 0.01) { const k = P.load / P.cap; ctx.fillStyle = 'rgb(232,238,250)'; ctx.beginPath(); ctx.ellipse(4 + k * 4, 0, 3 + k * 7, BH - 2.5, 0, 0, TAU); ctx.fill(); ctx.fillStyle = 'rgb(198,210,232)'; ctx.fillRect(4, -BH + 4, 2, BH * 2 - 8); }
   drawBladeShape(lift, P.hose === 0 ? 'rgb(120,104,60)' : bc[0], bc[1], bc[2], BH); if (V.wing) for (const q of [0, 1]) { const f = (P.fl || [0, 0])[q], s1 = q ? 1 : -1, x1 = 1 - lift * 0.3; ctx.fillStyle = '#e0561e'; ctx.beginPath(); ctx.moveTo(x1, s1 * BH); ctx.lineTo(x1 + 9 - f * 3, s1 * (BH + V.wing * f)); ctx.lineTo(x1 + 11 - f * 3, s1 * (BH + V.wing * f - 2 + f * 2)); ctx.lineTo(x1 + 4, s1 * (BH - 3)); ctx.fill(); ctx.fillStyle = '#ffb08a'; ctx.fillRect(x1 + 7 - f * 2, s1 * (BH + V.wing * f) - (q ? 1.5 : 0), 3, 1.5); } if (V.B && V.B.pierce) { ctx.fillStyle = bc[1]; ctx.beginPath(); ctx.moveTo(1, -7); ctx.lineTo(9, 0); ctx.lineTo(1, 7); ctx.fill(); }
   ctx.restore();
-  ctx.drawImage(TRUCK3, -TRK.L / 2, -(TRK.W + 6) / 2, TRK.L, TRK.W + 6); if (P.snowTop > 0.03) { ctx.globalAlpha = Math.min(1, P.snowTop); ctx.imageSmoothingEnabled = false; ctx.drawImage(truckCap(TRUCKC, paintTruck.now), -TRK.L / 2, -(TRK.W + 6) / 2, TRK.L, TRK.W + 6); ctx.globalAlpha = 1; ctx.imageSmoothingEnabled = true; } drawTruckDamage();
+  ctx.drawImage(TRUCK3, -TRK.L / 2, -(TRK.W + 6) / 2, TRK.L, TRK.W + 6); if (P.snowTop > 0.03) { ctx.globalAlpha = Math.min(1, P.snowTop); ctx.imageSmoothingEnabled = false; ctx.drawImage(truckCap(TRUCKC, paintTruck.now, myT().k), -TRK.L / 2, -(TRK.W + 6) / 2, TRK.L, TRK.W + 6); ctx.globalAlpha = 1; ctx.imageSmoothingEnabled = true; } drawTruckDamage();
   ctx.restore(); ctx.imageSmoothingEnabled = false;
 }
 function truckEmis(cam) {

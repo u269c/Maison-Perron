@@ -115,10 +115,11 @@ function polishSpr(c) {
   x.putImageData(id, 0, 0); return c;
 }
 // the snow that settles on a truck standing in a storm: the same shape, pulled in from the edges, in white with holes
-const TCAP = {};
-function truckCap(spr, key) {
-  if (TCAP[key]) return TCAP[key]; const w = spr.width, h = spr.height, d = spr.getContext('2d').getImageData(0, 0, w, h).data, [c, x] = mk(w, h), id = x.createImageData(w, h), q = id.data, op = (a, b) => a >= 0 && b >= 0 && a < w && b < h && d[(b * w + a) * 4 + 3] > 200, r = mulberry(w * 31 + h);
-  for (let yy = 0; yy < h; yy++) for (let xx = 0; xx < w; xx++) { const n = r(), f = Math.sin(xx * 0.42 + 1) * Math.sin(yy * 0.55 + 2) + 0.6 * Math.sin(xx * 0.17 + yy * 0.23); if (!(op(xx - 2, yy) && op(xx + 2, yy) && op(xx, yy - 2) && op(xx, yy + 2)) || f < -0.8) continue; const o = (yy * w + xx) * 4, edge = f < -0.55, v = edge ? 206 : 240 + n * 12; q[o] = v - 8; q[o + 1] = v - 2; q[o + 2] = edge ? 240 : 255; q[o + 3] = 255; }
+// Only where nothing heats it: the box. The cab and the hood are warm while the engine runs and stay bare
+const TCAP = {}, TBOX = { rouge: 0.4, tivert: 0.4, pick: 0.4, mule: 0.4, comete: 0.38, puce: 0.44, laitier: 0.6, pompiere: 0.56, boeuf: 0.6 };
+function truckCap(spr, key, kind) {
+  if (TCAP[key]) return TCAP[key]; const xmax = Math.round(spr.width * (TBOX[kind] || 0.4)); const w = spr.width, h = spr.height, d = spr.getContext('2d').getImageData(0, 0, w, h).data, [c, x] = mk(w, h), id = x.createImageData(w, h), q = id.data, op = (a, b) => a >= 0 && b >= 0 && a < w && b < h && d[(b * w + a) * 4 + 3] > 200, r = mulberry(w * 31 + h);
+  for (let yy = 0; yy < h; yy++) for (let xx = 0; xx < xmax; xx++) { const n = r(), f = Math.sin(xx * 0.42 + 1) + (xx > xmax - 4 ? -0.5 * (xx - xmax + 4) : 0) * Math.sin(yy * 0.55 + 2) + 0.6 * Math.sin(xx * 0.17 + yy * 0.23); if (!(op(xx - 2, yy) && op(xx + 2, yy) && op(xx, yy - 2) && op(xx, yy + 2)) || f < -0.8) continue; const o = (yy * w + xx) * 4, edge = f < -0.55, v = edge ? 206 : 240 + n * 12; q[o] = v - 8; q[o + 1] = v - 2; q[o + 2] = edge ? 240 : 255; q[o + 3] = 255; }
   x.putImageData(id, 0, 0); return TCAP[key] = c;
 }
 // a truck with its blade, wherever it's shown: x, y = top left, w = the width of the body
