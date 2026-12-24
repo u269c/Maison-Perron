@@ -284,7 +284,7 @@ function drawScene(withTruck = true) {
   drawSigns(cam); ctx.drawImage(Bake.over, cam, 0, VW, VH, 0, 0, VW, VH); roofSteam(cam);
   // night: ambient + lamps + headlights, multiplied in
   lx.globalCompositeOperation = 'source-over'; if (LUX.on) luxAmb(lx); else { lx.fillStyle = ambOf(); lx.fillRect(0, 0, VW, VH); }
-  lx.globalCompositeOperation = 'lighter'; { const bo = blackout(); if (Dw.on) lx.globalAlpha = 1 - 0.85 * Dw.sun; else if (bo > 0) lx.globalAlpha = 1 - bo * (0.93 + 0.07 * Math.sin(G.t * 31) * (bo < 1 ? 6 : 0)); } lx.drawImage(Bake.light, cam, 0, VW, VH, 0, 0, VW, VH);
+  lx.globalCompositeOperation = 'lighter'; { const bo = blackout(); if (Dw.on) lx.globalAlpha = 1 - 0.85 * Dw.sun; else if (bo > 0) lx.globalAlpha = 1 - bo * (0.93 + 0.07 * Math.sin(G.t * 31) * (bo < 1 ? 6 : 0)); } lx.drawImage(Bake.light, cam, 0, VW, VH, 0, 0, VW, VH); luxLamps(lx, cam);
   lx.globalAlpha = 1; lampsOut(lx, cam); if (withTruck) truckLights(lx, cam); lx.globalAlpha = 1; dawnWash(lx);
   lifeLights(lx, cam); aideLights(lx, cam); aurora(lx, cam); coneyLights(lx, cam);
   drawDamageLights(lx, cam);

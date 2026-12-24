@@ -1,5 +1,7 @@
 # La Grande Embordée: what changed
 
+New in 1.3.2: - Fixed (found by the designers' review): with LUMIÈRE : NEUVE, a lamp that went out at dawn, blinked or was knocked down left electric blue, green or brown stains on the cars and the road around it. Each lamp now adds its own pool of light, shadows included, while it is on, and takes both away when it is off. Nothing is subtracted any more.
+
 New in 1.3.1: - Snow on your truck settles only where nothing heats it: the box. The cab and the hood stay bare while the engine runs. It also settles much more slowly (about two minutes standing still in a heavy storm to fill the box, it was seven seconds) and blows off faster once you drive.
 
 New in 1.3.0: The second light, and new cars, people and storefronts.

@@ -168,7 +168,7 @@ function lampG(l, x, y, r, c, I) { const g = l.createRadialGradient(x, y, 0, x, 
 const poleLamp = (p) => { const ay = p.side === 'n' ? 1 : -1; return { x: p.x, y: p.y + ay * 38 }; };
 function snapPole(p) {
   if (p.down) return; p.down = true; p.flick = false; Dmg.patched = true;
-  const L = poleLamp(p), l = Bake.light.getContext('2d'); l.globalCompositeOperation = 'difference'; lampG(l, L.x, L.y, 150, LAMPS[ageNow()][0], LAMPS[ageNow()][1]); l.globalCompositeOperation = 'lighter';
+  const L = poleLamp(p), l = Bake.light.getContext('2d'); lampCut(l, p, L.x, L.y);
   const ay = p.side === 'n' ? 1 : -1, hy = p.y + ay * 26, o = Bake.over.getContext('2d'), e = Bake.emis.getContext('2d');
   o.clearRect(p.x - 40, Math.min(p.y, hy) - 6, 80, 34); e.clearRect(p.x - 5, hy - 3, 10, 6);
   // the pole lies across the sidewalk, away from the street; the wires sag down to it
@@ -259,7 +259,7 @@ function drawDamageParts(cam) {   // under the lighting: dust, chips, snow, tras
   }
 }
 function drawDamageLights(l, cam) {   // in the light buffer: flickering lamps, arcing wires
-  for (const p of World.poles) if (p.flick && !p.down && (Math.sin(G.t * 23 + p.x) > 0.2 || Math.random() < 0.15)) { const L = poleLamp(p), x = L.x - cam; if (x < -160 || x > VW + 160) continue; l.globalCompositeOperation = 'difference'; lampG(l, x, L.y, 150, LAMPS[ageNow()][0], LAMPS[ageNow()][1]); l.globalCompositeOperation = 'lighter'; }
+  for (const p of World.poles) if (p.flick && !p.down && (Math.sin(G.t * 23 + p.x) > 0.2 || Math.random() < 0.15)) { const L = poleLamp(p), x = L.x - cam; if (x < -160 || x > VW + 160) continue; lampCut(l, p, x, L.y); }
   for (const a of Dmg.arcs) if (a.flash > 0) { const g = l.createRadialGradient(a.x - cam, a.y, 0, a.x - cam, a.y, 120); g.addColorStop(0, 'rgba(170,200,255,0.9)'); g.addColorStop(1, 'rgba(0,0,0,0)'); l.fillStyle = g; l.fillRect(a.x - cam - 120, a.y - 120, 240, 240); }
 }
 function drawDamageGlow(cam) {   // above the lighting: sparks, glass, the words
