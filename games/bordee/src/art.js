@@ -60,7 +60,7 @@ function capSprite(r, pad) {
 // ── baking ─────────────────────────────────────────────────────────────
 const Bake = {}, pick2 = (r, A) => A[Math.floor(r() * A.length)];
 function bakeWorld() {
-  Bake.wins = []; Bake.doors = []; Bake.shops = []; Bake.vents = []; Bake.lux = null;
+  Bake.wins = []; Bake.doors = []; Bake.shops = []; Bake.vents = []; Bake.stoops = []; Bake.lux = null;
   const [base, b] = mk(WW, WH), [emis, e] = mk(WW, WH), [light, l] = mk(WW, WH), [over, o] = mk(WW, WH);
   Bake.base = base; Bake.emis = emis; Bake.light = light; Bake.over = over;
   rnd = mulberry(4242);
@@ -76,6 +76,11 @@ function bakeWorld() {
   for (let i = 0; i < 8; i++) { const x = ri(100, WW - 100), y = pick([LANE_N, LANE_S]); F(x, y, 10, 10, [40, 42, 48]); F(x + 1, y + 1, 8, 8, [70, 72, 78]); F(x + 3, y + 3, 4, 4, [44, 46, 54]); }
   // the south roofs and the north row
   for (const r of World.botRoofs) roof(b, e, l, r.x, Y.bot, r.w, WH - Y.bot, false, r.seed);
+  // the south row has its doors under the edge of the roof: a little canopy over each, a lamp, a step. People go in and out there
+  for (const r of World.botRoofs) { const rr = mulberry(r.seed ^ 0x51ab), n = r.w > 150 ? 2 : 1; for (let k = 0; k < n; k++) { const sx = Math.round(r.x + r.w * (n === 1 ? 0.3 + rr() * 0.4 : k ? 0.72 : 0.26)), c = pick2(rr, [[96, 46, 40], [44, 70, 66], [60, 60, 72], [104, 84, 52]]);
+      if (World.gaps.some((g) => g.side === 's' && sx > g.x - 14 && sx < g.x + 70)) continue; Bake.stoops.push(sx);
+      F(sx - 9, Y.bot - 3, 20, 10, 'rgba(10,12,34,0.4)'); F(sx - 10, Y.bot - 6, 20, 10, c.map((v) => v * 0.7)); F(sx - 10, Y.bot - 6, 20, 2, [240, 244, 250]); for (let i = sx - 9; i < sx + 9; i += 4) F(i, Y.bot - 4, 2, 8, c); F(sx - 10, Y.bot + 3, 20, 1, c.map((v) => v * 0.5)); F(sx - 7, Y.bot - 9, 14, 3, [150, 150, 156]); F(sx - 7, Y.bot - 10, 14, 1, [240, 244, 250]);
+      F(sx + 11, Y.bot - 5, 2, 2, [255, 226, 150]); F(sx + 11, Y.bot - 5, 2, 2, [255, 226, 150], e); lamp(l, sx + 4, Y.bot - 12, 40, [1, 0.8, 0.5], 0.4); } }
   for (const bd of World.buildings) { roof(b, e, l, bd.x, 0, bd.w, 38, true, bd.seed); facade(b, e, l, bd.x, 38, bd.w, Y.face - 38, bd.c, bd.floors, shopOf(bd.shop), bd.seed); for (let k = 0; k < 9; k++) F(bd.x - 1, Y.face + k, bd.w + 2, 1, `rgba(10,12,34,${0.34 * (1 - k / 9) ** 1.5})`, o); }   // where the wall meets the sidewalk
   // driveways: asphalt between the houses, a shed at the back
   for (const g of World.gaps) {

@@ -1,5 +1,29 @@
 # La Grande Embordée: what changed
 
+New in 1.4.0: La Grande Embordée 1.4.0 — things that behave like things
+
+Le chargement (convoy)
+- The tow truck works ahead of the convoy: it comes in by the far end, takes the lane you are not in, and leaves the way the convoy goes. It no longer pushes behind you or drives through the trucks.
+- The car on the hook is solid, and so is the tow truck: you bump into them, you don't drive over them.
+- The blower stays a truck's length behind you and waits for cars that haven't been towed. City machines wait for each other.
+- The job is painted on the street: the blower's lane ahead of it, arrows from the curb, and a small gauge on the blower (what's in its lane, what's left at the curb).
+
+M. Sansregret
+- Each line is a speech bubble over whoever talks, and waits for your press.
+- The offer is spelled out: a heading, the three ways side by side under their object, what each button does.
+
+Gaétane
+- A badge under the route plate: on board, on the stairs, or waiting for your horn.
+
+The street (from the designers' review)
+- Cyclists: none in a storm or deep snow, they go around parked cars, they stop when there's no room.
+- Walkers go around cars, poles, cans and sites; they come out of doors and leave by doors or the street ends; fewer in a storm.
+- 7 h: what's on screen stays on screen. Windows have their own bedtimes.
+- Indoors: sky matches the forecast, spring looks like spring, the truck in the window shows its damage, the ending family matches the year.
+- Fix: a crash on the title screen after leaving debug.
+
+Not in this version: choosing to drive the blower yourself.
+
 New in 1.3.2: - Fixed (found by the designers' review): with LUMIÈRE : NEUVE, a lamp that went out at dawn, blinked or was knocked down left electric blue, green or brown stains on the cars and the road around it. Each lamp now adds its own pool of light, shadows included, while it is on, and takes both away when it is off. Nothing is subtracted any more.
 
 New in 1.3.1: - Snow on your truck settles only where nothing heats it: the box. The cab and the hood stay bare while the engine runs. It also settles much more slowly (about two minutes standing still in a heavy storm to fill the box, it was seven seconds) and blows off faster once you drive.

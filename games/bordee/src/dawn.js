@@ -15,7 +15,8 @@ function dawnStart(D) {   // D: from endNight. { list: [{ c, k, v, m0, m1, left,
   const n = cr() ? cr().hist.length : 9, S = (d) => d.k === 'bye' ? 9 : d.k === 'last' ? 8 : d.k === 'pick' ? 5 : d.k === 'red' ? 4 : d.k === 'half' ? 2 : 3; for (const d of D.list) d.s = S(d) + Math.random() * 0.9;
   const most = n <= 2 ? 7 : D.list.some((d) => d.s >= 8) ? 4 : 3, T1 = D.list.slice().sort((a, b) => b.s - a.s).slice(0, most).sort((a, b) => a.c.gap.x - b.c.gap.x); if (T1.length && Math.abs(T1[0].c.gap.x - Truck.x) > Math.abs(T1[T1.length - 1].c.gap.x - Truck.x)) T1.reverse();
   Object.assign(Dw, { on: true, t: 0, st: 0, i: -1, D, tour: T1, seen: new Set(), jar: D.jar0, jarS: D.jar0, x: G.camX, z: G.zoom || 1, cx: Truck.x, cy: 264, sun: 0, lines: {}, fx: [], bell: 0, shot: 0, fin: 0, head: null }); for (const d of T1) Dw.lines[d.c.gap.x] = shoutD(d.k);
-  G.agents = G.agents.filter((a) => a.kind === 'stuck' || a.kind === 'milk' || a.kind === 'crew'); for (const a of G.agents) a.v = 0; G.jobs = []; L.party = null; L.peds = L.peds.filter((p) => !p.drunk).slice(0, 10); G.snowRate = 0; G.prompt = null; G.toasts = []; Rw.pops = []; Rw.coins = []; G.flash = null; Rw.flash = null;
+  // nothing vanishes in front of you at seven: whoever is in view stays and goes on their way; the rest of the street is cleared
+  { const inV = (x) => !offView(x, 140), keep = { stuck: 1, milk: 1, crew: 1 }, roll = { auto: 1, plow: 1, chen: 1 }; G.agents = G.agents.filter((a) => keep[a.kind] || (roll[a.kind] && inV(a.x))); for (const a of G.agents) if (!roll[a.kind]) a.v = 0; let far = 0; L.peds = L.peds.filter((p) => inV(p.x) || (!p.drunk && far++ < 6)); L.bikes = L.bikes.filter((b) => inV(b.x)); } G.jobs = []; L.party = null; G.snowRate = 0; G.prompt = null; G.toasts = []; Rw.pops = []; Rw.coins = []; G.flash = null; Rw.flash = null;
 }
 const DBAG = {}; function shoutD(k) { if (!DBAG[k] || !DBAG[k].length) DBAG[k] = DAWN[k].slice().sort(() => Math.random() - 0.5); return DBAG[k].pop(); }
 const dawnDoor = (c) => [c.gap.x + 28, (c.gap.side === 'n' ? 166 : 364) + yo(c.gap.x + 28)];
@@ -30,7 +31,7 @@ function dawnPerson(d) {   // they come out on their own stoop
 }
 function dawnStep(dt, inp) {
   const W = Dw; W.t += dt; W.sun = Math.min(1, W.sun + dt / (W.i < 0 ? 3.4 : 2.2)); G.min = END_MIN; G.flk = lerp(G.flk || 0, 26, 0.03); G.shake = 0;
-  for (const p of L.peds) pedStep(p, dt); L.peds = L.peds.filter((p) => !p.gone); for (const a of G.agents) if (a.kind === 'auto') agentStep(a, dt); G.agents = G.agents.filter((a) => !a.done);
+  for (const p of L.peds) pedStep(p, dt); L.peds = L.peds.filter((p) => !p.gone); for (const a of G.agents) if (a.kind === 'auto' || a.kind === 'plow' || a.kind === 'chen') agentStep(a, dt); G.agents = G.agents.filter((a) => !a.done && !((a.kind === 'plow' || a.kind === 'chen') && offView(a.x, 200))); for (const b of L.bikes) bikeStep(b, dt); L.bikes = L.bikes.filter((b) => !b.gone);
   if (W.t < 60 && Math.random() < dt * 0.5 && L.peds.length < 22) walkBy(); if (Math.random() < dt * 0.13 && laneFree(1) && !G.agents.some((a) => a.kind === 'auto') && Math.abs(Truck.y - LANE_S - yo(Truck.x)) > 70) addAuto(1);
   for (const f of W.fx) f.t += dt; W.fx = W.fx.filter((f) => f.t < 1.7); W.jarS = lerp(W.jarS, W.jar, clamp(dt * 7, 0, 1)); if (Math.abs(W.jarS - W.jar) < 0.02) W.jarS = W.jar;
   if (W.bell < 7 && W.t > 0.7 + W.bell * 0.62 && W.bell < (W.i < 0 ? 9 : 5)) { W.bell++; Audio.tone(392, 1.6, 'sine', 0.09); Audio.tone(784.5, 1.1, 'sine', 0.035); Audio.tone(1177, 0.7, 'sine', 0.018); }   // the parish, seven times if you let it
