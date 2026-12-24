@@ -1,5 +1,12 @@
 # La Grande Embordée: what changed
 
+New in 1.4.1: La Grande Embordée 1.4.1 — convoy logistics
+
+- Towed cars are really gone: they used to be left at the end of the street, invisible to collisions, so you could drive over them.
+- No house party and nobody digging a car out on a loading night: no more double-parked cars in the blower's lane.
+- The blower, the ten-wheelers and the tow truck stop for anything solid in their way (a car in the street, another machine) instead of driving over it.
+- At the end of the first pass the ten-wheelers drive off the end of the street and come back facing the other way, instead of flipping on the spot through each other.
+
 New in 1.4.0: La Grande Embordée 1.4.0 — things that behave like things
 
 Le chargement (convoy)
