@@ -1,5 +1,7 @@
 # La Grande Embordée: what changed
 
+New in 1.1.1: - The city is Montréal. The welcome and "vous quittez" boards, the radio band, the snow almanac, the credits and the borough of the first city contract all say so (it was "Coney Island").
+
 New in 1.1.0: The street at night, first pass, plus side views of the trucks.
 
 - **Dawn arrives.** Over the last 75 minutes the street goes from navy to mauve and pink, a warm wash grows from the east, and the street lamps go out one by one, each at its own minute.

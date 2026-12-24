@@ -13,7 +13,7 @@ const HOODS = [
   { n: 'Parc-Extension', z: [0, 2, 3, 4], slow: 1.15, pay: 0.9, t: 'Serré, pas riche. Y payent en deux fois, pis y te gardent une assiette.' },
   { n: 'Saint-Michel', z: [3, 0, 6, 2], slow: 1.05, pay: 0.92, t: 'La carrière, le cirque, le chantier. Barre tes portes, pis débarre ton sourire.' },
   { n: 'Villeray', z: [0, 0, 3, 2], slow: 1.1, pay: 1, t: 'Tranquille. Le pire, c\'est les parties de balle molle en plein mois de mars.' },
-  { n: 'Coney Island-Nord', z: [6, 0, 10, 2], slow: 1, pay: 0.92, t: 'Un quartier qui en arrache, pis qui se tient. Fais ta job, y vont te défendre.' },
+  { n: 'Montréal-Nord', z: [6, 0, 10, 2], slow: 1, pay: 0.92, t: 'Un quartier qui en arrache, pis qui se tient. Fais ta job, y vont te défendre.' },
   { n: 'Côte-des-Neiges', z: [0, 4, 2, 6], slow: 1.25, pay: 1.12, t: 'Ça monte. Ensuite, ça monte.' },
   { n: 'Centre-Sud', z: [6, 4, 10, 6], slow: 1.1, pay: 1.02, t: 'Des tavernes, des studios, un pont. Quelqu\'un est toujours parké dans l\'chemin.' },
 ];

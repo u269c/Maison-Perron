@@ -3,7 +3,7 @@
 // each station's own public stream. Nothing is fetched until the player turns the knob. Needs the internet, and a page that
 // lets the game out: the downloaded file and GitHub Pages do, a Claude artifact doesn't.
 const RSRV = ['https://de1.api.radio-browser.info', 'https://fi1.api.radio-browser.info', 'https://nl1.api.radio-browser.info', 'https://at1.api.radio-browser.info'];
-const BANDS = [['Coney Island', 'CA'], ['Québec', 'CA'], ['France', 'FR'], ['Belgique', 'BE'], ['Haïti', 'HT'], ['Sénégal', 'SN'], ['Brasil', 'BR'], ['Italia', 'IT'], ['Ísland', 'IS'], ['日本', 'JP'], ['USA', 'US'], ['UK', 'GB']];
+const BANDS = [['Montréal', 'CA'], ['Québec', 'CA'], ['France', 'FR'], ['Belgique', 'BE'], ['Haïti', 'HT'], ['Sénégal', 'SN'], ['Brasil', 'BR'], ['Italia', 'IT'], ['Ísland', 'IS'], ['日本', 'JP'], ['USA', 'US'], ['UK', 'GB']];
 const MTL = /montr[eé]al|ckut|cism|cibl|chom|cjlo|cjad|ckoi|cbf|cbm\b|98[.,]5|centre-ville|cpam|ckvl|radio vm|rouge.*107|\bmtl\b/i, QC = /qu[eé]bec|montr[eé]al|saguenay|gatineau|sherbrooke|trois-rivi|laval|estrie/i;
 const Radio = { el: null, on: false, band: 0, i: 0, lists: {}, st: '', show: 0, fails: 0, tok: 0,
   async list(b) {
