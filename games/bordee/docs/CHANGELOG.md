@@ -1,5 +1,10 @@
 # La Grande Embordée: what changed
 
+New in 1.5.0: La Grande Embordée 1.5.0 — trophies per profile, the switch panel
+
+- Trophies and their counters now belong to each profile (save slot). Trophies won before this are handed once to every profile that existed; a new profile starts at 0/99.
+- Main menu: three lines (Commencer, Trophées, Les switches). The options open as a plow truck's switch panel: one rocker and a lamp per option.
+
 New in 1.4.4: La Grande Embordée 1.4.4 — the tow truck hooks like a tow truck; the debug menu scrolls
 
 - Stubborn cars on a loading night are never beside a work site (no more tow truck parked in the cones).

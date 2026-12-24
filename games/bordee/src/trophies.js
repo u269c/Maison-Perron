@@ -18,7 +18,9 @@ const TROPHY = [
   [5, 'platine', 'Le trophée de platine', 'Tous les autres'],
 ];
 const TID = Object.fromEntries(TROPHY.map((t, i) => [t[1], i])), Tr = { q: [], t: 0, night: { ends: [0, 0], passT: [], canT: [], rev: 0, turn: 0, spins: 0, parkT: 0, km: 0, m3: 0, horn: 0, th: null } };
-const trGot = () => Save.d.tr || (Save.d.tr = {}), trCnt = () => Save.d.cnt || (Save.d.cnt = {}), trN = () => TROPHY.filter((t) => trGot()[t[1]]).length;
+// trophies belong to a profile (a save slot). Trophies won before this was so are handed, once, to every profile that existed then.
+const trMig = () => { const d = Save.d; if (d.trMig) return; d.trMig = 1; for (const q of d.slots || []) if (q) { q.tr = { ...(d.tr || {}), ...(q.tr || {}) }; q.cnt = { ...(d.cnt || {}), ...(q.cnt || {}) }; } };
+const trGot = () => { trMig(); const q = slot(); return q ? q.tr || (q.tr = {}) : {}; }, trCnt = () => { trMig(); const q = slot(); return q ? q.cnt || (q.cnt = {}) : {}; }, trN = () => TROPHY.filter((t) => trGot()[t[1]]).length;
 function ach(id) {
   if (DRY || window.__notr || trGot()[id] || TID[id] == null) return; trGot()[id] = Date.now(); Tr.q.push(TID[id]); (Tr.tonight = Tr.tonight || []).push(TID[id]); Tr.dirty = true; if (G.state === 'play') Pace.got(1, 'trophée ' + id);
   if (id !== 'platine' && trN() === TROPHY.length - 1) ach('platine');

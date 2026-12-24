@@ -189,16 +189,18 @@ function update(dt) {
   G.parts = G.parts.filter((p) => p.t > 0).slice(-900);
   G.lead = lerp(G.lead || 0, clamp(Math.cos(P.th) * P.v * 14, -200, 200), clamp(dt * 1.2, 0, 1)); G.camX = lerp(G.camX, clamp(P.x - VW / 2 + G.lead, 0, WW - VW), clamp(dt * 4, 0, 1)); G.shake *= Math.pow(0.02, dt);
 }
-const TITLE_ITEMS = ['start', 'ach', 'dash', 'rumble', 'cam', 'doors', 'mode', 'mus', 'lux'];   // Commencer, then Options
-const TITLE_Y = [232, 266, 318, 342, 366, 390, 414, 438, 462];
+const TITLE_ITEMS = ['start', 'ach', 'opts'], TITLE_OPTS = ['dash', 'rumble', 'cam', 'doors', 'mode', 'mus', 'lux'];   // Commencer, les trophées, pis le panneau des switches
+const TITLE_Y = [232, 270, 304];
 const doorsOn = () => Save.d.doors !== false, doorsLabel = () => 'ALLEY INDICATOR : ' + (doorsOn() ? 'ON' : 'OFF');
 const modeLabel = () => T('modeL') + ' : ' + (Save.d.easy === true ? T('modeE') : T('modeN')) + (G.pause && G.easyN != null && G.easyN !== (Save.d.easy === true) ? ' · la prochaine nuit' : '');
 const dynCam = () => Save.d.dynCam !== false;
 const camLabel = () => T('camL') + ' : ' + (dynCam() ? T('camDyn') : T('camFix'));
 function titleInput(inp) {
   if (Radio.on) Radio.off();
-  if (inp.e.up) { G.sel = (G.sel + TITLE_ITEMS.length - 1) % TITLE_ITEMS.length; Audio.blip(); } if (inp.e.down) { G.sel = (G.sel + 1) % TITLE_ITEMS.length; Audio.blip(); }
-  const it = TITLE_ITEMS[G.sel];
+  const L0 = G.opt ? TITLE_OPTS : TITLE_ITEMS, k0 = G.opt ? 'optSel' : 'sel'; G[k0] = clamp(G[k0] || 0, 0, L0.length - 1); G.optRv = inp.h.up || inp.h.down ? (G.optRv || 0) + 1 : 0; const hold = G.optRv > 18 && G.optRv % 5 === 0;
+  if (inp.e.up || (hold && inp.h.up)) { G[k0] = (G[k0] + L0.length - 1) % L0.length; Audio.blip(); } else if (inp.e.down || (hold && inp.h.down)) { G[k0] = (G[k0] + 1) % L0.length; Audio.blip(); }
+  if (G.opt && (inp.e.o || inp.e.sq)) { G.opt = false; Audio.blip(); return; }
+  const it = L0[G[k0]]; if (it === 'opts') { if (inp.e.x || inp.e.right) { G.opt = true; G.optSel = 0; Audio.wake(); Audio.clang ? Audio.clang() : Audio.blip(); } G.camX = (Math.sin(G.t * 0.05) * 0.5 + 0.5) * (WW - VW); return; }
   if (inp.e.x || ((inp.e.left || inp.e.right) && (it === 'dash' || it === 'rumble' || it === 'cam' || it === 'doors' || it === 'mode' || it === 'mus' || it === 'lux'))) {
     Audio.wake(); Audio.musicOn = true; Audio.blip();
     if (it === 'start' && inp.e.x) openSlots(); else if (it === 'ach' && inp.e.x) openTrophies('title');
@@ -419,12 +421,26 @@ function titleScreen() {
   ctx.textBaseline = 'alphabetic'; for (const [s, y, f, cl] of [['LA GRANDE', 66, 44, 0], ['EMBORDÉE', 168, 112, 112]]) { ctx.font = `900 ${f}px ${UIF}`; const k = f / 112, W = (c, dx, dy) => { ctx.fillStyle = c; ctx.fillText(s, 48 + dx * k, y + dy * k); };
     W('#1a0d08', 8, 8); W('#f4f8ff', 0, -7); W('#c8d6f0', 0, -5); W('#ff8a2a', 0, 0); if (cl) { ctx.save(); ctx.beginPath(); ctx.rect(0, 0, VW, cl); ctx.clip(); W('#ffb060', 0, 0); ctx.restore(); } }
   txt(T('sub'), 52, 196, 20, '#ffd23f', 'left', 700);
-  TITLE_ITEMS.forEach((it, i) => { const on = G.sel === i; const s = it === 'start' ? T('start') : it === 'ach' ? T('trT') + ' · ' + trN() + '/99' : it === 'dash' ? dashLabel() : it === 'cam' ? camLabel() : it === 'doors' ? doorsLabel() : it === 'mode' ? modeLabel() : it === 'mus' ? 'MUSIQUE : ' + (Save.d.nomus ? 'OFF' : 'ON') : it === 'lux' ? 'LUMIÈRE : ' + (Save.d.nolux ? 'CLASSIQUE' : 'NEUVE') : T('vib') + ' : ' + [T('rOff'), T('rSoft'), T('rStrong')][Save.d.rumble], y = TITLE_Y[i];
-    if (i === 2) txt(T('opts'), 64, 297, 15, '#ffd23f', 'left', 800, MONO);
-    if (on) { ctx.fillStyle = '#ff8a2a'; ctx.fillRect(52, y - 14, 480, 28); } txt((on ? '▶ ' : '   ') + s, 64, y, i ? 18 : 22, on ? '#1a0d08' : '#f4f7fa', 'left', 800, MONO); });
+  TITLE_ITEMS.forEach((it, i) => { const on = G.sel === i && !G.opt, s = it === 'start' ? T('start') : it === 'ach' ? T('trT') + ' · ' + trN() + '/99' : 'LES SWITCHES · options', y = TITLE_Y[i];
+    if (on) { ctx.fillStyle = '#ff8a2a'; ctx.fillRect(52, y - 14, 480, 28); } else if (G.opt && G.sel === i) { ctx.strokeStyle = '#ff8a2a'; ctx.lineWidth = 2; ctx.strokeRect(53, y - 13, 478, 26); } txt((on ? '▶ ' : '   ') + s, 64, y, i ? 18 : 22, on ? '#1a0d08' : '#f4f7fa', 'left', 800, MONO); });
+  if (G.opt) switchPanel();
   const [ps, pc] = padStatus(); txt(ps, 52, VH - 54, 15, pc, 'left', 800, MONO);
   if (!Audio.ac || Audio.ac.state !== 'running') txt(T('snd'), VW - 24, VH - 54, 14, '#ffd27a', 'right', 700, MONO);
   txt('LES PRODUCTIONS MAISON PERRON · ' + T('v01'), 52, VH - 28, 13, '#9aa6c8', 'left', 700, MONO);
+}
+// the options, as the switch panel bolted under a plow truck's dash: one rocker per option, a lamp when it's on
+function switchPanel() {
+  const X = 548, Y = 212, W = 380, RH = 33, R = TITLE_OPTS, H = 58 + R.length * RH + 30, t = G.t;
+  ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.fillRect(X + 6, Y + 8, W, H); ctx.fillStyle = '#2a2f38'; ctx.fillRect(X, Y, W, H); ctx.fillStyle = '#3a414c'; ctx.fillRect(X, Y, W, 3); ctx.fillStyle = '#14171c'; ctx.fillRect(X, Y + H - 3, W, 3);
+  ctx.save(); ctx.beginPath(); ctx.rect(X, Y + 6, W, 12); ctx.clip(); for (let k = -1; k < W / 16 + 1; k++) { ctx.fillStyle = k % 2 ? '#1a1a1e' : '#ffc82a'; ctx.beginPath(); ctx.moveTo(X + k * 16, Y + 18); ctx.lineTo(X + k * 16 + 12, Y + 6); ctx.lineTo(X + k * 16 + 28, Y + 6); ctx.lineTo(X + k * 16 + 16, Y + 18); ctx.fill(); } ctx.restore();
+  for (const [a, b] of [[10, 28], [W - 10, 28], [10, H - 12], [W - 10, H - 12]]) { ctx.fillStyle = '#8a929c'; ctx.beginPath(); ctx.arc(X + a, Y + b, 4, 0, TAU); ctx.fill(); ctx.fillStyle = '#3a414c'; ctx.fillRect(X + a - 3, Y + b - 0.5, 6, 1.5); }
+  txt('LE PANNEAU DES SWITCHES', X + 26, Y + 40, 15, '#ffc82a', 'left', 800, MONO);
+  const V = { dash: [dashStyle() ? 1 : 0, 'DASH', dashLabel().split(' : ')[1]], rumble: [Save.d.rumble / 2, 'VIBRATIONS', [T('rOff'), T('rSoft'), T('rStrong')][Save.d.rumble]], cam: [dynCam() ? 1 : 0, T('camL'), dynCam() ? T('camDyn') : T('camFix')], doors: [doorsOn() ? 1 : 0, 'ALLEY INDICATOR', doorsOn() ? 'ON' : 'OFF'], mode: [Save.d.easy === true ? 1 : 0, T('modeL'), Save.d.easy === true ? T('modeE') : T('modeN')], mus: [Save.d.nomus ? 0 : 1, 'MUSIQUE', Save.d.nomus ? 'OFF' : 'ON'], lux: [Save.d.nolux ? 0 : 1, 'LUMIÈRE', Save.d.nolux ? 'CLASSIQUE' : 'NEUVE'] };
+  R.forEach((k, i) => { const [p, lab, val] = V[k], y = Y + 58 + i * RH, on = G.optSel === i; if (on) { ctx.fillStyle = '#ff8a2a'; ctx.fillRect(X + 8, y - 4, W - 16, RH - 3); }
+    // the rocker: a housing, the paddle leaning left or right, a lamp
+    ctx.fillStyle = '#0c0e12'; ctx.fillRect(X + 20, y, 44, 22); ctx.fillStyle = '#4a525e'; ctx.fillRect(X + 22 + p * 20, y + 2, 20, 18); ctx.fillStyle = '#6a7482'; ctx.fillRect(X + 22 + p * 20, y + 2, 20, 4); ctx.fillStyle = p > 0 ? (p < 1 ? '#ffc82a' : '#6cf08a') : '#3a1a16'; ctx.beginPath(); ctx.arc(X + 76, y + 11, 5, 0, TAU); ctx.fill(); if (p > 0) { ctx.fillStyle = p < 1 ? 'rgba(255,200,42,.25)' : 'rgba(108,240,138,.25)'; ctx.beginPath(); ctx.arc(X + 76, y + 11, 9 + Math.sin(t * 4 + i), 0, TAU); ctx.fill(); }
+    txtFit(String(lab).toUpperCase(), X + 94, y + 12, 14, on ? '#1a0d08' : '#f4f7fa', 150, 800, MONO); txtFit(String(val).toUpperCase(), X + W - 22 - 110, y + 12, 13, on ? '#1a0d08' : '#ffc82a', 110, 800, MONO); });
+  txt(kbz('◄ ► changer · ○ fermer'), X + W - 20, Y + H - 14, 13, '#aeb8c6', 'right', 700);
 }
 // ── the three save slots ──
 function openSlots() { G.state = 'slots'; G.slotSel = Save.d.cur || 0; G.wipe = -1; G.nights = [0, 1, 2].map((i) => Night.peek(i)); slotMaps(); }
