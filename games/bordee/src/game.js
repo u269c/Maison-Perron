@@ -184,10 +184,9 @@ function update(dt) {
   voiceStep(dt);
   // spray from the trailing end of the blade
   const P = Truck;
-  if (P.down && P.bl === 1 && P.v > 2 && Math.abs(P.ang) > 0.12) { const g = bladeGeom(P.x, P.y, P.th, P.ang, TRK.L / 2 + 9, BH), side = P.ang > 0 ? 1 : -1, ex = side > 0 ? g.bx : g.ax, ey = side > 0 ? g.by : g.ay, sp = P.v * (0.4 + Math.abs(Math.sin(P.ang)));
-    for (let k = 0; k < 3; k++) G.parts.push({ kind: 'spray', x: ex, y: ey, vx: g.rx * side * sp * PXM * (0.5 + Math.random()) + g.fx * P.v * PXM * 0.5, vy: g.ry * side * sp * PXM * (0.5 + Math.random()) + g.fy * P.v * PXM * 0.5, t: 0.25 + Math.random() * 0.2 }); }
-  for (const p of G.parts) { p.t -= dt; if (p.vx != null) { p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 0.9; p.vy *= 0.9; } }
-  G.parts = G.parts.filter((p) => p.t > 0).slice(-400);
+  bladeSpray(dt); exhaust(dt);
+  for (const p of G.parts) { p.t -= dt; if (p.vx != null) { p.x += p.vx * dt; p.y += p.vy * dt; const f = p.z != null ? 0.97 : 0.9; p.vx *= f; p.vy *= f; } if (p.z != null) { p.z += p.vz * dt; p.vz -= 150 * dt; if (p.z < 0) p.t = 0; } }
+  G.parts = G.parts.filter((p) => p.t > 0).slice(-900);
   G.lead = lerp(G.lead || 0, clamp(Math.cos(P.th) * P.v * 14, -200, 200), clamp(dt * 1.2, 0, 1)); G.camX = lerp(G.camX, clamp(P.x - VW / 2 + G.lead, 0, WW - VW), clamp(dt * 4, 0, 1)); G.shake *= Math.pow(0.02, dt);
 }
 const TITLE_ITEMS = ['start', 'ach', 'dash', 'rumble', 'cam', 'doors', 'mode', 'mus'];   // Commencer, then Options
@@ -250,7 +249,7 @@ function drawScene(withTruck = true) {
   drawNids(cam); drawSnow(cx0); ctx.drawImage(SC, 0, 0, SC.width, SC.height, -off, 0, SC.width * CS, SC.height * CS);
   // oil from a burst hose
   for (const p of G.parts) if (p.kind === 'oil') { ctx.fillStyle = 'rgba(40,30,20,0.55)'; ctx.fillRect(p.x - cam, p.y, 3, 2); }
-  drawNidsTop(cam); drawDamageGround(cam); drawSites(cam); drawStairs(cam); drawCans(cam);
+  wisps(cam); drawNidsTop(cam); drawDamageGround(cam); drawSites(cam); drawStairs(cam); drawCans(cam);
   // cars and their snow
   for (const c of World.cars) {
     if (c.x + c.w < cam - 10 || c.x > cam + VW + 10) continue; const x = c.x - cam;
@@ -277,23 +276,23 @@ function drawScene(withTruck = true) {
   drawCones(cam); convSigns(cam); drawLife(cam); drawAide(cam);
   if (withTruck) { if (G.state === 'play') camLines(cam); drawTruck(cam); }
   drawDamageParts(cam);
-  for (const p of G.parts) { if (p.kind === 'spray') { ctx.fillStyle = 'rgba(244,248,255,0.95)'; ctx.fillRect(p.x - cam, p.y, 2, 2); } else if (p.kind === 'puff') { ctx.fillStyle = `rgba(200,200,210,${p.t})`; ctx.fillRect(p.x - cam, p.y, 3, 3); } }
-  drawSigns(cam); ctx.drawImage(Bake.over, cam, 0, VW, VH, 0, 0, VW, VH);
+  partsDraw(cam); breaths(cam);
+  drawSigns(cam); ctx.drawImage(Bake.over, cam, 0, VW, VH, 0, 0, VW, VH); roofSteam(cam);
   // night: ambient + lamps + headlights, multiplied in
   lx.globalCompositeOperation = 'source-over'; lx.fillStyle = ambOf(); lx.fillRect(0, 0, VW, VH);
   lx.globalCompositeOperation = 'lighter'; { const bo = blackout(); if (Dw.on) lx.globalAlpha = 1 - 0.85 * Dw.sun; else if (bo > 0) lx.globalAlpha = 1 - bo * (0.93 + 0.07 * Math.sin(G.t * 31) * (bo < 1 ? 6 : 0)); } lx.drawImage(Bake.light, cam, 0, VW, VH, 0, 0, VW, VH);
-  if (!Dw.on) lx.globalAlpha = 1; if (withTruck) truckLights(lx, cam); lx.globalAlpha = 1;
+  lx.globalAlpha = 1; lampsOut(lx, cam); if (withTruck) truckLights(lx, cam); lx.globalAlpha = 1; dawnWash(lx);
   lifeLights(lx, cam); aideLights(lx, cam); aurora(lx, cam); coneyLights(lx, cam);
   drawDamageLights(lx, cam);
   for (const a of G.agents) if (a.kind === 'plow') { const x = a.x - cam, fx = x + a.dir * (a.w / 2 + 6); headCone(lx, fx, a.y, (a.dir > 0 ? 0 : Math.PI) + (a.th || 0), 200, 0.75); amber(lx, x + a.dir * 18, a.y, 90, 0.5 + 0.5 * Math.sin(G.t * 9)); }
   ctx.globalCompositeOperation = 'multiply'; ctx.drawImage(LC, 0, 0); ctx.globalCompositeOperation = 'source-over';
-  { const bo = blackout(); if (bo < 1) { ctx.globalAlpha = 1 - bo; ctx.drawImage(Bake.emis, cam, 0, VW, VH, 0, 0, VW, VH); ctx.globalAlpha = 1; } } drawWindows(cam); coneyEmis(cam);
-  if (withTruck) truckEmis(cam);
+  { const bo = blackout(); if (bo < 1) { ctx.globalAlpha = 1 - bo; ctx.drawImage(Bake.emis, cam, 0, VW, VH, 0, 0, VW, VH); ctx.globalAlpha = 1; } } lampHeads(cam); drawWindows(cam); coneyEmis(cam);
+  if (withTruck) truckEmis(cam); sprayGlow(cam);
   drawDamageGlow(cam); if (withTruck && !Dw.on) { drawDoors(cam); drawSigs(cam); drawJobs(cam); drawPops(cam); }
   if (withTruck && G.coach && G.coach.stage < 4) coachArrow(cam);
   for (const p of G.parts) if (p.kind === 'bang') { ctx.fillStyle = `rgba(255,90,70,${clamp(p.t, 0, 1)})`; ctx.font = '900 22px ' + UIF; ctx.textAlign = 'center'; ctx.fillText('!', p.x - cam, p.y - 6 - (1.6 - p.t) * 20); ctx.textAlign = 'left'; }
   // falling snow
-  fallingSnow();
+  fallingSnow2();
 }
 // every flake has its own size, speed, sway and, each time it comes back to the top, a new place to fall from; the wind gusts
 // carry them all, the near ones more. How thick it falls follows the storm and eases in and out

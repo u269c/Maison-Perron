@@ -59,7 +59,7 @@ function capSprite(r, pad) {
 // ── baking ─────────────────────────────────────────────────────────────
 const Bake = {};
 function bakeWorld() {
-  Bake.wins = []; Bake.doors = []; Bake.shops = [];
+  Bake.wins = []; Bake.doors = []; Bake.shops = []; Bake.vents = [];
   const [base, b] = mk(WW, WH), [emis, e] = mk(WW, WH), [light, l] = mk(WW, WH), [over, o] = mk(WW, WH);
   Bake.base = base; Bake.emis = emis; Bake.light = light; Bake.over = over;
   rnd = mulberry(4242);
@@ -136,7 +136,29 @@ function roof(b, e, l, x, y, w, h, north, seed) {
     if (kind === 0) { F(vx + 2, vy + 2, 10, 10, 'rgba(20,24,40,0.3)'); F(vx, vy, 10, 10, 'rgb(140,70,52)'); F(vx + 2, vy + 2, 6, 6, 'rgb(24,20,22)'); snowline(b, vx, vy, 10, 2, r); }
     else if (kind === 1) { F(vx - 2, vy - 2, 10, 10, 'rgba(70,68,74,0.6)'); F(vx, vy, 6, 6, 'rgb(150,156,166)'); F(vx + 1, vy + 1, 4, 4, 'rgb(70,76,86)'); }
     else { F(vx, vy, 14, 10, 'rgb(200,206,214)'); F(vx + 2, vy + 2, 10, 6, 'rgb(70,90,120)'); }
+    if (kind < 2 && r() < 0.6) Bake.vents.push({ x: vx + (kind ? 3 : 5), y: vy + 3, k: kind === 0, h: r() });
   }
+  roofLife(b, e, l, x, y, w, h, north, r);
+}
+// what the decades leave on a roof: antennas, then dishes, then panels; skylights with somebody still up; tracks in the snow
+function roofLife(b, e, l, x, y, w, h, north, r) {
+  const a = ageNow(), F = (p, q, ww, hh, col, c = b) => { c.fillStyle = col; c.fillRect(p | 0, q | 0, ww | 0, hh | 0); }, sh = 'rgba(40,52,96,0.3)', y0 = y + (north ? 4 : 10), hh = h - (north ? 12 : 40); if (hh < 14 || w < 40) return;
+  // drifts against the parapets, a long blue shadow under the street-side wall
+  if (!north) { F(x + 3, y + 3, w - 6, 5, 'rgba(60,76,130,0.28)'); F(x + 3, y + 8, w - 6, 3, 'rgba(60,76,130,0.12)'); } for (let i = 0; i < w / 26; i++) { const dx = x + 6 + r() * (w - 40), dy = y0 + r() * hh, dw = 14 + r() * 30; F(dx, dy, dw, 2, 'rgba(250,252,255,0.75)'); F(dx + 2, dy + 2, dw, 2, 'rgba(60,76,130,0.16)'); }
+  const n = Math.max(1, Math.round(w / (north ? 90 : 46))), spot = () => [x + 10 + r() * (w - 44), y0 + r() * Math.max(1, hh - 24)];
+  for (let i = 0; i < n; i++) { const [px, py] = spot(), u = r();
+    if (u < (a < 2 ? 0.34 : a < 4 ? 0.2 : 0.05)) {   // a TV antenna and its shadow on the snow
+      F(px + 5, py + 4, 26, 1, sh); for (const q of [0, 6, 12, 18]) F(px + 7 + q, py + 1, 1, 7, sh); F(px, py, 2, 2, 'rgb(40,42,50)'); F(px + 1, py - 1, 24, 1, 'rgb(170,176,186)'); for (const q of [0, 6, 12, 18]) F(px + 3 + q, py - 5 + q / 6, 1, 9 - q / 3, 'rgb(170,176,186)'); }
+    else if (u < 0.5) {   // a skylight; some have a light on
+      const on = r() < 0.55, c = r() < 0.5 ? [255, 214, 140] : [190, 214, 255]; F(px + 2, py + 2, 18, 13, sh); F(px, py, 18, 13, 'rgb(74,70,72)'); F(px + 2, py + 2, 14, 9, on ? 'rgb(70,60,40)' : 'rgb(40,52,76)'); F(px + 8, py + 2, 2, 9, 'rgb(74,70,72)'); if (on) { F(px + 2, py + 2, 6, 9, rgb(c), e); F(px + 10, py + 2, 6, 9, rgb(c), e); lamp(l, px + 9, py + 6, 44, c.map((v) => v / 255), 0.42); } else F(px + 3, py + 3, 3, 2, 'rgb(96,120,160)'); snowline(b, px, py, 18, 2, r); }
+    else if (u < 0.62 && a >= 2) { F(px + 3, py + 3, 20, 14, sh); F(px, py, 20, 14, 'rgb(176,180,186)'); F(px + 1, py + 1, 18, 2, 'rgb(236,240,248)'); b.fillStyle = 'rgb(60,64,74)'; b.beginPath(); b.arc(px + 10, py + 8, 5, 0, TAU); b.fill(); F(px + 9, py + 4, 2, 9, 'rgb(130,136,146)'); F(px + 6, py + 7, 9, 2, 'rgb(130,136,146)'); Bake.vents.push({ x: px + 10, y: py + 6, k: false, h: r() }); }   // an air conditioner that someone forgot to cover
+    else if (u < 0.74 && a >= 3) { F(px + 4, py + 5, 14, 5, sh); b.fillStyle = 'rgb(200,204,212)'; b.beginPath(); b.ellipse(px + 7, py + 4, 7, 5, 0.4, 0, TAU); b.fill(); b.fillStyle = 'rgb(150,156,168)'; b.beginPath(); b.ellipse(px + 8, py + 5, 4, 3, 0.4, 0, TAU); b.fill(); F(px + 7, py + 3, 6, 1, 'rgb(60,62,70)'); F(px + 12, py + 2, 2, 2, 'rgb(60,62,70)'); }   // the dish
+    else if (u < 0.9 && a >= 5 && w > 90) { const cols = 3 + (r() * 3 | 0); F(px + 3, py + 3, cols * 13, 22, sh); for (let i2 = 0; i2 < cols; i2++) for (let j = 0; j < 2; j++) { F(px + i2 * 13, py + j * 11, 12, 10, 'rgb(28,44,84)'); F(px + i2 * 13 + 1, py + j * 11 + 1, 10, 1, 'rgb(70,100,160)'); F(px + i2 * 13 + 6, py + j * 11, 1, 10, 'rgb(50,70,120)'); if (r() < 0.45) F(px + i2 * 13, py + j * 11 + 5 + r() * 3, 12, 5, 'rgb(232,238,248)'); } }   // solar panels, half under the snow
+    else if (u < 0.82 && a < 2) { F(px + 2, py + 2, 16, 12, sh); F(px, py, 16, 12, 'rgb(120,92,62)'); for (let q = 2; q < 15; q += 3) F(px + q, py + 2, 1, 8, 'rgb(60,46,34)'); F(px, py, 16, 2, 'rgb(236,240,248)'); }   // the pigeon coop
+    else if (!north) { let fx = px, fy = py; const d = r() * TAU; for (let q = 0; q < 12 + r() * 14; q++) { F(fx, fy, 2, 3, 'rgba(70,86,140,0.4)'); fx += Math.cos(d) * 6 + (q % 2 ? 2 : -2) * Math.sin(d); fy += Math.sin(d) * 6 - (q % 2 ? 2 : -2) * Math.cos(d); if (fx < x + 6 || fx > x + w - 8 || fy < y0 || fy > y0 + hh) break; } }   // somebody went up: tracks
+  }
+  // the lights someone strung on a terrasse, from the nineties on
+  if (!north && a >= 3 && w > 110 && r() < 0.4) { const tx = x + 12 + r() * (w - 100), ty = y0 + 8 + r() * Math.max(1, hh - 60), C = ['rgb(255,214,140)', 'rgb(255,120,110)', 'rgb(140,220,255)', 'rgb(160,255,170)']; F(tx, ty, 70, 40, 'rgba(120,92,62,0.55)'); for (let q = 2; q < 70; q += 6) F(tx + q, ty, 1, 40, 'rgba(60,46,34,0.4)'); F(tx, ty, 70, 3, 'rgb(236,240,248)'); for (let q = 0; q < 9; q++) { const lx1 = tx + 3 + q * 8, ly = ty - 2 + Math.sin(q / 8 * Math.PI) * 5; F(lx1, ly, 2, 2, C[q % 4], e); } lamp(l, tx + 35, ty + 10, 60, [1, 0.8, 0.55], 0.4); F(tx + 44, ty + 16, 12, 12, 'rgb(90,70,50)'); F(tx + 20, ty + 22, 8, 8, 'rgb(236,240,248)'); }
 }
 function facade(b, e, l, x, y, w, h, c, floors, shop, seed) {
   const r = mulberry(seed), F = (a, cc, ww, hh, col, ctx = b) => { ctx.fillStyle = typeof col === 'string' ? col : rgb(col); ctx.fillRect(a, cc, ww, hh); };

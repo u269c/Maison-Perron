@@ -43,7 +43,7 @@ function dawnStep(dt, inp) {
   const k = clamp(dt * (W.i < 0 ? 1.6 : 6), 0, 1); W.cx = lerp(W.cx, tx, k); W.cy = lerp(W.cy, ty, k); W.z = lerp(W.z, tz, clamp(dt * 3, 0, 1)); G.camX = clamp(W.cx - VW / 2, 0, WW - VW);
   if (inp.e.x || inp.e.o) { if (last && W.st > 0.45) { Dw.on = false; G.state = 'report'; Audio.blip(); } else if (!last && W.t > 0.55) { for (const d of W.D.list) dawnPay(d, true); W.i = W.tour.length; W.st = 1e-6; W.sun = 1; Audio.blip(); } }
 }
-const ambOf = () => { if (Dw.on) { const k = Dw.sun; return `rgb(${lerp(92, 222, k) | 0},${lerp(96, 204, k) | 0},${lerp(140, 212, k) | 0})`; } const k = clamp((G.min - 465) / 75, 0, 1); const B = AMB0[ageNow()]; return k <= 0 ? `rgb(${B[0]},${B[1]},${B[2]})` : `rgb(${lerp(B[0], 92, k * k) | 0},${lerp(B[1], 96, k * k) | 0},${lerp(B[2], 140, k * k) | 0})`; };   // the sky pales over the last hour
+const ambOf = () => { if (Dw.on) { const k = Dw.sun; return `rgb(${lerp(DAWN1[0], 230, k) | 0},${lerp(DAWN1[1], 208, k) | 0},${lerp(DAWN1[2], 206, k) | 0})`; } const B = dawnAmb(AMB0[ageNow()]); return `rgb(${B[0] | 0},${B[1] | 0},${B[2] | 0})`; };   // the sky pales over the last hour
 function paperStrip(h) { const y = VH - h; ctx.drawImage(cached('strip' + h, VW, h + 6, () => { fill(0, 2, VW, h + 4, 'rgba(0,0,0,.4)'); fill(0, 6, VW, h, '#efe2c2'); fill(0, 6, VW, 3, '#8a5a2a'); grain(0, 9, VW, h, 500, '140,100,50', 9, 0.08); }), 0, y - 6); return y; }
 function dawnScreen() {
   const W = Dw, sw = VW / W.z, sh = VH / W.z, cx = clamp(W.cx - G.camX, sw / 2, VW - sw / 2), cy = clamp(W.cy, sh / 2, VH - sh / 2 + 40), last = W.i >= W.tour.length;
