@@ -1,4 +1,8 @@
 // ── LUX ────────────────────────────────────────────────────────────────
+// take a lamp's light out of the light canvas (it is out, it blinks, the pole is down): its own pool, shadows included
+function lampCut(l, p, x, y) { if (LUX.on) return; const A = LAMPS[ageNow()]; l.globalCompositeOperation = 'difference'; lampG(l, x, y, 150, A[0], A[1]); l.globalCompositeOperation = 'lighter'; }
+// the new light: every lamp that is on adds its own pool, already cut by the shadows of what stands in it
+function luxLamps(l, cam) { if (!LUX.on) return; if (!Bake.lux) luxBake(); for (const p of World.poles) { if (p.down || !p.pool) continue; const L1 = poleLamp(p), x = L1.x - cam; if (x < -160 || x > VW + 160 || lampOff(p)) continue; if (p.flick && (Math.sin(G.t * 23 + p.x) > 0.2 || Math.random() < 0.15)) continue; l.drawImage(p.pool, Math.round(x - 150), Math.round(L1.y - 150)); } }
 // The second light: a darker night with pools of light, shadows cast by every lamp, wet asphalt that mirrors the lights, halos,
 // sparkle and glow. Nearly all of it is painted once when the street is baked; a frame only adds a handful of drawImage.
 const LUX = { f: null, get on() { return this.f != null ? this.f : !(Save.d && Save.d.nolux); }, set on(v) { this.f = v; } };   // on unless the title menu says « LUMIÈRE : CLASSIQUE »
@@ -9,11 +13,14 @@ function luxBake() {
   for (const w of Bake.wins || []) if (w.lit && w.y > Y.face - 46) lamp(l, w.x + 6, Y.face + yo(clamp(w.x, 0, WW - 1)) + 12, 54, [1, 0.76, 0.46], 0.34);
   for (const s of Bake.shops || []) for (const k of [0.3, 0.7]) lamp(l, s.x + s.w * k, Y.face + yo(clamp(s.x | 0, 0, WW - 1)) + 20, 84, [1, 0.8, 0.5], 0.36);
   // what stands in a lamp's pool throws a shadow away from it
-  for (const p of World.poles) { const L1 = poleLamp(p); l.save(); l.beginPath(); l.arc(L1.x, L1.y, 150, 0, TAU); l.clip(); l.globalCompositeOperation = 'multiply'; l.filter = 'blur(3px)'; l.fillStyle = 'rgb(92,100,126)'; l.strokeStyle = 'rgb(92,100,126)';
-    for (const c of World.cars) { if (Math.abs(c.x + c.w / 2 - L1.x) > 210 || Math.abs(c.y + c.h / 2 - L1.y) > 170) continue; const P = [[c.x, c.y], [c.x + c.w, c.y], [c.x + c.w, c.y + c.h], [c.x, c.y + c.h]], F = P.map(([a, b]) => { const d = Math.hypot(a - L1.x, b - L1.y) || 1, e = clamp(d * 0.5, 12, 64); return [a + (a - L1.x) / d * e, b + (b - L1.y) / d * e]; }); quad(l, F); for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; quad(l, [P[i], P[j], F[j], F[i]]); } }
-    const stick = (bx, by, w) => { const d = Math.hypot(bx - L1.x, by - L1.y); if (d < 10 || d > 190) return; const e = Math.min(d * 0.9, 120); l.lineWidth = w; l.beginPath(); l.moveTo(bx, by); l.lineTo(bx + (bx - L1.x) / d * e, by + (by - L1.y) / d * e); l.stroke(); };
+  // Each lamp gets a mask of the shadows it throws (white = lit). Its pool of light times that mask is kept on the pole and added
+  // live while the lamp is on: a lamp that goes out, blinks or is knocked down takes its light and its shadows with it
+  const A0 = LAMPS[ageNow()];
+  for (const p of World.poles) { const L1 = poleLamp(p), [m, mx] = mk(300, 300), ox = L1.x - 150, oy = L1.y - 150; mx.fillStyle = '#fff'; mx.fillRect(0, 0, 300, 300); mx.filter = 'blur(3px)'; mx.fillStyle = 'rgb(92,100,126)'; mx.strokeStyle = 'rgb(92,100,126)'; mx.translate(-ox, -oy);
+    for (const c of World.cars) { if (Math.abs(c.x + c.w / 2 - L1.x) > 210 || Math.abs(c.y + c.h / 2 - L1.y) > 170) continue; const P = [[c.x, c.y], [c.x + c.w, c.y], [c.x + c.w, c.y + c.h], [c.x, c.y + c.h]], F = P.map(([a, b]) => { const d = Math.hypot(a - L1.x, b - L1.y) || 1, e = clamp(d * 0.5, 12, 64); return [a + (a - L1.x) / d * e, b + (b - L1.y) / d * e]; }); quad(mx, F); for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; quad(mx, [P[i], P[j], F[j], F[i]]); } }
+    const stick = (bx, by, w) => { const d = Math.hypot(bx - L1.x, by - L1.y); if (d < 10 || d > 190) return; const e = Math.min(d * 0.9, 120); mx.lineWidth = w; mx.beginPath(); mx.moveTo(bx, by); mx.lineTo(bx + (bx - L1.x) / d * e, by + (by - L1.y) / d * e); mx.stroke(); };
     for (const t of World.trees || []) stick(t.x, t.y + yo(clamp(t.x | 0, 0, WW - 1)), 5); for (const q of World.poles) if (q !== p) stick(q.x, q.y, 2); for (const h of World.hydrants || []) stick(h.x, h.y, 4);
-    l.restore(); }
+    const [pc, px] = mk(300, 300); lampG(px, 150, 150, 150, A0[0], A0[1]); px.globalCompositeOperation = 'multiply'; px.drawImage(m, 0, 0); p.pool = pc; }
   l.filter = 'none'; l.globalCompositeOperation = 'lighter';
   // the glow of everything that shines
   { const [g, gx] = mk(WW, VH); gx.filter = 'blur(5px)'; gx.drawImage(Bake.emis, 0, 0); gx.filter = 'blur(18px)'; gx.globalAlpha = 0.9; gx.drawImage(Bake.emis, 0, 0); X.plain = (() => { const [c0, x0] = mk(WW, VH); x0.drawImage(Bake.emis, 0, 0); return c0; })(); const e = Bake.emis.getContext('2d'); e.globalCompositeOperation = 'destination-over'; e.globalAlpha = 0.6; e.drawImage(g, 0, 0); e.globalAlpha = 1; e.globalCompositeOperation = 'source-over'; }

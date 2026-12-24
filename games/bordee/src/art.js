@@ -100,7 +100,7 @@ function bakeWorld() {
   for (const p of World.poles) {
     F(p.x - 3, p.y - 3, 6, 6, [86, 66, 48]); F(p.x - 2, p.y - 2, 4, 4, [110, 84, 60]);
     const ay = p.side === 'n' ? 1 : -1, hy = p.y + ay * 26; F(p.x - 1, Math.min(p.y, hy), 2, 26, [70, 72, 78], o); F(p.x - 4, hy - 2, 8, 4, [150, 154, 160], o); F(p.x - 3, hy - 1, 6, 2, LAMPS[ageNow()][2], e);
-    lamp(l, p.x, hy + ay * 12, 150, ...LAMPS[ageNow()]);   // mercury, sodium or LED
+    if (!LUX.on) lamp(l, p.x, hy + ay * 12, 150, ...LAMPS[ageNow()]);   // mercury, sodium or LED. With the new light each lamp is added live, with its shadows (lux.js)
   }
   for (const side of ['n', 's']) { const ps = World.poles.filter((p) => p.side === side); for (let i = 0; i + 1 < ps.length; i++) for (const off of [-2, 1]) wire(o, ps[i].x, ps[i].y + off, ps[i + 1].x, ps[i + 1].y + off); }
   for (const h of World.hydrants) { F(h.x - 3, h.y - 3, 7, 7, [150, 28, 28]); F(h.x - 2, h.y - 2, 5, 5, [214, 48, 40]); F(h.x - 1, h.y - 1, 2, 2, [240, 230, 220]); }

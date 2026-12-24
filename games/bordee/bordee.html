@@ -24,7 +24,7 @@ canvas{image-rendering:pixelated;image-rendering:crisp-edges;display:block}
 // ── LA GRANDE EMBORDÉE · Les Productions Maison Perron ─────────────────────
 // Act I slice: the first storm of winter 1965–66, rue Masson, one pickup, twelve driveways.
 // Everything is drawn in code and every sound is synthesized live. One file, no dependencies.
-const VERSION = '1.3.1';
+const VERSION = '1.3.2';
 const VW = 960, VH = 540;                 // the screen, in game pixels
 let DRY = false;                          // true while the game tries an answer on a copy of your life (choices.js)
 const PXM = 16;                           // pixels per metre
@@ -56,7 +56,7 @@ const TXT = {
     dashL: 'DASH', dash0: 'FORD 65', dash1: 'GRAPPE RADIALE',
     rOff: 'OFF', rSoft: 'SOFT', rStrong: 'FULL PIN', press: 'Pèse sur ✕',
     padOk: 'CONTROLLER OK', padNone: 'CONTROLLER : PÈSE SUR UN PITON', padFocus: 'CONTROLLER : CLIQUE DANS LA GAME D\'ABORD', padBlocked: 'CONTROLLER : BLOQUÉ PAR CETTE PAGE',
-    v01: 'v1.3.1 · toute l\'embordée',
+    v01: 'v1.3.2 · toute l\'embordée',
     introT: 'HIVER 1965–66',
     intro: ['Gérard Perron a 34 ans, un pick-up usagé, une blade droite pis {Nw} clients sur {st}.',
       'Il neige depuis le souper. Le monde part travailler à 7 h. Leurs driveways doivent être clean.',
@@ -411,7 +411,7 @@ function bakeWorld() {
   for (const p of World.poles) {
     F(p.x - 3, p.y - 3, 6, 6, [86, 66, 48]); F(p.x - 2, p.y - 2, 4, 4, [110, 84, 60]);
     const ay = p.side === 'n' ? 1 : -1, hy = p.y + ay * 26; F(p.x - 1, Math.min(p.y, hy), 2, 26, [70, 72, 78], o); F(p.x - 4, hy - 2, 8, 4, [150, 154, 160], o); F(p.x - 3, hy - 1, 6, 2, LAMPS[ageNow()][2], e);
-    lamp(l, p.x, hy + ay * 12, 150, ...LAMPS[ageNow()]);   // mercury, sodium or LED
+    if (!LUX.on) lamp(l, p.x, hy + ay * 12, 150, ...LAMPS[ageNow()]);   // mercury, sodium or LED. With the new light each lamp is added live, with its shadows (lux.js)
   }
   for (const side of ['n', 's']) { const ps = World.poles.filter((p) => p.side === side); for (let i = 0; i + 1 < ps.length; i++) for (const off of [-2, 1]) wire(o, ps[i].x, ps[i].y + off, ps[i + 1].x, ps[i + 1].y + off); }
   for (const h of World.hydrants) { F(h.x - 3, h.y - 3, 7, 7, [150, 28, 28]); F(h.x - 2, h.y - 2, 5, 5, [214, 48, 40]); F(h.x - 1, h.y - 1, 2, 2, [240, 230, 220]); }
@@ -1519,7 +1519,7 @@ function lampG(l, x, y, r, c, I) { const g = l.createRadialGradient(x, y, 0, x, 
 const poleLamp = (p) => { const ay = p.side === 'n' ? 1 : -1; return { x: p.x, y: p.y + ay * 38 }; };
 function snapPole(p) {
   if (p.down) return; p.down = true; p.flick = false; Dmg.patched = true;
-  const L = poleLamp(p), l = Bake.light.getContext('2d'); l.globalCompositeOperation = 'difference'; lampG(l, L.x, L.y, 150, LAMPS[ageNow()][0], LAMPS[ageNow()][1]); l.globalCompositeOperation = 'lighter';
+  const L = poleLamp(p), l = Bake.light.getContext('2d'); lampCut(l, p, L.x, L.y);
   const ay = p.side === 'n' ? 1 : -1, hy = p.y + ay * 26, o = Bake.over.getContext('2d'), e = Bake.emis.getContext('2d');
   o.clearRect(p.x - 40, Math.min(p.y, hy) - 6, 80, 34); e.clearRect(p.x - 5, hy - 3, 10, 6);
   // the pole lies across the sidewalk, away from the street; the wires sag down to it
@@ -1610,7 +1610,7 @@ function drawDamageParts(cam) {   // under the lighting: dust, chips, snow, tras
   }
 }
 function drawDamageLights(l, cam) {   // in the light buffer: flickering lamps, arcing wires
-  for (const p of World.poles) if (p.flick && !p.down && (Math.sin(G.t * 23 + p.x) > 0.2 || Math.random() < 0.15)) { const L = poleLamp(p), x = L.x - cam; if (x < -160 || x > VW + 160) continue; l.globalCompositeOperation = 'difference'; lampG(l, x, L.y, 150, LAMPS[ageNow()][0], LAMPS[ageNow()][1]); l.globalCompositeOperation = 'lighter'; }
+  for (const p of World.poles) if (p.flick && !p.down && (Math.sin(G.t * 23 + p.x) > 0.2 || Math.random() < 0.15)) { const L = poleLamp(p), x = L.x - cam; if (x < -160 || x > VW + 160) continue; lampCut(l, p, x, L.y); }
   for (const a of Dmg.arcs) if (a.flash > 0) { const g = l.createRadialGradient(a.x - cam, a.y, 0, a.x - cam, a.y, 120); g.addColorStop(0, 'rgba(170,200,255,0.9)'); g.addColorStop(1, 'rgba(0,0,0,0)'); l.fillStyle = g; l.fillRect(a.x - cam - 120, a.y - 120, 240, 240); }
 }
 function drawDamageGlow(cam) {   // above the lighting: sparks, glass, the words
@@ -3603,7 +3603,7 @@ function dawnWash(l) { const k = clamp((dawnK() - 0.35) / 0.65, 0, 1) * (Dw.on ?
 // each lamp has its minute to go out, and a few never stop blinking (not the LED ones)
 const lampOff = (p) => { const k = dawnK(), th = 0.6 + lhash(p.x) * 0.34; if (k > th) return 1; if (k > th - 0.03) return Math.sin(G.t * 31 + p.x) > 0 ? 1 : 0; if (ageNow() < 5 && lhash(p.x + 7) < 0.14) { const u = (G.t * 0.21 + lhash(p.x + 3) * 9) % 1; return u < 0.035 || (u > 0.06 && u < 0.075) ? 1 : 0; } return 0; };
 function lampsOut(l, cam) {
-  if (blackout() >= 1) return; const A = LAMPS[ageNow()]; l.globalCompositeOperation = 'difference'; if (Dw.on) l.globalAlpha = 1 - 0.85 * Dw.sun;
+  if (LUX.on || blackout() >= 1) return; const A = LAMPS[ageNow()]; l.globalCompositeOperation = 'difference'; if (Dw.on) l.globalAlpha = 1 - 0.85 * Dw.sun;
   for (const p of World.poles) { if (p.down || p.flick) continue; const x = p.x - cam; if (x < -160 || x > VW + 160 || !lampOff(p)) continue; const L1 = poleLamp(p); lampG(l, x, L1.y, 150, A[0], A[1]); }
   l.globalAlpha = 1; l.globalCompositeOperation = 'lighter';
 }
@@ -3663,6 +3663,10 @@ function partsDraw(cam) {
 }
 
 // ── LUX ────────────────────────────────────────────────────────────────
+// take a lamp's light out of the light canvas (it is out, it blinks, the pole is down): its own pool, shadows included
+function lampCut(l, p, x, y) { if (LUX.on) return; const A = LAMPS[ageNow()]; l.globalCompositeOperation = 'difference'; lampG(l, x, y, 150, A[0], A[1]); l.globalCompositeOperation = 'lighter'; }
+// the new light: every lamp that is on adds its own pool, already cut by the shadows of what stands in it
+function luxLamps(l, cam) { if (!LUX.on) return; if (!Bake.lux) luxBake(); for (const p of World.poles) { if (p.down || !p.pool) continue; const L1 = poleLamp(p), x = L1.x - cam; if (x < -160 || x > VW + 160 || lampOff(p)) continue; if (p.flick && (Math.sin(G.t * 23 + p.x) > 0.2 || Math.random() < 0.15)) continue; l.drawImage(p.pool, Math.round(x - 150), Math.round(L1.y - 150)); } }
 // The second light: a darker night with pools of light, shadows cast by every lamp, wet asphalt that mirrors the lights, halos,
 // sparkle and glow. Nearly all of it is painted once when the street is baked; a frame only adds a handful of drawImage.
 const LUX = { f: null, get on() { return this.f != null ? this.f : !(Save.d && Save.d.nolux); }, set on(v) { this.f = v; } };   // on unless the title menu says « LUMIÈRE : CLASSIQUE »
@@ -3673,11 +3677,14 @@ function luxBake() {
   for (const w of Bake.wins || []) if (w.lit && w.y > Y.face - 46) lamp(l, w.x + 6, Y.face + yo(clamp(w.x, 0, WW - 1)) + 12, 54, [1, 0.76, 0.46], 0.34);
   for (const s of Bake.shops || []) for (const k of [0.3, 0.7]) lamp(l, s.x + s.w * k, Y.face + yo(clamp(s.x | 0, 0, WW - 1)) + 20, 84, [1, 0.8, 0.5], 0.36);
   // what stands in a lamp's pool throws a shadow away from it
-  for (const p of World.poles) { const L1 = poleLamp(p); l.save(); l.beginPath(); l.arc(L1.x, L1.y, 150, 0, TAU); l.clip(); l.globalCompositeOperation = 'multiply'; l.filter = 'blur(3px)'; l.fillStyle = 'rgb(92,100,126)'; l.strokeStyle = 'rgb(92,100,126)';
-    for (const c of World.cars) { if (Math.abs(c.x + c.w / 2 - L1.x) > 210 || Math.abs(c.y + c.h / 2 - L1.y) > 170) continue; const P = [[c.x, c.y], [c.x + c.w, c.y], [c.x + c.w, c.y + c.h], [c.x, c.y + c.h]], F = P.map(([a, b]) => { const d = Math.hypot(a - L1.x, b - L1.y) || 1, e = clamp(d * 0.5, 12, 64); return [a + (a - L1.x) / d * e, b + (b - L1.y) / d * e]; }); quad(l, F); for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; quad(l, [P[i], P[j], F[j], F[i]]); } }
-    const stick = (bx, by, w) => { const d = Math.hypot(bx - L1.x, by - L1.y); if (d < 10 || d > 190) return; const e = Math.min(d * 0.9, 120); l.lineWidth = w; l.beginPath(); l.moveTo(bx, by); l.lineTo(bx + (bx - L1.x) / d * e, by + (by - L1.y) / d * e); l.stroke(); };
+  // Each lamp gets a mask of the shadows it throws (white = lit). Its pool of light times that mask is kept on the pole and added
+  // live while the lamp is on: a lamp that goes out, blinks or is knocked down takes its light and its shadows with it
+  const A0 = LAMPS[ageNow()];
+  for (const p of World.poles) { const L1 = poleLamp(p), [m, mx] = mk(300, 300), ox = L1.x - 150, oy = L1.y - 150; mx.fillStyle = '#fff'; mx.fillRect(0, 0, 300, 300); mx.filter = 'blur(3px)'; mx.fillStyle = 'rgb(92,100,126)'; mx.strokeStyle = 'rgb(92,100,126)'; mx.translate(-ox, -oy);
+    for (const c of World.cars) { if (Math.abs(c.x + c.w / 2 - L1.x) > 210 || Math.abs(c.y + c.h / 2 - L1.y) > 170) continue; const P = [[c.x, c.y], [c.x + c.w, c.y], [c.x + c.w, c.y + c.h], [c.x, c.y + c.h]], F = P.map(([a, b]) => { const d = Math.hypot(a - L1.x, b - L1.y) || 1, e = clamp(d * 0.5, 12, 64); return [a + (a - L1.x) / d * e, b + (b - L1.y) / d * e]; }); quad(mx, F); for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; quad(mx, [P[i], P[j], F[j], F[i]]); } }
+    const stick = (bx, by, w) => { const d = Math.hypot(bx - L1.x, by - L1.y); if (d < 10 || d > 190) return; const e = Math.min(d * 0.9, 120); mx.lineWidth = w; mx.beginPath(); mx.moveTo(bx, by); mx.lineTo(bx + (bx - L1.x) / d * e, by + (by - L1.y) / d * e); mx.stroke(); };
     for (const t of World.trees || []) stick(t.x, t.y + yo(clamp(t.x | 0, 0, WW - 1)), 5); for (const q of World.poles) if (q !== p) stick(q.x, q.y, 2); for (const h of World.hydrants || []) stick(h.x, h.y, 4);
-    l.restore(); }
+    const [pc, px] = mk(300, 300); lampG(px, 150, 150, 150, A0[0], A0[1]); px.globalCompositeOperation = 'multiply'; px.drawImage(m, 0, 0); p.pool = pc; }
   l.filter = 'none'; l.globalCompositeOperation = 'lighter';
   // the glow of everything that shines
   { const [g, gx] = mk(WW, VH); gx.filter = 'blur(5px)'; gx.drawImage(Bake.emis, 0, 0); gx.filter = 'blur(18px)'; gx.globalAlpha = 0.9; gx.drawImage(Bake.emis, 0, 0); X.plain = (() => { const [c0, x0] = mk(WW, VH); x0.drawImage(Bake.emis, 0, 0); return c0; })(); const e = Bake.emis.getContext('2d'); e.globalCompositeOperation = 'destination-over'; e.globalAlpha = 0.6; e.drawImage(g, 0, 0); e.globalAlpha = 1; e.globalCompositeOperation = 'source-over'; }
@@ -5672,7 +5679,7 @@ function drawScene(withTruck = true) {
   drawSigns(cam); ctx.drawImage(Bake.over, cam, 0, VW, VH, 0, 0, VW, VH); roofSteam(cam);
   // night: ambient + lamps + headlights, multiplied in
   lx.globalCompositeOperation = 'source-over'; if (LUX.on) luxAmb(lx); else { lx.fillStyle = ambOf(); lx.fillRect(0, 0, VW, VH); }
-  lx.globalCompositeOperation = 'lighter'; { const bo = blackout(); if (Dw.on) lx.globalAlpha = 1 - 0.85 * Dw.sun; else if (bo > 0) lx.globalAlpha = 1 - bo * (0.93 + 0.07 * Math.sin(G.t * 31) * (bo < 1 ? 6 : 0)); } lx.drawImage(Bake.light, cam, 0, VW, VH, 0, 0, VW, VH);
+  lx.globalCompositeOperation = 'lighter'; { const bo = blackout(); if (Dw.on) lx.globalAlpha = 1 - 0.85 * Dw.sun; else if (bo > 0) lx.globalAlpha = 1 - bo * (0.93 + 0.07 * Math.sin(G.t * 31) * (bo < 1 ? 6 : 0)); } lx.drawImage(Bake.light, cam, 0, VW, VH, 0, 0, VW, VH); luxLamps(lx, cam);
   lx.globalAlpha = 1; lampsOut(lx, cam); if (withTruck) truckLights(lx, cam); lx.globalAlpha = 1; dawnWash(lx);
   lifeLights(lx, cam); aideLights(lx, cam); aurora(lx, cam); coneyLights(lx, cam);
   drawDamageLights(lx, cam);

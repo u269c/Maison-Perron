@@ -11,7 +11,7 @@ function dawnWash(l) { const k = clamp((dawnK() - 0.35) / 0.65, 0, 1) * (Dw.on ?
 // each lamp has its minute to go out, and a few never stop blinking (not the LED ones)
 const lampOff = (p) => { const k = dawnK(), th = 0.6 + lhash(p.x) * 0.34; if (k > th) return 1; if (k > th - 0.03) return Math.sin(G.t * 31 + p.x) > 0 ? 1 : 0; if (ageNow() < 5 && lhash(p.x + 7) < 0.14) { const u = (G.t * 0.21 + lhash(p.x + 3) * 9) % 1; return u < 0.035 || (u > 0.06 && u < 0.075) ? 1 : 0; } return 0; };
 function lampsOut(l, cam) {
-  if (blackout() >= 1) return; const A = LAMPS[ageNow()]; l.globalCompositeOperation = 'difference'; if (Dw.on) l.globalAlpha = 1 - 0.85 * Dw.sun;
+  if (LUX.on || blackout() >= 1) return; const A = LAMPS[ageNow()]; l.globalCompositeOperation = 'difference'; if (Dw.on) l.globalAlpha = 1 - 0.85 * Dw.sun;
   for (const p of World.poles) { if (p.down || p.flick) continue; const x = p.x - cam; if (x < -160 || x > VW + 160 || !lampOff(p)) continue; const L1 = poleLamp(p); lampG(l, x, L1.y, 150, A[0], A[1]); }
   l.globalAlpha = 1; l.globalCompositeOperation = 'lighter';
 }
