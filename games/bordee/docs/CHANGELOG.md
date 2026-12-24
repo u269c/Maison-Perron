@@ -1,5 +1,7 @@
 # La Grande Embordée: what changed
 
+New in 1.0.2: - Street signs are now street size. A parking sign panel was as wide as the truck; it is now a bit under half of that, with the post and its shadow to match. Knocking them over works as before.
+
 After 1.0.1: The game ships as its HTML file, nothing else.
 
 - The book, the album, the poster file and the four-in-one file are gone from the repository, with the scripts that made them. They're still in the history, at 7f63f21. The game itself didn't change.
