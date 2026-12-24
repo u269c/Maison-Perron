@@ -1,4 +1,4 @@
-// ── CONEY ISLAND · signs, cones and holes ──────────────────────────────────────────────────
+// ── MONTREAL · signs, cones and holes ──────────────────────────────────────────────────
 // The city used to be called Montréal. Nothing here is on the snow plan: the signs contradict each other, the cones guard
 // nothing, and the holes have been there longer than the neighbours. Everything grows with the years.
 const Cny = { sites: [], signs: [], cones: [], key: '', mir: null };
@@ -113,7 +113,7 @@ function boardSpr(q) {
 // the two ends of the street: welcome, and come back
 function townSpr(k) {
   const y = cyear(), id = k + y; if (Cny.town && Cny.town[id]) return Cny.town[id]; const w = 118, h = 46, [c, g] = mk(w, h + 14); g.fillStyle = '#4a4036'; g.fillRect(14, h - 2, 5, 16); g.fillRect(w - 19, h - 2, 5, 16); g.fillStyle = '#0c2a1c'; g.fillRect(0, 0, w, h); g.fillStyle = '#1d6a44'; g.fillRect(2, 2, w - 4, h - 4); g.strokeStyle = '#f4f2ea'; g.strokeRect(4.5, 4.5, w - 9, h - 9);
-  if (k) { c35(g, 'VOUS QUITTEZ', w / 2, 8, '#f4f2ea'); c35(g, 'CONEY ISLAND', w / 2, 17, '#ffd23f', 2); c35(g, 'DETOUR A 300 M', w / 2, 34, '#ff9a4e'); } else { c35(g, 'BIENVENUE A', w / 2, 8, '#f4f2ea'); c35(g, 'CONEY ISLAND', w / 2, 16, '#ffd23f', 2); c35(g, 'POP. 1 ' + (222 + (y - 1965) * 7) + ' 000', w / 2, 29, '#f4f2ea'); c35(g, 'CONES ' + (9 + (y - 1965) * 3) + ' ' + (411 + y % 97 * 5) + ' 000'.slice(0, y > 1990 ? 4 : 0), w / 2, 36, '#ff9a4e'); }
+  if (k) { c35(g, 'VOUS QUITTEZ', w / 2, 8, '#f4f2ea'); c35(g, 'MONTREAL', w / 2, 17, '#ffd23f', 2); c35(g, 'DETOUR A 300 M', w / 2, 34, '#ff9a4e'); } else { c35(g, 'BIENVENUE A', w / 2, 8, '#f4f2ea'); c35(g, 'MONTREAL', w / 2, 16, '#ffd23f', 2); c35(g, 'POP. 1 ' + (222 + (y - 1965) * 7) + ' 000', w / 2, 29, '#f4f2ea'); c35(g, 'CONES ' + (9 + (y - 1965) * 3) + ' ' + (411 + y % 97 * 5) + ' 000'.slice(0, y > 1990 ? 4 : 0), w / 2, 36, '#ff9a4e'); }
   g.fillStyle = '#f2f6fc'; g.fillRect(0, -1, w, 3); (Cny.town = Cny.town || {})[id] = c; return c;
 }
 // the machine that was left there. It has a nest in it.
