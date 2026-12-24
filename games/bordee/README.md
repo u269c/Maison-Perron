@@ -4,7 +4,7 @@
 
 *Une business de déneigement. Montréal, 1965 → 2040.*
 
-**v1.3.0 · Act I, II, III.** A retro top-down snow-removal career game in a single HTML file, in Montréal Franglais, made for a PlayStation controller.
+**v1.3.1 · Act I, II, III.** A retro top-down snow-removal career game in a single HTML file, in Montréal Franglais, made for a PlayStation controller.
 
 You start in the winter of 1965 with a used pickup, a straight blade, eighteen dollars and six or seven driveways on one street. People leave for work at 7. The City plow comes by around 3:30 and fills everything back in. Seventy-five winters later your family might be running a company in eight cities, or you might have sold it, or closed it with the whole street watching.
 

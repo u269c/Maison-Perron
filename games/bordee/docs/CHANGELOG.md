@@ -1,5 +1,7 @@
 # La Grande Embordée: what changed
 
+New in 1.3.1: - Snow on your truck settles only where nothing heats it: the box. The cab and the hood stay bare while the engine runs. It also settles much more slowly (about two minutes standing still in a heavy storm to fill the box, it was seven seconds) and blows off faster once you drive.
+
 New in 1.3.0: The second light, and new cars, people and storefronts.
 
 - **Lumière neuve** (on by default; « LUMIÈRE : NEUVE / CLASSIQUE » in the title menu's options). A darker night with pools of light: warm light from lit windows and stores on the sidewalk; cars, trees, poles, hydrants and your truck cast shadows away from each lamp; the lane you cleared is wet asphalt that mirrors the lights; a halo and sparkle at every lamp that is on; a glow around everything that shines; drifts and windrows catch the light on one side; a few big flakes out of focus; darker corners. Measured on a machine with no graphics card: 4 to 5 ms more per frame (about 11.5 to 16), and half a second more when a night starts. CLASSIQUE brings back the old light and its cost.
