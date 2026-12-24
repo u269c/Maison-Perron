@@ -157,7 +157,7 @@ function drawCrew(a, cam) {
   if (a.st === 'dead' && Math.random() < 0.4) G.parts.push({ kind: 'puff', x: a.x + Math.cos(a.th) * 30, y: a.y + Math.sin(a.th) * 30, vx: rn(-8, 8), vy: -20, t: 1 });
 }
 function crewLights(l, cam) { for (const a of crews()) crewLight1(a, l, cam); }
-function crewLight1(a, l, cam) { if (a.st === 'off' || a.st === 'dead') return; const x = a.x - cam; if (x < -300 || x > VW + 300) return; headCone(l, x + Math.cos(a.th) * 44, a.y + Math.sin(a.th) * 44, a.th, 200, 0.5); amber(l, x, a.y, 80, 0.45 + 0.4 * Math.sin(G.t * 7)); }
+function crewLight1(a, l, cam) { if (a.st === 'off' || a.st === 'dead') return; const x = a.x - cam; if (!(x > -300 && x < VW + 300) || !isFinite(a.y) || !isFinite(a.th)) return; headCone(l, x + Math.cos(a.th) * 44, a.y + Math.sin(a.th) * 44, a.th, 200, 0.5); amber(l, x, a.y, 80, 0.45 + 0.4 * Math.sin(G.t * 7)); }
 // ── who does which door: the list, with the clock stopped ──
 function dispatchInput(inp) {
   const e = inp.e, D = World.clients, n = D.length; G.dsel = clamp(G.dsel || 0, 0, n - 1); if (e.up) { G.dsel = (G.dsel + n - 1) % n; Audio.blip(); } if (e.down) { G.dsel = (G.dsel + 1) % n; Audio.blip(); }

@@ -166,6 +166,8 @@ function miracleStep(dt) {
 }
 
 // ── drawing ──
+// where a site sits, in street heights: [x, y, w, h]
+const siteRect = (q) => [q.x, q.side === 'n' ? 174 : 320, q.w, 34];
 function drawSites(cam) {   // flat on the ground, before the cars
   for (const q of Cny.sites) { const x = q.x - cam; if (x > VW + 20 || x + q.w < -20) continue; const c = siteSpr(q), y0 = q.side === 'n' ? 174 : 320, sn = clamp((G.fell || 0) / 26, 0, 0.93), mir = MIR.on === q;
     for (let a = 0; a < q.w; a += 8) { const Y0 = y0 + yo(q.x + a); ctx.drawImage(c, a, 0, Math.min(8, q.w - a), c.height, x + a, Y0, Math.min(8, q.w - a), c.height); } if (!mir && sn > 0.02) { const r = mulberry(q.seed + 3); ctx.fillStyle = `rgba(230,237,250,${sn})`; for (let i = 0; i < q.w * 0.55; i++) { const u = r() * (q.w - 12), v = 5 + r() * 20, w = 5 + r() * 9; ctx.fillRect(x + u, y0 + yo(q.x + u) + v, w, 3 + r() * 3); } }
