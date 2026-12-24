@@ -162,7 +162,7 @@ function unpin(dt, wants, blocked) {
 function updateTruck(dt, inp, gameMin) {
   const P = Truck, frozen = G.modal || G.skip > 0, V = gv(), K = V.K === TRKS.tivert ? 'tivert' : myT().k;
   // controls
-  let gas = frozen ? 0 : inp.gas, brake = frozen ? 0 : inp.brake;
+  let gas = frozen ? 0 : inp.gas, brake = frozen ? 0 : inp.brake; P.gas = gas;
   if (P.fuel <= 0) gas = 0;
   const a0 = P.ang;
   if (!frozen) {

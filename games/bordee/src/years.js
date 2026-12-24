@@ -37,8 +37,8 @@ function carLater(r) {
   const [c3, x3] = mk(r.w, r.h); x3.translate(r.w / 2, r.h / 2); x3.rotate(r.dir > 0 ? -Math.PI / 2 : Math.PI / 2); x3.drawImage(c, -L / 2, -Wd / 2); return c3;
 }
 // the lamps: mercury's cold white, then thirty years of orange sodium, then LED
-const LAMPS = [[[0.82, 0.88, 1.0], 0.62, [230, 236, 255]], [[1, 0.8, 0.52], 0.68, [255, 214, 150]], [[1, 0.7, 0.36], 0.76, [255, 196, 110]], [[1, 0.7, 0.36], 0.76, [255, 196, 110]], [[1, 0.72, 0.4], 0.76, [255, 200, 120]], [[0.94, 0.97, 1.0], 0.78, [246, 250, 255]]];
-const AMB0 = [[46, 54, 92], [50, 54, 88], [58, 52, 78], [58, 52, 78], [58, 54, 82], [44, 54, 90]];
+const LAMPS = [[[0.72, 0.9, 1.0], 0.66, [214, 240, 255]], [[1, 0.8, 0.5], 0.7, [255, 214, 150]], [[1, 0.64, 0.28], 0.84, [255, 186, 96]], [[1, 0.64, 0.28], 0.84, [255, 186, 96]], [[1, 0.7, 0.38], 0.8, [255, 200, 120]], [[0.9, 0.96, 1.0], 0.9, [246, 250, 255]]];
+const AMB0 = [[40, 56, 100], [50, 54, 90], [72, 54, 68], [72, 54, 68], [64, 56, 78], [38, 58, 104]];
 // the stores: the corner changes hands. French on every sign after 1977
 const SHOPS = [null, ['DÉPANNEUR', 'DISCOTHÈQUE', 'TAVERNE', 'PHARMACIE', 'BUANDERIE', 'ROTISSERIE', 'QUINCAILLERIE', 'DISQUES'], ['DÉPANNEUR', 'CLUB VIDÉO', 'BRASSERIE', 'PHARMACIE', 'ARCADE', 'PIZZERIA', 'QUINCAILLERIE', 'BRONZAGE'], ['DÉPANNEUR', 'CLUB VIDÉO', 'FRIPERIE', 'PHARMACIE', 'CAFÉ INTERNET', 'SOUVLAKI', 'BINGO', 'PRÊTEUR SUR GAGES'], ['DÉPANNEUR', 'CELLULAIRES', 'BISTRO', 'PHARMACIE', 'SUSHI', 'YOGA', 'JEUX VIDÉO', 'TATOUAGE'], ['DÉPANNEUR', 'MICROBRASSERIE', 'CAFÉ', 'PHARMACIE', 'RAMEN', 'VRAC', 'VAPOTEUSE', 'TOILETTAGE']];
 const shopOf = (s) => { const a = ageNow(), i = TXT.shopN.indexOf(s); return !s || !a || i < 0 ? s : SHOPS[a][i]; };

@@ -1,5 +1,17 @@
 # La Grande Embordée: what changed
 
+New in 1.1.0: The street at night, first pass, plus side views of the trucks.
+
+- **Dawn arrives.** Over the last 75 minutes the street goes from navy to mauve and pink, a warm wash grows from the east, and the street lamps go out one by one, each at its own minute.
+- **A storm you can see.** Up to twice as many flakes in heavy snow, flakes that light up in your headlights and under the lamps, wind streaks and veils in the big storms, and wisps of powder running on the road.
+- **Life at rest.** Exhaust from your truck, steam from chimneys and roof vents, breath from the people on the sidewalk, and a few lamps that blink (not the LED ones).
+- **The roofs.** TV antennas, pigeon coops, skylights with somebody still up, air conditioners, satellite dishes, solar panels half under the snow, a terrasse with a string of lights, footprints: each in its decades.
+- **Decades at night.** Mercury blue-white in the sixties, deep orange sodium from the eighties, cold white LED after 2016; the night itself changes colour with them.
+- **Snow off the blade.** Clumps that fly up and fall back, with a mist behind, bright in the headlights. A full straight blade spills at both ends.
+- **Trucks from the side.** All eight trucks, the company pickups, the ten-wheeler, the loader and the blower have a side view, used in the kitchen window, the summer yard and the last spring. They were drawn from above there.
+- **Fixed: selling a company truck counted as profit.** It raised the company's value and the bank's limit (selling three trucks took a 8,840 $ company to 23,150 $). A sale now stays out of the winter's profit.
+- A lamp knocked down or flickering after a hit is now taken out in its own colour (it was always the 1965 colour).
+
 New in 1.0.2: - Street signs are now street size. A parking sign panel was as wide as the truck; it is now a bit under half of that, with the post and its shadow to match. Knocking them over works as before.
 
 After 1.0.1: The game ships as its HTML file, nothing else.
