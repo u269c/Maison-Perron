@@ -57,7 +57,7 @@ function capSprite(r, pad) {
 }
 
 // ── baking ─────────────────────────────────────────────────────────────
-const Bake = {};
+const Bake = {}, pick2 = (r, A) => A[Math.floor(r() * A.length)];
 function bakeWorld() {
   Bake.wins = []; Bake.doors = []; Bake.shops = []; Bake.vents = [];
   const [base, b] = mk(WW, WH), [emis, e] = mk(WW, WH), [light, l] = mk(WW, WH), [over, o] = mk(WW, WH);
@@ -75,7 +75,7 @@ function bakeWorld() {
   for (let i = 0; i < 8; i++) { const x = ri(100, WW - 100), y = pick([LANE_N, LANE_S]); F(x, y, 10, 10, [40, 42, 48]); F(x + 1, y + 1, 8, 8, [70, 72, 78]); F(x + 3, y + 3, 4, 4, [44, 46, 54]); }
   // the south roofs and the north row
   for (const r of World.botRoofs) roof(b, e, l, r.x, Y.bot, r.w, WH - Y.bot, false, r.seed);
-  for (const bd of World.buildings) { roof(b, e, l, bd.x, 0, bd.w, 38, true, bd.seed); facade(b, e, l, bd.x, 38, bd.w, Y.face - 38, bd.c, bd.floors, shopOf(bd.shop), bd.seed); }
+  for (const bd of World.buildings) { roof(b, e, l, bd.x, 0, bd.w, 38, true, bd.seed); facade(b, e, l, bd.x, 38, bd.w, Y.face - 38, bd.c, bd.floors, shopOf(bd.shop), bd.seed); for (let k = 0; k < 9; k++) F(bd.x - 1, Y.face + k, bd.w + 2, 1, `rgba(10,12,34,${0.34 * (1 - k / 9) ** 1.5})`, o); }   // where the wall meets the sidewalk
   // driveways: asphalt between the houses, a shed at the back
   for (const g of World.gaps) {
     const y0 = g.side === 'n' ? 30 : Y.bot, y1 = g.side === 'n' ? Y.face : WH - 24;
@@ -163,20 +163,28 @@ function roofLife(b, e, l, x, y, w, h, north, r) {
 function facade(b, e, l, x, y, w, h, c, floors, shop, seed) {
   const r = mulberry(seed), F = (a, cc, ww, hh, col, ctx = b) => { ctx.fillStyle = typeof col === 'string' ? col : rgb(col); ctx.fillRect(a, cc, ww, hh); };
   for (let row = 0; row < h; row += 2) { const off = (row / 2 % 2) * 2; for (let bx = -off; bx < w; bx += 4) F(Math.max(x, x + bx), y + row, Math.min(4, x + w - Math.max(x, x + bx)), 2, c.map((v) => v * (0.86 + r() * 0.24))); }
-  F(x - 1, y, w + 2, 7, c.map((v) => v * 0.55)); F(x - 1, y + 1, w + 2, 2, c.map((v) => Math.min(240, v * 1.4 + 20)));
-  for (let i = x; i < x + w; i += 6) F(i, y + 4, 3, 3, c.map((v) => Math.min(240, v * 1.2 + 10)));
+  // r2: everything added since 1.2 draws from its own dice, so the windows that are lit stay the same ones
+  const r2 = mulberry(seed ^ 0x9e37), stone = r2() < 0.24, trimC = stone ? [196, 198, 204] : pick2(r2, [[222, 214, 196], [206, 190, 160], [190, 196, 204], [226, 222, 214]]), dark = (k) => `rgba(14,10,18,${k})`;
+  if (stone) { c = pick2(r2, [[134, 136, 144], [146, 142, 134], [120, 126, 136]]); for (let row = 0; row < h; row += 5) { const off = (row / 5 % 2) * 6; for (let bx = -off; bx < w; bx += 12) { const x0 = Math.max(x, x + bx), ww = Math.min(12, x + w - x0); if (ww <= 0) continue; const k = 0.88 + r2() * 0.22; F(x0, y + row, ww, 5, c.map((v) => v * k)); F(x0, y + row, ww, 1, c.map((v) => Math.min(255, v * k * 1.16))); F(x0, y + row + 4, ww, 1, c.map((v) => v * k * 0.66)); F(x0 + ww - 1, y + row, 1, 5, c.map((v) => v * k * 0.7)); } } }
+  else { for (let i = 0; i < w * h / 260; i++) { const k = r2() < 0.5; F(x + 2 + r2() * (w - 8), y + 10 + r2() * (h - 14), 4, 2, c.map((v) => v * (k ? 0.62 : 1.28))); } for (let f = 1; f < floors; f++) { const yy = y + 8 + f * ((h - 8) / floors | 0) - 1; F(x + 2, yy, w - 4, 2, c.map((v) => v * 0.7)); F(x + 2, yy - 1, w - 4, 1, c.map((v) => Math.min(250, v * 1.25))); } }   // odd bricks, a soldier course at every floor
+  for (let k = 0; k < 6; k++) F(x, y + 8 + k * 2, w, 2, dark(0.26 - k * 0.04));   // the cornice's shadow on the wall
+  const co = stone ? [92, 96, 106] : pick2(r2, [c.map((v) => v * 0.55), [62, 84, 74], [84, 60, 46], [70, 74, 90], [96, 88, 70]]), coL = co.map((v) => Math.min(245, v * 1.5 + 24));
+  F(x - 2, y - 1, w + 4, 9, co.map((v) => v * 0.6)); F(x - 2, y, w + 4, 3, coL); F(x - 1, y + 3, w + 2, 1, co); for (let i = x; i < x + w; i += 6) { F(i, y + 4, 3, 4, coL.map((v) => v * 0.86)); F(i + 2, y + 4, 1, 4, co.map((v) => v * 0.7)); }
+  { const ped = r2(); if (ped < 0.3 && w > 70) { const cx = x + w / 2 | 0; for (let k = 0; k < 7; k++) { F(cx - 18 + k * 2, y - 2 - k, 36 - k * 4, 1, k ? co : coL); } F(cx - 3, y - 6, 6, 4, coL); F(cx - 14, y - 3, 28, 1, 'rgb(240,245,252)'); } else if (ped < 0.5 && w > 60) { const cx = x + w / 2 | 0; F(cx - 16, y - 5, 32, 5, co); F(cx - 16, y - 6, 32, 2, coL); F(cx - 10, y - 9, 20, 4, co); F(cx - 10, y - 10, 20, 2, 'rgb(240,245,252)'); for (const q of [-15, 12]) F(cx + q, y - 8, 3, 3, coL); } }
   snowline(b, x - 1, y, w + 2, 3, r); icicles(b, x, y + 7, w, r);
+  // the stone at the foot of the wall, a cellar window, the gutter and its ice
+  { F(x + 2, y + h - 5, w - 4, 5, [112, 112, 118]); F(x + 2, y + h - 5, w - 4, 1, [150, 150, 156]); for (let i = x + 10; i < x + w - 20; i += 30 + (r2() * 20 | 0)) { if (shop) break; F(i, y + h - 4, 9, 3, [24, 28, 40]); if (r2() < 0.3) F(i + 1, y + h - 4, 7, 3, [255, 200, 110], e); } const gx = x + 3; F(gx, y + 8, 2, h - 10, [70, 74, 84]); F(gx, y + 8, 1, h - 10, [120, 124, 134]); F(gx - 1, y + h - 8, 5, 6, [214, 230, 248]); F(gx, y + h - 12, 2, 5, [214, 230, 248]); }
   F(x, y, 2, h, c.map((v) => v * 0.45)); F(x + w - 2, y, 2, h, c.map((v) => v * 0.45));
   const fh = (h - 8) / floors | 0, nw = Math.max(1, (w - 12) / 22 | 0);
   for (let f = 0; f < floors; f++) {
     const fy = y + 8 + f * fh, ground = f === floors - 1;
     if (ground && shop) {
-      F(x + 3, fy + 1, w - 6, 13, [40, 40, 44]); F(x + 4, fy + 2, w - 8, 11, pick([[30, 90, 160], [170, 40, 36], [40, 110, 80], [120, 70, 30], [90, 60, 140]]));
+      F(x + 3, fy + 1, w - 6, 13, [40, 40, 44]); const sc = pick([[30, 90, 160], [170, 40, 36], [40, 110, 80], [120, 70, 30], [90, 60, 140]]); F(x + 4, fy + 2, w - 8, 11, sc);
       b.font = '700 9px ' + MONO; e.font = '700 9px ' + MONO; b.textBaseline = e.textBaseline = 'top'; b.textAlign = e.textAlign = 'center'; b.fillStyle = 'rgb(255,248,220)'; e.fillStyle = 'rgb(255,240,200)';
       b.fillText(shop, x + w / 2, fy + 3); e.fillText(shop, x + w / 2, fy + 3); b.textAlign = e.textAlign = 'left';
       for (let i = x + 3; i < x + w - 3; i += 6) { F(i, fy + 14, 3, 4, [200, 50, 44]); F(i + 3, fy + 14, 3, 4, [240, 236, 226]); }
       snowline(b, x + 3, fy + 14, w - 6, 2, r);
-      const wy = fy + 19, wh = fh - 20; Bake.shops.push({ name: shop, x, y: wy, w, h: wh }); F(x + 5, wy, w - 10, wh, [244, 200, 124], e); F(x + 5, wy, w - 10, wh, [120, 100, 70]);
+      const wy = fy + 19, wh = fh - 20; Bake.shops.push({ name: shop, x, y: wy, w, h: wh, sy: fy + 1, sc }); F(x + 5, wy, w - 10, wh, [244, 200, 124], e); F(x + 5, wy, w - 10, wh, [120, 100, 70]);
       for (let i = x + 8; i < x + w - 10; i += 7) F(i, wy + wh - (3 + r() * (wh - 4) | 0), 4, 3 + r() * (wh - 6) | 0, pick([[190, 130, 80], [150, 104, 70], [210, 90, 70], [110, 150, 120]]), e);
       F(x + w / 2 - 6, wy, 12, wh + 1, [70, 46, 34]); F(x + w / 2 - 6, wy, 12, wh + 1, [70, 46, 34], e);
       lamp(l, x + w / 2, Y.face + 14, 64, [1, 0.82, 0.55], 0.5);
@@ -184,8 +192,9 @@ function facade(b, e, l, x, y, w, h, c, floors, shop, seed) {
     }
     for (let i = 0; i < nw; i++) {
       const cw = (w - 12) / nw | 0, wx = x + 6 + i * cw + ((cw - 12) / 2 | 0);
-      if (ground && i === (nw / 2 | 0)) { Bake.doors.push(wx + 6); F(wx - 2, fy + 4, 16, fh - 3, [52, 34, 26]); F(wx, fy + 6, 12, fh - 5, [110, 64, 40]); F(wx + 2, fy + 8, 8, 6, [36, 52, 82]); F(wx - 3, y + h - 2, 18, 2, [240, 244, 250]); continue; }
-      const wy = fy + 6, wh = fh - 14; F(wx - 2, wy - 2, 16, wh + 4, [222, 214, 196]);
+      if (ground && i === (nw / 2 | 0)) { Bake.doors.push(wx + 6); { const dc = pick2(r2, [[168, 44, 40], [30, 106, 116], [206, 152, 40], [44, 104, 68], [52, 80, 148], [110, 64, 40], [38, 40, 48]]), on = r2() < 0.7; F(wx - 3, fy + 1, 18, fh, trimC.map((v) => v * 0.8)); F(wx - 2, fy + 2, 16, fh - 1, [40, 28, 24]); F(wx, fy + 10, 12, fh - 9, dc); F(wx, fy + 10, 12, 1, dc.map((v) => Math.min(255, v * 1.35))); F(wx + 1, fy + 12, 4, 7, dc.map((v) => v * 0.78)); F(wx + 7, fy + 12, 4, 7, dc.map((v) => v * 0.78)); F(wx + 1, fy + 21, 10, fh - 23, dc.map((v) => v * 0.84)); F(wx + 9, fy + 19, 2, 2, [226, 196, 110]);
+        F(wx, fy + 3, 12, 6, on ? [255, 214, 130] : [36, 52, 82]); if (on) F(wx, fy + 3, 12, 6, [255, 214, 130], e); F(wx + 5, fy + 3, 2, 6, [40, 28, 24]); F(wx + 15, fy + 6, 3, 4, [40, 40, 46]); F(wx + 15, fy + 7, 3, 2, [255, 226, 150], e); lamp(l, wx + 16, fy + 12, 30, [1, 0.82, 0.5], 0.34); F(wx - 5, y + h - 4, 22, 2, [150, 150, 154]); F(wx - 4, y + h - 2, 20, 2, [240, 244, 250]); F(wx - 5, y + h - 5, 22, 1, [240, 244, 250]); } continue; }
+      const wy = fy + 6, wh = fh - 14; F(wx - 4, wy - 5, 20, 3, trimC); F(wx - 4, wy - 5, 20, 1, trimC.map((v) => Math.min(255, v * 1.12))); F(wx + 4, wy - 6, 4, 2, trimC); F(wx - 3, wy - 2, 18, 1, dark(0.4)); F(wx - 2, wy - 2, 16, wh + 4, trimC); F(wx - 4, wy + wh + 2, 20, 2, trimC.map((v) => v * 0.82)); F(wx - 3, wy + wh + 4, 18, 2, dark(0.3)); if (!stone && r2() < 0.3) for (let k = 0; k < 3; k++) F(wx - 1 + k * 6, wy + wh + 6, 1, 3 + r2() * 7, dark(0.16));
       const lit = r() < 0.42; Bake.wins.push({ x: wx, y: wy, h: wh, lit });
       if (lit) {
         const cc = pick([[255, 214, 120], [255, 196, 110], [190, 220, 255], [255, 180, 150]]); F(wx, wy, 12, wh, cc, e); F(wx, wy, 12, wh, cc);
@@ -202,11 +211,13 @@ function facade(b, e, l, x, y, w, h, c, floors, shop, seed) {
       F(x + 4, by - 9, w - 8, 1, [22, 24, 30]); for (let i = x + 4; i < x + w - 4; i += 3) F(i, by - 9, 1, 9, [22, 24, 30]);
       if (r() < 0.25) { const cols = [[255, 70, 60], [90, 220, 120], [90, 150, 255], [255, 210, 70]]; for (let i = x + 6; i < x + w - 6; i += 6) { const t = ((i - x) % 18) / 18; F(i, by - 12 + (t * (1 - t) * 16 | 0), 1, 1, cols[(((i / 6) | 0) % 4 + 4) % 4], e); } }
       icicles(b, x + 4, by + 3, w - 8, r);
+      F(x + 4, by - 10, w - 8, 1, [86, 90, 100]); for (const q of [x + 4, x + w - 6, x + (w / 2 | 0)]) F(q, by - 11, 2, 11, [30, 32, 40]); for (let i = x + 7; i < x + w - 7; i += 6) F(i, by - 5, 2, 1, [70, 74, 84]); for (let k = 0; k < 4; k++) F(x + 6, by + 3 + k, w - 12, 1, dark(0.3 - k * 0.07));
+      { const u = r2(), bx = x + 10 + r2() * (w - 34); if (u < 0.2) { F(bx, by - 8, 7, 8, [110, 80, 50]); F(bx, by - 13, 2, 6, [110, 80, 50]); F(bx, by - 9, 8, 2, [240, 244, 250]); } else if (u < 0.36) { F(bx, by - 7, 12, 1, [40, 40, 46]); for (const q of [0, 9]) { b.strokeStyle = 'rgb(40,40,46)'; b.lineWidth = 1; b.beginPath(); b.arc(bx + 2 + q, by - 3, 3, 0, TAU); b.stroke(); } F(bx + 3, by - 9, 2, 3, [200, 60, 50]); } else if (u < 0.5) { F(bx, by - 9, 10, 6, [40, 40, 46]); F(bx + 1, by - 3, 1, 3, [40, 40, 46]); F(bx + 8, by - 3, 1, 3, [40, 40, 46]); F(bx, by - 10, 10, 2, [240, 244, 250]); } else if (u < 0.62) { for (let k = 0; k < 6; k++) F(bx + 5 - k, by - 14 + k * 2, 2 + k * 2, 2, [38, 84, 54]); F(bx + 4, by - 15, 3, 2, [240, 244, 250]); F(bx + 2, by - 8, 2, 1, [255, 90, 80], e); F(bx + 8, by - 5, 2, 1, [255, 214, 90], e); } else if (u < 0.72) { F(bx, by - 12, 1, 12, [150, 120, 80]); F(bx - 2, by - 14, 5, 4, [170, 174, 184]); } }
     }
   }
   if (!shop && r() < 0.85) {   // the outside staircase, wrought iron, snow on every step
     const sx = x + w - 14, sy = y + 8 + fh - 6;
-    for (let i = 0; i < 13; i++) { const tx = sx + (10 * Math.sin(i / 13 * 2.4) | 0) - i, ty = sy + i * 3; F(tx, ty, 9, 3, [34, 34, 40]); F(tx + 1, ty, 7, 1, [238, 243, 250]); F(tx - 1, ty - 2, 1, 4, [16, 16, 20]); F(tx + 9, ty - 2, 1, 4, [16, 16, 20]); }
+    for (let i = 0; i < 13; i++) { const tx = sx + (10 * Math.sin(i / 13 * 2.4) | 0) - i, ty = sy + i * 3; F(tx + 2, ty + 2, 9, 3, dark(0.3)); F(tx, ty, 9, 3, [34, 34, 40]); F(tx + 1, ty, 7, 1, [238, 243, 250]); F(tx - 1, ty - 5, 1, 7, [16, 16, 20]); F(tx + 9, ty - 5, 1, 7, [16, 16, 20]); F(tx - 2, ty - 6, 3, 1, [96, 100, 112]); F(tx + 8, ty - 6, 3, 1, [96, 100, 112]); }
   }
 }
 

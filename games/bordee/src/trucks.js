@@ -104,7 +104,22 @@ function drawTruckSpr(t) {
   if (g.tire === 'recape') for (const a of wh) { F(a, o - 2, 11, 1, [58, 58, 64]); F(a, o + W + 1, 11, 1, [58, 58, 64]); }
   const nose = K.s === 'P' ? 58 : K.s === 'M' ? 73 : 93; if (g.light === 'spot') { F(roof - 3, o + 4, 7, 7, [40, 42, 50]); F(roof + 1, o + 5, 4, 5, [255, 246, 200]); F(roof - 2, o + 5, 2, 5, [120, 124, 134]); } if (g.light === 'jaunes') { F(nose, o + 8, 4, 4, [255, 206, 60]); F(nose, o + W - 12, 4, 4, [255, 206, 60]); } if (g.light === 'rampe') { F(roof + 1, o + 1, 5, W - 2, [30, 32, 40]); for (let i = 0; i < 5; i++) F(roof + 3, o + 3 + i * (W - 9) / 4, 3, 4, [255, 246, 200]); }
   if (g.hyd) { const q = { hoses: [30, 30, 34], pompe: [190, 60, 50], double: [90, 150, 200], bras: [230, 170, 40] }[g.hyd], n = GEARS[g.hyd].lv; for (let i = 0; i < Math.min(2, n); i++) { F(hd, o + (i ? W - 9 : 7), 11, 2, q); F(hd + 7, o + (i ? W - 9 : 7), 4, 2, [226, 230, 238]); } if (n > 2) F(hd - 2, o + W / 2 - 3, 8, 6, q); }
-  return c;
+  return polishSpr(c);
+}
+// the last coat: light from the top of the screen, a darker side at the bottom, a glint on the glass, a dark line all around so
+// the truck reads on the snow
+function polishSpr(c) {
+  const w = c.width, h = c.height, x = c.getContext('2d'), id = x.getImageData(0, 0, w, h), d = id.data, A = new Uint8Array(w * h); for (let i = 0; i < w * h; i++) A[i] = d[i * 4 + 3] > 40 ? 1 : 0;
+  for (let yy = 0; yy < h; yy++) for (let xx = 0; xx < w; xx++) { const i = yy * w + xx, o = i * 4; if (A[i]) { const u = yy / (h - 1), k = u < 0.22 ? 1.1 - u * 0.3 : u > 0.72 ? 1 - (u - 0.72) * 0.75 : 1; d[o] = Math.min(255, d[o] * k); d[o + 1] = Math.min(255, d[o + 1] * k); d[o + 2] = Math.min(255, d[o + 2] * k); }
+    else { const n = (xx > 0 && A[i - 1]) || (xx < w - 1 && A[i + 1]) || (yy > 0 && A[i - w]) || (yy < h - 1 && A[i + w]); if (n) { d[o] = 10; d[o + 1] = 10; d[o + 2] = 16; d[o + 3] = 150; } } }
+  x.putImageData(id, 0, 0); return c;
+}
+// the snow that settles on a truck standing in a storm: the same shape, pulled in from the edges, in white with holes
+const TCAP = {};
+function truckCap(spr, key) {
+  if (TCAP[key]) return TCAP[key]; const w = spr.width, h = spr.height, d = spr.getContext('2d').getImageData(0, 0, w, h).data, [c, x] = mk(w, h), id = x.createImageData(w, h), q = id.data, op = (a, b) => a >= 0 && b >= 0 && a < w && b < h && d[(b * w + a) * 4 + 3] > 200, r = mulberry(w * 31 + h);
+  for (let yy = 0; yy < h; yy++) for (let xx = 0; xx < w; xx++) { const n = r(), f = Math.sin(xx * 0.42 + 1) * Math.sin(yy * 0.55 + 2) + 0.6 * Math.sin(xx * 0.17 + yy * 0.23); if (!(op(xx - 2, yy) && op(xx + 2, yy) && op(xx, yy - 2) && op(xx, yy + 2)) || f < -0.8) continue; const o = (yy * w + xx) * 4, edge = f < -0.55, v = edge ? 206 : 240 + n * 12; q[o] = v - 8; q[o + 1] = v - 2; q[o + 2] = edge ? 240 : 255; q[o + 3] = 255; }
+  x.putImageData(id, 0, 0); return TCAP[key] = c;
 }
 // a truck with its blade, wherever it's shown: x, y = top left, w = the width of the body
 function pic(t, x, y, w, o = {}) {
