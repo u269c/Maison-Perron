@@ -51,7 +51,7 @@ function breaths(cam) {
 // the exhaust of your truck, and what the blade throws: both have a height (z) and are drawn under the light, so the headlights
 // and the beacon colour them
 function exhaust(dt) {
-  const P = Truck; if (G.state !== 'play' || G.skip > 0 || P.fuel <= 0 || (P.dmg && P.dmg.engine >= 1)) return; const g = Math.abs(P.gas || 0), n = (5 + g * 14 + Math.abs(P.v) * 0.6) * dt; P.exA = (P.exA || 0) + n;
+  const P = Truck; P.snowTop = clamp((P.snowTop || 0) + dt * ((G.snowRate || 0) * 0.035 * (Math.abs(P.v) < 2.5 ? 1 : 0) - Math.max(0, Math.abs(P.v) - 2.5) * 0.05), 0, 0.92); if (G.state !== 'play' || G.skip > 0 || P.fuel <= 0 || (P.dmg && P.dmg.engine >= 1)) return; const g = Math.abs(P.gas || 0), n = (5 + g * 14 + Math.abs(P.v) * 0.6) * dt; P.exA = (P.exA || 0) + n;
   while (P.exA >= 1) { P.exA--; const c = Math.cos(P.th), s = Math.sin(P.th), w = windV(G.t) * 0.5; G.parts.push({ kind: 'exh', x: P.x - c * (TRK.L / 2 + 2) + s * (TRK.W / 2 - 3), y: P.y - s * (TRK.L / 2 + 2) - c * (TRK.W / 2 - 3), vx: -c * (10 + g * 30) + w + rn(-6, 6), vy: -s * (10 + g * 30) - 9 + rn(-6, 6), t: 1.1 + Math.random() * 0.5, t0: 1.6 }); }
 }
 function bladeSpray(dt) {

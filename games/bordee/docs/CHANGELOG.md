@@ -1,5 +1,11 @@
 # La Grande Embordée: what changed
 
+New in 1.2.0: Buildings and trucks, one notch up.
+
+- **Buildings.** About one in four is greystone; the others keep their brick, with odd bricks and a course at every floor. Cornices have their own colours, brackets and a shadow on the wall, and some carry a pediment or a parapet. Windows have stone lintels and sills. Doors come in Montréal colours (red, teal, mustard, green, blue), with a transom that is lit when somebody is home, a porch lamp and a stone step. Balconies have posts, a shadow under the slab and things left on them: a chair, a bike, a barbecue, the Christmas tree, a shovel. A stone course runs at the foot of the wall with cellar windows, a gutter and its ice, and the wall casts a shadow on the sidewalk. Staircases have handrails and a shadow.
+- **Store signs are whole.** The bend of the street was cutting the letters in two.
+- **Trucks.** Every truck has a dark line around it, light on the top side and shade on the bottom side. Brake lights and reverse lights light the snow behind. Snow settles on a truck that stands still in a storm and blows off when it drives.
+
 New in 1.1.3: - The route plate uses the dark glass look in every decade (Francis's pick of the three).
 
 New in 1.1.2: - **The clock-and-street plate is rebuilt as a dashboard instrument.** A chrome case with screws in 1965, grey plastic with a green screen in 1990, dark glass in 2031. The clock glows; the storm bar greys out what is behind you, has a tick per hour and a sun at 7 h that lights up in the last hour; the street is a road with two sidewalks and a centre line, the part on screen is lit, and your truck has its headlights. Snow piles up on top of the case as the night goes.

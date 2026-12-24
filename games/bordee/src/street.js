@@ -79,6 +79,9 @@ function shearBake() {
   }
   // the ends of the cross streets are closed for the night
   const g = Bake.base.getContext('2d'), e = Bake.emis.getContext('2d');
+  // a store's sign is painted again in one piece: the bend of the street was cutting the letters
+  for (const s of Bake.shops || []) { if (s.sc == null) continue; const y = s.sy + YO[clamp(Math.round(s.x + s.w / 2), 0, WW - 1)]; g.fillStyle = 'rgb(40,40,44)'; g.fillRect(s.x + 3, y - 1, s.w - 6, 15); g.fillStyle = rgb(s.sc); g.fillRect(s.x + 4, y + 1, s.w - 8, 11); g.fillStyle = rgb(s.sc.map((v) => Math.min(255, v * 1.3 + 10))); g.fillRect(s.x + 4, y + 1, s.w - 8, 1); e.clearRect(s.x + 3, y - 2, s.w - 6, 16);
+    for (const c of [g, e]) { c.font = '700 9px ' + MONO; c.textBaseline = 'top'; c.textAlign = 'center'; c.fillStyle = c === g ? 'rgb(255,248,220)' : 'rgb(255,240,200)'; c.fillText(s.name, s.x + s.w / 2, y + 2); c.textAlign = 'left'; } }
   for (const q of World.cross) for (const y of [6, WH - 16]) { g.fillStyle = 'rgb(60,50,44)'; for (const px of [14, 56, 98]) g.fillRect(q.x + px, y - 2, 4, 14); for (let i = 0; i < q.w - 8; i += 12) { g.fillStyle = (i / 12) % 2 ? 'rgb(236,232,220)' : 'rgb(236,120,30)'; g.fillRect(q.x + 4 + i, y, 12, 7); } e.fillStyle = 'rgb(255,170,60)'; e.fillRect(q.x + 14, y - 5, 4, 4); e.fillRect(q.x + 98, y - 5, 4, 4); }
 }
 function loadStreet(seed, extra = []) {
