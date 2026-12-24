@@ -1,5 +1,11 @@
 # La Grande Embordée: what changed
 
+New in 1.4.3: La Grande Embordée 1.4.3 — a clock in the office
+
+- A wall clock in the office shows the office hours left before the next storm (amber slice, "reste N h", "fermé" at zero).
+- The meter and the out-of-hours message now say what the hours are: office hours until the next storm, separate from the evenings in the kitchen.
+- From the kitchen, the office tag shows the hours left.
+
 New in 1.4.2: La Grande Embordée 1.4.2 — the City's offer, in plain words
 
 - The City man now says what the loading job is: you go ahead of the blower and push the snow from the edge into its lane; paid in full if the street is clean from curb to curb.
