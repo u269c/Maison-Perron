@@ -1,5 +1,12 @@
 # La Grande Embordée: what changed
 
+New in 1.3.0: The second light, and new cars, people and storefronts.
+
+- **Lumière neuve** (on by default; « LUMIÈRE : NEUVE / CLASSIQUE » in the title menu's options). A darker night with pools of light: warm light from lit windows and stores on the sidewalk; cars, trees, poles, hydrants and your truck cast shadows away from each lamp; the lane you cleared is wet asphalt that mirrors the lights; a halo and sparkle at every lamp that is on; a glow around everything that shines; drifts and windrows catch the light on one side; a few big flakes out of focus; darker corners. Measured on a machine with no graphics card: 4 to 5 ms more per frame (about 11.5 to 16), and half a second more when a night starts. CLASSIQUE brings back the old light and its cost.
+- **Cars.** Every parked and passing car is redrawn: round bodies with shaded paint, glass that reflects, wipers, mirrors and handles. Fins, chrome and round headlights in the sixties; long chrome boats and black-bumpered boxes in the seventies and eighties; rounded compacts and minivans with roof rails after; SUVs, and from 2016 electrics with a glass roof and a light bar.
+- **People.** A dark line around them so they read on snow, a tuque with a pompom (or hair and earmuffs), scarf, mitts, boots, a coat lit from one side, some long coats, and arms that swing against the legs. The dogs have a head, ears and a tail that wags.
+- **Storefronts.** An enamel sign with two lamps over it, a striped awning with a scalloped hem, windows you can see into (shelves, goods, sometimes somebody inside), and a door with a lit pane.
+
 New in 1.2.0: Buildings and trucks, one notch up.
 
 - **Buildings.** About one in four is greystone; the others keep their brick, with odd bricks and a course at every floor. Cornices have their own colours, brackets and a shadow on the wall, and some carry a pediment or a parapet. Windows have stone lintels and sills. Doors come in Montréal colours (red, teal, mustard, green, blue), with a transom that is lit when somebody is home, a porch lamp and a stone step. Balconies have posts, a shadow under the slab and things left on them: a chair, a bike, a barbecue, the Christmas tree, a shovel. A stone course runs at the foot of the wall with cellar windows, a gutter and its ice, and the wall casts a shadow on the sidewalk. Staircases have handrails and a shadow.

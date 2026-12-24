@@ -16,6 +16,7 @@ function makeCarRec(x, y, w, h, dir, vertical = false) {
 }
 // a 1960s car seen from above: long hood, fins, chrome bumpers, two-tone roof
 function carSprite(r) {
+  return carNew(r);   // since 1.3: autos.js. What follows is the old drawing, kept for reference
   if (ageNow()) return carLater(r);
   const L = r.vertical ? r.h : r.w, Wd = r.vertical ? r.w : r.h;
   const [c, x] = mk(L, Wd); const col = r.col, dk = col.map((v) => v * 0.45), lt = col.map((v) => Math.min(255, v * 1.22 + 14));
@@ -59,7 +60,7 @@ function capSprite(r, pad) {
 // ── baking ─────────────────────────────────────────────────────────────
 const Bake = {}, pick2 = (r, A) => A[Math.floor(r() * A.length)];
 function bakeWorld() {
-  Bake.wins = []; Bake.doors = []; Bake.shops = []; Bake.vents = [];
+  Bake.wins = []; Bake.doors = []; Bake.shops = []; Bake.vents = []; Bake.lux = null;
   const [base, b] = mk(WW, WH), [emis, e] = mk(WW, WH), [light, l] = mk(WW, WH), [over, o] = mk(WW, WH);
   Bake.base = base; Bake.emis = emis; Bake.light = light; Bake.over = over;
   rnd = mulberry(4242);
@@ -160,6 +161,12 @@ function roofLife(b, e, l, x, y, w, h, north, r) {
   // the lights someone strung on a terrasse, from the nineties on
   if (!north && a >= 3 && w > 110 && r() < 0.4) { const tx = x + 12 + r() * (w - 100), ty = y0 + 8 + r() * Math.max(1, hh - 60), C = ['rgb(255,214,140)', 'rgb(255,120,110)', 'rgb(140,220,255)', 'rgb(160,255,170)']; F(tx, ty, 70, 40, 'rgba(120,92,62,0.55)'); for (let q = 2; q < 70; q += 6) F(tx + q, ty, 1, 40, 'rgba(60,46,34,0.4)'); F(tx, ty, 70, 3, 'rgb(236,240,248)'); for (let q = 0; q < 9; q++) { const lx1 = tx + 3 + q * 8, ly = ty - 2 + Math.sin(q / 8 * Math.PI) * 5; F(lx1, ly, 2, 2, C[q % 4], e); } lamp(l, tx + 35, ty + 10, 60, [1, 0.8, 0.55], 0.4); F(tx + 44, ty + 16, 12, 12, 'rgb(90,70,50)'); F(tx + 20, ty + 22, 8, 8, 'rgb(236,240,248)'); }
 }
+// a store's sign: a dark frame, enamel that catches the light at the top, lit letters. Painted once with the facade and once
+// more in one piece after the street is bent (the bend was cutting the letters)
+function shopSign(b, e, x, y, w, sc, name) {
+  b.fillStyle = 'rgb(22,22,26)'; b.fillRect(x + 3, y - 1, w - 6, 15); e.clearRect(x + 3, y - 1, w - 6, 15); const g = b.createLinearGradient(0, y + 1, 0, y + 12); g.addColorStop(0, rgb(sc.map((v) => Math.min(255, v * 1.4 + 14)))); g.addColorStop(0.5, rgb(sc)); g.addColorStop(1, rgb(sc.map((v) => v * 0.58))); b.fillStyle = g; b.fillRect(x + 4, y + 1, w - 8, 11); b.fillStyle = 'rgba(255,255,255,0.35)'; b.fillRect(x + 4, y + 1, w - 8, 1);
+  for (const c of [b, e]) { c.font = '700 9px ' + MONO; c.textBaseline = 'top'; c.textAlign = 'center'; c.fillStyle = c === b ? 'rgb(255,248,220)' : 'rgb(255,240,200)'; c.fillText(name, x + w / 2, y + 2); c.textAlign = 'left'; }
+}
 function facade(b, e, l, x, y, w, h, c, floors, shop, seed) {
   const r = mulberry(seed), F = (a, cc, ww, hh, col, ctx = b) => { ctx.fillStyle = typeof col === 'string' ? col : rgb(col); ctx.fillRect(a, cc, ww, hh); };
   for (let row = 0; row < h; row += 2) { const off = (row / 2 % 2) * 2; for (let bx = -off; bx < w; bx += 4) F(Math.max(x, x + bx), y + row, Math.min(4, x + w - Math.max(x, x + bx)), 2, c.map((v) => v * (0.86 + r() * 0.24))); }
@@ -178,15 +185,17 @@ function facade(b, e, l, x, y, w, h, c, floors, shop, seed) {
   const fh = (h - 8) / floors | 0, nw = Math.max(1, (w - 12) / 22 | 0);
   for (let f = 0; f < floors; f++) {
     const fy = y + 8 + f * fh, ground = f === floors - 1;
-    if (ground && shop) {
-      F(x + 3, fy + 1, w - 6, 13, [40, 40, 44]); const sc = pick([[30, 90, 160], [170, 40, 36], [40, 110, 80], [120, 70, 30], [90, 60, 140]]); F(x + 4, fy + 2, w - 8, 11, sc);
-      b.font = '700 9px ' + MONO; e.font = '700 9px ' + MONO; b.textBaseline = e.textBaseline = 'top'; b.textAlign = e.textAlign = 'center'; b.fillStyle = 'rgb(255,248,220)'; e.fillStyle = 'rgb(255,240,200)';
-      b.fillText(shop, x + w / 2, fy + 3); e.fillText(shop, x + w / 2, fy + 3); b.textAlign = e.textAlign = 'left';
-      for (let i = x + 3; i < x + w - 3; i += 6) { F(i, fy + 14, 3, 4, [200, 50, 44]); F(i + 3, fy + 14, 3, 4, [240, 236, 226]); }
-      snowline(b, x + 3, fy + 14, w - 6, 2, r);
-      const wy = fy + 19, wh = fh - 20; Bake.shops.push({ name: shop, x, y: wy, w, h: wh, sy: fy + 1, sc }); F(x + 5, wy, w - 10, wh, [244, 200, 124], e); F(x + 5, wy, w - 10, wh, [120, 100, 70]);
-      for (let i = x + 8; i < x + w - 10; i += 7) F(i, wy + wh - (3 + r() * (wh - 4) | 0), 4, 3 + r() * (wh - 6) | 0, pick([[190, 130, 80], [150, 104, 70], [210, 90, 70], [110, 150, 120]]), e);
-      F(x + w / 2 - 6, wy, 12, wh + 1, [70, 46, 34]); F(x + w / 2 - 6, wy, 12, wh + 1, [70, 46, 34], e);
+    if (ground && shop) {   // a store: an enamel sign, a striped awning with a scalloped hem, glass you can see into, a door
+      const sc = pick([[30, 90, 160], [170, 40, 36], [40, 110, 80], [120, 70, 30], [90, 60, 140]]), wy = fy + 19, wh = fh - 20, dw = 14, dx = x + (w / 2 | 0) - 7, E2 = (a, cc, ww, hh, col) => { F(a, cc, ww, hh, col); F(a, cc, ww, hh, col, e); };
+      Bake.shops.push({ name: shop, x, y: wy, w, h: wh, sy: fy + 1, sc }); F(x + 2, fy, w - 4, fh, [58, 44, 40]);
+      for (const [a, ww] of [[x + 5, dx - x - 8], [dx + dw + 3, x + w - 5 - (dx + dw + 3)]]) { if (ww < 8) continue; const gi = b.createLinearGradient(0, wy, 0, wy + wh); gi.addColorStop(0, 'rgb(255,217,138)'); gi.addColorStop(1, 'rgb(232,168,80)'); for (const k of [b, e]) { k.fillStyle = gi; k.fillRect(a, wy, ww, wh); }
+        E2(a, wy + wh - 4, ww, 1, 'rgb(138,90,48)'); for (let i = a + 2; i < a + ww - 4; i += 4 + (r2() * 3 | 0)) { const hh = 2 + (r2() * (wh - 8) | 0), col = rgb(pick2(r2, [[190, 70, 50], [70, 120, 150], [220, 200, 120], [90, 140, 90], [150, 90, 140], [236, 236, 226]])); E2(i, wy + wh - 4 - hh, 3, hh, col); F(i, wy + wh - 4 - hh, 1, hh, 'rgba(255,255,255,0.3)'); }
+        if (ww > 34 && r2() < 0.7) { const px = a + (ww * (0.3 + r2() * 0.4) | 0); E2(px, wy + 3, 4, 4, 'rgb(90,58,42)'); E2(px - 1, wy + 7, 6, wh - 11, rgb(pick2(r2, [[58, 74, 106], [120, 50, 60], [70, 100, 70]]))); }   // somebody inside
+        E2(a, wy, ww, 3, 'rgba(60,30,20,0.45)'); E2(a + (ww / 2 | 0), wy, 1, wh, 'rgb(58,42,32)'); F(a - 1, wy - 1, ww + 2, 1, [26, 20, 16]); F(a - 1, wy + wh, ww + 2, 1, [200, 204, 212]);
+        b.fillStyle = 'rgba(220,236,255,0.2)'; b.beginPath(); b.moveTo(a + 3, wy); b.lineTo(a + 10, wy); b.lineTo(a + 3, wy + wh); b.lineTo(a, wy + wh); b.lineTo(a, wy + 7); b.fill(); }
+      F(dx - 1, wy - 1, dw + 2, wh + 2, [42, 28, 22]); F(dx, wy, dw, wh + 1, [122, 74, 44]); F(dx, wy, 2, wh + 1, [154, 98, 56]); E2(dx + 3, wy + 2, dw - 6, wh - 5, 'rgb(255,207,128)'); F(dx + 3, wy + 2, 2, wh - 5, 'rgba(220,236,255,0.3)'); E2(dx + 4, wy + 3, dw - 8, 3, 'rgb(192,36,30)'); E2(dx + 5, wy + 4, dw - 10, 1, 'rgb(255,255,255)'); F(dx + dw - 4, wy + (wh / 2 | 0) + 2, 2, 2, [232, 200, 104]); F(dx - 3, y + h - 2, dw + 6, 2, [240, 244, 250]);
+      for (let i = x + 3, k = 0; i < x + w - 3; i += 6, k++) { const col = k % 2 ? [236, 230, 216] : [196, 48, 44], ww = Math.min(6, x + w - 3 - i); F(i, fy + 14, ww, 2, col.map((v) => Math.min(255, v * 1.08))); F(i, fy + 16, ww, 2, col.map((v) => v * 0.88)); F(i, fy + 18, ww, 1, col.map((v) => v * 0.7)); b.fillStyle = rgb(col.map((v) => v * 0.7)); b.beginPath(); b.arc(i + 3, fy + 19, 3, 0, Math.PI); b.fill(); }
+      snowline(b, x + 3, fy + 14, w - 6, 2, r); shopSign(b, e, x, fy + 1, w, sc, shop); for (const q of [0.3, 0.7]) { const lx1 = x + (w * q | 0); F(lx1, fy - 2, 2, 3, [22, 22, 26]); F(lx1, fy, 2, 1, [255, 233, 168]); F(lx1, fy, 2, 1, [255, 233, 168], e); }
       lamp(l, x + w / 2, Y.face + 14, 64, [1, 0.82, 0.55], 0.5);
       continue;
     }
