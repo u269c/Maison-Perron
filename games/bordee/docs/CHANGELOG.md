@@ -1,5 +1,12 @@
 # La Grande Embordée: what changed
 
+New in 1.4.4: La Grande Embordée 1.4.4 — the tow truck hooks like a tow truck; the debug menu scrolls
+
+- Stubborn cars on a loading night are never beside a work site (no more tow truck parked in the cones).
+- The tow truck waits until your truck is out of the way before hooking, and says so.
+- The car is pulled out from the curb onto the hook instead of jumping there; the tow truck pulls away gently.
+- Debug menu: the list scrolls, and holding up or down keeps going.
+
 New in 1.4.3: La Grande Embordée 1.4.3 — a clock in the office
 
 - A wall clock in the office shows the office hours left before the next storm (amber slice, "reste N h", "fermé" at zero).
