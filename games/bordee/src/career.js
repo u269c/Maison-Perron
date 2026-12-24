@@ -10,7 +10,7 @@ const EVES = [
   { k: 'toit', name: 'Pelleter un toit', desc: 'Cinq heures de pelle pour un voisin.', right: () => '+' + money(12.5) },          // five hours at today's $25/h
   { k: 'truck', name: 'Bricoler dans le garage', desc: 'Répare la pire pièce du truck. Tu payes juste la pièce, pas la main-d\'œuvre.', right: () => { const g = worst(); return g ? partName(g.k) + ' · ' + (g.part ? money(g.part) : 'gratis') : 'rien à faire'; } },
   { k: 'portes', name: 'Faire le tour des portes', desc: 'Une chance de signer un nouveau client. Sinon, ça fait toujours plaisir aux autres.', right: () => Math.round(doorOdds() * 100) + ' %' },
-  { k: 'charge', if: () => convOn(), name: 'Le chargement de la rue', desc: 'La Ville ramasse la neige à soir. T\'ouvres le chemin à la souffleuse. Trois ou quatre heures d\'ouvrage, une fois par storm.', right: () => 'jusqu\'à ' + money(CONV.pay + 40 - convCost()) },
+  { k: 'charge', if: () => convOn(), name: 'Le chargement de la rue', desc: 'La Ville ramasse la neige à soir. Tu pousses la neige du bord dans la voie de la souffleuse. Trois ou quatre heures, une fois par storm.', right: () => 'jusqu\'à ' + money(CONV.pay + 40 - convCost()) },
   { k: 'souper', name: 'Souper en famille', desc: 'Du pâté chinois, tout le monde ensemble. ♥ +1, pis reposé : 1 $ de tip par porte verte. À ♥ 4, une journée de plus après chaque storm. À zéro, une de moins.', right: () => '♥ ' + hearts() + '/5' },
 ];
 const evesNow = () => EVES.filter((q) => !q.if || q.if());

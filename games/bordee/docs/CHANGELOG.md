@@ -1,5 +1,10 @@
 # La Grande Embordée: what changed
 
+New in 1.4.2: La Grande Embordée 1.4.2 — the City's offer, in plain words
+
+- The City man now says what the loading job is: you go ahead of the blower and push the snow from the edge into its lane; paid in full if the street is clean from curb to curb.
+- Same wording on the evening list.
+
 New in 1.4.1: La Grande Embordée 1.4.1 — convoy logistics
 
 - Towed cars are really gone: they used to be left at the end of the street, invisible to collisions, so you could drive over them.
