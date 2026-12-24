@@ -105,7 +105,7 @@ function deliver() {   // hot chicken, double-parked with the flashers on
 }
 // ── the party ──
 function partyStep(dt) {
-  const q = L.party; if (!q) return; const m = G.min;
+  const q = L.party; if (!q || G.conv) return; const m = G.min;
   if (!q.on && !q.over && m > q.from) { q.on = true; q.cars = [];
     for (let k = 0; k < 7; k++) ped(q.x + rn(-60, 60), 152, [go(q.x + rn(-95, 95), rn(156, 171)), wait(9999, 'dance')], { party: true, cool: rn(1, 5), hat: Math.random() < 0.7 ? any(HATS) : null });
     // parked like nobody else lives here: one double-parked, one across a driveway
@@ -182,7 +182,7 @@ function lifeStep(dt0) {
     L.carT -= dt * pace; if (L.carT <= 0 && !door) { L.carT = rn(9, 22); const dir = any([1, -1]); if (laneFree(dir) && Math.abs(Truck.x - (dir > 0 ? 0 : WW)) > 350) addAuto(dir, Math.random() < 0.18 ? { taxi: true, col: [40, 40, 46], roof: [236, 232, 220] } : {}); }
     L.foodT -= dt * pace; if (L.foodT <= 0 && m < 200) { L.foodT = rn(50, 95); deliver(); }
     L.parkT -= dt * pace; if (L.parkT <= 0) { L.parkT = rn(16, 34); if (Math.random() < (World.cars.filter((c) => c.home && c.x < 0).length > 1 ? 0.35 : 0.7) || !comeHome()) { const c = any(curbCars().filter((k) => !k.dig && !offView(k.x, 300) && k.fall + k.thrown < 7 && lanePast(k, k.dir, 130))); if (c && laneFree(c.dir)) { c.dig = 1; const n = c.y < 260, d = homeOf(c.x), cx = c.x + c.w / 2; ped(d[0], d[1] < 200 === n ? d[1] : n ? 151 : 384, [go(cx, n ? 168 : 360), go(cx, n ? 175 : 353), wait(1.5, 'in'), act(() => leaveCar(c))], {}); } } } }
-  L.digT -= dt * pace; if (L.digT <= 0) { L.digT = rn(20, 42); if (L.peds.filter((p) => p.shovel).length < 3 && rg < 0.7) digOut(); }
+  L.digT -= dt * pace; if (L.digT <= 0) { L.digT = rn(20, 42); if (L.peds.filter((p) => p.shovel).length < 3 && rg < 0.7 && !G.conv) digOut(); }
   for (const c of World.cars) if (c.dug && (c.mine || 0) > 3) { c.dug = 0; ach('rebouche'); const p = L.peds.find((q) => q.kind === 'dig' && Math.abs(q.x - c.x) < 260); if (p) p.say = { s: any(T('burr')), t: 2.4 }; }
   const M = G.agents.find((a) => a.kind === 'milk'); if (M && Math.hypot(M.x - Truck.x, M.y - Truck.y) < 130 && Math.abs(Truck.v) < 1) ach('lait');
   // a free movie: stop in front of a window where they dance
