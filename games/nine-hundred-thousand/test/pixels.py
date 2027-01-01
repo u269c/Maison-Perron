@@ -1,0 +1,40 @@
+"""The 1280x720 street: pictures, dyed coats, the eyes, and dropping to half size on a slow machine."""
+import os, pathlib
+GAME = (pathlib.Path(__file__).resolve().parent.parent / 'nine-hundred-thousand.html').as_uri()
+CHROME = dict(executable_path=os.environ['CHROME']) if os.environ.get('CHROME') else {}
+from playwright.sync_api import sync_playwright
+J = '''window.requestAnimationFrame=()=>0;window.__t=last;SV=clean(fresh());SV.name='T';SV.look=0;SV.intro=1;SV.act=2;SV.sold='sh';SV.eyes=[0,1,2,3,4];SV.briefed=Object.keys(JOBS);slot=2;suitUp();
+window.lv=(job,x)=>{L=makeLevel(job);scene='level';L.cues=[];L.goons=L.goons.slice(0,3);L.p.x=x||900;L.p.y=L.gy(L.p.x)||300;L.cam=Math.max(0,L.p.x-300);return L};
+window.look=(c,x,y,w,h)=>{const q=document.createElement('canvas');q.width=64;q.height=36;const g=q.getContext('2d');g.drawRaw(c,x||0,y||0,w||c.width,h||c.height,0,0,64,36);const d=g.getImageData(0,0,64,36).data;let s=0,k=0;for(let i=0;i<d.length;i+=4){const v=d[i]+d[i+1]+d[i+2];s+=v;k+=v*v}const n=d.length/4,a=s/n;return[a,Math.sqrt(k/n-a*a)]};
+window.JOB={};for(const j in JOBS){const v=jv(JOBS[j],'lvl');if(v&&!JOB[v])JOB[v]=j}'''
+PACE = '''const m=[],go=(ms,s,sc)=>{for(let t=0;t<s*1000;t+=ms){clk+=ms;resPace(clk,sc===0?'map':'level')}};let clk=1e5;const run=(n,want,f)=>{setRes(2);frMs=16.7;Object.assign(RP,{g:[],t:0,w:0,chk:0,off:0,again:0,s:''});f();if(RES!==want)m.push(n+': '+RES)};
+run('60 a second',2,()=>go(16.7,10));run('50',2,()=>go(20,10));run('144',2,()=>go(6.9,10));run('hitches',2,()=>{for(let i=0;i<8;i++){go(16.7,2);clk+=[90,400,1200,3000][i%4]}});run('in and out of menus',2,()=>{for(let i=0;i<6;i++){go(16.7,1);go(90,.5,0)}go(16.7,1)});
+run('a screen held at 30',2,()=>{frMs=33.3;go(33.3,10)});run('slow, and half size helps',1,()=>{go(40,2.56);go(18,6)});run('slow menus do not hide a slow street',1,()=>{frMs=83;go(83,3,0);go(33,2.7);go(17,4)});run('one bad moment, then a fresh start at the next contract',2,()=>{go(40,2.7);go(16.7,6);go(16.7,1,0);go(16.7,5)});run('still slow at the next contract: half size for good',1,()=>{go(40,2.7);go(18,6);go(18,1,0);go(40,2.7);go(18,4);go(18,1,0);go(18,3)});run('very slow',1,()=>{go(120,2.45);go(45,6)});run('held to 30 halfway: not our fault, so back to full size',2,()=>{go(16.7,5);go(33.3,12)});
+setRes(2);Object.assign(RP,{g:[],t:0,w:0,chk:0,off:0,again:0,s:''});return m'''
+bad, errs = [], []
+with sync_playwright() as p:
+    b = p.chromium.launch(**CHROME, args=['--no-sandbox']); pg = b.new_page(viewport={'width': 1280, 'height': 720})
+    pg.on('pageerror', lambda e: errs.append(str(e))); pg.on('console', lambda m: errs.append(m.text) if m.type == 'error' and 'ERR_' not in m.text else None)
+    pg.goto(GAME); pg.wait_for_function("()=>typeof scene!=='undefined'&&scene==='title'", timeout=60000); pg.evaluate('()=>{' + J + '}')
+    def t(name, js, want=True):
+        try: r = pg.evaluate('()=>{' + js + '}')
+        except Exception as e: r = 'ERR ' + str(e)[:300]
+        ok = r == want; print('ok  ' if ok else 'FAIL', name, '' if ok else r); ok or bad.append(name)
+    t('every street picture is there, twice the grid', "const m=[];for(const k in D.levels){const d=D.levels[k];if(d.w!==d.seg*1280)m.push(k+' width');for(let i=0;i<d.seg;i++){const im=I[k+'_'+i];if(!im||im._s!==2||im.width!==2560||im.height!==720)m.push(k+'_'+i)}}for(const e of['port','bay','central','north','dmz'])for(const l of['sky','far','mid'])if((I[e+'_'+l]||{})._s!==2)m.push(e+l);return m", [])
+    t('every street draws from end to end, both sizes', "const m=[];for(const r of[2,1]){setRes(r);for(const k in D.levels){if(!JOB[k]){m.push(k+' has no job');continue}lv(JOB[k]);for(let c=0;c<=L.d.w-640;c+=530){L.cam=c;drawLevel();const[a,s]=look(cv);if(a<12||s<12)m.push(k+c+' '+a.toFixed()+' '+s.toFixed())}}}setRes(2);return m", [])
+    t('it is the street you see, not just the sky', "const m=[],S0=strip;for(const k in D.levels)for(let c=200;c<D.levels[k].w-640;c+=900){lv(JOB[k]);L.parts=[];L.fx=[];L.smoke=[];const g=()=>{L.cam=c;L.shake=0;drawLevel(true);const q=document.createElement('canvas');q.width=128;q.height=72;const z=q.getContext('2d');z.drawRaw(cv,0,0,128,72);return z.getImageData(0,0,128,72).data};const a=g();strip=()=>{};const b=g();strip=S0;let n=0;for(let i=0;i<a.length;i+=4)if(Math.abs(a[i]-b[i])+Math.abs(a[i+1]-b[i+1])+Math.abs(a[i+2]-b[i+2])>24)n++;if(n<1500)m.push(k+c+' '+n)}return m", [])
+    t('Nine is there, in a coat nobody has drawn yet, and so is the afterimage', "const m=[];for(const k of Object.keys(SUIT))delete SUIT[k];SILC.clear();SV.jacket=3;suitKey='';suitUp();lv(JOB.bay1);L.goons=[];L.props=[];L.smoke=[];L.parts=[];const g=()=>{drawLevel(true);const X=Math.round((L.p.x-L.cam)*2);return cx.getImageData(X-60,L.p.y*2-210,140,214).data},diff=(a,b)=>{let n=0;for(let i=0;i<a.length;i+=4)if(Math.abs(a[i]-b[i])+Math.abs(a[i+1]-b[i+1])+Math.abs(a[i+2]-b[i+2])>30)n++;return n};const a=g(),x=L.p.x;L.p.x+=9000;const keep=L.p.x;L.p.x=x;const s0=spr;spr=()=>{};const b=g();spr=s0;const n=diff(a,b);if(n<3000)m.push('figure '+n);L.p.hurtT=.3;const c=g();const z=sil;sil=()=>{};const d=g();sil=z;const o=diff(c,d);if(o<2000)m.push('silhouette '+o);SV.jacket=0;suitKey='';suitUp();return m", [])
+    t('silhouettes of two coats are never mixed up', "const c=silPic(I.goon,1,GC,'#fff'),K=()=>[...SILC.keys()].pop();const sk=suitKey;suitKey='0_1';silPic(I.hero,13,HC,'#fff');const a=K();suitKey='0_11';silPic(I.hero,3,HC,'#fff');const b=K();suitKey=sk;SILC.clear();return a!==b||a")
+    t('half size shows the same picture', "const o=[];for(const r of[2,1]){setRes(r);lv(JOB.bay1);L.parts=[];L.fx=[];L.smoke=[];L.shake=0;drawLevel(true);o.push(look(cv))}setRes(2);return Math.abs(o[0][0]-o[1][0])<4&&Math.abs(o[0][1]-o[1][1])<8||JSON.stringify(o)")
+    t('every eye, every district', "const m=[];for(const k of['port1','bay1','central1','north1','dmz1'])for(let e=0;e<5;e++){lv(JOB[k]);L.p.eye=e;L.p.xray=true;for(const q of[.15,1]){L.p.eyeT=q;drawLevel();const[a,s]=look(cv);if(a<8||s<9)m.push(k+e+' '+a.toFixed()+' '+s.toFixed())}}return m", [])
+    t('eye pictures of old streets are let go', "return Object.keys(PLT).length<=6&&Object.keys(EDG).length<=6||Object.keys(PLT).join()")
+    t('every coat is dyed: none of the old cloth is left', "const m=[],old=HPAL.coat.map(h=>hx2(h).join());JACK.forEach((J,i)=>{if(!i)return;const c=dress(0,i,[HI.idle[0]%HC*120,Math.floor(HI.idle[0]/HC)*120,120,120]),d=c.getContext('2d').getImageData(0,0,240,240).data;let n=0,a=0;for(let k=0;k<d.length;k+=4)if(d[k+3]){a++;if(old.includes(d[k]+','+d[k+1]+','+d[k+2])&&!J.pal.some(h=>hx2(h).join()===d[k]+','+d[k+1]+','+d[k+2]))n++}if(a<4000||n>20)m.push(J.n+' '+n+'/'+a)});return m", [])
+    t('every face has its own head', "const S=new Set();LOOK.forEach((_,i)=>{const c=dress(i,0);c._dye(0);S.add(look(c,0,0,240,120).map(v=>v.toFixed(3)).join())});return S.size===LOOK.length||S.size")
+    t('a dyed sheet fills up by itself, and quickly', "const c=dress(3,4);let n=0;const a=performance.now();while(c._more())n++;const ms=(performance.now()-a)/Math.max(1,n);const[v]=look(c,0,0,240,240),[w]=look(c,0,c.height-240,240,240);return n>10&&v>5&&w>5&&ms<60||[n,v,w,ms].join()")
+    t('no more than two dyed sheets are kept', "return Object.keys(SUIT).length<=2")
+    t('feet stand on the line', "const m=[];for(const[s,n,f]of[[I.hero,HC,HI.idle[0]],[I.goon,GC,0]]){if(s._dye)s._dye(Math.floor(f/n));const c=document.createElement('canvas');c.width=c.height=240;const g=c.getContext('2d');g.drawRaw(s,(f%n)*240,Math.floor(f/n)*240,240,240,0,0,240,240);const d=g.getImageData(0,0,240,240).data;let y=239;while(y>0&&![...Array(240).keys()].some(x=>d[(y*240+x)*4+3]>200))y--;if(y<222||y>232)m.push(y)}return m", [])
+    t('slow machines get half size, everybody else keeps it all', PACE, [])
+    t('the title and the card pictures', "const m=[];scene='title';for(const c of[0,100,230,262,274]){tclock=c;drawTitle();const[a,s]=look(cv);if(a<8||s<8)m.push(c)}return m", [])
+    b.close()
+print('errors', errs[:5]); print('BAD', bad)
+raise SystemExit(1 if bad or errs else 0)

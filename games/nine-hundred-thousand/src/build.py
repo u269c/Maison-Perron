@@ -1,14 +1,23 @@
 import os; ROOT = os.path.dirname(os.path.abspath(__file__)); os.chdir(ROOT); OUT_FILE = os.environ.get('NINE_OUT') or os.path.join(ROOT, '..', 'nine-hundred-thousand.html')
 import base64, io, json, math, random
 from PIL import Image
-import art, art2, art3, props, skeleton
+import art, art2, art3, props, skeleton, hd, streets
 from art import *
 from art3 import *
 
 def b64(im, fmt='PNG'):
     bio = io.BytesIO(); im.save(bio, fmt, optimize=True); return 'data:image/png;base64,' + base64.b64encode(bio.getvalue()).decode()
 
-# ---------- sprites ----------
+import hashlib, pickle
+def memo(name, deps, fn):       # pictures take minutes to draw and pack: keep each one until its drawing code changes
+    h = hashlib.sha1(name.encode() + b''.join(open(f'{ROOT}/{d}', 'rb').read() for d in deps)).hexdigest()[:16]; d = os.environ.get('NINE_CACHE') or '/tmp/nine-cache'; os.makedirs(d, exist_ok=True); p = f'{d}/{h}'
+    if os.path.exists(p): return pickle.load(open(p, 'rb'))
+    v = fn(); pickle.dump(v, open(p, 'wb')); return v
+MAN, STR = ['art.py', 'art2.py', 'art3.py', 'hd.py', 'skeleton.py', 'build.py'], ['art.py', 'art2.py', 'art3.py', 'hd.py', 'paint.py', 'streets.py', 'build.py']
+def b64w(im):      # exact pixels, a third smaller than PNG
+    bio = io.BytesIO(); im.save(bio, 'WEBP', lossless=True, quality=100, method=6); return 'data:image/webp;base64,' + base64.b64encode(bio.getvalue()).decode()
+
+# ---------- sprites: drawn at twice the size of the 640x360 grid the game counts in ----------
 TON = dict(HERO, weapon='tonic')
 def frames(keys): return [p for p, _ in chain(keys)]
 SKID = P(lean=-16, aF=(40, 90), aB=(-50, -10), lF=(46, 30), lB=(-4, -40)); ROLL1 = P(lean=46, aF=(60, 130), aB=(50, 120), lF=(96, -30), lB=(60, -70)); DIVE = P(lean=58, aF=(110, 120), aB=(70, 110), lF=(20, -10), lB=(-60, -80))
@@ -60,11 +69,16 @@ HSEQ = [('idle', frames([(IDLE, 4, None), (I2, 4, None)]), HERO), ('run', [RUN(i
         ('kick', [tw(GUARD, CHX, .6), CHX, tw(CHX, KICKX, .7), KICKX, KICKX, tw(KICKX, GUARD, .55)], HERO), ('unl', [WIND, WIND, WIND, tw(WIND, CROSSX, .6), CROSSX, CROSSX, CROSSX, tw(CROSSX, GUARD, .5)], HERO), ('block', [BLOCK], HERO), ('blockw', [legs_of(i / 12 * 2 * math.pi, BLOCK) for i in range(12)], HERO), ('coat', [COAT], SHL), ('coatw', [legs_of(i / 12 * 2 * math.pi, COAT) for i in range(12)], SHL), ('slip', [tw(GUARD, SL1, .6), SL1, SL2, tw(SL2, GUARD, .35), tw(SL2, GUARD, .75)], HERO), ('aim', [AIM, REC], HERO), ('caim', [CROUCH, CREC], HERO),
         ('hit', [HITP, tw(HITP, GUARD, .5)], HERO), ('down', [DOWN], HERO), ('kneel', [KNEEL], HERO), ('tonic', [BELT, NECKUP, NECK, WINCE, NECK, EXHALE], TON), ('fall', FALLF, 'fall'), ('rise', RISEF, 'fall'), ('rungun', [RUN(i / 12 * 2 * math.pi, 50, 12, False) for i in range(12)], HERO)]
 def hero_sheet(head='hero'):
-    cols = 12; n = sum(len(f) for _, f, _ in HSEQ); sh = Image.new('RGBA', (cols * 120, ((n + cols - 1) // cols) * 120)); idx = {}; i = 0
+    cols = 12; n = sum(len(f) for _, f, _ in HSEQ); sh = Image.new('RGBA', (cols * 240, ((n + cols - 1) // cols) * 240)); idx = {}; i = 0
     for name, fr, st in HSEQ:
         idx[name] = [i, len(fr)]
-        for j, p in enumerate(fr): sh.alpha_composite((tumble(p[0], p[1], j * 0.7, dict(HERO, head=head, tail=p[2]), dict(HERO, head='bald', tail=p[2])) if st == 'tumble' else planted(p[0], p[1], j * 0.35, dict(HERO, head=head, tail=.34, eye='#123040' if name == 'fall' and (p[2] > .965 or .9 < p[2] and j % 3 == 0) or name == 'rise' and p[2] < .1 else HERO['eye'])) if st == 'fall' else figure(p, j * 0.7, 1, dict(st, head=head))), ((i % cols) * 120, (i // cols) * 120)); i += 1
+        for j, p in enumerate(fr): sh.alpha_composite((hd.tumble(p[0], p[1], j * 0.7, dict(HERO, head=head, tail=p[2]), dict(HERO, head='bald', tail=p[2])) if st == 'tumble' else hd.planted(p[0], p[1], j * 0.35, dict(HERO, head=head, tail=.34, eye='#123040' if name == 'fall' and (p[2] > .965 or .9 < p[2] and j % 3 == 0) or name == 'rise' and p[2] < .1 else HERO['eye'])) if st == 'fall' else hd.fig(p, j * 0.7, dict(st, head=head), False)), ((i % cols) * 240, (i // cols) * 240)); i += 1
     return sh, idx, cols
+def shade_sheet(sh):
+    # light and shadow for one head, laid over the figure after its jacket, hair and skin have been dyed
+    import numpy as np
+    a = np.asarray(sh); A = (a[:, :, 3] > 0) & ~((a[:, :, 0] == 7) & (a[:, :, 1] == 8) & (a[:, :, 2] == 26)); m = lambda dx, dy: np.roll(np.roll(A, dy, 0), dx, 1); o = np.zeros_like(a); dark = (A & ~m(3, 0)) | (A & ~m(0, -3)); up = A & ~m(0, 2)
+    o[dark] = (0, 0, 0, 56); o[up & ~dark] = (150, 190, 255, 51); o[up & dark] = (110, 150, 220, 64); return Image.fromarray(o, 'RGBA')
 GI = P(lean=6, aF=(60, 120), aB=(30, 100), lF=(18, 4), lB=(-18, -12)); GI2 = P(lean=8, aF=(66, 126), aB=(34, 104), lF=(20, 6), lB=(-18, -12))
 GAIR = P(lean=-44, aF=(-60, -30), aB=(-90, -60), lF=(60, 30), lB=(30, 60)); HIT2 = P(lean=-16, aF=(10, 70), aB=(-40, 0), lF=(20, 0), lB=(-28, -18)); SWX = P(lean=24, dx=4, aF=(98, 84), aB=(-40, 0), lF=(42, 8), lB=(-40, -28)); LUNGE = P(lean=30, dx=5, aF=(94, 92), aB=(-60, -30), lF=(54, 14), lB=(-50, -40))
 def HS(**k): d = dict(HERO); d.update(k); return d
@@ -78,14 +92,14 @@ BOSS = dict(
  mio=HS(coat='#e8ecf8', coatl='#ffffff', coatd='#9aa0c8', lining='#ff4fb0', arm='#e8ecf8', armd='#9aa0c8', arml='#ffffff', pant='#2c2a5e', pantd='#16143a', sole='#49e8ff', skin='#f6d0ba', skind='#c8987e', hair='#3a3680', hairl='#ff6ac8', haird='#1a184a', eye='#ff4fb0', head='long', weapon=None, cyber=False, tail=.5),
  envoy=HS(coat='#3a3244', coatl='#7a6a90', coatd='#1c1824', lining='#39ff9a', arm='#3a3244', armd='#1c1824', arml='#7a6a90', pant='#2c3552', pantd='#161b2e', sole='#39ff9a', head='hood', hair='#3a3244', skin='#3a456a', skind='#232a40', eye='#39ff9a', torso='robe', weapon=None, cyber=False, tail=.9))
 def goon_sheet():
-    allst = {k: GOON[k] for k in ('dock', 'heavy', 'skirt', 'cop', 'ninja')}; allst.update(BOSS); ks = list(allst); sh = Image.new('RGBA', (20 * 120, len(ks) * 120))
+    allst = {k: GOON[k] for k in ('dock', 'heavy', 'skirt', 'cop', 'ninja')}; allst.update(BOSS); ks = list(allst); sh = Image.new('RGBA', (20 * 240, len(ks) * 240))
     SK_ = {}
     for r, k in enumerate(ks):
         st = allst[k]; gun = st['weapon'] in ('pistol', 'rifle')
         fr = [GI, GI2] + [RUN(i / 8 * 2 * math.pi, 50 if k in BOSS else 26, 8, gun if k not in BOSS else True) for i in range(8)]
         fr += [AIM, AIM, REC, REC, AIM] if gun else [tw(GI, RAISE, .6), RAISE, SWX, LUNGE, tw(LUNGE, GI, .5)]
         fr += [HITP, HIT2, GAIR, DOWN, KNEEL]
-        for j, p in enumerate(fr): sh.alpha_composite(figure(p, j * 0.7, 1, st), (j * 120, r * 120))
+        for j, p in enumerate(fr): sh.alpha_composite(hd.fig(p, j * 0.7, st), (j * 240, r * 240))
         SK_[k] = [skeleton.pack(*skeleton.joints(p, st)) for p in fr]
     return sh, ks, SK_
 
@@ -97,7 +111,7 @@ def prop_atlas():
     Wd = sum(i.width for _, _, i in ims); Hd = max(i.height for _, _, i in ims); at = Image.new('RGBA', (Wd, Hd))
     for nm, tag, im in ims:
         at.alpha_composite(im, (x, 0)); cells.append(dict(n=nm, x=x, w=im.width, h=im.height, hide=tag.startswith('HIDE'), brk=('BREAK' in tag or 'KICK' in tag or nm in ('Generator', 'Transformer')), boom='explodes' in tag)); x += im.width
-    return at, cells
+    return hd.prop_sheet([im for _, _, im in ims]), cells
 
 def gen_profile(r, x0):
     segs = []; x = 0; h = 0; pits = 0
@@ -111,27 +125,11 @@ def gen_profile(r, x0):
         else: segs.append((x, x + w, nh))
         h = nh; x += w
     return segs
-def calm(im):
-    # shop fronts bloom to flat white; pull large bright areas down so the fighters stay the brightest thing on screen
-    from PIL import ImageFilter
-    import numpy as np
-    a = np.asarray(im).astype(float); rgb = a[:, :, :3]; lum = rgb.max(axis=2) * (a[:, :, 3] / 255)
-    bl = np.asarray(Image.fromarray(lum.clip(0, 255).astype('uint8')).filter(ImageFilter.GaussianBlur(7))).astype(float)
-    k = 1 - .52 * np.clip((bl - 120) / 110, 0, 1); k = k[:, :, None]
-    out = rgb * k; hi = out > 190; out[hi] = 190 + (out[hi] - 190) * .5
-    r = a.copy(); r[:, :, :3] = out.clip(0, 255); return Image.fromarray(r.astype('uint8'), 'RGBA')
 def build_level(k, seed, nseg=3):
-    fn = art.ENVS.get(k); near = Image.new('RGBA', (1280 * nseg, H)); prof = []; plc = []; far = mid = sky = None
+    prof = []; near = []
     for s in range(nseg):
-        r = random.Random(seed * 31 + s); random.seed(seed * 7 + s); sk, f, m, n = (art2.ENV2[k](r)[:4] if k in art2.ENV2 else fn(r)); r2 = random.Random(seed + 99 + s)
-        if s == 0:
-            if k not in art2.ENV2: far_detail(f, r2, NEON[k]); city_detail(m, r2, NEON[k], n=1.4)
-            sky, far, mid = sk, f.final(0.7), m.final(1.0)
-        if k in art2.ENV2: nature_detail(n, r2, NEON[k])
-        if k != 'dmz': near_overhead(n, r2, NEON[k][:2] if k == 'north' else NEON[k])
-        p = gen_profile(random.Random(seed * 13 + s), s * 1280); art2.PROFILES[k] = p; terrain(n, k, random.Random(seed + s)); near.alpha_composite(n.final(1.15), (s * 1280, 0))
-        prof += [[a + s * 1280, b + s * 1280, h] for a, b, h in p]
-    return sky, far, mid, calm(near), prof
+        p = gen_profile(random.Random(seed * 13 + s), s * 1280); near.append(hd.dim(streets.near(k, s, seed, p), k, True)); prof += [[a + s * 1280, b + s * 1280, h] for a, b, h in p]
+    return near, prof
 def place_props(prof, cells, names, r, x0=120, x1=3400, n=42):
     by = {c['n']: i for i, c in enumerate(cells)}; out = []; x = x0
     def hat(xx):
@@ -155,9 +153,12 @@ LEVELS = [('port1', 'port', 3, ['Shipping container', 'Forklift', 'Crate', 'Crat
 if __name__ == '__main__':
     IMG = {}; DATA = {'levels': {}}
     import numpy as np, assets_more as am, gear
-    hs, hidx, hcols = hero_sheet('bald'); IMG['hero0'] = b64(hs); ba = np.array(hs)
-    for hd in ('hero', 'fringe', 'bob', 'locs', 'tail', 'curls', 'hoodup', 'pomp', 'braid'):     # hair only: what differs from the bald sheet
-        a = np.array(hero_sheet(hd)[0]); a[(a == ba).all(axis=2)] = 0; IMG['hair_' + hd] = b64(Image.fromarray(a).quantize(64, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE).convert('RGBA'))
+    def heads():
+        hs, hidx, hcols = hero_sheet('bald'); O = {'hero0': b64w(hs), 'sh_bald': b64w(shade_sheet(hs))}; ba = np.array(hs)
+        for hd_ in ('hero', 'fringe', 'bob', 'locs', 'tail', 'curls', 'hoodup', 'pomp', 'braid'):     # hair only: what differs from the bald sheet
+            full = hero_sheet(hd_)[0]; O['sh_' + hd_] = b64w(shade_sheet(full)); a = np.array(full); a[(a == ba).all(axis=2)] = 0; O['hair_' + hd_] = b64w(Image.fromarray(a))
+        return O, hidx, hcols
+    O_, hidx, hcols = memo('heads', MAN, heads); IMG.update(O_)
     gs_ = Image.open('assets/guns2.png').convert('RGBA'); gm = Image.new('RGBA', (620, 576)); thumbs = []
     for i in range(30):
         c = gs_.crop(((i % 5) * 248, (i // 5) * 192, (i % 5) * 248 + 248, (i // 5) * 192 + 192)); gm.alpha_composite(c.resize((124, 96), Image.LANCZOS), ((i % 5) * 124, (i // 5) * 96)); thumbs.append(c)
@@ -171,13 +172,13 @@ if __name__ == '__main__':
     for f_ in ('room', 'counter', 'things', 'head', 'body'): IMG['kes_' + f_] = 'data:image/png;base64,' + base64.b64encode(open(f'assets/kes_{f_}.png', 'rb').read()).decode()   # baked by kestrel.py and kesroom.py
     DATA['kes'] = json.load(open('assets/kes.json')); DATA['kesT'] = json.load(open('assets/kes_things.json'))
     DATA['hero'] = dict(idx=hidx, cols=hcols)
-    gs, gk, gsk = goon_sheet(); DATA['skel'] = dict(hero=skeleton.hero(HSEQ), goon=gsk); IMG['goon'] = b64(gs); DATA['goonRows'] = gk
-    at, cells = prop_atlas(); IMG['props'] = b64(at); DATA['cells'] = cells
+    (gs, gk, gsk) = memo('goons', MAN, lambda: (lambda g: (b64w(g[0]), g[1], g[2]))(goon_sheet())); DATA['skel'] = dict(hero=skeleton.hero(HSEQ), goon=gsk); IMG['goon'] = gs; DATA['goonRows'] = gk
+    at, cells = memo('props', ['art.py', 'props.py', 'hd.py', 'build.py'], lambda: (lambda q: (b64w(q[0]), q[1]))(prop_atlas())); IMG['props'] = at; DATA['cells'] = cells
     done_env = set()
     for lid, k, seed, names, gtypes, *ns in LEVELS:
-        nseg = ns[0] if ns else 3; sky, far, mid, near, prof = build_level(k, seed, nseg); r = random.Random(seed * 5)
-        if k not in done_env: IMG[k + '_sky'] = b64(sky.convert('RGB')); IMG[k + '_far'] = b64(far); IMG[k + '_mid'] = b64(mid); done_env.add(k)
-        IMG[lid] = b64(near); pl = place_props(prof, cells, names, r, x1=near.width - 440, n=14 * nseg)
+        nseg = ns[0] if ns else 3; near, prof = memo(lid, STR, lambda: (lambda q: ([b64w(im) for im in q[0]], q[1]))(build_level(k, seed, nseg))); wide = 1280 * nseg; r = random.Random(seed * 5)
+        if k not in done_env: IMG.update(memo('backs_' + k, STR, lambda: (lambda q: {k + '_sky': b64w(hd.dim(q[0].convert('RGB'), k)), k + '_far': b64w(hd.dim(q[1], k)), k + '_mid': b64w(hd.dim(q[2], k))})(hd.backs(k, seed)))); done_env.add(k)
+        [IMG.__setitem__(f'{lid}_{i}', im) for i, im in enumerate(near)]; pl = place_props(prof, cells, names, r, x1=wide - 440, n=14 * nseg)
         def hat(xx):
             for a, b, h in prof:
                 if a <= xx < b: return h or 0
@@ -191,7 +192,7 @@ if __name__ == '__main__':
         for i in range({3: 11, 4: 15}[nseg]):
             gx = 520 + i * 270 + r.randint(-40, 40); t = gtypes[min(2, i * 3 // {3: 11, 4: 15}[nseg])] if r.random() < 0.7 else r.choice(gtypes)
             goons.append([t, gx])
-        DATA['levels'][lid] = dict(env=k, w=near.width, prof=prof, props=pl, goons=goons)
+        DATA['levels'][lid] = dict(env=k, w=wide, seg=nseg, prof=prof, props=pl, goons=goons)
         print(lid, len(pl), 'props', len(prof), 'segs')
     CAST = ['nine', 'quay', 'gray', 'pike', 'six', 'mio', 'stranger', 'brandt', 'warden', 'chief']; PICK = json.load(open(ROOT + '/castpick.json')); EX = ['neutral', 'happy', 'angry', 'sad', 'shock', 'sly']
     for c in CAST + [f'nine{k}' for k in range(2, 11)]:

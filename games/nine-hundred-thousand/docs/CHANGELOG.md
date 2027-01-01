@@ -1,5 +1,13 @@
 # Changelog
 
+## 24 · 1 January 2027
+- The street is drawn at 1280×720, four times the pixels.
+- All seven streets painted again from scratch, building by building, with shops you can look into, signs you can read, and a wet road that reflects them.
+- Everybody redrawn at twice the size: faces, seams, laces, the joints of the arm.
+- X-ray and thermal cost less than before, in spite of the size.
+- New phone booth, supply crate, exit sign, explosions, sparks and muzzle flash. The title screen walks through Lantern Bay.
+- If a machine can't keep up, the street drops to the old size by itself.
+
 ## 23 · 1 January 2027
 - The Network, redrawn. Both streets are in 3D now: wet road with reflections, a striped sun, a skyline, neon, painted adverts, and something large swimming in the sky. They get simpler by themselves on a slow graphics card, and are still drawn by hand where there is none.
 - Nine places behind the doors have a room of their own and a host in it, the two Network shops included.
