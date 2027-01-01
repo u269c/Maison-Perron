@@ -1,5 +1,14 @@
 # Changelog
 
+## 22 · 1 January 2027
+- All new music: fourteen songs, real instruments, and a jukebox on the title screen. It thickens in a fight, goes under water when you are nearly dead, and sits behind a door while the game is paused.
+- Kestrel Arms has a proper wall of guns, a counter, and Ines Kestrel, who is animated, moody, and happy when you spend.
+- X-ray skeletons with real bones, in the exact pose of the body around them.
+- Punch or kick straight out of a roll for a fifth more damage, and the other party leaves the ground.
+- The pause menu shows what you are wearing and lets you change it, unless somebody is trying to kill you. The controls have their own page.
+- Contracts show the whole price. The pay screen shows who gets it.
+- Backdrops a little darker.
+
 ## 21 · 1 January 2027
 - First version in the Maison Perron repository, with the studio's name on the title screen.
 - The two fonts now live inside the file, so nothing is downloaded.

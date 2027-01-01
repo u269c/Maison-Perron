@@ -1,7 +1,7 @@
 import os; ROOT = os.path.dirname(os.path.abspath(__file__)); os.chdir(ROOT); OUT_FILE = os.environ.get('NINE_OUT') or os.path.join(ROOT, '..', 'nine-hundred-thousand.html')
 import base64, io, json, math, random
 from PIL import Image
-import art, art2, art3, props
+import art, art2, art3, props, skeleton
 from art import *
 from art3 import *
 
@@ -79,13 +79,15 @@ BOSS = dict(
  envoy=HS(coat='#3a3244', coatl='#7a6a90', coatd='#1c1824', lining='#39ff9a', arm='#3a3244', armd='#1c1824', arml='#7a6a90', pant='#2c3552', pantd='#161b2e', sole='#39ff9a', head='hood', hair='#3a3244', skin='#3a456a', skind='#232a40', eye='#39ff9a', torso='robe', weapon=None, cyber=False, tail=.9))
 def goon_sheet():
     allst = {k: GOON[k] for k in ('dock', 'heavy', 'skirt', 'cop', 'ninja')}; allst.update(BOSS); ks = list(allst); sh = Image.new('RGBA', (20 * 120, len(ks) * 120))
+    SK_ = {}
     for r, k in enumerate(ks):
         st = allst[k]; gun = st['weapon'] in ('pistol', 'rifle')
         fr = [GI, GI2] + [RUN(i / 8 * 2 * math.pi, 50 if k in BOSS else 26, 8, gun if k not in BOSS else True) for i in range(8)]
         fr += [AIM, AIM, REC, REC, AIM] if gun else [tw(GI, RAISE, .6), RAISE, SWX, LUNGE, tw(LUNGE, GI, .5)]
         fr += [HITP, HIT2, GAIR, DOWN, KNEEL]
         for j, p in enumerate(fr): sh.alpha_composite(figure(p, j * 0.7, 1, st), (j * 120, r * 120))
-    return sh, ks
+        SK_[k] = [skeleton.pack(*skeleton.joints(p, st)) for p in fr]
+    return sh, ks, SK_
 
 # ---------- props atlas ----------
 def prop_atlas():
@@ -160,14 +162,16 @@ if __name__ == '__main__':
     for i in range(30):
         c = gs_.crop(((i % 5) * 248, (i // 5) * 192, (i % 5) * 248 + 248, (i // 5) * 192 + 192)); gm.alpha_composite(c.resize((124, 96), Image.LANCZOS), ((i % 5) * 124, (i // 5) * 96)); thumbs.append(c)
     IMG['guns'] = b64(gm.quantize(200, method=Image.Quantize.FASTOCTREE)); IMG['armor'] = b64(Image.open('assets/armor.png').convert('RGBA'))
-    IMG['room_gear'] = b64(am.armory(thumbs).convert('RGB').quantize(160)); IMG['room_clinic'] = b64(am.clinic().convert('RGB').quantize(128)); IMG['room_mech'] = b64(am.garage().convert('RGB').quantize(128))
+    IMG['room_clinic'] = b64(am.clinic().convert('RGB').quantize(128)); IMG['room_mech'] = b64(am.garage().convert('RGB').quantize(128))
     IMG['map'], stn, big = am.map_svg(); DATA['stn'] = stn; DATA['stbig'] = big; DATA['av'] = am.avatar_parts()
     for nm, d_, cap_ in (('Makarova PM-2', 3, 6), ('Rugar LCP Whisper', 3, 4), ('Glauk G-47 Compact', 2, 20), ('Baretto 98 Neon', 2, 24), ('Walthar PQ-Nine', 3, 10), ('CZ Shade 3', 3, 13), ('H-Kay USP Dusk', 4, 12), ('Glauk G-18 Stutter', 2, 23), ('Skorpio vz.99', 2, 20), ('Ozi Pico', 2, 26), ('Glauk Drum 50', 2, 50), ('Smith & Westin 686', 4, 7), ('Rhino-X 60', 6, 6), ("Gray's Verdict", 7, 8)):
         q = next(x for x in gear.GUNS if x['n'] == nm); q['dmg'] = d_; q['cap'] = cap_
     next(x for x in gear.GUNS if x['n'] == 'MACK-21')['cr'] = 2200; next(x for x in gear.GUNS if x['n'] == 'Ingrid M-12')['cr'] = 7000; next(x for x in gear.JACKETS if x['n'] == 'Velvet Row duster')['pips'] = 2
     DATA['gear'] = dict(guns=[{k: x[k] for k in ('n', 'mode', 'am', 'cap', 'dmg', 'cr', 'note') if k in x} for x in gear.GUNS], jackets=[dict(n=x['n'], pips=x['pips'], cr=x['cr'], note=x['note'], pal=[x['st']['coat'], x['st']['coatl'], x['st']['coatd'], x['st']['lining']]) for x in gear.JACKETS], armor=[dict(n=x['n'], pips=x['pips'], cr=x['cr'], note=x['note']) for x in gear.ARMOR])
+    for f_ in ('room', 'counter', 'things', 'head', 'body'): IMG['kes_' + f_] = 'data:image/png;base64,' + base64.b64encode(open(f'assets/kes_{f_}.png', 'rb').read()).decode()   # baked by kestrel.py and kesroom.py
+    DATA['kes'] = json.load(open('assets/kes.json')); DATA['kesT'] = json.load(open('assets/kes_things.json'))
     DATA['hero'] = dict(idx=hidx, cols=hcols)
-    gs, gk = goon_sheet(); IMG['goon'] = b64(gs); DATA['goonRows'] = gk
+    gs, gk, gsk = goon_sheet(); DATA['skel'] = dict(hero=skeleton.hero(HSEQ), goon=gsk); IMG['goon'] = b64(gs); DATA['goonRows'] = gk
     at, cells = prop_atlas(); IMG['props'] = b64(at); DATA['cells'] = cells
     done_env = set()
     for lid, k, seed, names, gtypes, *ns in LEVELS:
@@ -196,6 +200,6 @@ if __name__ == '__main__':
         IMG['f_' + c] = b64(fs.quantize(128, dither=Image.Dither.NONE))
     tpl = open(ROOT + '/template.html').read()
     tpl = tpl.replace('/*STORY*/', open(ROOT + '/story.js').read()).replace('/*ACTION*/', open(ROOT + '/action.js').read()).replace('/*FLOW*/', open(ROOT + '/flow.js').read()).replace('/*CITY*/', open(ROOT + '/city.js').read()).replace('/*NET*/', open(ROOT + '/net.js').read())
-    import datetime; now_ = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=-5))); tpl = tpl.replace('/*STATS*/', open(ROOT + '/stats.js').read()).replace('/*DEATH*/', open(ROOT + '/death.js').read()).replace('/*VER*/', open(ROOT + '/version.txt').read().strip()).replace('/*DATE*/', now_.strftime('%-d %b %Y')).replace('/*FONTS*/', open(ROOT + '/fonts.css').read())
+    import datetime; now_ = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=-5))); tpl = tpl.replace('/*STATS*/', open(ROOT + '/stats.js').read()).replace('/*MUSIC*/', open(ROOT + '/music.js').read() + open(ROOT + '/songs.js').read()).replace('/*KES*/', open(ROOT + '/kes.js').read()).replace('/*BONES*/', open(ROOT + '/bones.js').read()).replace('/*PAUSE*/', open(ROOT + '/pause.js').read()).replace('/*JUKE*/', open(ROOT + '/juke.js').read()).replace('/*DEATH*/', open(ROOT + '/death.js').read()).replace('/*VER*/', open(ROOT + '/version.txt').read().strip()).replace('/*DATE*/', now_.strftime('%-d %b %Y')).replace('/*FONTS*/', open(ROOT + '/fonts.css').read())
     html = tpl.replace('/*IMG*/{}', json.dumps(IMG)).replace('/*DATA*/{}', json.dumps(DATA, separators=(',', ':')))
     open(OUT_FILE, 'w').write(html); print(len(html) // 1024, 'KB')

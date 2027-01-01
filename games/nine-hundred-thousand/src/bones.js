@@ -1,0 +1,60 @@
+// ================= bones =================
+// Real anatomy, hung on the joints of the very frame being shown. Drawn once per frame, then kept.
+const SKC=new Map();
+function skel(key,J,o){const id=key+(o.arm?'c':'');let c=SKC.get(id);if(c){SKC.delete(id);SKC.set(id,c);return c}
+ c=document.createElement('canvas');c.width=c.height=272;const g=c.getContext('2d'),q=[];for(let i=0;i<30;i+=2)q.push([J[i]+16,J[i+1]+16]);const HA=J[30]*Math.PI/180,RO=J[31]*Math.PI/180,[hip,sh,hd,nh,nk,nf,fh,fk,ff,ns,ne,nw,fs,fe,fw]=q;
+ const M=(a,b,k)=>[a[0]+(b[0]-a[0])*k,a[1]+(b[1]-a[1])*k],pal={b:o.b||'#e4f7ff',m:o.m||'#8fc9dc',d:o.d||'#2f7088',k:'#07202c'},far={b:o.m||'#8fbccb',m:o.d||'#4d8799',d:'#1f4d5f',k:'#07202c'};g.lineCap='round';g.lineJoin='round';
+ const poly=(p,f,s,w)=>{g.beginPath();p.forEach((v,i)=>i?g.lineTo(v[0],v[1]):g.moveTo(v[0],v[1]));g.closePath();if(f){g.fillStyle=f;g.fill()}if(s){g.strokeStyle=s;g.lineWidth=w||1;g.stroke()}};
+ // a long bone: flared ends, waisted shaft, lit along one side
+ const long=(a,b,w,P_,k0,k1)=>{const dx=b[0]-a[0],dy=b[1]-a[1],L=Math.hypot(dx,dy)||1;g.save();g.translate(a[0],a[1]);g.rotate(Math.atan2(dy,dx));const e0=w*(k0||1.5),e1=w*(k1||1.35);const sh_=()=>{g.beginPath();g.moveTo(0,-e0);g.quadraticCurveTo(L*.14,-e0*.9,L*.26,-w*.62);g.quadraticCurveTo(L*.5,-w*.5,L*.76,-w*.62);g.quadraticCurveTo(L*.9,-e1*.9,L,-e1);g.quadraticCurveTo(L+e1*1.05,-e1*.5,L+e1*.35,0);g.quadraticCurveTo(L+e1*1.05,e1*.5,L,e1);g.quadraticCurveTo(L*.9,e1*.9,L*.76,w*.62);g.quadraticCurveTo(L*.5,w*.5,L*.26,w*.62);g.quadraticCurveTo(L*.14,e0*.9,0,e0);g.quadraticCurveTo(-e0*1.05,e0*.5,-e0*.35,0);g.quadraticCurveTo(-e0*1.05,-e0*.5,0,-e0);g.closePath()};sh_();g.fillStyle=P_.m;g.fill();g.strokeStyle=P_.k;g.lineWidth=2.6;g.stroke();sh_();g.fillStyle=P_.m;g.fill();g.save();g.clip();g.fillStyle=P_.b;g.fillRect(-9,-e0*1.2,L+18,e0*1.05);g.fillStyle=P_.d;g.globalAlpha=.55;g.fillRect(-9,w*.34,L+18,e0);g.globalAlpha=1;g.restore();g.restore()};
+ const pair=(a,b,P_,s)=>{const dx=b[0]-a[0],dy=b[1]-a[1],L=Math.hypot(dx,dy)||1,nx=-dy/L*s,ny=dx/L*s;long([a[0]-nx*.7,a[1]-ny*.7],[b[0]-nx*.55,b[1]-ny*.55],1.35,P_,1.5,1.3);long([a[0]+nx,a[1]+ny],[b[0]+nx*.6,b[1]+ny*.6],2.3,P_,1.35,1.3)};
+ const hand=(e,w,P_)=>{const a=Math.atan2(w[1]-e[1],w[0]-e[0]);g.save();g.translate(w[0],w[1]);g.rotate(a);for(let k=0;k<4;k++){const y=(k-1.5)*1.9;g.strokeStyle=P_.k;g.lineWidth=2.6;g.beginPath();g.moveTo(1,y*.7);g.lineTo(5,y);g.lineTo(8.5-Math.abs(k-1.4),y*1.15+1.4);g.stroke();g.strokeStyle=P_.b;g.lineWidth=1.25;g.stroke();g.fillStyle=P_.k;g.fillRect(5,y-.5,1,1.2)}g.strokeStyle=P_.b;g.lineWidth=1.4;g.beginPath();g.moveTo(0,-2);g.lineTo(3.4,-5);g.stroke();g.fillStyle=P_.m;g.beginPath();g.ellipse(.4,0,2.6,2.7,0,0,6.29);g.fill();g.restore()};
+ const foot=(k,f,P_)=>{g.save();g.translate(f[0],f[1]);g.rotate(RO);poly([[-6,1.5],[-5,-3],[-1,-5.5],[4,-3.6],[13,1.6],[13,3.6],[-5,3.8]],P_.m,P_.k,1.6);g.strokeStyle=P_.b;g.lineWidth=1.2;for(let i=0;i<3;i++){g.beginPath();g.moveTo(1,-3+i*1.5);g.lineTo(11,1+i*.9);g.stroke()}g.fillStyle=P_.k;g.fillRect(6.6,-1.4,1,4.4);g.fillRect(10,0,1,3.4);g.restore()};
+ const knee=(k,P_)=>{g.fillStyle=P_.k;g.beginPath();g.arc(k[0]+2.6,k[1],3.1,0,6.29);g.fill();g.fillStyle=P_.b;g.beginPath();g.arc(k[0]+2.6,k[1]-.3,2.1,0,6.29);g.fill()};
+ const leg=(h,k,f,P_)=>{long(h,k,3,P_,1.35,1.55);pair(k,[f[0],f[1]-5],P_,2);knee(k,P_);foot(k,f,P_)};
+ const arm=(s,e,w,P_)=>{long(s,e,2.5,P_,1.55,1.35);pair(e,w,P_,1.7);hand(e,w,P_)};
+ // the arm she is still paying for: a strut, a piston, a cable, a joint that glows
+ const steel=(s,e,w)=>{const A={b:'#ffe2a0',m:'#d8942a',d:'#7a4a12',k:'#2a1604'},rod=(a,b,w0,w1)=>{g.lineCap='butt';for(const[c2,lw]of[[A.k,w0+2.4],[A.m,w0],[A.b,w0*.36]]){g.strokeStyle=c2;g.lineWidth=lw;g.beginPath();g.moveTo(a[0],a[1]);const m=M(a,b,.56);g.lineTo(m[0],m[1]);g.stroke();g.lineWidth=c2===A.k?w1+2.2:c2===A.m?w1:w1*.4;g.beginPath();g.moveTo(m[0],m[1]);g.lineTo(b[0],b[1]);g.stroke()}g.lineCap='round'},jt=(p,r)=>{for(const[c2,R]of[[A.k,r+1.3],[A.m,r],['#5a3408',r*.62],['#fff6d8',r*.34]]){g.fillStyle=c2;g.beginPath();g.arc(p[0],p[1],R,0,6.29);g.fill()}};
+  const off=(a,b,d)=>{const L=Math.hypot(b[0]-a[0],b[1]-a[1])||1,nx=-(b[1]-a[1])/L*d,ny=(b[0]-a[0])/L*d;return[[a[0]+nx,a[1]+ny],[b[0]+nx,b[1]+ny]]};for(const[a,b]of[[s,e],[e,w]]){const[u,v]=off(a,b,4.4);g.strokeStyle='#ff6a3c';g.lineWidth=1.1;g.beginPath();g.moveTo(u[0],u[1]);const m=M(u,v,.5);g.quadraticCurveTo(m[0]+2,m[1]+3,v[0],v[1]);g.stroke()}rod(s,e,6.4,4);rod(e,w,5.8,3.4);jt(s,5);jt(e,4.6);jt(w,3.4);const a=Math.atan2(w[1]-e[1],w[0]-e[0]);g.save();g.translate(w[0],w[1]);g.rotate(a);for(let k=0;k<3;k++){const y=(k-1)*3;g.strokeStyle=A.k;g.lineWidth=3.4;g.beginPath();g.moveTo(2,y*.8);g.lineTo(6.4,y*1.1);g.lineTo(9.4,y*.8+1);g.stroke();g.strokeStyle=A.b;g.lineWidth=1.7;g.stroke()}g.restore()};
+ // far side first
+ if(o.arm)steel(fs,fe,fw);else arm(fs,fe,fw,far);leg(fh,fk,ff,far);
+ // trunk frame: origin at the collar, y runs down the spine to the belt
+ const tl=Math.hypot(hip[0]-sh[0],hip[1]-sh[1])||1,ta=Math.atan2(hip[1]-sh[1],hip[0]-sh[0])-Math.PI/2,bw=o.w||1,bow=Math.max(-6,Math.min(10,(HA-RO)*7));g.save();g.translate(sh[0],sh[1]);g.rotate(ta);
+ const sp=k=>[-5*bw-Math.sin(k*3.14)*(1.5+bow*.7)+k*2.4,2+k*(tl-4)];
+ // shoulder blade behind the ribs
+ poly([[-12*bw,2],[-4*bw,4],[-6*bw,20],[-10*bw,15]],pal.d,pal.k,1.6);
+ const rib=(k,near)=>{const[x,y]=sp(.06+k*.082),r=(8+Math.sin(Math.min(1,(k+1.3)/5.6)*1.9)*7.2)*bw,dr=5+k*.95,P_=near?pal:far;g.beginPath();if(near){g.moveTo(x,y);g.bezierCurveTo(x-r*.72,y+1,x-r*.34,y+dr+3,x+r*.62,y+dr+(k<6?1.5:-.6))}else{g.moveTo(x,y);g.bezierCurveTo(x+r*.5,y-3.4,x+r*1.75,y+1,x+r*(k<6?1.28:1.05),y+dr-1)}g.strokeStyle=P_.k;g.lineWidth=near?4.2:3.2;g.stroke();g.strokeStyle=near?pal.m:far.m;g.lineWidth=near?2.5:1.6;g.stroke();if(near){g.strokeStyle=pal.b;g.lineWidth=1;g.stroke()}};
+ for(let k=0;k<8;k++)rib(k,false);
+ // spine: fifteen blocks with their little fins
+ for(let i=0;i<15;i++){const k=i/14,[x,y]=sp(k),w=2.1+k*1.5;g.strokeStyle=pal.m;g.lineWidth=1.3;g.beginPath();g.moveTo(x-w,y);g.lineTo(x-w-2.8,y+1.7);g.stroke();g.fillStyle=pal.k;g.fillRect(x-w-.9,y-1.7,w*2+1.8,3.7);g.fillStyle=pal.m;g.fillRect(x-w,y-1.1,w*2,2.5);g.fillStyle=pal.b;g.fillRect(x-w,y-1.1,w*2-1,1.1)}
+ // breastbone
+ const S0=sp(.1),S1=sp(.5);poly([[S0[0]+10*bw,S0[1]+2],[S0[0]+13*bw,S0[1]+2],[S1[0]+10.5*bw,S1[1]+2],[S1[0]+9*bw,S1[1]+5],[S1[0]+7.5*bw,S1[1]+1]],pal.m,pal.k,1.4);
+ for(let k=7;k>=0;k--)rib(k,true);
+ // collarbones
+ for(const d of[1,-1]){const P_=d<0?pal:far;g.strokeStyle=P_.k;g.lineWidth=4;g.beginPath();g.moveTo(2,2.4);g.quadraticCurveTo(d*6*bw,-2.6,d*13*bw,2.6);g.stroke();g.strokeStyle=P_.b;g.lineWidth=2;g.stroke()}g.restore();
+ // pelvis: two wings, a bowl, two dark windows
+ g.save();g.translate(hip[0],hip[1]);g.rotate(ta*.55+RO*.45);const pv=(d,P_)=>{g.beginPath();g.moveTo(-1,-5);g.bezierCurveTo(d*4,-11,d*13,-10.5,d*13,-5);g.bezierCurveTo(d*13,-1,d*9.5,0,d*9.5,3);g.bezierCurveTo(d*9,8,d*3.5,9.5,d*1,6);g.closePath();g.fillStyle=P_.m;g.fill();g.strokeStyle=P_.k;g.lineWidth=1.8;g.stroke();g.strokeStyle=P_.b;g.lineWidth=1.3;g.beginPath();g.moveTo(d*2,-7.5);g.quadraticCurveTo(d*8,-10.5,d*11.6,-6.2);g.stroke();g.fillStyle=P_.k;g.beginPath();g.ellipse(d*5,3.8,2.3,2.7,d*.3,0,6.29);g.fill()};pv(1,far);pv(-1,pal);poly([[-3.4,-7],[3.4,-7],[1.6,3],[-1.6,3]],pal.b,pal.k,1.4);g.restore();
+ leg(nh,nk,nf,pal);
+ // neck
+ {const a=[sh[0]-1,sh[1]-1],b=[hd[0]-3.4*Math.cos(HA)-5*Math.sin(HA),hd[1]-3.4*Math.sin(HA)+6*Math.cos(HA)];for(let i=0;i<5;i++){const m=M(a,b,i/4.4),an=Math.atan2(b[1]-a[1],b[0]-a[0])+1.571;g.save();g.translate(m[0],m[1]);g.rotate(an);g.fillStyle=pal.k;g.fillRect(-3.4,-1.5,6.8,3);g.fillStyle=pal.b;g.fillRect(-2.5,-.8,5,1.6);g.restore()}}
+ c.pal=pal;c.hd=hd;c.HA=HA;c.chest=[sh[0]-Math.sin(ta)*tl*.34+2,sh[1]+Math.cos(ta)*tl*.34];arm(ns,ne,nw,pal);c.nw=nw;c.na=Math.atan2(nw[1]-ne[1],nw[0]-ne[0]);
+ SKC.set(id,c);if(SKC.size>160)SKC.delete(SKC.keys().next().value);return c}
+// the head is its own piece, so the jaw can talk
+const SKULL=(()=>{const mk=(jaw,eye)=>{const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d'),B='#e8f9ff',Mm='#a2d6e6',Dd='#3f8299',Kk='#07202c';g.translate(28,32);g.lineJoin='round';const p=(f,fill,s,w)=>{g.beginPath();f();if(fill){g.fillStyle=fill;g.fill()}if(s){g.strokeStyle=s;g.lineWidth=w||1.6;g.stroke()}};
+  // lower jaw, hinged under the ear
+  g.save();g.translate(-3,6);g.rotate(jaw*.34);g.translate(3,-6);p(()=>{g.moveTo(-5,3);g.lineTo(-4.4,10.5);g.quadraticCurveTo(-3.6,13.6,0,14.4);g.lineTo(8,15.2);g.quadraticCurveTo(11.6,15,11.4,11);g.lineTo(11,9.4);g.lineTo(1,9.6);g.lineTo(-1.4,3.4);g.closePath()},Mm,Kk,2);g.fillStyle=B;for(let i=0;i<5;i++)g.fillRect(1.4+i*2,8.2,1.4,2.3);p(()=>{g.moveTo(-3.6,10);g.quadraticCurveTo(-2,13,2,13.4)},null,B,1.1);g.restore();
+  p(()=>{g.moveTo(11,7.6);g.lineTo(1,8);g.quadraticCurveTo(-1,5.4,-5,6.4);g.quadraticCurveTo(-11.6,6,-13.6,-.6);g.bezierCurveTo(-16,-12,-6,-16.6,1,-16.2);g.bezierCurveTo(8.6,-15.8,12.2,-10.6,11.6,-4.6);g.lineTo(12.6,-1);g.lineTo(11.8,1);g.lineTo(13,3.4);g.closePath()},Mm,Kk,2.2);
+  p(()=>{g.moveTo(-12,-3);g.bezierCurveTo(-13,-12,-5,-15,1,-14.8);g.bezierCurveTo(7,-14.4,10.4,-10.6,10.2,-6.6);g.bezierCurveTo(4,-10.4,-6,-9,-12,-3)},B);p(()=>{g.moveTo(-13,-2);g.quadraticCurveTo(-11,4,-5.4,5.4);g.quadraticCurveTo(-8,0,-7,-5);g.closePath()},Dd);
+  p(()=>{g.moveTo(-3,-12.6);g.lineTo(-2,-9.6);g.lineTo(-4,-7.4);g.lineTo(-2.8,-5)},null,Dd,.9);
+  // sockets, nose, cheek
+  p(()=>{g.ellipse(2.4,-1.6,3.7,3.5,-.1,0,6.29)},Kk);p(()=>{g.ellipse(9.8,-1.9,1.9,3.1,.1,0,6.29)},Kk);p(()=>{g.moveTo(8.4,2);g.lineTo(10.6,4.4);g.lineTo(7.2,4.6);g.closePath()},Kk);p(()=>{g.moveTo(-5,1.6);g.quadraticCurveTo(-1,2.2,1,3.6);g.lineTo(5,3.4)},null,B,1.7);p(()=>{g.moveTo(-1.8,-5.4);g.quadraticCurveTo(2.4,-7.2,6.2,-5)},null,B,1.5);
+  g.fillStyle=B;for(let i=0;i<5;i++)g.fillRect(1.8+i*2,6,1.5,2.6);g.fillStyle=Kk;for(let i=0;i<5;i++)g.fillRect(3.3+i*2,6.2,.5,2.2);
+  if(eye){p(()=>{g.arc(2.4,-1.6,3.4,0,6.29)},'#7a4a12','#ffd27a',1.3);p(()=>{g.arc(2.4,-1.6,1.7,0,6.29)},'#fff6d8');p(()=>{g.moveTo(-1,-2);g.quadraticCurveTo(-7,-3,-10,2)},null,'#ffb03a',1.2)}return c};const o=[];for(const e of[0,1])for(const j of[0,.5,1])o.push(mk(j,e));return o})();
+function bones(X,Y,f,key,J,t,o){o=o||{};if(!J)return;const c=skel(key,J,o),jw=o.jaw||0;ux.save();ux.translate(Math.round(X),Math.round(Y));if(f<0)ux.scale(-1,1);ux.translate(-132,-240);ux.imageSmoothingEnabled=true;ux.shadowBlur=0;ux.shadowColor='transparent';ux.globalAlpha=o.a==null?1:o.a;
+ // a heart, if there is still one to see
+ if(o.beat){const k=Math.pow(Math.max(0,Math.sin(t*o.beat)),6),[x,y]=c.chest,g=ux.createRadialGradient(x,y,1,x,y,15+k*6);g.addColorStop(0,'rgba(255,90,110,.9)');g.addColorStop(1,'rgba(255,60,90,0)');ux.fillStyle=g;ux.fillRect(x-24,y-24,48,48);ux.fillStyle='#ff4a62';const s=3.1+k*1.1;ux.beginPath();ux.moveTo(x,y+s*1.7);ux.bezierCurveTo(x-s*2.2,y-s*.3,x-s*.9,y-s*1.7,x,y-s*.5);ux.bezierCurveTo(x+s*.9,y-s*1.7,x+s*2.2,y-s*.3,x,y+s*1.7);ux.fill()}
+ ux.drawImage(c,0,0);ux.save();ux.translate(c.hd[0],c.hd[1]);ux.rotate(c.HA);const i=(o.arm?3:0)+(jw>.66?2:jw>.25?1:0);ux.drawImage(SKULL[i],-29,-31);ux.restore();
+ if(o.weapon){ux.save();ux.translate(c.nw[0],c.nw[1]);ux.rotate(c.na);const L=o.weapon;ux.fillStyle='#4a1a08';if(o.blade){ux.fillRect(-8,-2.4,L*2+10,5);ux.fillStyle='#ff9a6a';ux.fillRect(-7,-1.4,9,3);ux.fillStyle='#ffd2b0';ux.fillRect(3,-.9,L*2-2,1.9)}else{ux.fillRect(-4,-5.6,L*2+4,8);ux.fillRect(-5,0,8,11);ux.fillStyle='#ff6a3c';ux.fillRect(-3,-4.6,L*2+2,3);ux.fillStyle='#b8401c';ux.fillRect(-3,-1.4,L*2-4,2.6);ux.fillRect(-4,1,6,9);ux.fillStyle='#ffd2b0';for(let k=0;k<4;k++)ux.fillRect(-3,2+k*2,4,1)}ux.restore()}
+ ux.restore();ux.globalAlpha=1;ux.imageSmoothingEnabled=false}
+// what is in the hand: length, negative for something long and thin
+const WPN={dock:-22,heavy:9,skirt:-24,cop:19,ninja:-24,six:-24,warden:-22,quay:9,brandt:9,gray:9,pike:9},BULK={dock:1.12,heavy:1.28,cop:1.08,warden:1.42,brandt:1.1};
