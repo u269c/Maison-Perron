@@ -1,3 +1,4 @@
+import os
 import math, random
 from PIL import Image, ImageDraw, ImageFilter
 import art, fig
@@ -279,7 +280,7 @@ def env_dmz2(r):
         for kx in range(7):
             x0 = cx + kx * w // 7; hh = 5 + (kx * 37 % 7)
             d.ellipse([x0 - 18, cy - hh, x0 + 26, cy + 5], fill=rgb('#7a4a9a')); d.ellipse([x0 - 16, cy - hh + 5, x0 + 24, cy + 8], fill=rgb('#ff9a8a'))
-        d.rectangle([cx - 18, cy + 4, cx + w + 10, cy + 8], fill=rgb('#ffc89a'))
+        d.ellipse([cx - 26, cy + 1, cx + w + 20, cy + 9], fill=rgb('#ffc89a')); d.ellipse([cx + w * .2, cy + 6, cx + w * .9, cy + 11], fill=rgb('#e89a90'))
     for (bx, by) in ((150, 60), (170, 70), (190, 64), (470, 50), (486, 58)): d.line([(bx - 4, by - 2), (bx, by), (bx + 4, by - 2)], fill=rgb('#2a1c4a'))
     far = Layer()
     ridge(far, 250, 120, '#8a6ab0', r, 170, 0.3); mist(far, 190, 240, '#f0b0c0', 0.45)
@@ -481,7 +482,7 @@ if __name__ == '__main__':
     melee2(comps['bay']); gun2(comps['central']); network2()
     for i, (hd, ht, bd, cl) in enumerate((('lantern', 'cowboy', 'poncho', 'green'), ('crt', 'antenna', 'duster', 'cyan'), ('cat', 'kasa', 'ghost', 'pink'), ('skull', 'cowboy', 'duster', 'amber'))):
         avatar(hd, ht, bd, cl, 4, 0.6).save(f'{OUT}/avatar_{i}.png')
-    import json; json.dump({k: [round(v, 1) for v in track(k)] for k in PROFILES}, open(OUT + '/../tracks.json', 'w'))
+    import json; json.dump({k: [round(v, 1) for v in track(k)] for k in PROFILES}, open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'tracks.json'), 'w'))
     cs = Image.new('RGB', (1920, 1200), (16, 16, 26))
     for i, k in enumerate(['port', 'north', 'central', 'bay', 'dmz']): cs.paste(Image.open(f'{OUT}/{k}_preview.png').convert('RGB'), ((i % 3) * 640, (i // 3) * 360))
     m = Image.open(f'{OUT}/melee2.gif'); m.seek(13); cs.paste(m.convert('RGB'), (1280, 360))

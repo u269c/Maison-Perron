@@ -6,12 +6,17 @@ const LOOK=[['hero'],['fringe'],['bob'],['locs',['#30283c','#8a7ab0','#14101c'],
 const HPAL={hair:['#d8dcec','#ffffff','#7a84a8'],skin:['#eab894','#b8805e'],coat:['#c98a2b','#f0b94a','#7a4a14','#b3203c']},hx2=h=>[parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)];
 const SUIT={};let suitKey='';
 // the in-game figure follows your face and your jacket: recolour the base sheet, then lay the hair over it
+// Poses are dyed a row at a time: a row when it is first drawn, the rest one by one while you play
 const SMALL={};// with a box, only that corner of the sheet is dyed: enough for a picture in a shop window
-function dress(look,jk,box){const key=look+'_'+jk,KEEP=box?SMALL:SUIT;if(KEEP[key])return KEEP[key];const c=document.createElement('canvas'),b=I.hero0,ox=box?-box[0]:0,oy=box?-box[1]:0;c.width=box?box[2]:b.width;c.height=box?box[3]:b.height;const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(b,ox,oy);const L_=LOOK[look]||LOOK[0];if(I['hair_'+L_[0]])g.drawImage(I['hair_'+L_[0]],ox,oy);
- const map={},add=(a,b)=>{const s=hx2(a),t=hx2(b);map[s.join()]=t;map[s.map((v,i)=>Math.trunc(v*.4+[255,235,245][i]*.6)).join()]=t.map((v,i)=>Math.trunc(v*.4+[255,235,245][i]*.6))};
+function dress(look,jk,box){const key=look+'_'+jk,KEEP=box?SMALL:SUIT;if(KEEP[key])return KEEP[key];const b=I.hero0,S=b._s,[bx,by,bw,bh]=box?box.map(v=>v*S):[0,0,b.width,b.height],[c,out]=mkC(bw/S,bh/S,S),L_=LOOK[look]||LOOK[0],hair=I['hair_'+L_[0]],sh=I['sh_'+L_[0]]||I.sh_bald;
+ const map=new Map(),add=(a,b)=>{const s=hx2(a),t=hx2(b),n=v=>v.map((q,i)=>Math.trunc(q*.4+[255,235,245][i]*.6)),k=v=>v[0]|v[1]<<8|v[2]<<16;map.set(k(s),k(t));map.set(k(n(s)),k(n(t)))};  // colours the way the picture stores them, blue first
  if(L_[1]){HPAL.hair.forEach((h,i)=>{if(i!==1)add(h,L_[1][i])});HPAL.skin.forEach((h,i)=>add(h,L_[2][i]))}const J=JACK[jk]||JACK[0];if(jk)HPAL.coat.forEach((h,i)=>add(h,J.pal[i]));
- if(Object.keys(map).length){const im=g.getImageData(0,0,c.width,c.height),d=im.data;let lk='',lv=null;for(let i=0;i<d.length;i+=4){if(!d[i+3])continue;const k=d[i]+','+d[i+1]+','+d[i+2];if(k!==lk){lk=k;lv=map[k]}if(lv){d[i]=lv[0];d[i+1]=lv[1];d[i+2]=lv[2]}}g.putImageData(im,0,0)}
- if(box)return SMALL[key]=c;const ks=Object.keys(SUIT);if(ks.length>7)delete SUIT[ks[0]];return SUIT[key]=c}
+ const band=Math.min(240,bh),t=document.createElement('canvas');t.width=bw;t.height=band;const g=t.getContext('2d',{willReadFrequently:true});
+ const row=y=>{g.globalCompositeOperation='source-over';g.clearRect(0,0,bw,band);g.drawRaw(b,bx,by+y,bw,band,0,0,bw,band);if(hair)g.drawRaw(hair,bx,by+y,bw,band,0,0,bw,band);
+  if(map.size){const im=g.getImageData(0,0,bw,band),u=new Uint32Array(im.data.buffer);let lk=0,lv=0;for(let i=0;i<u.length;i++){const k=u[i];if(!k)continue;if(k!==lk){lk=k;lv=map.get(k&0xffffff);lv=lv===undefined?k:(k&0xff000000|lv)>>>0}u[i]=lv}g.putImageData(im,0,0)}
+  g.globalCompositeOperation='source-atop';g.drawRaw(sh,bx,by+y,bw,band,0,0,bw,band);out.clearRect(0,y,bw,band);out.drawRaw(t,0,y)};
+ if(!box){const done=new Set(),n=Math.ceil(bh/band);c._dye=r=>{if(r>=0&&r<n&&!done.has(r)){done.add(r);row(r*band)}};c._more=()=>{for(let r=0;r<n;r++)if(!done.has(r)){c._dye(r);return true}return false}}else row(0);
+ if(box)return SMALL[key]=c;const ks=Object.keys(SUIT);if(ks.length>1)delete SUIT[ks[0]];return SUIT[key]=c}
 function suitUp(){const k=(SV.look||0)+'_'+(SV.jacket||0);if(k!==suitKey){suitKey=k;I.hero=dress(SV.look||0,SV.jacket||0)}}
 const owned=(k,i)=>(SV[k]||[]).includes(i),armPips=()=>SV.armor>=0&&ARMR[SV.armor]?ARMR[SV.armor].pips:0,jackPips=()=>(JACK[SV.jacket]||JACK[0]).pips;
 function nextEye(d){const E=SV.eyes.slice().sort();let i=E.indexOf(L.p.eye);if(i<0)i=0;L.p.eye=E[(i+d+E.length)%E.length]}

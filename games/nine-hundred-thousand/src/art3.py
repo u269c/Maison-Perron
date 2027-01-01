@@ -1,3 +1,4 @@
+import os
 import math, random, json
 from PIL import Image, ImageDraw, ImageFilter
 import art, art2, props
@@ -47,6 +48,11 @@ def figure(pose, t=0.0, s=1, st=HERO, eye=None, raw=False):
     if st['cyber']:
         seg(SL, e, STEELD, 5.5); seg(SL, e, STEEL, 3); seg(e, h, STEELD, 5); seg(e, h, STEEL, 2.6); seg((e[0] - 1, e[1] + 1), (h[0] - 1, h[1] + 1), '#3a4a5e', 1)
         R(e[0] - 2, e[1] - 2, e[0] + 2, e[1] + 2, HOT); seg(h, (h[0] + 1.5, h[1] + 1), '#eef4ff', 5); R(h[0], h[1] - 1, h[0] + 2, h[1] + 1, HOT); R(SL[0] - 2, SL[1] - 2, SL[0] + 2, SL[1] + 1, STEELD)
+        if s >= 2:
+            for a_, b_ in ((SL, e), (e, h)):
+                for u in (.3, .62): x_, y_ = a_[0] + (b_[0] - a_[0]) * u, a_[1] + (b_[1] - a_[1]) * u; R(x_ - 1.5, y_ - .5, x_ + 1.5, y_, '#3a4a5e')
+                seg((a_[0] + 1, a_[1] - 1), (a_[0] * .4 + b_[0] * .6 + 1, a_[1] * .4 + b_[1] * .6 - 1), '#ffffff', .5)
+            R(e[0] - .5, e[1] - .5, e[0] + .5, e[1] + .5, '#fff0c8'); [R(h[0] + 1 + q, h[1] + 1.5, h[0] + 1.5 + q, h[1] + 3.5, STEELD) for q in range(2)]
     else: seg(SL, e, st['armd'], 5.5); seg(e, h, st['armd'], 5); seg(h, h, st['skind'], 4)
     # legs
     for off, ox, c1, c2 in ((pose['lB'], 3.5, st['pantd'], mix(st['pantd'], '#000000', 0.4)), (pose['lF'], -3.5, st['pant'], st['pantd'])):
@@ -54,6 +60,10 @@ def figure(pose, t=0.0, s=1, st=HERO, eye=None, raw=False):
         seg((hx + ox, hy), k, c1, 7); seg(k, f, c1, 6); seg((k[0] - 1.5, k[1]), (f[0] - 1.5, f[1]), c2, 2)
         if tor == 'armor': ell(k[0] - 3.5, k[1] - 3.5, k[0] + 3.5, k[1] + 3.5, st['coatl']); R(k[0] - 2, k[1] + 4, k[0] + 3, k[1] + 11, st['coat'])
         seg((f[0], f[1] - 3), (f[0], f[1]), st['boot'], 7); seg((f[0], f[1]), (f[0] + 5, f[1] + 0.5), st['boot'], 5); R(f[0] - 4, f[1] - 6, f[0] + 4, f[1] - 5, mix(st['boot'], '#ffffff', 0.35)); R(f[0] - 4, f[1] + 2, f[0] + 8, f[1] + 3, st['sole'])
+        if s >= 2:      # what the bigger drawing has room for
+            seg(((hx + ox + k[0]) / 2 + 1.6, (hy + k[1]) / 2), (k[0] + 1.8, k[1] + 1), c2, .5); seg((k[0] + 1.8, k[1] + 2), ((k[0] * .4 + f[0] * .6) + 1.4, k[1] * .4 + f[1] * .6), c2, .5); R(k[0] - 2.5, k[1] - .5, k[0] + 2.5, k[1], c2)
+            for q in range(2): R(f[0] + .5, f[1] - 4 + q * 2, f[0] + 3.5, f[1] - 3.5 + q * 2, mix(st['boot'], '#ffffff', .45))
+            R(f[0] + 5, f[1] - 1, f[0] + 7.5, f[1], mix(st['boot'], '#ffffff', .22)); [R(f[0] - 3 + q * 3, f[1] + 2.5, f[0] - 2 + q * 3, f[1] + 3, st['boot']) for q in range(4)]
     # torso
     px, py = math.cos(ln), math.sin(ln); A, Bp = (sx - px * W, sy - py * W), (sx + px * W, sy + py * W); L = {'coat': 11, 'robe': 16}.get(tor, 2)
     body = [A, Bp, (hx + 7 * bk, hy)] + ([(hx + 9, hy + L + w1), (hx + 1, hy + L + 1), (hx - 1, hy + 4), (hx - 4, hy + L + 2 - w1), (hx - 9, hy + L - 1)] if L > 2 else [(hx + 6 * bk, hy + 3), (hx - 6 * bk, hy + 3)]) + [(hx - 7 * bk, hy)]
@@ -81,6 +91,16 @@ def figure(pose, t=0.0, s=1, st=HERO, eye=None, raw=False):
         for i in range(5): R(hx - 8 + i * 4, hy, hx - 7 + i * 4, hy + 10, mix(st['skirt'], '#000000', 0.35))
         poly([(sx - 2, sy), (sx + 4, sy), (sx + 1, sy + 6)], st['skin']); R(hx - 7, hy - 3, hx + 7, hy - 1, '#ffd27a')
     if tor in ('coat', 'suit'): R(hx - 7, hy - 3, hx + 8, hy - 1, '#14172a'); R(hx, hy - 4, hx + 3, hy, '#ffd27a'); R(hx - 6, hy - 1, hx - 3, hy + 3, st['coatd'])
+    if s >= 2:
+        at = lambda u, v: (sx + (hx - sx) * u + px * v, sy + (hy - sy) * u + py * v)          # u down the spine, v across the chest
+        if tor == 'coat':
+            seg(at(.35, -5), at(.95, -4.5), st['coat'], .5); seg(at(.3, 5), at(.55, 3.6), st['coatd'], .5); seg((hx + 1, hy + 2), (hx, hy + L - 1), st['coatd'], .5); seg((hx - 6, hy + 2), (hx - 7, hy + L - 1), st['coat'], .5); seg((hx + 5.5, hy + 2), (hx + 7, hy + L - 1), st['coat'], .5)
+            a_ = at(.62, 2); R(a_[0], a_[1], a_[0] + 4, a_[1] + .5, st['coatd']); R(hx + 3.5, hy + 3, hx + 7, hy + 3.5, st['coatd']); [R(hx - 5 + q * 4, hy - 3.5, hx - 4.5 + q * 4, hy - .5, st['coatl']) for q in range(3)]; R(hx + .5, hy - 3, hx + 2.5, hy - 1, '#a8782a'); a_ = at(.1, 6.5); R(a_[0] - 1, a_[1], a_[0] + .5, a_[1] + .5, '#ffffff')
+        if tor == 'suit': [seg(at(.3, v), at(.95, v), mix(st['coat'], '#ffffff', .1), .5) for v in (-5.5, 3.5, 5.5)]; a_ = at(.3, 4); R(a_[0], a_[1], a_[0] + 1, a_[1] + 1, '#ffd27a'); seg(at(.45, 3.4), at(.45, 6), '#e8e8f0', .5); seg((hx, hy), (hx + .5, hy + 2.5), st['coatd'], .5)
+        if tor == 'vest': [R(sx - 5 + q * 4.5, sy + 10.5, sx - 2 + q * 4.5, sy + 12.5, st['coatd']) for q in range(3)]; seg(at(.1, 1), at(.98, .5), st['coatd'], .5); R(sx - 6, sy + 8.5, sx + 8, sy + 9, '#c8b890'); R(sx - 6, sy + 13.5, sx + 8, sy + 14, '#c8b890'); R(sx + 3.5, sy + 4, sx + 6.5, sy + 6.5, '#efe6d2'); R(sx + 4, sy + 4.5, sx + 5, sy + 5.5, '#3a2a20'); seg((hx + 6, hy + 4), (hx + 6, hy + 8), '#9aa3b5', 1)
+        if tor == 'robe': [seg(at(.35, v), (hx + v * 1.1, hy + L - 2), st['coatd'], .5) for v in (-4, -1, 4)]; seg(at(.05, 4), at(.9, -2), st['coatl'], .5); R(hx - 7, hy - 3, hx + 8, hy - 2.5, mix(st['lining'], '#ffffff', .4)); seg((hx + 2, hy + 9), (hx + 3 + w1, hy + 13), st['lining'], 1)
+        if tor == 'skirt': seg(at(.1, 2), at(.95, 1), '#c8ccdc', .5); [R(at(.3 + q * .2, -5)[0], at(.3 + q * .2, -5)[1], at(.3 + q * .2, -5)[0] + 1, at(.3 + q * .2, -5)[1] + 1, '#e8ecf8') for q in range(3)]; seg(at(.4, 4), at(.4, 6.5), st['coatl'], .5); R(hx - 1, hy - 3, hx + 1, hy - 1, '#ffffff'); R(hx - 10.5, hy + 9, hx + 10.5, hy + 9.5, mix(st['skirt'], '#ffffff', .4)); seg((hx - 5, hy), (hx - 2, hy + 4), '#c8ccdc', .5); seg((hx - 2, hy + 4), (hx + 2, hy), '#c8ccdc', .5)
+        if tor == 'armor': seg(at(.55, -6), at(.55, 7), st['coatd'], .5); seg(at(.75, -6), at(.75, 7), st['coatd'], .5); R(sx - .5, sy + 5, sx + 3.5, sy + 5.5, st['coatd']); R(sx - .5, sy + 6, sx + 2, sy + 6.5, st['coatd']); seg(at(.12, -3), at(.5, -3.5), '#ffffff', .5); R(hx + 1, hy - 4, hx + 3, hy - 1, '#8a93b8')
     # head
     seg((sx + 1, sy - 1), (hdx - 0.5, hdy + 4), st['skind'], 4); hd = st['head']
     ell(hdx - 6, hdy - 7, hdx + 6, hdy + 7, st['skin']); poly([(hdx - 6, hdy), (hdx - 5, hdy + 6), (hdx - 2, hdy + 7), (hdx - 4, hdy + 1)], st['skind'])
@@ -130,6 +150,18 @@ def figure(pose, t=0.0, s=1, st=HERO, eye=None, raw=False):
         d.pieslice([*T((hdx - 6, hdy - 8)), *T((hdx + 6, hdy + 6))], 180, 360, fill=rgb('#eef4ff')); R(hdx - 6, hdy + 1, hdx - 2, hdy + 6, STEELD); R(hdx - 1, hdy - 8, hdx, hdy - 1, STEELD); R(hdx - 6, hdy - 3, hdx + 6, hdy - 2.5, STEELD)
         R(hdx - 4, hdy - 1.5, hdx - 1, hdy + 0.5, eye); R(hdx + 1.5, hdy - 1.5, hdx + 4.5, hdy + 0.5, eye); R(hdx - 1, hdy + 4, hdx + 4, hdy + 5, '#3a4a5e')
         for i in range(3): R(hdx - 1 + i * 2, hdy + 5, hdx + i * 2, hdy + 7, STEELD)
+    if s >= 2:
+        SK, SKD = st['skin'], st['skind']
+        if hd in LOOKH or hd in ('hero', 'long', 'hardhat'):
+            R(hdx - .5, hdy + 4.5, hdx + 3, hdy + 5, '#6a3238'); R(hdx + .5, hdy + 5, hdx + 2.5, hdy + 5.5, '#b86a66'); R(hdx + 4.5, hdy + 3, hdx + 5.5, hdy + 3.5, SKD); seg((hdx - 3.5, hdy + 4), (hdx - 1.5, hdy + 6.3), SKD, .5); R(hdx + 1, hdy + 6.5, hdx + 3.5, hdy + 7, SKD)
+            if hd not in ('long', 'hardhat'): R(hdx + 1.5, hdy - .5, hdx + 2, hdy + .5, '#ffffff'); R(hdx - 3.5, hdy - 1.5, hdx - 1, hdy - 1, '#a8f4ff'); R(hdx - 4.5, hdy + 1.5, hdx, hdy + 2, '#3a4a5e'); R(hdx - 4, hdy + 2.5, hdx - 2, hdy + 3, STEELD)
+            if hd == 'long': R(hdx + 2, hdy - 2, hdx + 4.5, hdy - 1.5, st['haird']); R(hdx - 3, hdy - 2, hdx - .5, hdy - 1.5, st['haird']); R(hdx + 3, hdy - 1, hdx + 3.5, hdy - .5, '#ffffff'); R(hdx + .5, hdy + 4.5, hdx + 1.5, hdy + 5, '#ff8fa8')
+        if hd == 'hero': seg((hdx - 5, hdy - 8), (hdx + 2, hdy - 9.5), st['haird'], .5); seg((hdx - 4, hdy - 6.5), (hdx + 3, hdy - 7.8), st['haird'], .5); seg((hdx + 1, hdy - 10.5), (hdx + 5.5, hdy - 9), '#ffffff', .5)
+        if hd == 'long': seg((hdx - 8, hdy - 2), (hdx - 11 - sp * 5 + w1 * 2, hdy + 14), st['hairl'], .5); seg((hdx - 6.5, hdy + 1), (hdx - 8 - sp * 4, hdy + 13), st['haird'], .5); seg((hdx - 4, hdy - 8), (hdx + 2, hdy - 7.5), st['haird'], .5)
+        if hd == 'hardhat': R(hdx - 6, hdy - 8, hdx - 3, hdy - 7.5, st['hairl']); R(hdx + 2, hdy - 7, hdx + 4, hdy - 5.5, '#1a1c2c'); R(hdx - 4, hdy - 1, hdx - 2.5, hdy - .5, '#ffffff'); R(hdx + 1, hdy - 1, hdx + 2.5, hdy - .5, '#ffffff'); [R(hdx - 3 + q * 1.5, hdy + 6, hdx - 2.5 + q * 1.5, hdy + 7.5, SKD) for q in range(5)]
+        if hd == 'hood': seg((hdx - 6, hdy - 4), (hdx - 8, hdy + 8), st['coatd'], .5); seg((hdx - 4, hdy - 7), (hdx - 6.5, hdy + 1), st['coatl'], .5); R(hdx - 2, hdy - .5, hdx - 1, hdy, '#ffffff'); R(hdx + 3, hdy - .5, hdx + 4, hdy, '#ffffff'); [R(hdx - 2 + q * 2, hdy + 3.5, hdx - 1.5 + q * 2, hdy + 5.5, '#0a0c16') for q in range(4)]
+        if hd == 'helmet': R(hdx - 3, hdy - 1.5, hdx + 2, hdy - 1, '#fff0c8'); seg((hdx - 6, hdy - 5), (hdx - 3, hdy - 8), '#ffffff', .5); R(hdx - 7, hdy + 2, hdx - 3, hdy + 2.5, st['coatd']); R(hdx - 6, hdy + 4, hdx - 4, hdy + 6, '#ff3b30'); R(hdx + 3, hdy - 7, hdx + 6, hdy - 5, '#ffd27a')
+        if hd == 'chrome': seg((hdx - 4, hdy - 5), (hdx + 2, hdy - 7), '#ffffff', 1); R(hdx - 3, hdy - 1, hdx - 2, hdy - .5, '#ffffff'); R(hdx + 2.5, hdy - 1, hdx + 3.5, hdy - .5, '#ffffff'); [R(hdx - 5 + q * 2.5, hdy + 2, hdx - 4.5 + q * 2.5, hdy + 3.5, '#8a9ab0') for q in range(4)]; R(hdx - 5.5, hdy + 4, hdx - 4.5, hdy + 5, HOT)
     # near arm + weapon
     SR = (sx - W + 1.5, sy + 2); e, h = limb(SR[0], SR[1], pose['aF'][0], UA, pose['aF'][1], FA); a = math.radians(pose['aF'][1]); ux, uy = math.sin(a), math.cos(a); wp = st['weapon']; E = lambda k: (h[0] + ux * k, h[1] + uy * k)
     if wp == 'pistol': seg(E(2), E(11), '#e8eef8', 3); seg((E(2)[0], E(2)[1] + 1), (E(6)[0], E(6)[1] + 1), '#8a93b8', 1.5); seg(h, (h[0] + ux * 0.5, h[1] + 4), '#3a4266', 2.5); R(E(10)[0] - 1, E(10)[1] - 3, E(10)[0] + 1, E(10)[1] - 2, HOT)
@@ -143,6 +175,12 @@ def figure(pose, t=0.0, s=1, st=HERO, eye=None, raw=False):
         seg(q[1], q[2], st['coatl'], 1.6); seg(q[2], q[3], st['coatl'], 1.6); seg(q[3], q[4], st['lining'], 1.8)
         for f_ in (.35, .62): seg((sx + (h[0] - sx) * f_, sy + 4), (hx + 2 + 10 * f_, hy + 9), st['coatd'], 1)
     seg(SR, e, st['armd'], 6.5); seg(SR, e, st['arm'], 4.5); seg(e, h, st['armd'], 6); seg(e, h, st['arm'], 4); seg((e[0] + 1, e[1] - 1), (h[0] + 1, h[1] - 1), st['arml'], 1.2); seg(h, h, st['skin'], 4.5)
+    if s >= 2:
+        ax_, ay_ = e[0] - SR[0], e[1] - SR[1]; seg((SR[0] + ax_ * .25 - 1, SR[1] + ay_ * .25 + 1), (e[0] - 1.2, e[1] + 1), st['armd'], .5); [seg((e[0] - 1 + q, e[1] - 1.5), (e[0] + 1 + q, e[1] + 1), st['armd'], .5) for q in (0, 1.2)]; cx_, cy_ = e[0] + (h[0] - e[0]) * .8, e[1] + (h[1] - e[1]) * .8; seg((cx_ - 1.6, cy_ - 1), (cx_ + 1.6, cy_ + 1), st['armd'], .8)
+        [R(h[0] + .5, h[1] - 1.5 + q * 1.2, h[0] + 2, h[1] - 1 + q * 1.2, st['skind']) for q in range(3)]
+        if wp == 'pistol': R(E(7)[0], E(7)[1] - 1, E(7)[0] + .5, E(7)[1] + .5, '#5a6280'); seg((E(3)[0], E(3)[1] - 1), (E(9)[0], E(9)[1] - 1), '#ffffff', .5)
+        if wp == 'rifle': seg((E(-4)[0], E(-4)[1] - 1), (E(18)[0], E(18)[1] - 1), '#ffffff', .5); [R(E(13 + q * 2)[0], E(13 + q * 2)[1] - .5, E(13 + q * 2)[0] + .5, E(13 + q * 2)[1] + 1, '#3a4266') for q in range(3)]
+        if wp == 'pipe': seg((E(-2)[0], E(-2)[1] - .8), (E(17)[0], E(17)[1] - .8), '#e8ecf8', .5); [seg(E(-2 + q * 2), (E(-1.5 + q * 2)[0], E(-1.5 + q * 2)[1]), '#8a3a2a', 2.8) for q in range(2)]
     if tor == 'armor': ell(SR[0] - 4, SR[1] - 4, SR[0] + 5, SR[1] + 4, st['coatl']); R(SR[0] - 2, SR[1] - 1, SR[0] + 3, SR[1], '#ffffff')
     if raw: return im
     al = im.split()[3]; Am = np.asarray(al) > 0
@@ -567,9 +605,9 @@ if __name__ == '__main__':
     sheet = Image.new('RGBA', (960, 120))
     for i in range(8): sheet.alpha_composite(figure(RUN(i / 8 * 2 * math.pi), i / 8 * 2 * math.pi), (i * 120, 0))
     sheet.save(f'{OUT}/hero3_run.png'); figure(IDLE, 0.4).save(f'{OUT}/hero3_idle.png'); figure(IDLE, 0.4, 4).save(f'{OUT}/hero3_big.png')
-    na, nb = anim_sets(comps); json.dump([na, nb], open(OUT + '/../anames.json', 'w'))
+    na, nb = anim_sets(comps); json.dump([na, nb], open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'anames.json'), 'w'))
     melee3(comps['bay']); gun3(comps['central']); goon_gif(); network3()
-    json.dump({k: [round(v, 1) for v in track(k)] for k in PROFILES}, open(OUT + '/../tracks.json', 'w'))
+    json.dump({k: [round(v, 1) for v in track(k)] for k in PROFILES}, open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'tracks.json'), 'w'))
     cs = Image.new('RGB', (1920, 1320), (16, 16, 26))
     for i, k in enumerate(['port', 'central', 'bay']): cs.paste(comps[k].convert('RGB'), (i * 640, 0))
     for nm, y in (('anims_a', 360),): cs.paste(Image.open(f'{OUT}/{nm}.gif').convert('RGB'), (0, y))

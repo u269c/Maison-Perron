@@ -7,7 +7,7 @@ const setVol=v=>{VOL=Math.max(0,Math.min(1,Math.round(v*10)/10));if(MU.ready)MU.
 function openJuke(ret){audioStart();juke={ret,i:Math.max(0,JUKE.findIndex(j=>j[0]===song)),was:song,t:0,sp:new Float32Array(40),pk:new Float32Array(40),sc:0};scene='juke'}
 function updJuke(dt){const q=juke;q.t+=dt;if(hit('up')){q.i=(q.i+JUKE.length-1)%JUKE.length;sfx('ui')}if(hit('down')){q.i=(q.i+1)%JUKE.length;sfx('ui')}if(hit('left'))setVol(VOL-.1);if(hit('right'))setVol(VOL+.1);if(hit('ok')){play(JUKE[q.i][0])}
  if(hit('kick')||hit('back')||hit('block')||hit('pause')){if(hit('ok'))return;sfx('ui');play(q.ret==='title'?'menu':q.was);scene=q.ret;if(q.ret==='title')sel=3;juke=null}}
-function drawJuke(){const q=juke;cx.fillStyle='#05060f';cx.fillRect(0,0,W,H);const far=I.bay_mid;cx.globalAlpha=.3;cx.drawImage(far,(tclock*9)%640,0,640,360,0,0,640,360);cx.globalAlpha=1;ux.clearRect(0,0,1280,720);
+function drawJuke(){const q=juke;cx.fillStyle='#05060f';cx.fillRect(0,0,W,H);const far=I.bay_mid;cx.globalAlpha=.62;cx.drawImage(far,Q(tclock*9)%640,0,640,360,0,0,640,360);cx.globalAlpha=1;ux.clearRect(0,0,1280,720);
  T('JUKEBOX',50,64,30,'#ffd88a','left',UI,700);T('Played live by the game: no recordings, no musicians, no royalties. Pick one and press A. Left and right set the volume.',50,90,15,'#cfd6f5','left',UI,400);
  JUKE.forEach((j,i)=>{const y=112+i*40,on=q.i===i,pl=song===j[0];ux.fillStyle=on?'rgba(255,216,138,.16)':'rgba(8,10,28,.66)';ux.fillRect(50,y,520,36);if(on){ux.fillStyle='#ffd88a';ux.fillRect(50,y,3,36)}T(SONGS[j[0]].t,66,y+17,16,pl?'#7fe9ff':'#fff','left',UI,700);T(j[1],66,y+31,12,'#cfd6f5','left',UI,400);T(SONGS[j[0]].bpm+' BPM',556,y+23,12,pl?'#7fe9ff':'#cfd6f5','right',MONO,500)});
  // what is playing
