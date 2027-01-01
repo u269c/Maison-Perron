@@ -2,9 +2,9 @@
 
 *Reasons to keep going.* A retro cyberpunk brawler with a story, in a single HTML file.
 
-![Thirteen short takes: a fist fight on the docks, the temple, a gunfight, x-ray and thermal vision, the arm, the Network, Six, a very good sale at Kestrel Arms, a conversation, a kicked barrel, the raised coat and a punch out of a roll, a new name, and going down](docs/highlights.gif)
+![Thirteen short takes: a fist fight on the docks, the temple, a gunfight, x-ray and thermal vision, the arm, the avatar room and both streets of the Network, Six, a very good sale at Kestrel Arms, a conversation, a kicked barrel, the raised coat and a punch out of a roll, a new name, and going down](docs/highlights.gif)
 
-**Version 22 · three acts, five endings · in English.** From Les Productions Maison Perron.
+**Version 23 · three acts, five endings · in English.** From Les Productions Maison Perron.
 
 You sat down at a card table with four hundred credits and stood up owing nine hundred thousand. Now everyone calls you Nine. Mister Gray owns the debt, Dolores Quay hands out the work, and nineteen contracts stand between you and the door. Pay off a hundred thousand and you get a new name. Whoever owns you that week will want to celebrate.
 
@@ -45,7 +45,7 @@ Open it in Chrome, then press a button on the controller. It was made for an Xbo
 - **Nineteen contracts** over three acts, a debt that gets sold, people who remember what you said, and five endings.
 - **Kestrel Arms.** Ines Kestrel has an opinion on all fifty-six things she sells, good days and bad days, and a memory for people who only look.
 - **Fourteen songs,** played live by the game and never the same bar for long: acid techno, French filter house, electro swing, and something deep and slow for the hours between jobs. They get busier when you do. There is a jukebox on the title screen.
-- **The Network.** Two streets you walk through, buried in adverts you can smash.
+- **The Network.** Two wet neon streets you walk through in 3D, buried in adverts you can smash, with a host behind every door. You go as a hologram you build yourself: eighteen heads, nineteen hats, and so on, down to a private raincloud. Without a fast graphics card the streets get simpler by themselves.
 - **Conversations** with a thread you can scroll back through.
 - **Stats for nerds.** Eight pages of graphs, and remarks about how you play that are mostly fair.
 
@@ -56,7 +56,9 @@ Open it in Chrome, then press a button on the controller. It was made for an Xbo
 | ![A conversation with Mio](docs/screenshots/conversation.jpg) | ![The city, a subway map](docs/screenshots/map.jpg) |
 | ![The Quiet Mile, in the DMZ](docs/screenshots/temple.jpg) | ![Stats for nerds](docs/screenshots/stats.jpg) |
 | ![Kestrel Arms, after a big sale](docs/screenshots/shop.jpg) | ![The pause terminal, with everything you own](docs/screenshots/pause.jpg) |
-| ![Going down, in black and white](docs/screenshots/down.jpg) | ![Known as Eight](docs/screenshots/eight.jpg) |
+| ![The avatar room](docs/screenshots/avatar.jpg) | ![The Dark Undernet](docs/screenshots/undernet.jpg) |
+| ![Saloon.exe, tonight with live MIDI](docs/screenshots/saloon.jpg) | ![Known as Eight](docs/screenshots/eight.jpg) |
+| ![Going down, in black and white](docs/screenshots/down.jpg) | |
 
 ## How it's put together
 
@@ -75,18 +77,21 @@ python3 src/build.py        # writes nine-hundred-thousand.html
 | `src/story.js` | contracts, dialogue, endings |
 | `src/action.js` | movement, fighting, bosses, the street |
 | `src/flow.js`, `src/death.js` | conversations, the story machine, falling and getting up, names |
-| `src/city.js`, `src/kes.js`, `src/net.js` | the map and the shops, Ines Kestrel, the Network |
+| `src/city.js`, `src/kes.js` | the map and the shops, Ines Kestrel |
+| `src/net.js`, `src/avatar.js` | the Network's rules and its hand-drawn version, the avatars and their room |
+| `src/netgl.js`, `src/netscape.js`, `src/netdoor.js` | a small WebGL engine, the two streets built with it, the places behind the doors |
 | `src/stats.js` | stats for nerds |
 | `src/art*.py`, `fig.py`, `props.py`, `gear.py`, `assets_more.py` | the drawing code, called by `build.py` |
 | `src/skeleton.py` | where every joint is in every frame, for the x-ray |
 | `src/kestrel.py`, `src/kesroom.py` | Kestrel, her wall and her counter (run by hand, needs `playwright` and `scipy`; the results are in `src/assets/`) |
 | `src/faces/`, `src/assets/` | portraits and gear, drawn by earlier scripts |
-| `test/` | a simulated controller, every line of dialogue, and a bot that plays the whole story |
+| `test/` | a simulated controller, every line of dialogue, the Network, and a bot that plays the whole story |
 
 ```sh
 pip install playwright
 python3 test/controls.py    # every control, one at a time
 python3 test/dialogue.py    # every line fits on the screen
+python3 test/network.py     # every avatar part, both streets, every door, slow and lost graphics cards
 node test/score.js          # every bar of music adds up
 python3 test/playthrough.py # the bot plays from the first contract to an ending
 ```
