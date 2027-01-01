@@ -8,7 +8,8 @@ from cast import skinbase, dot
 SK='#a9694a'; VEST='#4a3a2e'; SHIRT='#8f9a7c'; GLOVE='#d89a2e'; BRASS='#d9a548'
 MOOD={'neutral':dict(o=.86,l=.1,b=0,a=0,i=1,m='flat'),'bored':dict(o=.5,l=.05,b=-2,a=-5,i=.95,m='frown'),'happy':dict(o=.8,l=.45,b=5,a=-2,i=1,m='smile'),'laugh':dict(o=.1,l=.7,b=9,a=-3,i=1,m='smile'),'angry':dict(o=.72,l=.28,b=-6,a=10,i=.9,m='grit'),'sad':dict(o=.78,l=0,b=3,a=-9,i=1,m='frown'),'shock':dict(o=1.28,l=-.1,b=11,a=-2,i=.7,m='open'),'sly':dict(o=.62,l=.3,b=2,a=3,i=1,m='smirk')}
 MOODS=list(MOOD)
-HW,HH=176,206; S=.60; OX,OY=192,312      # head cell; the neck joint (face units) lands on (88,178)
+import limbs as LB
+HW,HH=156,180; S=LB.HS; OX,OY=192,312      # head cell; the neck joint (face units) lands on (88,178)
 def head(m,v):
     e=dict(MOOD[m]); f=Face(skin=SK,hair='#3a2a26',hs='#1a1016',hh='#a8785a',eye='#8a9a4a',brow='#2a1a1a',lip='#a04a50',fw=70,jaw=52,chin=14,lash=1,age=.55,browW=5.2,nose=1.12,lipW=22,seed=9,neck=31)
     if v=='blink': e.update(o=.07,l=0)
@@ -53,7 +54,7 @@ def taper(x0,y0,x1,y1,w0,w1,c):
     hi=f'M{x0-sgn*nx*w0*.28:.1f} {y0-sgn*ny*w0*.28:.1f} Q{mx-sgn*nx*W*.32:.1f} {my-sgn*ny*W*.32:.1f} {x1-sgn*nx*w1*.26:.1f} {y1-sgn*ny*w1*.26:.1f}'
     lo2=lo if sgn>0 else f'M{x0-nx*w0/2:.1f} {y0-ny*w0/2:.1f} Q{mx-nx*W/2:.1f} {my-ny*W/2:.1f} {x1-nx*w1/2:.1f} {y1-ny*w1/2:.1f} L{x1-nx*w1*.14:.1f} {y1-ny*w1*.14:.1f} Q{mx-nx*W*.12:.1f} {my-ny*W*.12:.1f} {x0-nx*w0*.1:.1f} {y0-ny*w0*.1:.1f}Z'
     return P(d,c,OL,2.2)+P(lo2,mix(c,'#2a0e24',.55),op=.55)+P(hi,st=mix(c,'#ffe0c0',.5),w=2.4,op=.8)
-def hand(x,y,rot,kind,c,sc=1,flip=1):
+def hand0(x,y,rot,kind,c,sc=1,flip=1):
     sh=mix(c,'#2a0e24',.5); hl=mix(c,'#fff0d8',.5); o=[]
     if kind=='fist': o=[P('M-13 -10 Q-15 -15 -6 -16 L10 -15 Q17 -13 16 -4 L15 8 Q13 15 4 15 L-8 14 Q-14 11 -13 4Z',c,OL,2.2),P('M-5 -15 q-2 7 0 13 M3 -16 q-2 8 0 14 M10 -15 q-1 7 0 12',st=sh,w=1.8),P('M-13 2 Q-4 -3 7 1 Q12 4 8 9 Q0 10 -10 9Z',mix(c,'#ffffff',.08),OL,1.8),P('M-9 -12 q4 -2 7 -1',st=hl,w=2)]
     if kind=='flat': o=[P('M-16 -7 Q-6 -11 6 -10 L30 -7 Q35 -5 32 -2 L34 1 Q35 4 30 5 L31 7 Q30 11 24 10 L-14 9Z',c,OL,2.2),P('M10 -4 L32 -2 M10 1 L32 2 M10 5 L30 7',st=sh,w=1.7),P('M-4 -9 Q6 -20 15 -17 Q19 -14 13 -9',c,OL,2),P('M-10 -6 q10 -2 18 -1',st=hl,w=2)]
@@ -68,37 +69,30 @@ def svgw(body): return f'<svg xmlns="http://www.w3.org/2000/svg" width="{BW}" he
 NY=190   # neck joint in the window
 def body():
     o=[]
-    o.append(P('M-20 176 L-22 198 C-40 206 -74 206 -88 218 C-100 228 -106 262 -108 300 H108 C106 262 100 228 88 218 C74 206 40 206 22 198 L20 176Z',SHIRT,OL,2.4)); o.append(P('M-88 218 C-100 228 -106 262 -108 300 H-62 C-66 262 -70 236 -60 212Z',mix(SHIRT,'#1a0e24',.5),op=.7))
+    o.append(P('M-20 176 L-22 198 C-40 204 -62 204 -80 214 C-90 222 -84 244 -72 262 L-66 300 H66 L72 262 C84 244 90 222 80 214 C62 204 40 204 22 198 L20 176Z',SHIRT,OL,2.4)); o.append(P('M-80 214 C-90 222 -84 244 -72 262 L-66 300 H-50 C-56 262 -58 236 -54 210Z',mix(SHIRT,'#1a0e24',.5),op=.7))
     o.append(P('M-19 170 L-21 200 Q0 226 22 200 L19 170Z',SK,OL,2)); o.append(P('M-19 176 L-21 200 Q-8 214 2 214 L16 184 Q0 194 -19 176Z',mix(SK,'#2a1446',.6),op=.7)); o.append(P('M-14 206 q8 6 14 6 M16 205 q-6 6 -12 7',st=mix(SK,'#2a1446',.6),w=1.6,op=.7))
     # leather work vest with a pocket full of screwdrivers
     o.append(P('M-30 200 C-56 206 -62 226 -62 300 H62 C62 226 56 206 30 200 L16 232 Q0 242 -16 232Z',VEST,OL,2.4)); o.append(P('M-30 200 C-56 206 -62 226 -62 300 H-30 C-34 262 -32 236 -16 232Z',mix(VEST,'#0a0410',.5),op=.7)); o.append(P('M30 203 C50 208 58 226 58 300 M17 234 Q8 242 0 242',st=mix(VEST,'#e8b878',.6),w=1.5,op=.8,x='stroke-dasharray="4 3"'))
     o.append(P('M-30 200 C-34 192 -30 184 -24 182 L-12 212 L-18 230Z',mix(SHIRT,'#ffffff',.15),OL,2)+P('M30 200 C34 192 30 184 24 182 L12 212 L18 230Z',mix(SHIRT,'#ffffff',.22),OL,2))
     for i,c in enumerate(('#c8402a','#e0c060','#3a8ac0')): o.append(P(f'M{32+i*7} 234 v16',st=OL,w=6.4)); o.append(P(f'M{32+i*7} 234 v16',st=c,w=4)); 
     o.append(P('M28 246 H54 V268 H28Z',mix(VEST,'#ffffff',.08),OL,1.8)); o.append(P('M-3 214 Q-8 232 -4 246 M4 214 Q6 232 4 246',st='#b8c0cc',w=1.3)); o.append(P('M-7 244 h12 v9 q-6 4 -12 0Z','#aeb6c4',OL,1.5)); o.append(C(-44,246,7,BRASS,OL,1.6)); o.append(P('M-44 241 l1.6 3.4 3.6 .4 -2.7 2.5 .8 3.6 -3.3 -1.8 -3.3 1.8 .8 -3.6 -2.7 -2.5 3.6 -.4Z','#fff0c0'))
-    return svgw(''.join(o))
-def sleeve(side,x1,y1,w=40): s=side; return taper(s*84,226,x1,y1,w,w-6,SHIRT)
-def arm(side,elbow,wrist,kind,rot,flip=1,glove=False,tat=False,hc=1.0):
-    ex,ey=elbow; wx,wy=wrist; a=math.degrees(math.atan2(wy-ey,wx-ex)); k=.24; cx_,cy_=ex+(wx-ex)*k,ey+(wy-ey)*k; c=GLOVE if glove else SK
-    o=taper(ex,ey,wx,wy,30,19,SK)
-    if tat: o+=tattoo(ex+(wx-ex)*.6,ey+(wy-ey)*.6,a)
-    o+=sleeve(side,ex,ey)+cuff(cx_,cy_,a,32)
-    if glove: o+=cuff(ex+(wx-ex)*.84,ey+(wy-ey)*.84,a,23,GLOVE)
-    return o+hand(wx,wy,rot,kind,c,hc,flip)
+    return svgw(LB.torso(''.join(o)))
+def tat(f):
+    x,y,a=f(.8); return f'<g transform="translate({x:.1f},{y:.1f}) rotate({a:.1f})" opacity=".6">'+P('M-13 0 L0 -6 L16 -2 L3 0 L16 3 L0 6Z','#1c2a4a')+P('M-20 -8 Q-17 0 -20 8 M-25 -8 Q-22 0 -25 8',st='#1c2a4a',w=2)+'</g>'
+def gauntlet(f):
+    x,y,a=f(.95); return f'<g transform="translate({x:.1f},{y:.1f}) rotate({a:.1f})">'+P('M-9 -13 Q-6 0 -9 13 L8 11 Q11 0 8 -11Z',GLOVE,OL,2.1)+P('M-5 -11 Q-2 0 -5 11',st=mix(GLOVE,'#2a0e24',.5),w=1.5)+'</g>'
+def L(E,W_,kind,rot,flip=1,sc=1.2): return LB.arm(-1,E,W_,SK,SHIRT,.62,mix(SHIRT,'#ffffff',.14),deco=tat)+hand0(W_[0],W_[1],rot,kind,SK,sc,flip)
+def Rr(E,W_,kind,rot,flip=1,sc=1.2): return LB.arm(1,E,W_,SK,SHIRT,.62,mix(SHIRT,'#ffffff',.14),deco=gauntlet)+hand0(W_[0],W_[1],rot,kind,GLOVE,sc,flip)
 def poses():
-    Lx=-1; Rx=1; p={}
-    # front layer a = near (left of picture) arm; b = far arm. Gloved hand is on the right of the picture
-    p['rest']=[arm(Rx,(100,262),(6,250),'flat',184,1,True)+arm(Lx,(-100,264),(-12,256),'flat',-3,1,False,True)]
-    p['tap']=[arm(Rx,(100,262),(6,250),'flat',184,1,True)+arm(Lx,(-100,264),(-12,256),'tap',-3,1,False,True)]
-    p['chin']=[arm(Rx,(96,262),(-4,256),'flat',183,1,True),arm(Lx,(-74,262),(-44,176),'fist',-62,1,False,True,1.02)]
-    p['hold']=[arm(Lx,(-104,258),(-46,246),'grip',-14,1,False,True)]
-    p['wipe']=[arm(Rx,(102,256),(44,232),'grip',196,-1,True)+'']
-    p['cross']=[arm(Rx,(92,262),(-30,238),'flat',188,1,True)+arm(Lx,(-92,262),(36,246),'grip',-6,1,False,True)]
-    p['cheer']=[arm(Lx,(-128,206),(-116,120),'fist',-84,1,False,True,1.08)+arm(Rx,(128,206),(116,120),'fist',-96,-1,True,False,1.08)]
-    p['tell']=[arm(Rx,(100,262),(6,252),'flat',184,1,True)+arm(Lx,(-118,246),(-142,186),'open',-16,1,False,True,1.0)]
-    p['point']=[arm(Lx,(-100,264),(-12,256),'flat',-3,1,False,True)+arm(Rx,(122,246),(82,196),'point',140,-1,True,False,1.05)]
-    p['show']=[arm(Lx,(-100,264),(-12,256),'flat',-3,1,False,True)+arm(Rx,(132,220),(128,140),'grip',-90,-1,True,False,1.05)]
-    return p
-CLOTH=svgw(P('M14 226 Q30 214 48 222 Q60 232 52 246 Q36 254 20 248 Q8 240 14 226Z','#c8402a',OL,2)+P('M20 232 q10 -6 22 -2 M24 242 q10 -4 22 -2',st='#7a1e1a',w=2)+P('M22 226 q10 -5 18 -3',st='#ff9a80',w=1.8))
+    r0=Rr((118,240),(30,245),'flat',184); l0=L((-118,241),(-30,249),'flat',-3); p={}
+    p['rest']=[r0+l0]; p['tap']=[r0+L((-118,241),(-30,249),'tap',-3)]
+    p['chin']=[Rr((116,240),(18,247),'flat',183),L((-66,244),(-36,170),'fist',-62)]
+    p['hold']=[L((-122,238),(-62,233),'grip',-10)]; p['wipe']=[Rr((116,236),(52,222),'grip',194,-1)]
+    p['cross']=[Rr((108,236),(-16,230),'flat',186)+L((-108,238),(40,238),'grip',-4)]
+    p['cheer']=[L((-140,200),(-134,112),'fist',-86)+Rr((140,200),(134,112),'fist',-94,-1)]
+    p['tell']=[r0+L((-118,238),(-146,160),'open',-14)]; p['point']=[l0+Rr((126,238),(88,186),'point',160,-1)]
+    p['show']=[l0+Rr((126,230),(134,146),'grip',-88,-1)]; return p
+CLOTH=svgw('<g transform="translate(0,-10)">'+P('M14 226 Q30 214 48 222 Q60 232 52 246 Q36 254 20 248 Q8 240 14 226Z','#c8402a',OL,2)+P('M20 232 q10 -6 22 -2 M24 242 q10 -4 22 -2',st='#7a1e1a',w=2)+P('M22 226 q10 -5 18 -3',st='#ff9a80',w=1.8)+'</g>')
 def shoot(svgs,sz):
     from playwright.sync_api import sync_playwright
     out=[]
@@ -107,8 +101,9 @@ def shoot(svgs,sz):
         for s in svgs: pg.set_content('<body style="margin:0;background:transparent">'+s+'</body>'); out.append(Image.open(io.BytesIO(pg.screenshot(omit_background=True))).convert('RGBA'))
         b.close()
     return out
-def bake(im,w,h,rim=True):   # lamplight from the right, neon from the left, then down to pixels
+def bake(im,w,h,rim=True,under=None):   # lamplight from the right, neon from the left, then down to pixels
     m=np.asarray(im,float); al=m[...,3]/255; rgb=m[...,:3].copy(); A=Image.fromarray((al*255).astype(np.uint8))
+    if under is not None: A=Image.fromarray(np.maximum(np.asarray(A),np.asarray(under)[...,3]))     # an arm in front of a chest has no edge to light
     def sh(dx,dy): return np.asarray(A.transform(A.size,Image.AFFINE,(1,0,dx,0,1,dy)),float)/255
     if rim:
         for (dx,dy,c,o) in ((9,-4,'#ffc66a',.85),(-9,-3,'#3ad0ff',.8)):
@@ -123,7 +118,7 @@ def make():
     P_=poses(); names=[]; sv=[body()]; names.append('body')
     for k,l in P_.items():
         for j,s in enumerate(l): names.append(k+(str(j) if j else '')); sv.append(svgw(s))
-    names.append('cloth'); sv.append(CLOTH); B=[bake(i,BW,BH) for i in shoot(sv,(BW,BH))]; boxes=[b.getbbox() for b in B]
+    names.append('cloth'); sv.append(CLOTH); S_=shoot(sv,(BW,BH)); B=[bake(i,BW,BH,under=S_[0] if k else None) for k,i in enumerate(S_)]; boxes=[b.getbbox() for b in B]
     x=y=rowh=0; W_=1100; pos=[]
     for b in boxes:
         w,h=b[2]-b[0],b[3]-b[1]

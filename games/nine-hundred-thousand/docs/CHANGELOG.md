@@ -1,5 +1,11 @@
 # Changelog
 
+## 25 · 1 January 2027
+- St. Copay General has a real ward and a real doctor. Dr. Fine has moods, a memory, a clipboard, and a cigarette that burns down until she lights the next one. Your x-ray hangs next to her and shows what is broken; the treatment you pick lights up on it.
+- Chrome & Daughters has a workshop: Otto Chrome, Rosie welding in the back, Pip behind the counter, six spare arms on the wall and five eyes in jars that look back.
+- Ines Kestrel has proper arms now, with shoulders, elbows and hands of a sensible size.
+- Fall into a hole and you climb out on the far side. If somebody knocks you back into one you had already crossed, you keep your side.
+
 ## 24 · 1 January 2027
 - The street is drawn at 1280×720, four times the pixels.
 - All seven streets painted again from scratch, building by building, with shops you can look into, signs you can read, and a wet road that reflects them.
