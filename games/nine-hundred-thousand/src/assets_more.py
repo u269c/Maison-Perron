@@ -45,39 +45,5 @@ def map_svg():
         b = min(cs, key=lambda c: math.hypot(c[0] - x, c[1] - y)); st[n] = [b[0], b[1], x, y]
     return 'data:image/svg+xml;base64,' + base64.b64encode(s2.encode()).decode(), st, [l for l in lab if l[2].isupper() and l[2] != 'YOU']
 # ---- three shop interiors, 640x360
-def room(wall, floor, rim):
-    L = Layer(W, H) if 'W' in globals() else Layer(640, 360); L.rect(0, 0, 640, 262, wall); L.rect(0, 262, 640, 360, floor); L.rect(0, 260, 640, 262, rim, True)
-    for x in range(-200, 900, 52): L.line([(320 + (x - 320) * .6, 262), (x, 360)], mixc(floor, '#ffffff', .06))
-    for i, y in enumerate((274, 292, 318)): L.line([(0, y), (640, y)], mixc(floor, '#ffffff', .05))
-    return L
 def mixc(a, b, t):
     a, b = a.lstrip('#'), b.lstrip('#'); return '#%02x%02x%02x' % tuple(int(int(a[i:i + 2], 16) * (1 - t) + int(b[i:i + 2], 16) * t) for i in (0, 2, 4))
-def clerk(st, pose=None, s=2): return figure(pose or IDLE, .6, s, st).transpose(Image.FLIP_LEFT_RIGHT)
-def clinic():
-    L = room('#0f2230', '#15303c', '#5affc8')
-    for x in range(0, 640, 40):
-        for y in range(0, 260, 40): L.rect(x + 1, y + 1, x + 39, y + 39, '#122a3a' if (x // 40 + y // 40) % 2 else '#102634')
-    L.rect(36, 30, 190, 150, '#08141c'); L.rect(40, 34, 186, 146, '#0a2430')
-    for k in range(4): pts = [(44 + i * 4, 58 + k * 24 + (-9 if i % 12 == 5 else 7 if i % 12 == 6 else 0)) for i in range(36)]; L.line(pts, ('#5affc8', '#ff5aa8', '#29e6ff', '#ffd27a')[k], 1, True)
-    L.rect(286, 22, 354, 34, '#ff3b5e', True); L.rect(314, 0, 326, 62, '#ff3b5e', True); pass
-    L.rect(232, 190, 430, 206, '#dfeaf2'); L.rect(232, 206, 430, 214, '#7a93a6'); L.rect(240, 214, 246, 282, '#5a6d80'); L.rect(416, 214, 422, 282, '#5a6d80'); L.rect(236, 172, 280, 192, '#ffffff'); L.rect(300, 184, 430, 192, '#3a9ac0')
-    L.line([(452, 282), (452, 96), (470, 96)], '#9fb4c4', 2); L.rect(462, 100, 480, 134, '#ffd0e0'); L.rect(464, 112, 478, 132, '#ff5aa8', True); L.line([(470, 134), (466, 170), (430, 190)], '#ffb0d4', 1)
-    L.ell((120, 168, 210, 196), '#1c3a4a'); L.line([(165, 180), (165, 282)], '#9fb4c4', 3); L.line([(165, 176), (224, 118), (252, 126)], '#9fb4c4', 4); L.rect(244, 120, 268, 136, '#c8d8e4'); L.rect(248, 136, 264, 139, '#ffffff', True)
-    for i in range(7): L.rect(506 + (i % 4) * 30, 40 + (i // 4) * 50, 528 + (i % 4) * 30, 74 + (i // 4) * 50, '#0a1c26'); L.rect(511 + (i % 4) * 30, 48 + (i // 4) * 50, 523 + (i % 4) * 30, 72 + (i // 4) * 50, ('#ff5aa8', '#7dffab', '#c58bff', '#ffd27a')[i % 4], True)
-    im = L.final(1.0).convert('RGBA'); im.alpha_composite(clerk(GS(coat='#e8f2f6', coatl='#ffffff', coatd='#9fb4c4', lining='#5affc8', pant='#2a8a90', pantd='#145058', skin='#c89070', skind='#8a5a44', hair='#3a2a5a', hairl='#8a6ad0', haird='#1a1030', head='long', torso='coat', weapon=None, tail=.5)), (420, 46)); return im
-def garage():
-    L = room('#1c1620', '#241e26', '#ff8a1e')
-    for x in range(0, 640, 46): L.rect(x, 0, x + 3, 260, '#26202c')
-    for x in range(0, 640, 24): L.rect(x, 252, x + 12, 260, '#ffb000')
-    pass
-    L.rect(0, 62, 640, 66, '#4a4450')
-    for i, x in enumerate((60, 120, 180, 420, 480, 540, 596)):                     # arms on hooks
-        c = ('#c3d2e2', '#8a93b8', '#d8b04a', '#c3d2e2', '#5a6478', '#c8402a', '#8a93b8')[i]; d_ = mixc(c, '#05060c', .5); L.line([(x, 66), (x, 80)], '#8a8494', 2); L.ell((x - 9, 78, x + 9, 96), c); L.rect(x - 6, 92, x + 6, 126, d_); L.rect(x - 4, 92, x + 2, 126, c); L.ell((x - 7, 122, x + 7, 136), d_); L.rect(x - 5, 134, x + 5, 166, c); L.rect(x + 1, 134, x + 5, 166, d_); L.rect(x - 2, 142, x, 158, ('#29e6ff', '#ff8a1e')[i % 2], True)
-        for k in range(4): L.rect(x - 6 + k * 3, 166, x - 4 + k * 3, 178 - (k % 2) * 3, c)
-    L.rect(210, 196, 470, 206, '#6a5a4a'); L.rect(210, 206, 470, 210, '#3a3028'); L.rect(222, 210, 230, 290, '#3a3028'); L.rect(450, 210, 458, 290, '#3a3028')
-    L.ell((300, 172, 330, 196), '#c3d2e2'); L.rect(326, 178, 384, 192, '#8a93b8'); L.ell((380, 174, 404, 196), '#c3d2e2'); L.rect(340, 182, 372, 186, '#29e6ff', True)
-    for k in range(18): a = random.Random(k).uniform(-2.6, -.4); q = random.Random(k + 9).uniform(10, 46); L.line([(322, 176), (322 + q * math.cos(a), 176 + q * math.sin(a))], '#ffe9a8', 1, True)
-    L.rect(232, 80, 400, 158, '#0c0a12'); L.rect(236, 84, 396, 154, '#101a24')
-    for i in range(5): cx_ = 256 + i * 30; c = ('#49d8ff', '#ff8a3c', '#c07aff', '#5affc8', '#ffd27a')[i]; L.ell((cx_ - 11, 104, cx_ + 11, 126), '#05060c'); L.ell((cx_ - 9, 106, cx_ + 9, 124), c, True); L.ell((cx_ - 3, 112, cx_ + 3, 118), '#05060c')
-    L.text(262, 136, 'OCULAR · 5 FLAVOURS', '#cfd6f5')
-    im = L.final(1.0).convert('RGBA'); im.alpha_composite(clerk(GS(coat='#3a5a8a', coatl='#7aa0d8', coatd='#1c2e4a', lining='#ff8a1e', pant='#3a4a6a', pantd='#1e2840', skin='#e0a880', skind='#a87858', hair='#ff8a1e', hairl='#ffd27a', haird='#a04a10', head='hardhat', torso='vest', weapon=None)), (478, 46)); return im

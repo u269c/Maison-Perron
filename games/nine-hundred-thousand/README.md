@@ -2,13 +2,13 @@
 
 *Reasons to keep going.* A retro cyberpunk brawler with a story, in a single HTML file.
 
-![Thirteen short takes: a fist fight on the docks, the temple, a gunfight, x-ray and thermal vision, the arm, the avatar room and both streets of the Network, Six, a very good sale at Kestrel Arms, a conversation, a kicked barrel, the raised coat and a punch out of a roll, a new name, and going down](docs/highlights.gif)
+![Fifteen short takes: a fist fight on the docks, the temple, a gunfight, x-ray and thermal vision, the arm, the avatar room and both streets of the Network, Six, a very good sale at Kestrel Arms, a conversation, a smoke break at the hospital, a kicked barrel, the raised coat and a punch out of a roll, a new arm at Chrome & Daughters, a new name, and going down](docs/highlights.gif)
 
-**Version 24 · three acts, five endings · in English.** From Les Productions Maison Perron.
+**Version 25 · three acts, five endings · in English.** From Les Productions Maison Perron.
 
 You sat down at a card table with four hundred credits and stood up owing nine hundred thousand. Now everyone calls you Nine. Mister Gray owns the debt, Dolores Quay hands out the work, and nineteen contracts stand between you and the door. Pay off a hundred thousand and you get a new name. Whoever owns you that week will want to celebrate.
 
-The game is one HTML file: [`nine-hundred-thousand.html`](nine-hundred-thousand.html) (14 MB). What changed, version by version: [docs/CHANGELOG.md](docs/CHANGELOG.md).
+The game is one HTML file: [`nine-hundred-thousand.html`](nine-hundred-thousand.html) (15 MB). What changed, version by version: [docs/CHANGELOG.md](docs/CHANGELOG.md).
 
 ## Play
 
@@ -45,6 +45,8 @@ Open it in Chrome, then press a button on the controller. It was made for an Xbo
 - **Five ways of seeing.** X-ray (with a proper skeleton in everybody, moving as they move), thermal, ultraviolet, signal, and the next second.
 - **Nineteen contracts** over three acts, a debt that gets sold, people who remember what you said, and five endings.
 - **Kestrel Arms.** Ines Kestrel has an opinion on all fifty-six things she sells, good days and bad days, and a memory for people who only look.
+- **St. Copay General.** Dr. Fine will fix what hurts, with your x-ray on the light box and a cigarette under the NO SMOKING sign. The receipt is as long as the bill.
+- **Chrome & Daughters.** Otto Chrome fits arms and eyes. The eyes watch you, the spare arms applaud, and Pip, who is nine, has remarks.
 - **Fourteen songs,** played live by the game and never the same bar for long: acid techno, French filter house, electro swing, and something deep and slow for the hours between jobs. They get busier when you do. There is a jukebox on the title screen.
 - **The Network.** Two wet neon streets you walk through in 3D, buried in adverts you can smash, with a host in every shop, bar and temple. You go as a hologram you build yourself: eighteen heads, seventeen bodies, eighteen hats, and so on, down to a private raincloud. Without a fast graphics card the streets get simpler by themselves.
 - **Conversations** with a thread you can scroll back through.
@@ -60,6 +62,7 @@ Open it in Chrome, then press a button on the controller. It was made for an Xbo
 | ![Kestrel Arms, after a big sale](docs/screenshots/shop.jpg) | ![The pause terminal, with everything you own](docs/screenshots/pause.jpg) |
 | ![The avatar room](docs/screenshots/avatar.jpg) | ![The Dark Undernet](docs/screenshots/undernet.jpg) |
 | ![Saloon.exe, tonight with live MIDI](docs/screenshots/saloon.jpg) | ![Known as Eight](docs/screenshots/eight.jpg) |
+| ![St. Copay General](docs/screenshots/hospital.jpg) | ![Chrome & Daughters](docs/screenshots/workshop.jpg) |
 | ![Going down, in black and white](docs/screenshots/down.jpg) | |
 
 ## How it's put together
@@ -79,16 +82,16 @@ python3 src/build.py        # writes nine-hundred-thousand.html. The first time 
 | `src/story.js` | contracts, dialogue, endings |
 | `src/action.js` | movement, fighting, bosses, the street |
 | `src/flow.js`, `src/death.js` | conversations, the story machine, falling and getting up, names |
-| `src/city.js`, `src/kes.js` | the map and the shops, Ines Kestrel |
+| `src/city.js`, `src/kes.js`, `src/staff.js` | the map and the shops, Ines Kestrel, Dr. Fine and the Chromes |
 | `src/net.js`, `src/avatar.js` | the Network's rules and its hand-drawn version, the avatars and their room |
 | `src/netgl.js`, `src/netscape.js`, `src/netdoor.js` | a small WebGL engine, the two streets built with it, the places behind the doors |
 | `src/stats.js` | stats for nerds |
 | `src/art*.py`, `fig.py`, `props.py`, `gear.py`, `assets_more.py` | the drawing code, called by `build.py` |
 | `src/hd.py`, `src/paint.py`, `src/streets.py` | everything at 1280×720: people, props and backdrops at double size, a painting kit, and the streets, one function per building |
 | `src/skeleton.py` | where every joint is in every frame, for the x-ray |
-| `src/kestrel.py`, `src/kesroom.py` | Kestrel, her wall and her counter (run by hand, needs `playwright` and `scipy`; the results are in `src/assets/`) |
+| `src/kestrel.py`, `src/kesroom.py`, `src/staff.py`, `src/staffroom.py`, `src/limbs.py` | the shopkeepers, their rooms, and their arms (run by hand, needs `playwright`, `scipy` and `shapely`; the results are in `src/assets/`) |
 | `src/faces/`, `src/assets/` | portraits and gear, drawn by earlier scripts |
-| `test/` | a simulated controller, every line of dialogue, the Network, and a bot that plays the whole story |
+| `test/` | a simulated controller, every line of dialogue, the shops, the holes, the Network, and a bot that plays the whole story |
 
 ```sh
 pip install playwright
@@ -97,6 +100,7 @@ python3 test/dialogue.py    # every line fits on the screen
 python3 test/pixels.py      # the 1280x720 streets, the coats, the eyes, and slow machines
 python3 test/network.py     # every avatar part, both streets, every door, slow and lost graphics cards
 node test/score.js          # every bar of music adds up
+python3 test/places.py      # everybody behind a counter, and every hole in the road
 python3 test/playthrough.py # the bot plays from the first contract to an ending
 ```
 
