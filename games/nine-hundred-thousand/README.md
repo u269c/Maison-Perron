@@ -45,7 +45,7 @@ Open it in Chrome, then press a button on the controller. It was made for an Xbo
 - **Nineteen contracts** over three acts, a debt that gets sold, people who remember what you said, and five endings.
 - **Kestrel Arms.** Ines Kestrel has an opinion on all fifty-six things she sells, good days and bad days, and a memory for people who only look.
 - **Fourteen songs,** played live by the game and never the same bar for long: acid techno, French filter house, electro swing, and something deep and slow for the hours between jobs. They get busier when you do. There is a jukebox on the title screen.
-- **The Network.** Two wet neon streets you walk through in 3D, buried in adverts you can smash, with a host behind every door. You go as a hologram you build yourself: eighteen heads, nineteen hats, and so on, down to a private raincloud. Without a fast graphics card the streets get simpler by themselves.
+- **The Network.** Two wet neon streets you walk through in 3D, buried in adverts you can smash, with a host in every shop, bar and temple. You go as a hologram you build yourself: eighteen heads, seventeen bodies, eighteen hats, and so on, down to a private raincloud. Without a fast graphics card the streets get simpler by themselves.
 - **Conversations** with a thread you can scroll back through.
 - **Stats for nerds.** Eight pages of graphs, and remarks about how you play that are mostly fair.
 

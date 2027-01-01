@@ -2,8 +2,8 @@
 
 ## 23 · 1 January 2027
 - The Network, redrawn. Both streets are in 3D now: wet road with reflections, a striped sun, a skyline, neon, painted adverts, and something large swimming in the sky. They get simpler by themselves on a slow graphics card, and are still drawn by hand where there is none.
-- Every door leads somewhere with a host in it, the two Network shops included.
-- Avatars are solid holograms that turn, and there are far more parts: eleven or twelve new ones in each category, twelve auras, and fourteen more handles. The avatar room has a projector, a shuffle, and a right stick that spins you. Your old avatar keeps its looks.
+- Nine places behind the doors have a room of their own and a host in it, the two Network shops included.
+- Avatars are solid holograms that turn, and there are far more parts: eleven or twelve new ones in each category, eleven auras, and fourteen more handles. The avatar room has a projector, a shuffle, and a right stick that spins you. Your old avatar keeps its looks.
 
 ## 22 · 1 January 2027
 - All new music: fourteen songs, real instruments, and a jukebox on the title screen. It thickens in a fight, goes under water when you are nearly dead, and sits behind a door while the game is paused.

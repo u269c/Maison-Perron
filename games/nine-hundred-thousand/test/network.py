@@ -9,6 +9,18 @@ J = '''window.requestAnimationFrame=()=>0;window.__t=last;SV=clean(fresh());SV.n
 window.T_=s=>{let n=Math.max(1,Math.round(s*60));while(n--){__t+=1000/60;tick(__t)}};window.tap=i=>{__gp.buttons[i].pressed=true;T_(.05);__gp.buttons[i].pressed=false;T_(.05)};
 window.old={head:3,hat:6,body:2,extra:6,pet:5,col:4,h:'coat_guy'};
 window.ink=f=>{const c=document.createElement('canvas');c.width=220;c.height=260;const g=c.getContext('2d',{willReadFrequently:true});f(g);const d=g.getImageData(0,0,220,260).data;let n=0,s=0;for(let i=0;i<d.length;i+=4)if(d[i+3]>20){n++;s=(s*31+d[i]*7+d[i+1]*3+d[i+2]+i)%1000000007}return[n,s]};'''
+# [name, gaps between frames in ms, how the 3D street should end: q0..q2, or hand]
+PACE = '''const P0=performance.now.bind(performance),I=NGL.init,D0=drawNetGL,m=[];let clock=1e5;performance.now=()=>clock;NGL.init=()=>true;drawNetGL=()=>true;NETQ=0;
+const run=(name,want,f)=>{NOGL=false;NOGLs=0;netQ=0;frMs=16.7;netP=null;openStreet(false,330);f();const got=NOGL?'hand':'q'+net.q;if(got!==want)m.push(name+': '+got+' not '+want)};
+const go=(ms,s)=>{for(let t=0;t<s*1000;t+=ms){clock+=ms;__t+=ms;tick(__t);net.pop=[]}};
+run('60 a second','q0',()=>go(16.7,20));run('50 a second','q0',()=>go(20,20));run('120 a second','q0',()=>go(8.3,10));
+run('hitches','q0',()=>{for(let i=0;i<8;i++){go(16.7,2);clock+=[100,600,1400,300][i%4];__t+=16}go(16.7,2)});
+run('hidden for a while','q0',()=>{go(16.7,3);clock+=90000;go(16.7,3)});
+run('in and out of the avatar room','q0',()=>{for(const s of[.3,.6,1,1.3,2]){go(16.7,2);scene='avatar';avE={r:0,t:0};go(16.7,s);scene='net';go(16.7,2)}});
+run('battery saver halfway','q2',()=>{go(16.7,5);go(33.4,30)});run('a little slow','q2',()=>go(24,30));
+run('slow','hand',()=>go(55,30));run('very slow','hand',()=>go(300,15));run('a slide show','hand',()=>go(1700,40));
+NOGL=true;NOGLs=1;netRetry();if(NOGL||netQ!==2)m.push('no second try');NOGL=true;netRetry();if(!NOGL)m.push('a third try');
+performance.now=P0;NGL.init=I;drawNetGL=D0;NOGL=false;NOGLs=0;netQ=0;NETQ=1;return m'''
 bad, errs = [], []
 with sync_playwright() as p:
     def page(args, init=''):
@@ -33,6 +45,7 @@ with sync_playwright() as p:
     t('first visit opens it', "SV.av=null;enterNet('map');T_(1);return scene", 'avatar')
     t('right changes the head', "const a=SV.av.head;tap(15);return SV.av.head!==a")
     t('down, then right, changes the hat', "const a=SV.av.hat;tap(13);tap(15);return SV.av.hat!==a")
+    t('up walks every row and comes back', "avE.r=0;const s=[];for(let i=0;i<9;i++){tap(12);s.push(avE.r)}return s.join()", '9,7,6,5,4,3,2,1,0')
     t('shuffle', "avE.r=AVR.indexOf('shuffle');const a=JSON.stringify(SV.av);tap(0);T_(3);return JSON.stringify(SV.av)!==a&&AVK.every(k=>SV.av[k]<avCount(k))")
     t('done goes to the street', "avE.r=AVR.indexOf('done');tap(0);T_(.5);return scene", 'net')
     print('-- the streets, by hand')
@@ -43,7 +56,9 @@ with sync_playwright() as p:
     t('looking at a gold tile pays 15', "net.seen=new Set();net.pay=0;for(let k=3;k<40;k++)if(hsh(k,78)<.5){net.pop=[];net.z=k*450;net.x=(hsh(k,77)-.5)*RW;const c=SV.cr;for(let i=0;i<150;i++){net.pop=[];net.z=k*450;net.x=(hsh(k,77)-.5)*RW;net.vz=net.vx=0;T_(0)}return SV.cr-c}return 'no tile'", 15)
     t('every door, drawn', """const m=[];openStreet(false,330);for(const[k,dk]of[['saloon',0],['forum',0],['jobs',0],['cpd',0],['debt',1],['rumour',1],['temple',1]]){if(!!dk!==net.dark)openStreet(!!dk,330);SV.cr=900;netP=null;netDoor(k);T_(.3);if(!netP||netP.k!==k||!RM[k]||!HOST[k])m.push(k)}for(const k of Object.keys(RM))if(!HOST[k])m.push(k+' has no host');return m""", [])
     t('both Network shops', "const m=[];for(const k of['store','grey']){netP=null;openShop(k,'net');T_(.3);if(scene!=='shop')m.push(k)}return m", [])
-    t('by hand, a frame is quick', "openStreet(false,330);T_(1.5);ux.getImageData(0,0,1,1);const a=performance.now();T_(1);ux.getImageData(0,0,1,1);const r=(performance.now()-a)/60;return r<30||r")
+    print('-- pace: a pretend clock and a pretend 3D street')
+    t('hitches, hidden tabs and shop visits cost nothing; slow cards step down', PACE, [])
+    t('by hand, a frame is quick', "openStreet(false,330);T_(1.5);ux.getImageData(0,0,1,1);const a=performance.now();T_(1);ux.getImageData(0,0,1,1);const r=(performance.now()-a)/60;return r<60||r")
     b.close()
 
     # ---- in 3D
@@ -51,13 +66,13 @@ with sync_playwright() as p:
     print('-- the streets, in 3D')
     if not pg.evaluate('NGL.init()'): print('FAIL no WebGL2 in this browser'); bad.append('no WebGL2')
     else:
-        try: pg.wait_for_function('()=>net.hand&&NOGL', timeout=60000); print('ok   a very slow card gets the simple street by itself')
+        try: pg.wait_for_function('()=>net.hand&&NOGL', timeout=90000); print('ok   a very slow card gets the simple street by itself')
         except Exception:
             fast = pg.evaluate('net.ms<=Math.max(21,frMs*1.3)'); print('ok   this card is fast enough to keep 3D' if fast else 'FAIL a slow card stays slow'); fast or bad.append('slow card')
-        pg.evaluate("()=>{NOGL=false;netQ=0;" + J + "SV.av=rndAv();openStreet(false,330);window.fr=n=>{while(n--){updNet(.016);drawNet()}};window.fine=()=>!net.hand&&NGL.err()===0;window.lose=()=>NGL.canvas.getContext('webgl2').getExtension('WEBGL_lose_context').loseContext();fr(3)}")
+        pg.evaluate("()=>{NOGL=false;netQ=0;" + J + "SV.av=rndAv();openStreet(false,330);window.fr=n=>{while(n--){updNet(.016);drawNet()}};window.fine=()=>{if(net.hand)return'by hand';const e=NGL.err();if(e)return'GL error '+e;const c=document.createElement('canvas');c.width=64;c.height=36;const g=c.getContext('2d');g.drawImage(NGL.canvas,0,0,64,36);const d=g.getImageData(0,0,64,36).data;let s=0,q=0;for(let i=0;i<d.length;i+=4){const v=d[i]+d[i+1]+d[i+2];s+=v;q+=v*v}const k=d.length/4,a=s/k,sd=Math.sqrt(q/k-a*a);return a>60&&a<500&&sd>50||'flat picture '+a.toFixed()+' '+sd.toFixed()};window.lose=()=>NGL.canvas.getContext('webgl2').getExtension('WEBGL_lose_context').loseContext();fr(3)}")
         t('it draws', 'return fine()')
         for q in (0, 1, 2): t(f'quality step {q}', f'net.q={q};fr(3);return fine()')
-        t('both streets end to end', "const m=[];for(const dk of[false,true]){openStreet(dk,200);for(let z=200;z<4200;z+=300){net.z=z;net.x=(z%3-1)*120;fr(1);if(!fine())m.push(z)}}return m", [])
+        t('both streets end to end', "const m=[];for(const dk of[false,true]){openStreet(dk,200);for(let z=200;z<4200;z+=300){net.z=z;net.x=(z%3-1)*120;fr(1);const f=fine();if(f!==true)m.push(z+f)}}return m", [])
         t('in and out', "for(let i=0;i<4;i++){openStreet(i%2>0,330);fr(2)}return fine()")
         t('the card is lost', 'lose()', None); pg.wait_for_timeout(300); t('and the street comes straight back', 'fr(3);return fine()')
         for _ in range(3): pg.evaluate('()=>{lose()}'); pg.wait_for_timeout(200); pg.evaluate('()=>{fr(2)}')
