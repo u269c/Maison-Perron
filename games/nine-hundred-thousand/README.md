@@ -43,7 +43,7 @@ Open it in Chrome, then press a button on the controller. It was made for an Xbo
 - **Gunfights like a jet fighter.** Pick who, pick where, and read the odds. Thirty guns, light and heavy.
 - **Five ways of seeing.** X-ray (with a proper skeleton in everybody, moving as they move), thermal, ultraviolet, signal, and the next second.
 - **Nineteen contracts** over three acts, a debt that gets sold, people who remember what you said, and five endings.
-- **Kestrel Arms.** Ines Kestrel has an opinion on all fifty things she sells, good days and bad days, and a memory for people who only look.
+- **Kestrel Arms.** Ines Kestrel has an opinion on all fifty-six things she sells, good days and bad days, and a memory for people who only look.
 - **Fourteen songs,** played live by the game and never the same bar for long: acid techno, French filter house, electro swing, and something deep and slow for the hours between jobs. They get busier when you do. There is a jukebox on the title screen.
 - **The Network.** Two streets you walk through, buried in adverts you can smash.
 - **Conversations** with a thread you can scroll back through.
@@ -60,7 +60,7 @@ Open it in Chrome, then press a button on the controller. It was made for an Xbo
 
 ## How it's put together
 
-All the art is drawn by code. Unlike the other games, most of it is drawn ahead of time by Python scripts and baked into the file as images, and the browser adds light, weather, effects and the whole interface. The music and sounds are synthesized live: when the page opens, a worker computes about seventy instruments (drums, basses, a talking synth, a plucked steel guitar), and a small mixing desk plays the songs on them.
+All the art is drawn by code. Unlike the other games, most of it is drawn ahead of time by Python scripts and baked into the file as images, and the browser adds light, weather, effects and the whole interface. The music and sounds are synthesized live: when the page opens, a worker computes about sixty instruments (drums, basses, a talking synth, a plucked steel guitar), and a small mixing desk plays the songs on them.
 
 ```sh
 pip install pillow numpy

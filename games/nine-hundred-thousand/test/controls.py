@@ -92,6 +92,10 @@ with sync_playwright() as p:
     # ---- version 22
     t('a punch out of a roll: 20% harder, and they fly',"lvl(['dock'],[120],{hp:9});A(1,1);T_(.1);B(0,1);T_(.05);B(0,0);A(1,0);T_(.35);tap(2);T_(.1);const k=L.p.atk;T_(.4);return [k,+(9-L.goons[0].hp).toFixed(1)]",['rp',1.2])
     t('a kick out of a roll too',"lvl(['dock'],[120],{hp:9});A(1,1);T_(.1);B(0,1);T_(.05);B(0,0);A(1,0);T_(.35);tap(1);T_(.1);const k=L.p.atk;T_(.4);return [k,+(9-L.goons[0].hp).toFixed(1)]",['rk',2.4])
+    t('still holding down at the end of the roll: it comes out anyway',"lvl(['dock'],[120],{hp:9});A(1,1);T_(.1);B(0,1);T_(.05);B(0,0);T_(.35);tap(2);let k=null;for(let i=0;i<20;i++){T_(1/60);k=k||L.p.atk}A();return k",'rp')
+    t('three roll hits worth exactly six kill somebody with six',"lvl(['dock','dock'],[60,600],{hp:6});for(const d of[2.4,2.4,1.2])hurtGoon(L,L.goons[0],d,10,null,{});return [L.goons[0].hp,L.goons[0].alive]",[0,False])
+    t('hurt arms: a roll is still a fifth better',"const o=[];for(const r of[0,1]){lvl(['dock'],[60],{hp:9});L.p.w.arms=2;if(r)L.p.roA=.3;tap(1);T_(.5);o.push(+(9-L.goons[0].hp).toFixed(1))}return o",[1,1.2])
+    t('twelve jackets in the pause menu, no wait',"lvl([],[]);SV.jackets=JACK.map((_,i)=>i);const a=performance.now();tap(9);const d=performance.now()-a;tap(9);return d<250")
     t('a second later it is just a punch',"lvl(['dock'],[150],{hp:9});A(0,1);T_(.1);B(0,1);T_(.05);B(0,0);A();T_(1.6);tap(2);return L.p.atk",'p1')
     t('gear: change it when quiet',"lvl([],[]);SV.guns=[0,5];SV.gun=0;tap(9);for(let k=0;k<4;k++)tap(12);const a=sel;tap(15);tap(0);const g=SV.gun;tap(9);return [a,g,scene]",[-4,5,'level'])
     t('gear: not in a fight',"lvl(['dock'],[120],{hp:9});SV.guns=[0,5];SV.gun=0;T_(.2);L.goons[0].seen=true;tap(9);for(let k=0;k<4;k++)tap(12);tap(15);tap(0);const g=SV.gun;tap(1);return [g,scene]",[0,'level'])
@@ -166,3 +170,4 @@ with sync_playwright() as p:
     t('two devices listed: the one you press wins',"const g2={index:1,id:'x',connected:true,mapping:'standard',axes:[0,0,0,0],buttons:Array.from({length:17},()=>({pressed:false}))};navigator.getGamepads=()=>[g2,__gp];T_(.05);const a=GP.index;g2.buttons[5].pressed=true;T_(.05);g2.buttons[5].pressed=false;T_(.05);const b=GP.index;navigator.getGamepads=()=>[__gp];return [a,b]",[0,1])
     pg.evaluate("L=null;PADS[padId(GP)]={ok:1};padNote=null;scene='title';sel=0;T_(.1)"); shot('title')
     print('errors',errs[:4]); print('BAD',bad)
+raise SystemExit(1 if bad or errs else 0)
