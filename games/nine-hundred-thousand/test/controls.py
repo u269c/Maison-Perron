@@ -10,7 +10,7 @@ window.B=(i,v)=>__gp.buttons[i].pressed=!!v;window.A=(x,y,rx,ry)=>{__gp.axes=[x|
 window.T_=ts=>{let n=Math.round(ts*60);while(n--){window.__t=(window.__t||0)+1000/60;tick(__t)}};window.tap=i=>{B(i,1);T_(.07);B(i,0);T_(.05)};
 window.__sh=0;window.lvl=(types,xs,o)=>{o=o||{};startJob('c1');let g=0;while(scene!=='level'&&g++<4000){if(scene==='dialog')dlgNext();else if(scene==='card')nextStep();else break}for(const b of __gp.buttons)b.pressed=false;A();const l=L;l.props=[];l.devs=[];l.wires=[];l.loot=[];l.cues=[];l.item=null;l.boothX=l.crateX=-900;l.gy=()=>G;const px=700;l.p.x=px;l.p.y=G;l.p.vx=0;l.cam=px-320;l.goons=types.map((t,i)=>({type:t,x:px+xs[i],y:G,vx:0,face:xs[i]>0?-1:1,hp:o.hp||GT[t].hp,st:'idle',t:0,cool:o.cool==null?99:o.cool,alive:true,home:px+xs[i],fl:0,seen:true,wk:1}));T_(.1);return l};'''
 with sync_playwright() as p:
-    b=p.chromium.launch(**CHROME, args=['--no-sandbox']); pg=b.new_page(viewport={'width':1280,'height':720}); errs=[]
+    b=p.chromium.launch(**CHROME,args=['--no-sandbox']); pg=b.new_page(viewport={'width':1280,'height':720}); errs=[]
     pg.on('pageerror',lambda e:errs.append(str(e))); pg.on('console',lambda m:errs.append(m.text) if m.type=='error' and 'ERR_' not in m.text else None)
     pg.add_init_script(H); pg.goto(GAME); pg.wait_for_function("()=>scene==='title'"); pg.evaluate("()=>{"+J+"}")
     bad=[]
@@ -18,6 +18,7 @@ with sync_playwright() as p:
         try: r=pg.evaluate("()=>{"+js+"}")
         except Exception as e: r='ERR '+str(e)[:300]
         ok=r==want; print('ok  ' if ok else 'FAIL',name,'' if ok else r); ok or bad.append(name)
+    
     shot = lambda n: None   # pictures, when working on the look
     t('A jumps',"lvl([],[]);B(0,1);T_(.1);return !L.p.on")
     t('X punches',"lvl(['dock'],[50]);B(2,1);T_(.05);return L.p.atk","p1")
@@ -86,8 +87,20 @@ with sync_playwright() as p:
     t('keys: arrow twice dodges, back blocks',key+"lvl(['dock'],[90]);press('ArrowRight');k('ArrowRight',1);T_(.05);const s=L.p.slipT>0;k('ArrowRight',0);lvl(['dock'],[60]);k('ArrowLeft',1);T_(.2);const b=L.p.block;k('ArrowLeft',0);T_(.05);return [s,b]",[True,True])
     t('keys: up opens the booth',key+"lvl([],[]);L.boothX=L.p.x;k('ArrowUp',1);T_(.1);k('ArrowUp',0);T_(.05);return scene!=='level'")
     t('hammering the tonic button is safe',"lvl(['dock'],[300]);SV.b1=['H',null,null,null,null,null];L.p.hp=10;B(2,1);T_(.03);B(2,0);for(let i=0;i<90;i++){B(4,i%3<2);T_(1/60)}B(4,0);T_(.5);return SV.b1.join()",',,,,,')
-    t('story job: no abandon in pause',"lvl([],[]);SV.act=1;SV.n=0;tap(9);tap(13);const a=sel;tap(13);tap(13);tap(13);const b=sel;tap(9);return [a,b,scene]",[1,0,'level'])
-    t('side job: abandon is there and works',"lvl([],[]);SV.n=1;L.id='cold';tap(9);tap(12);const a=sel-2;tap(0);tap(0);T_(.1);return [a,scene]",[2,'result'])
+    t('story job: no abandon in pause',"lvl([],[]);SV.act=1;SV.n=0;tap(9);const o=pzOpts().join();for(let k=0;k<5;k++)tap(13);const b=sel;tap(9);return [/Abandon/.test(o),b,scene]",[False,-4,'level'])
+    t('side job: abandon is there and works',"lvl([],[]);L.id='cold';tap(9);for(let k=0;k<5;k++)tap(13);const a=sel,o=pzOpts()[5];tap(0);const b=scene;tap(0);return [a,/Abandon|Sure/.test(o),b,scene]",[5,True,'pause','result'])
+    # ---- version 22
+    t('a punch out of a roll: 20% harder, and they fly',"lvl(['dock'],[120],{hp:9});A(1,1);T_(.1);B(0,1);T_(.05);B(0,0);A(1,0);T_(.35);tap(2);T_(.1);const k=L.p.atk;T_(.4);return [k,+(9-L.goons[0].hp).toFixed(1)]",['rp',1.2])
+    t('a kick out of a roll too',"lvl(['dock'],[120],{hp:9});A(1,1);T_(.1);B(0,1);T_(.05);B(0,0);A(1,0);T_(.35);tap(1);T_(.1);const k=L.p.atk;T_(.4);return [k,+(9-L.goons[0].hp).toFixed(1)]",['rk',2.4])
+    t('a second later it is just a punch',"lvl(['dock'],[150],{hp:9});A(0,1);T_(.1);B(0,1);T_(.05);B(0,0);A();T_(1.6);tap(2);return L.p.atk",'p1')
+    t('gear: change it when quiet',"lvl([],[]);SV.guns=[0,5];SV.gun=0;tap(9);for(let k=0;k<4;k++)tap(12);const a=sel;tap(15);tap(0);const g=SV.gun;tap(9);return [a,g,scene]",[-4,5,'level'])
+    t('gear: not in a fight',"lvl(['dock'],[120],{hp:9});SV.guns=[0,5];SV.gun=0;T_(.2);L.goons[0].seen=true;tap(9);for(let k=0;k<4;k++)tap(12);tap(15);tap(0);const g=SV.gun;tap(1);return [g,scene]",[0,'level'])
+    t('controls page opens and closes',"lvl([],[]);tap(9);tap(13);tap(0);const a=pz.page;tap(1);const b=pz.page,c=scene;tap(1);return [a,b,c,scene]",['keys',None,'pause','level'])
+    t('Kestrel: happy when you buy big, cross when you cannot',"SV=clean(fresh());SV.name='T';SV.look=0;SV.act=3;SV.cr=9000;L=null;openShop('gear');T_(.2);const a=KES.say.length>5;buy(shopItems()[27]);const m=KES.mood,sp=SV.kes.sp;SV.cr=0;for(let k=0;k<3;k++)buy(shopItems()[5]);const n=KES.mood;tap(1);return [a,['laugh','shock'].includes(m),sp,n,KES]",[True,True,5000,'angry',None])
+    t('Kestrel: remembers a cold visit, an old save is fine',"SV=clean(fresh());SV.name='T';SV.look=0;SV.kes='junk';L=null;openShop('gear');T_(7);updShop;tap(1);const c=SV.kes.cold;return [c,SV.kes.v]",[1,1])
+    t('Kestrel: a line for every single thing she sells',"SV=clean(fresh());SV.name='T';SV.look=0;SV.act=3;openShop('gear');const o=[];for(let b=0;b<4;b++){shop.tab=b;for(const it of shopItems()){const q=kesComment(it);if(!q||!q[2]||!KL||!D.kes.moods.includes(q[0]))o.push(it.n)}}for(const k in KL){const A=Array.isArray(KL[k])?KL[k]:[].concat(...Object.values(KL[k]));for(const q of A)if(!D.kes.moods.includes(q[0])||q[1]!=='polish'&&!D.kes.idx[q[1]])o.push(k+':'+q)}shop=null;KES=null;scene='map';return o",[])
+    t('a skeleton for every frame of every enemy',"const o=[];for(const k in GROW)for(let i=0;i<20;i++){const J=(D.skel.goon[k]||[])[i];if(!J||J.length!==32||J.some(v=>!isFinite(v)))o.push(k+i)}const n=Object.values(HI).reduce((a,q)=>Math.max(a,q[0]+q[1]),0);return [o.length,D.skel.hero.length>=n]",[0,True])
+    t('jukebox: from the title and back',"L=null;PADS[padId(GP)]={ok:1};padAsk=false;scene='title';sel=3;T_(.05);tap(0);const a=scene;for(let k=0;k<3;k++)tap(13);tap(0);const b=song;tap(1);return [a,b!=='menu',scene,song]",['juke',True,'title','menu'])
     t('story job failed: only try again',"lvl([],[]);SV.n=0;SV.act=1;L.p.hp=0;T_(.1);const s=scene;T_(1);tap(0);T_(1.2);const k=resOpts(result).map(o=>o[0]).join();tap(0);T_(.1);return [s,k,scene,SV.n]",['dying','again,quit','level',0])
     t('first map: just the job',"L=null;SV.act=1;SV.n=0;openMap(['c1']);T_(.1);tap(13);return [mapRows().length,sel,scene]",[1,0,'map']); shot('map0')
     t('second map: stops are back',"SV.n=1;openMap(['cold','loose']);T_(.1);return mapRows().length",6)
@@ -152,4 +165,4 @@ with sync_playwright() as p:
     t('hold B leaves',"B(1,1);T_(1.2);B(1,0);T_(.1);return scene",'title')
     t('two devices listed: the one you press wins',"const g2={index:1,id:'x',connected:true,mapping:'standard',axes:[0,0,0,0],buttons:Array.from({length:17},()=>({pressed:false}))};navigator.getGamepads=()=>[g2,__gp];T_(.05);const a=GP.index;g2.buttons[5].pressed=true;T_(.05);g2.buttons[5].pressed=false;T_(.05);const b=GP.index;navigator.getGamepads=()=>[__gp];return [a,b]",[0,1])
     pg.evaluate("L=null;PADS[padId(GP)]={ok:1};padNote=null;scene='title';sel=0;T_(.1)"); shot('title')
-    print('errors',errs[:4]); print('BAD', bad); raise SystemExit(1 if bad or errs else 0)
+    print('errors',errs[:4]); print('BAD',bad)

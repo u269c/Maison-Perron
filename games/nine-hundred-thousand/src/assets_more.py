@@ -53,23 +53,6 @@ def room(wall, floor, rim):
 def mixc(a, b, t):
     a, b = a.lstrip('#'), b.lstrip('#'); return '#%02x%02x%02x' % tuple(int(int(a[i:i + 2], 16) * (1 - t) + int(b[i:i + 2], 16) * t) for i in (0, 2, 4))
 def clerk(st, pose=None, s=2): return figure(pose or IDLE, .6, s, st).transpose(Image.FLIP_LEFT_RIGHT)
-def armory(guns):
-    r = random.Random(2); L = room('#161226', '#221a30', '#ffb000')
-    for x in range(0, 640, 32): L.line([(x, 0), (x, 260)], '#1c1730')
-    for x0 in (24, 232, 440):
-        L.rect(x0, 34, x0 + 178, 196, '#0e0b1a'); L.rect(x0, 34, x0 + 178, 36, '#ffb000', True)
-        for y in range(44, 190, 8):
-            for x in range(x0 + 6, x0 + 174, 8): L.rect(x, y, x + 2, y + 2, '#221c38')
-    L.rect(0, 232, 640, 300, '#3a2418'); L.rect(0, 228, 640, 234, '#8a5a2e'); L.rect(0, 234, 640, 236, '#ffd27a', True)
-    for x in range(8, 640, 62): L.rect(x, 242, x + 54, 292, '#2a1810'); L.rect(x + 3, 245, x + 51, 289, '#341e14')
-    L.text(36, 204, 'NO REFUNDS. NO RETURNS. SOME SURVIVORS.', '#ffb000'); L.text(470, 204, 'CREDIT: HA', '#29e6ff')
-    im = L.final(1.0).convert('RGBA'); n = 0
-    for x0 in (24, 232, 440):
-        for row in range(3):
-            for c in range(2):
-                g = guns[(n * 7) % len(guns)]; n += 1; q = g.resize((int(g.width * .33), int(g.height * .33)), Image.LANCZOS); im.alpha_composite(q, (x0 + 8 + c * 86, 46 + row * 48))
-    cl = clerk(GS(coat='#2e3a2a', coatl='#7a8a5a', coatd='#161c14', lining='#ffb000', skin='#8a5a3c', skind='#5a3826', hair='#2a2018', hairl='#8a7a6a', haird='#140e0a', head='hero', torso='vest', weapon=None), P(lean=0, aF=(24, 60), aB=(-24, 40)))
-    base = im.copy(); base.alpha_composite(cl, (462, 24)); fr = im.crop((0, 226, 640, 360)); base.paste(fr, (0, 226)); return base
 def clinic():
     L = room('#0f2230', '#15303c', '#5affc8')
     for x in range(0, 640, 40):

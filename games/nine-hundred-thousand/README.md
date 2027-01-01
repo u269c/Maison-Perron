@@ -2,9 +2,9 @@
 
 *Reasons to keep going.* A retro cyberpunk brawler with a story, in a single HTML file.
 
-![Twelve short takes: a fist fight on the docks, the temple, a gunfight, thermal vision, the arm, the Network, Six, a conversation, a kicked barrel, the raised coat, a new name, and going down](docs/highlights.gif)
+![Thirteen short takes: a fist fight on the docks, the temple, a gunfight, x-ray and thermal vision, the arm, the Network, Six, a very good sale at Kestrel Arms, a conversation, a kicked barrel, the raised coat and a punch out of a roll, a new name, and going down](docs/highlights.gif)
 
-**Version 21 · three acts, five endings · in English.** From Les Productions Maison Perron.
+**Version 22 · three acts, five endings · in English.** From Les Productions Maison Perron.
 
 You sat down at a card table with four hundred credits and stood up owing nine hundred thousand. Now everyone calls you Nine. Mister Gray owns the debt, Dolores Quay hands out the work, and nineteen contracts stand between you and the door. Pay off a hundred thousand and you get a new name. Whoever owns you that week will want to celebrate.
 
@@ -21,6 +21,7 @@ Open it in Chrome, then press a button on the controller. It was made for an Xbo
 | Roll | hold down + A | ↓ + Space |
 | Punch, or shoot with the gun out | X | A |
 | Kick | B | D |
+| Hit 20% harder | punch or kick as you come out of a roll | same |
 | Gun out, gun away | Y | W |
 | Unleash the arm (gun away, gauge full) | X then Y | S |
 | Next enemy, gun out | RB, or hold + right stick | E, or hold + ← → |
@@ -30,7 +31,7 @@ Open it in Chrome, then press a button on the controller. It was made for an Xbo
 | Dodge | forward, twice | forward, twice |
 | Use a booth or a crate | up | ↑ |
 | Eye on or off, change eye | stick click, View | Shift, Tab |
-| Pause, stats for nerds | Menu | Esc |
+| Pause: gear, controls, stats, music | Menu | Esc |
 
 **Wrong buttons?** Some controllers number theirs in their own order. Press C on the main menu to see every button light up, and to teach the game any that are off.
 
@@ -40,8 +41,10 @@ Open it in Chrome, then press a button on the controller. It was made for an Xbo
 
 - **Fights with weight.** Chained punches, kicks that send barrels rolling, parries, and a mechanical arm that empties a street.
 - **Gunfights like a jet fighter.** Pick who, pick where, and read the odds. Thirty guns, light and heavy.
-- **Five ways of seeing.** X-ray, thermal, ultraviolet, signal, and the next second.
+- **Five ways of seeing.** X-ray (with a proper skeleton in everybody, moving as they move), thermal, ultraviolet, signal, and the next second.
 - **Nineteen contracts** over three acts, a debt that gets sold, people who remember what you said, and five endings.
+- **Kestrel Arms.** Ines Kestrel has an opinion on all fifty things she sells, good days and bad days, and a memory for people who only look.
+- **Fourteen songs,** played live by the game and never the same bar for long: acid techno, French filter house, electro swing, and something deep and slow for the hours between jobs. They get busier when you do. There is a jukebox on the title screen.
 - **The Network.** Two streets you walk through, buried in adverts you can smash.
 - **Conversations** with a thread you can scroll back through.
 - **Stats for nerds.** Eight pages of graphs, and remarks about how you play that are mostly fair.
@@ -52,11 +55,12 @@ Open it in Chrome, then press a button on the controller. It was made for an Xbo
 | ![X-ray vision on Velvet Row](docs/screenshots/x-ray.jpg) | ![The public Network](docs/screenshots/network.jpg) |
 | ![A conversation with Mio](docs/screenshots/conversation.jpg) | ![The city, a subway map](docs/screenshots/map.jpg) |
 | ![The Quiet Mile, in the DMZ](docs/screenshots/temple.jpg) | ![Stats for nerds](docs/screenshots/stats.jpg) |
+| ![Kestrel Arms, after a big sale](docs/screenshots/shop.jpg) | ![The pause terminal, with everything you own](docs/screenshots/pause.jpg) |
 | ![Going down, in black and white](docs/screenshots/down.jpg) | ![Known as Eight](docs/screenshots/eight.jpg) |
 
 ## How it's put together
 
-All the art is drawn by code. Unlike the other games, most of it is drawn ahead of time by Python scripts and baked into the file as images, and the browser adds light, weather, effects and the whole interface. The music and sounds are synthesized live.
+All the art is drawn by code. Unlike the other games, most of it is drawn ahead of time by Python scripts and baked into the file as images, and the browser adds light, weather, effects and the whole interface. The music and sounds are synthesized live: when the page opens, a worker computes about seventy instruments (drums, basses, a talking synth, a plucked steel guitar), and a small mixing desk plays the songs on them.
 
 ```sh
 pip install pillow numpy
@@ -65,13 +69,17 @@ python3 src/build.py        # writes nine-hundred-thousand.html
 
 | | |
 |---|---|
-| `src/template.html` | input, controller set-up, sound, saves, eyes, pause |
+| `src/template.html` | input, controller set-up, sound effects, saves, eyes |
+| `src/music.js`, `src/songs.js`, `src/juke.js` | the instruments and the mixing desk, the fourteen songs, the jukebox |
+| `src/pause.js`, `src/bones.js` | the pause terminal, the x-ray skeletons |
 | `src/story.js` | contracts, dialogue, endings |
 | `src/action.js` | movement, fighting, bosses, the street |
 | `src/flow.js`, `src/death.js` | conversations, the story machine, falling and getting up, names |
-| `src/city.js`, `src/net.js` | the map and the shops, the Network |
+| `src/city.js`, `src/kes.js`, `src/net.js` | the map and the shops, Ines Kestrel, the Network |
 | `src/stats.js` | stats for nerds |
 | `src/art*.py`, `fig.py`, `props.py`, `gear.py`, `assets_more.py` | the drawing code, called by `build.py` |
+| `src/skeleton.py` | where every joint is in every frame, for the x-ray |
+| `src/kestrel.py`, `src/kesroom.py` | Kestrel, her wall and her counter (run by hand, needs `playwright` and `scipy`; the results are in `src/assets/`) |
 | `src/faces/`, `src/assets/` | portraits and gear, drawn by earlier scripts |
 | `test/` | a simulated controller, every line of dialogue, and a bot that plays the whole story |
 
@@ -79,6 +87,7 @@ python3 src/build.py        # writes nine-hundred-thousand.html
 pip install playwright
 python3 test/controls.py    # every control, one at a time
 python3 test/dialogue.py    # every line fits on the screen
+node test/score.js          # every bar of music adds up
 python3 test/playthrough.py # the bot plays from the first contract to an ending
 ```
 
