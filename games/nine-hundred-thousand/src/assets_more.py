@@ -44,6 +44,31 @@ def map_svg():
         if not cs or n == 'YOU' or n.isupper(): continue
         b = min(cs, key=lambda c: math.hypot(c[0] - x, c[1] - y)); st[n] = [b[0], b[1], x, y]
     return 'data:image/svg+xml;base64,' + base64.b64encode(s2.encode()).decode(), st, [l for l in lab if l[2].isupper() and l[2] != 'YOU']
+def rails(st):
+    """the track between each pair of neighbouring stations, read off the same drawing: [from, to, line, length, points]"""
+    s = open('map.svg').read(); out = []; cols = []
+    for d, col in re.findall(r'<path d="([^"]+)" fill="none" stroke="(#\w+)" stroke-width="5"', s):
+        pts = []; x = y = 0.
+        for c, a in re.findall(r'([MLHVZ])([^MLHVZ]*)', d):
+            n = [float(v) for v in re.findall(r'-?[\d.]+', a)]
+            if c == 'Z': pts.append(pts[0]); continue
+            if c == 'H': x = n[0]
+            elif c == 'V': y = n[0]
+            else: x, y = n
+            pts.append((x, y))
+        at = [0.]
+        for p, q in zip(pts, pts[1:]): at.append(at[-1] + math.dist(p, q))
+        stops = []
+        for name, v in st.items():          # how far along the line is each station, if it is on it at all
+            for i, (p, q) in enumerate(zip(pts, pts[1:])):
+                L = math.dist(p, q); k = max(0, min(1, ((v[0] - p[0]) * (q[0] - p[0]) + (v[1] - p[1]) * (q[1] - p[1])) / L ** 2))
+                if math.dist((p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k), v[:2]) < 1: stops.append((at[i] + L * k, name)); break
+        stops.sort(); loop = pts[0] == pts[-1]; pairs = list(zip(stops, stops[1:])) + ([(stops[-1], (stops[0][0] + at[-1], stops[0][1]))] if loop else [])
+        for (a, na), (b, nb) in pairs:
+            mid = [pts[i % (len(pts) - 1)] if loop else pts[i] for i in range(len(pts) * 2) if a + .5 < (at[i] if i < len(at) else at[-1] + at[(i - len(at) + 1) % len(at)] if loop else 1e9) < b - .5]
+            out.append([na, nb, len(cols), round(b - a, 1), [list(st[na][:2])] + [list(m) for m in mid] + [list(st[nb][:2])]])
+        cols.append(col)
+    return dict(e=out, c=cols)
 # ---- three shop interiors, 640x360
 def mixc(a, b, t):
     a, b = a.lstrip('#'), b.lstrip('#'); return '#%02x%02x%02x' % tuple(int(int(a[i:i + 2], 16) * (1 - t) + int(b[i:i + 2], 16) * t) for i in (0, 2, 4))

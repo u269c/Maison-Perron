@@ -4,7 +4,7 @@
 
 ![Fifteen short takes: a fist fight on the docks, the temple, a gunfight, x-ray and thermal vision, the arm, the avatar room and both streets of the Network, Six, a very good sale at Kestrel Arms, a conversation, a smoke break at the hospital, a kicked barrel, the raised coat and a punch out of a roll, a new arm at Chrome & Daughters, a new name, and going down](docs/highlights.gif)
 
-**Version 25 · three acts, five endings · in English.** From Les Productions Maison Perron.
+**Version 26 · three acts, five endings · in English.** From Les Productions Maison Perron.
 
 You sat down at a card table with four hundred credits and stood up owing nine hundred thousand. Now everyone calls you Nine. Mister Gray owns the debt, Dolores Quay hands out the work, and nineteen contracts stand between you and the door. Pay off a hundred thousand and you get a new name. Whoever owns you that week will want to celebrate.
 
@@ -82,6 +82,7 @@ python3 src/build.py        # writes nine-hundred-thousand.html. The first time 
 | `src/story.js` | contracts, dialogue, endings |
 | `src/action.js` | movement, fighting, bosses, the street |
 | `src/flow.js`, `src/death.js` | conversations, the story machine, falling and getting up, names |
+| `src/guns.js` | what every gun sounds like, and what the street does with it |
 | `src/city.js`, `src/kes.js`, `src/staff.js` | the map and the shops, Ines Kestrel, Dr. Fine and the Chromes |
 | `src/net.js`, `src/avatar.js` | the Network's rules and its hand-drawn version, the avatars and their room |
 | `src/netgl.js`, `src/netscape.js`, `src/netdoor.js` | a small WebGL engine, the two streets built with it, the places behind the doors |
@@ -100,7 +101,8 @@ python3 test/dialogue.py    # every line fits on the screen
 python3 test/pixels.py      # the 1280x720 streets, the coats, the eyes, and slow machines
 python3 test/network.py     # every avatar part, both streets, every door, slow and lost graphics cards
 node test/score.js          # every bar of music adds up
-python3 test/places.py      # everybody behind a counter, and every hole in the road
+python3 test/places.py      # the shopkeepers, every hole in the road, every subway trip, a calm first act
+python3 test/guns.py        # all thirty guns, through the game's own mixer
 python3 test/playthrough.py # the bot plays from the first contract to an ending
 ```
 

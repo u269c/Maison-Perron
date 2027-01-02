@@ -36,11 +36,14 @@ const isStory=id=>PLAN[SV.act][SV.n]===id;
 function nextStep(){save();if(promoDue())return promote(nextStep);const P=PLAN[SV.act];if(SV.n>=P.length)return endAct();const k=SV.act+'.'+SV.n;let b=BEFORE[k];if(typeof b==='function')b=b();SV.seen=SV.seen||[];
  const go=()=>{const s=P[SV.n];let ids=typeof s==='function'?s().filter(j=>!SV.done.includes(j)).slice(0,4):[s];if(!ids.length){SV.n++;return nextStep()}openMap(ids)};
  if(b&&!SV.seen.includes(k)){SV.seen.push(k);scene='board';board=[];play(cityTune());return say(b,()=>{save();go()},'board')}go()}
-function startJob(id){const j=JOBS[id],go=()=>{suitUp();L=makeLevel(id);if(SV.bless){SV.bless=0;L.p.arm=1}scene='level';play(songFor(L.d.env))};if(j.brief&&!(SV.briefed||[]).includes(id)){SV.briefed=(SV.briefed||[]).concat(id);board=[];say(j.brief,go,'board')}else go()}
+function startJob(id){const j=JOBS[id],lv_=D.levels[jv(j,'lvl')];gunWarm(lv_.env,lv_.goons.map(g=>g[0]).concat(BOSSGUN({id,mini:jv(j,'mini')})));const go=()=>{suitUp();L=makeLevel(id);if(SV.bless){SV.bless=0;L.p.arm=1}scene='level';play(songFor(L.d.env))};if(j.brief&&!(SV.briefed||[]).includes(id)){SV.briefed=(SV.briefed||[]).concat(id);board=[];say(j.brief,go,'board')}else go()}
+// Act 1 is for learning to fight: nothing in the street blows up, and nothing in it is waiting for you to step on it
+const MILD={'Fuel barrel':'Crate',Generator:'Crate stack','Gas cage':'Water tote'};
+function calm(l){l.wires=[];l.devs=l.devs.filter(v=>v.type!=='grid');for(const q of l.props)if(q.inside==='bomb')q.inside='cr'}
 function makeLevel(id){const J=JOBS[id],job=Object.assign({},J,{lvl:jv(J,'lvl'),where:jv(J,'where')}),d=D.levels[job.lvl];const hat=x=>{for(const s of d.prof)if(x>=s[0]&&x<s[1])return s[2];return 0},gy=x=>{const h=hat(x);return h==null?null:G-h};
  const l={id,job,d,hat,gy,cam:0,t:0,hits:0,parts:[],fx:[],rolls:[],pud:[],loot:[],orders:[],shake:0,stop:0,slow:0,done:false,crate:false,got:false,mini:job.mini||null,
   p:{x:80,y:G,vx:0,vy:0,face:1,on:true,hp:30,w:{body:SV.w.body,arms:SV.w.arms,legs:SV.w.legs},gun:false,combo:0,comboT:0,atkT:0,atk:null,hitDone:false,block:false,duck:false,arm:.4,xray:false,xg:1,eye:SV.eyes[0]||0,eyeT:9,eyeOff:9,eyeMsg:0,tonT:0,inv:0,safe:80,ti:0,area:0,fireT:0,still:0,credT:0,credGain:0,hurtT:0,gait:0,vis:0},
-  props:d.props.map(p=>({c:D.cells[p[0]],x:p[1],base:G-p[2],alive:true})),
+  props:d.props.map(p=>{const c=D.cells[p[0]],m=SV.act===1&&c.boom?D.cells.find(q=>q.n===(MILD[c.n]||'Crate')):c;return{c:m,x:Math.round(p[1]+(c.w-m.w)/2),base:G-p[2],alive:true}}),
   goons:d.goons.filter(g=>gy(g[1])!=null).map(g=>({type:g[0],x:g[1],y:gy(g[1]),vx:0,face:-1,hp:GT[g[0]].hp,st:'idle',t:Math.random()*2,cool:1+Math.random(),alive:true,home:g[1],fl:0}))};
  {const near=(x0,lo)=>{for(let k=0;k<80;k++)for(const s of[1,-1]){const x=Math.round(x0+s*k*12);if(x>lo&&gy(x)!=null&&gy(x-34)===gy(x+34)&&gy(x)===gy(x+34)&&!l.props.some(q=>q.c.hide&&x>q.x-20&&x<q.x+q.c.w+20))return x}return x0};l.boothX=near(d.w*.42,400);l.crateX=near(d.w-840,l.boothX+120)}l.exitX=d.w-110;if(job.type==='ESCORT'||job.police)l.goons=l.goons.filter((g,i)=>i%4!==3);
  if(job.police&&id!=='p_evid')l.goons.forEach(g=>{if(g.type==='cop'){g.type='dock';g.hp=3}});
@@ -54,7 +57,7 @@ function makeLevel(id){const J=JOBS[id],job=Object.assign({},J,{lvl:jv(J,'lvl'),
  if(id==='tide'){const f=SV.flags;if(f.route==='front')[.2,.4,.6,.75].forEach(k=>{const x=Math.round(d.w*k);if(gy(x)!=null)l.goons.push({type:'heavy',x,y:gy(x),vx:0,face:-1,hp:5,st:'idle',t:1,cool:1,alive:true,home:x,fl:0})});if(f.route==='net')l.noDevs=true;if(f.pike==='free')l.goons=l.goons.filter((g,i)=>i%2===0);if(f.pike==='alive')l.goons.splice(2,1)}
  if(job.type==='HOLD'){l.arena=[d.w-1180,d.w-330];const a=l.arena[0]+300;l.p.x=a;l.p.y=gy(a)||G;l.p.safe=a;l.cam=(l.arena[0]+l.arena[1])/2-320;l.goons=[];l.hold={waves:WAVES(),n:0,t:2}}
  if(id==='c1')l.foreman={x:l.exitX-34};
- seedEye(l,id);if(l.noDevs)l.devs=[];if(l.hold){l.wires=[];l.devs=[];l.smoke=[]}l.goons.forEach(g=>{if(!g.boss)g.hp+=SV.act-1;g.max=g.hp});l.cues=(job.cues||[]).map(c=>({x:c[0]*d.w,w:c[1],t:c[2]}));return l}
+ seedEye(l,id);if(SV.act===1)calm(l);if(l.noDevs)l.devs=[];if(l.hold){l.wires=[];l.devs=[];l.smoke=[]}l.goons.forEach(g=>{if(!g.boss)g.hp+=SV.act-1;g.max=g.hp});l.cues=(job.cues||[]).map(c=>({x:c[0]*d.w,w:c[1],t:c[2]}));return l}
 function finish(ok,why,o){const l=L,job=l.job;o=o||{};L=l;for(const k in l.p.w)SV.w[k]=Math.max(0,l.p.w[k]-1);
  if(l.id==='cold3'&&ok){SV.done.push('cold3');SV.n++;return say('offer',()=>{save();if(SV.flags.offer==='yes')return startEnding();nextStep()},'level')}
  let pay=0,clean=false;if(ok){const integ=job.type==='DELIVERY'||job.type==='ESCORT'?Math.max(.4,1-l.hits*.06):1;pay=Math.round(job.pay*integ);if(o.mini&&!o.won&&o.mini!=='quay')pay=Math.round(pay/2);clean=l.hits<=4&&!(l.id==='c4'&&SV.flags.pike==='free')&&!(o.mini==='warden'&&!o.won);SV.cr+=Math.round(pay/2);pay=Math.round(pay/2)*12;SV.debt=Math.max(0,debt()-pay*11/12);clean?SV.clean++:SV.messy++;SV.coat=Math.min(100,SV.coat+20)}else SV.fail++;
