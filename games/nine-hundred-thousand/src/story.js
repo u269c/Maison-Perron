@@ -44,8 +44,9 @@ const WAVES=()=>[{g:['cop','cop'],say:['chief.angry','This is an unlawful gather
 const PLAN={1:['c1',()=>['cold','loose','runner','paper'],()=>['cold','loose','runner','paper'],'c4'],
  2:['o1',()=>A2(),'back',()=>A2(),()=>A2(),()=>A2(),'tide'],
  3:['parley',()=>A3(),()=>A3(),()=>A3(),'cold3',()=>A3(),()=>A3(),'sign']};
-const A2=()=>{const own=sh()?['s_quiet','s_dead','s_salt','s_bell']:['r_rent','r_special','r_loud','r_glass'],p=F().agent?['p_ride','p_evid']:[],r=F().rival?(sh()?['r_rent','r_special']:['s_dead','s_bell']):[];return[...p.slice(0,1),...r.slice(0,1),...own,...p.slice(1),...r.slice(1)]};
-const A3=()=>{const f=k=>({dirt:['d_wash','d_wit','d_tap'],sab:['b_dock','b_fuse','b_tow'],treaty:['t_gift','t_blood','t_tea']})[k].find(j=>!SV.done.includes(j));return[f('dirt'),f('sab'),f('treaty')].filter(Boolean)};
+// which of them come up, and in what order, is different in every save
+const A2=()=>{const own=shuf(rngFor('act2','order'),sh()?['s_quiet','s_dead','s_salt','s_bell','s_boom','s_save','s_tail']:['r_rent','r_special','r_loud','r_glass','r_boom','r_save','r_tail']),p=F().agent?['p_ride','p_evid']:[],r=F().rival?(sh()?['r_rent','r_special']:['s_dead','s_bell']):[];return[...p.slice(0,1),...r.slice(0,1),...own,...p.slice(1),...r.slice(1)]};
+const A3=()=>{const f=k=>shuf(rngFor('act3',k),({dirt:['d_wash','d_wit','d_tap','d_tail'],sab:['b_dock','b_fuse','b_tow','b_boom'],treaty:['t_gift','t_blood','t_tea','t_save']})[k]).find(j=>!SV.done.includes(j));return[f('dirt'),f('sab'),f('treaty')].filter(Boolean)};
 // scenes that play before step act.n, once
 const BEFORE={'1.0':'c1','1.2':'side','1.3':'c4','2.0':'orient','2.1':'mio1','2.3':'mio2','2.4':'rival','2.5':'mio3','2.6':'tide','3.0':'parley','3.1':'lead','3.2':()=>F().agent?'intel':null,'3.3':'six3','3.5':()=>F().offer?'tell':null,'3.7':'sign'};
 // ================= scenes =================
