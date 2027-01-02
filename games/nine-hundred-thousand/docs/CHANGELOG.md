@@ -1,5 +1,11 @@
 # Changelog
 
+## 29 · 2 January 2027
+- **The Network is for something now.** Three desks prepare your next job, and each sells a different advantage: the police lose files (a safe code, an alibi for two, a password), the Forum knows somebody (no night shift, a power cut), and the Job Exchange puts a temp in their building. Ask out loud for little money, or quietly for twice as much. It works from the booth in the middle of a job, too.
+- **Noise.** Every question you ask out loud is heard by somebody. Get talked about and people from the Forum come and find you, first in the street of the Network, then at work. Mister Gray and the Red Skirts could not care less. The Shrouded can: if they own your debt, they send people after you in the middle of a job, even one of their own.
+- **Data runs.** One minute down a street with something stolen and three things behind you. Steer through the firewalls, jump the low ones, hit the adverts. Two rewards, and the hard one is a free question nobody hears.
+- **People worth finding.** relay_kid, a stranger and Six turn up between jobs, each with something small to ask. What you answer comes back later, sometimes two acts later.
+
 ## 28 · 2 January 2027
 - **Walking.** Push the stick a little, or hold Shift with an arrow. Forty drawings to one stride, a hand in the pocket, the gun inside the coat. Guards see less far and take much longer to be sure of somebody who is only walking; cameras too. In a crowd, running turns heads and walking does not.
 - The eye is now on X as well, or a tap on Shift.

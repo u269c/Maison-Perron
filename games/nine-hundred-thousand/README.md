@@ -4,7 +4,7 @@
 
 ![Fifteen short takes: a fist fight on the docks, the temple, a gunfight, x-ray and thermal vision, the arm, the avatar room and both streets of the Network, Six, a very good sale at Kestrel Arms, a conversation, a smoke break at the hospital, a kicked barrel, the raised coat and a punch out of a roll, a new arm at Chrome & Daughters, a new name, and going down](docs/highlights.gif)
 
-**Version 28 · three acts, five endings · in English.** From Les Productions Maison Perron.
+**Version 29 · three acts, five endings · in English.** From Les Productions Maison Perron.
 
 You sat down at a card table with four hundred credits and stood up owing nine hundred thousand. Now everyone calls you Nine. Mister Gray owns the debt, Dolores Quay hands out the work, and nineteen contracts stand between you and the door. Pay off a hundred thousand and you get a new name. Whoever owns you that week will want to celebrate.
 
@@ -53,6 +53,7 @@ Open it in Chrome, then press a button on the controller. It was made for an Xbo
 - **Chrome & Daughters.** Otto Chrome fits arms and eyes. The eyes watch you, the spare arms applaud, and Pip, who is nine, has remarks.
 - **Fourteen songs,** played live by the game and never the same bar for long: acid techno, French filter house, electro swing, and something deep and slow for the hours between jobs. They get busier when you do. There is a jukebox on the title screen.
 - **The Network.** Two wet neon streets you walk through in 3D, buried in adverts you can smash, with a host in every shop, bar and temple. You go as a hologram you build yourself: eighteen heads, seventeen bodies, eighteen hats, and so on, down to a private raincloud. Without a fast graphics card the streets get simpler by themselves.
+- **Something to do in there.** Prepare your next job at three desks. Run stolen data down the street in a minute. Meet Mio before she is Mio. But ask out loud and people hear you, and not all of your owners have a sense of humour about it.
 - **Conversations** with a thread you can scroll back through.
 - **Stats for nerds.** Eight pages of graphs, and remarks about how you play that are mostly fair.
 
@@ -70,6 +71,7 @@ Open it in Chrome, then press a button on the controller. It was made for an Xbo
 | ![Going down, in black and white](docs/screenshots/down.jpg) | ![Hiding from a guard at the precinct](docs/screenshots/steal.jpg) |
 | ![Chasing a courier who throws tires and signs](docs/screenshots/chase.jpg) | ![Carrying a cooler through Lantern Bay](docs/screenshots/delivery.jpg) |
 | ![Looking for one man in a crowd, by x-ray](docs/screenshots/crowd.jpg) | ![Just walking, past a guard](docs/screenshots/walk.jpg) |
+| ![A data run: one minute, one street, a firewall with one gap](docs/screenshots/data-run.jpg) | ![relay_kid wants a word](docs/screenshots/relay-kid.jpg) |
 | ![A round for the house in SALOON.EXE](docs/screenshots/saloon.jpg) | ![A pet, under glass, in the avatar room](docs/screenshots/avatar-pet.jpg) |
 
 ## How it's put together
@@ -93,6 +95,7 @@ python3 src/build.py        # writes nine-hundred-thousand.html. The first time 
 | `src/guns.js` | what every gun sounds like, and what the street does with it |
 | `src/city.js`, `src/kes.js`, `src/staff.js` | the map and the shops, Ines Kestrel, Dr. Fine and the Chromes |
 | `src/net.js`, `src/avatar.js` | the Network's rules and its hand-drawn version, the avatars and their room |
+| `src/netjobs.js` | what the Network is good for: preparing a job, noise and its consequences, data runs, the people with errands |
 | `src/netgl.js`, `src/netscape.js`, `src/netdoor.js` | a small WebGL engine, the two streets built with it, the places behind the doors |
 | `src/stats.js` | stats for nerds |
 | `src/art*.py`, `fig.py`, `props.py`, `gear.py`, `assets_more.py` | the drawing code, called by `build.py` |
@@ -109,6 +112,7 @@ python3 test/controls.py    # every control, one at a time
 python3 test/dialogue.py    # every line fits on the screen
 python3 test/pixels.py      # the 1280x720 streets, the coats, the eyes, and slow machines
 python3 test/network.py     # every avatar part, both streets, every door, slow and lost graphics cards
+python3 test/netjobs.py     # every preparation on every job, who sends killers, perfect data runs on any save, every errand
 node test/score.js          # every bar of music adds up
 python3 test/places.py      # the shopkeepers, every hole in the road, every subway trip, a calm first act
 python3 test/missions.py    # thousands of dealt streets, the four kinds of contract, the rewards, and a careful bot
