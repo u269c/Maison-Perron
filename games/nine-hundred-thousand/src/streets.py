@@ -2,6 +2,7 @@
 from paint import *
 NEON = {'port': ['#ff2e88', '#29e6ff', '#ffb000'], 'central': ['#3d7bff', '#e8f4ff', '#8fc0ff'], 'bay': ['#ff2e88', '#ff5a6e', '#ffb000', '#d070ff', '#29e6ff'], 'north': ['#39ff7a', '#ffcf8a', '#ff5a3c'], 'dmz': ['#ffb0d0', '#fff3c8', '#ff6a8a']}
 
+LIM = [0]     # painting the kit: keep signs inside the first stretch of a ledge, so the game can cut it to any length
 SD = [0]      # which of the two streets in a district this is: other names, other order
 # ================= shared building shell =================
 def lamps(c, gaps, cols, h, pole, r, every=380):
@@ -396,9 +397,23 @@ def ledge(c, k, prof, r):
                 if h >= 18: [(c.r(X, y0 + 24, X + 26, y0 + 36, dk(f, .6)), [c.r(X + 2, y0 + 25 + q * 3, X + 24, y0 + 26 + q * 3, lt(f, .12)) for q in range(4)]) for X in range(x0 + 14, x1 - 40, 64)]
                 c.r(x0 + 3, y0 + 13, x1 - 3, y0 + 15, s['trim'], .5)
             c.grime(x0, y0 + 8, x1, B + 4, r, max(3, (x1 - x0) // 30), .75); c.r(x0, y0, x1, y0 + 5, s['top']); c.r(x0, y0, x1, y0 + 1, lt(s['top'], .4)); c.r(x0, y0 + 5, x1, y0 + 8, s['dark']); c.r(x0, y0, x0 + 2, B + 4, lt(f, .3)); c.r(x1 - 4, y0 + 6, x1, B + 4, s['dark']); [c.r(X, y0 + 1, X + 1, y0 + 5, dk(s['top'], .4)) for X in range(x0 + r.randint(8, 30), x1 - 4, 38)]
+            if LIM[0] == 1: continue
+            if LIM[0]: x1 = x0 + 190
             if x1 - x0 > 130 and h >= 12: X = r.randint(x0 + 14, x1 - 100); q = r.random(); ((lambda tx: c.t(min(X, x1 - 10 - font(13).getlength(tx)), B - h * 2 + 14 + max(0, h - 14), tx, mix(f, '#ffffff', .45), 13, 0))(r.choice([q_ for q_ in SAYS[k] if font(13).getlength(q_) < x1 - x0 - 24])) if q < .45 and h >= 14 else (poster(c, X, y0 + 10, 20, min(30, h * 2 - 12), r), poster(c, X + 24, y0 + 11, 20, min(28, h * 2 - 13), r)) if q < .75 and h >= 20 else None)
     return c
 STREET = {'bay': bay, 'port': port, 'central': central, 'north': north, 'dmz': dmz}
+# every painted block of every district: (seed, which). The game deals them out per contract
+POOL = {'port': [(3, 0), (3, 1), (3, 2), (11, 0), (11, 1), (11, 2), (11, 3)], 'bay': [(5, 0), (5, 1), (5, 2), (55, 0), (55, 1)], 'central': [(8, 0), (8, 1), (8, 2), (23, 0), (23, 1), (23, 2), (23, 3)], 'north': [(14, 0), (14, 1), (14, 2), (114, 1)], 'dmz': [(17, 0), (17, 1), (17, 2), (117, 1)]}
+def flat(k, seed, seg):
+    """one block with level ground"""
+    SD[0] = {11: 1, 23: 1, 55: 1, 114: 1, 117: 1}.get(seed, 0); r = random.Random(seed * 101 + seg * 7); c = STREET[k](r, seg); pave(c, k, r); return c.final()
+def kit(k, dim):
+    """what a street is cut from: ledges 12, 24 and 36 high, four of each, then two holes. 420 px long; the game takes the left end, the right end, and as much middle as it needs"""
+    out = Image.new('RGBA', (1760, 3 * 92 + 124), (0, 0, 0, 0)); r = random.Random(77 + len(k))
+    for i, h in enumerate((12, 24, 36)):
+        for v in range(4): c = Cv(); LIM[0] = 1 if v == 0 else 2; ledge(c, k, [(100, 310, h)], r); im = dim(c.final(), k, True); out.paste(im.crop((196, B - 82, 628, B + 10)), (v * 440, i * 92))
+    for v in range(2): c = Cv(); pave(c, k, r); LIM[0] = 0; ledge(c, k, [(100, 142, None)], r); im = dim(c.final(), k, True); out.paste(im.crop((176, B - 4, 308, H)), (v * 140, 276))
+    LIM[0] = 0; return out
 def near(k, seg, seed, prof):
     SD[0] = {11: 1, 23: 1}.get(seed, 0); r = random.Random(seed * 101 + seg * 7); c = STREET[k](r, seg); pave(c, k, r); ledge(c, k, prof, r); return c.final()
 if __name__ == '__main__':

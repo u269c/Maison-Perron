@@ -1,7 +1,7 @@
 import os; ROOT = os.path.dirname(os.path.abspath(__file__)); os.chdir(ROOT); OUT_FILE = os.environ.get('NINE_OUT') or os.path.join(ROOT, '..', 'nine-hundred-thousand.html')
 import base64, io, json, math, random
 from PIL import Image
-import art, art2, art3, props, skeleton, hd, streets
+import art, art2, art3, props, skeleton, hd, streets, crowd
 from art import *
 from art3 import *
 
@@ -13,7 +13,7 @@ def memo(name, deps, fn):       # pictures take minutes to draw and pack: keep e
     h = hashlib.sha1(name.encode() + b''.join(open(f'{ROOT}/{d}', 'rb').read() for d in deps)).hexdigest()[:16]; d = os.environ.get('NINE_CACHE') or '/tmp/nine-cache'; os.makedirs(d, exist_ok=True); p = f'{d}/{h}'
     if os.path.exists(p): return pickle.load(open(p, 'rb'))
     v = fn(); pickle.dump(v, open(p, 'wb')); return v
-MAN, STR = ['art.py', 'art2.py', 'art3.py', 'hd.py', 'skeleton.py', 'build.py'], ['art.py', 'art2.py', 'art3.py', 'hd.py', 'paint.py', 'streets.py', 'build.py']
+MAN, STR = ['art.py', 'art2.py', 'art3.py', 'hd.py', 'skeleton.py', 'crowd.py', 'build.py'], ['art.py', 'art2.py', 'art3.py', 'hd.py', 'paint.py', 'streets.py', 'build.py']
 def b64w(im):      # exact pixels, a third smaller than PNG
     bio = io.BytesIO(); im.save(bio, 'WEBP', lossless=True, quality=100, method=6); return 'data:image/webp;base64,' + base64.b64encode(bio.getvalue()).decode()
 
@@ -92,13 +92,14 @@ BOSS = dict(
  mio=HS(coat='#e8ecf8', coatl='#ffffff', coatd='#9aa0c8', lining='#ff4fb0', arm='#e8ecf8', armd='#9aa0c8', arml='#ffffff', pant='#2c2a5e', pantd='#16143a', sole='#49e8ff', skin='#f6d0ba', skind='#c8987e', hair='#3a3680', hairl='#ff6ac8', haird='#1a184a', eye='#ff4fb0', head='long', weapon=None, cyber=False, tail=.5),
  envoy=HS(coat='#3a3244', coatl='#7a6a90', coatd='#1c1824', lining='#39ff9a', arm='#3a3244', armd='#1c1824', arml='#7a6a90', pant='#2c3552', pantd='#161b2e', sole='#39ff9a', head='hood', hair='#3a3244', skin='#3a456a', skind='#232a40', eye='#39ff9a', torso='robe', weapon=None, cyber=False, tail=.9))
 def goon_sheet():
-    allst = {k: GOON[k] for k in ('dock', 'heavy', 'skirt', 'cop', 'ninja')}; allst.update(BOSS); ks = list(allst); sh = Image.new('RGBA', (20 * 240, len(ks) * 240))
+    allst = {k: GOON[k] for k in ('dock', 'heavy', 'skirt', 'cop', 'ninja')}; allst.update(BOSS); allst.update(crowd.CROWD); ks = list(allst); sh = Image.new('RGBA', (20 * 240, len(ks) * 240))
     SK_ = {}
     for r, k in enumerate(ks):
         st = allst[k]; gun = st['weapon'] in ('pistol', 'rifle')
         fr = [GI, GI2] + [RUN(i / 8 * 2 * math.pi, 50 if k in BOSS else 26, 8, gun if k not in BOSS else True) for i in range(8)]
         fr += [AIM, AIM, REC, REC, AIM] if gun else [tw(GI, RAISE, .6), RAISE, SWX, LUNGE, tw(LUNGE, GI, .5)]
         fr += [HITP, HIT2, GAIR, DOWN, KNEEL]
+        if k in crowd.CROWD: fr = crowd.poses(k, HITP, HIT2, GAIR, DOWN, KNEEL, RAISE, SWX)
         for j, p in enumerate(fr): sh.alpha_composite(hd.fig(p, j * 0.7, st), (j * 240, r * 240))
         SK_[k] = [skeleton.pack(*skeleton.joints(p, st)) for p in fr]
     return sh, ks, SK_
@@ -177,25 +178,14 @@ if __name__ == '__main__':
     (gs, gk, gsk) = memo('goons', MAN, lambda: (lambda g: (b64w(g[0]), g[1], g[2]))(goon_sheet())); DATA['skel'] = dict(hero=skeleton.hero(HSEQ), goon=gsk); IMG['goon'] = gs; DATA['goonRows'] = gk
     at, cells = memo('props', ['art.py', 'props.py', 'hd.py', 'build.py'], lambda: (lambda q: (b64w(q[0]), q[1]))(prop_atlas())); IMG['props'] = at; DATA['cells'] = cells
     done_env = set()
+    def street(k):
+        return [b64w(hd.dim(streets.flat(k, a, b), k, True)) for a, b in streets.POOL[k]], b64w(streets.kit(k, hd.dim))
     for lid, k, seed, names, gtypes, *ns in LEVELS:
-        nseg = ns[0] if ns else 3; near, prof = memo(lid, STR, lambda: (lambda q: ([b64w(im) for im in q[0]], q[1]))(build_level(k, seed, nseg))); wide = 1280 * nseg; r = random.Random(seed * 5)
-        if k not in done_env: IMG.update(memo('backs_' + k, STR, lambda: (lambda q: {k + '_sky': b64w(hd.dim(q[0].convert('RGB'), k)), k + '_far': b64w(hd.dim(q[1], k)), k + '_mid': b64w(hd.dim(q[2], k))})(hd.backs(k, seed)))); done_env.add(k)
-        [IMG.__setitem__(f'{lid}_{i}', im) for i, im in enumerate(near)]; pl = place_props(prof, cells, names, r, x1=wide - 440, n=14 * nseg)
-        def hat(xx):
-            for a, b, h in prof:
-                if a <= xx < b: return h or 0
-            return 0
-        hyd = next(i for i, c in enumerate(cells) if c['n'] == 'Hydrant'); k_ = 0          # water near sparks, so the two can meet
-        for p in list(pl):
-            if cells[p[0]]['n'] in ('Transformer', 'Generator', 'Server rack', 'Holo-ad pillar', 'Vending machine', 'Arcade cabinet'):
-                k_ += 1; hx = p[1] - 70
-                if k_ % 2 and hx > 200 and all(abs(q[1] + cells[q[0]]['w'] / 2 - hx) > cells[q[0]]['w'] / 2 + 14 for q in pl) and hat(hx) == hat(p[1]) and hat(hx + 30) == hat(hx): pl.append([hyd, hx, p[2]])
-        goons = []
-        for i in range({3: 11, 4: 15}[nseg]):
-            gx = 520 + i * 270 + r.randint(-40, 40); t = gtypes[min(2, i * 3 // {3: 11, 4: 15}[nseg])] if r.random() < 0.7 else r.choice(gtypes)
-            goons.append([t, gx])
-        DATA['levels'][lid] = dict(env=k, w=wide, seg=nseg, prof=prof, props=pl, goons=goons)
-        print(lid, len(pl), 'props', len(prof), 'segs')
+        nseg = ns[0] if ns else 3; by = {c['n']: i for i, c in enumerate(cells)}
+        if k not in done_env:
+            IMG.update(memo('backs_' + k, STR, lambda: (lambda q: {k + '_sky': b64w(hd.dim(q[0].convert('RGB'), k)), k + '_far': b64w(hd.dim(q[1], k)), k + '_mid': b64w(hd.dim(q[2], k))})(hd.backs(k, seed)))); done_env.add(k)
+            fl, kt = memo('street_' + k, STR, lambda: street(k)); [IMG.__setitem__(f'st_{k}_{i}', im) for i, im in enumerate(fl)]; IMG['kit_' + k] = kt; DATA.setdefault('pool', {})[k] = len(fl); print(k, len(fl), 'blocks', sum(map(len, fl)) // 1024, 'KB, kit', len(kt) // 1024)
+        DATA['levels'][lid] = dict(env=k, w=1280 * nseg, seg=nseg, names=[by[n] for n in names], gt=gtypes)      # the rest is up to the seed: see street.js
     CAST = ['nine', 'quay', 'gray', 'pike', 'six', 'mio', 'stranger', 'brandt', 'warden', 'chief']; PICK = json.load(open(ROOT + '/castpick.json')); EX = ['neutral', 'happy', 'angry', 'sad', 'shock', 'sly']
     for c in CAST + [f'nine{k}' for k in range(2, 11)]:
         fs = Image.new('RGB', (192 * 6, 208))
@@ -203,6 +193,6 @@ if __name__ == '__main__':
         IMG['f_' + c] = b64(fs.quantize(128, dither=Image.Dither.NONE))
     tpl = open(ROOT + '/template.html').read()
     tpl = tpl.replace('/*STORY*/', open(ROOT + '/story.js').read()).replace('/*ACTION*/', open(ROOT + '/action.js').read()).replace('/*FLOW*/', open(ROOT + '/flow.js').read()).replace('/*CITY*/', open(ROOT + '/city.js').read()).replace('/*NET*/', open(ROOT + '/net.js').read())
-    import datetime; now_ = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=-5))); tpl = tpl.replace('/*STATS*/', open(ROOT + '/stats.js').read()).replace('/*GUNS*/', open(ROOT + '/guns.js').read()).replace('/*MUSIC*/', open(ROOT + '/music.js').read() + open(ROOT + '/songs.js').read()).replace('/*KES*/', open(ROOT + '/kes.js').read() + open(ROOT + '/staff.js').read()).replace('/*BONES*/', open(ROOT + '/bones.js').read()).replace('/*PAUSE*/', open(ROOT + '/pause.js').read()).replace('/*AVATAR*/', open(ROOT + '/avatar.js').read()).replace('/*NETGL*/', open(ROOT + '/netgl.js').read()).replace('/*NETSCAPE*/', open(ROOT + '/netscape.js').read()).replace('/*NETDOOR*/', open(ROOT + '/netdoor.js').read()).replace('/*JUKE*/', open(ROOT + '/juke.js').read()).replace('/*DEATH*/', open(ROOT + '/death.js').read()).replace('/*VER*/', open(ROOT + '/version.txt').read().strip()).replace('/*DATE*/', now_.strftime('%-d %b %Y')).replace('/*FONTS*/', open(ROOT + '/fonts.css').read())
+    import datetime; now_ = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=-5))); tpl = tpl.replace('/*STATS*/', open(ROOT + '/stats.js').read()).replace('/*GUNS*/', open(ROOT + '/guns.js').read() + open(ROOT + '/street.js').read() + open(ROOT + '/missions.js').read()).replace('/*MUSIC*/', open(ROOT + '/music.js').read() + open(ROOT + '/songs.js').read()).replace('/*KES*/', open(ROOT + '/kes.js').read() + open(ROOT + '/staff.js').read()).replace('/*BONES*/', open(ROOT + '/bones.js').read()).replace('/*PAUSE*/', open(ROOT + '/pause.js').read()).replace('/*AVATAR*/', open(ROOT + '/avatar.js').read()).replace('/*NETGL*/', open(ROOT + '/netgl.js').read()).replace('/*NETSCAPE*/', open(ROOT + '/netscape.js').read()).replace('/*NETDOOR*/', open(ROOT + '/netdoor.js').read()).replace('/*JUKE*/', open(ROOT + '/juke.js').read()).replace('/*DEATH*/', open(ROOT + '/death.js').read()).replace('/*VER*/', open(ROOT + '/version.txt').read().strip()).replace('/*DATE*/', now_.strftime('%-d %b %Y')).replace('/*FONTS*/', open(ROOT + '/fonts.css').read())
     html = tpl.replace('/*IMG*/{}', json.dumps(IMG)).replace('/*DATA*/{}', json.dumps(DATA, separators=(',', ':')))
     open(OUT_FILE, 'w').write(html); print(len(html) // 1024, 'KB')

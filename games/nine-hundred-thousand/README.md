@@ -4,11 +4,11 @@
 
 ![Fifteen short takes: a fist fight on the docks, the temple, a gunfight, x-ray and thermal vision, the arm, the avatar room and both streets of the Network, Six, a very good sale at Kestrel Arms, a conversation, a smoke break at the hospital, a kicked barrel, the raised coat and a punch out of a roll, a new arm at Chrome & Daughters, a new name, and going down](docs/highlights.gif)
 
-**Version 26 · three acts, five endings · in English.** From Les Productions Maison Perron.
+**Version 27 · three acts, five endings · in English.** From Les Productions Maison Perron.
 
 You sat down at a card table with four hundred credits and stood up owing nine hundred thousand. Now everyone calls you Nine. Mister Gray owns the debt, Dolores Quay hands out the work, and nineteen contracts stand between you and the door. Pay off a hundred thousand and you get a new name. Whoever owns you that week will want to celebrate.
 
-The game is one HTML file: [`nine-hundred-thousand.html`](nine-hundred-thousand.html) (15 MB). What changed, version by version: [docs/CHANGELOG.md](docs/CHANGELOG.md).
+The game is one HTML file: [`nine-hundred-thousand.html`](nine-hundred-thousand.html) (16 MB). What changed, version by version: [docs/CHANGELOG.md](docs/CHANGELOG.md).
 
 ## Play
 
@@ -43,6 +43,9 @@ Open it in Chrome, then press a button on the controller. It was made for an Xbo
 - **Streets worth reading.** Every street is painted building by building: bars, pawn shops, a freighter called the *Late Fee*, a precinct, a tea house, a bus that retired into catering. Mind the signs.
 - **Gunfights like a jet fighter.** Pick who, pick where, and read the odds. Thirty guns, light and heavy.
 - **Five ways of seeing.** X-ray (with a proper skeleton in everybody, moving as they move), thermal, ultraviolet, signal, and the next second.
+- **A city of your own.** Every save has a seed. It decides which buildings stand on a street, where the ground rises and stops, what is lying about, who is waiting, and what you are paid. Try again and it is the same street; start another save and it is another one.
+- **Four different evenings in Act 1.** Steal a ledger past people who can see. Chase a courier who throws the street at you. Find one man in a crowd by what is inside him. Carry a cooler with your one good hand. A mistake never loses the contract: shut up whoever saw you, or take the cooler back from whoever took it.
+- **Two rewards on every contract.** One for doing it properly, one for a perfect run. Money, tonics, and sometimes a gun, a coat or an eye.
 - **Nineteen contracts** over three acts, a debt that gets sold, people who remember what you said, and five endings.
 - **Kestrel Arms.** Ines Kestrel has an opinion on all fifty-six things she sells, good days and bad days, and a memory for people who only look.
 - **St. Copay General.** Dr. Fine will fix what hurts, with your x-ray on the light box and a cigarette under the NO SMOKING sign. The receipt is as long as the bill.
@@ -63,7 +66,9 @@ Open it in Chrome, then press a button on the controller. It was made for an Xbo
 | ![The avatar room](docs/screenshots/avatar.jpg) | ![The Dark Undernet](docs/screenshots/undernet.jpg) |
 | ![Saloon.exe, tonight with live MIDI](docs/screenshots/saloon.jpg) | ![Known as Eight](docs/screenshots/eight.jpg) |
 | ![St. Copay General](docs/screenshots/hospital.jpg) | ![Chrome & Daughters](docs/screenshots/workshop.jpg) |
-| ![Going down, in black and white](docs/screenshots/down.jpg) | |
+| ![Going down, in black and white](docs/screenshots/down.jpg) | ![Hiding from a guard at the precinct](docs/screenshots/steal.jpg) |
+| ![Chasing a courier who throws tires and signs](docs/screenshots/chase.jpg) | ![Carrying a cooler through Lantern Bay](docs/screenshots/delivery.jpg) |
+| ![Looking for one man in a crowd, by x-ray](docs/screenshots/crowd.jpg) | |
 
 ## How it's put together
 
@@ -80,6 +85,7 @@ python3 src/build.py        # writes nine-hundred-thousand.html. The first time 
 | `src/music.js`, `src/songs.js`, `src/juke.js` | the instruments and the mixing desk, the fourteen songs, the jukebox |
 | `src/pause.js`, `src/bones.js` | the pause terminal, the x-ray skeletons |
 | `src/story.js` | contracts, dialogue, endings |
+| `src/street.js`, `src/missions.js` | the seed and the streets dealt from it, the four kinds of contract, the rewards |
 | `src/action.js` | movement, fighting, bosses, the street |
 | `src/flow.js`, `src/death.js` | conversations, the story machine, falling and getting up, names |
 | `src/guns.js` | what every gun sounds like, and what the street does with it |
@@ -89,10 +95,11 @@ python3 src/build.py        # writes nine-hundred-thousand.html. The first time 
 | `src/stats.js` | stats for nerds |
 | `src/art*.py`, `fig.py`, `props.py`, `gear.py`, `assets_more.py` | the drawing code, called by `build.py` |
 | `src/hd.py`, `src/paint.py`, `src/streets.py` | everything at 1280×720: people, props and backdrops at double size, a painting kit, and the streets, one function per building |
+| `src/crowd.py` | the people who are not fighting |
 | `src/skeleton.py` | where every joint is in every frame, for the x-ray |
 | `src/kestrel.py`, `src/kesroom.py`, `src/staff.py`, `src/staffroom.py`, `src/limbs.py` | the shopkeepers, their rooms, and their arms (run by hand, needs `playwright`, `scipy` and `shapely`; the results are in `src/assets/`) |
 | `src/faces/`, `src/assets/` | portraits and gear, drawn by earlier scripts |
-| `test/` | a simulated controller, every line of dialogue, the shops, the holes, the Network, and a bot that plays the whole story |
+| `test/` | a simulated controller, every line of dialogue, the shops, the holes, the missions, the Network, and two bots: one plays the whole story, the other plays it carefully |
 
 ```sh
 pip install playwright
@@ -102,6 +109,7 @@ python3 test/pixels.py      # the 1280x720 streets, the coats, the eyes, and slo
 python3 test/network.py     # every avatar part, both streets, every door, slow and lost graphics cards
 node test/score.js          # every bar of music adds up
 python3 test/places.py      # the shopkeepers, every hole in the road, every subway trip, a calm first act
+python3 test/missions.py    # thousands of dealt streets, the four kinds of contract, the rewards, and a careful bot
 python3 test/guns.py        # all thirty guns, through the game's own mixer
 python3 test/playthrough.py # the bot plays from the first contract to an ending
 ```
