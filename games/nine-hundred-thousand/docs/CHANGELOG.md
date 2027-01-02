@@ -1,5 +1,10 @@
 # Changelog
 
+## 26 · 1 January 2027
+- The map shows how you will really get there. The lines you ride light up, station by station, with the stops and the changes, and the train follows the track. The game remembers which station you are at.
+- Act 1 is calmer: no exploding barrels, generators or gas cages, no rigged crates, no tripwires and no electric gates. They all come back in Act 2.
+- Thirty guns, thirty voices. Heavy rounds are far louder, the big calibres echo off the street you are in and push the music out of the room, and Kestrel lets you hear a gun when you buy it or pick it up.
+
 ## 25 · 1 January 2027
 - St. Copay General has a real ward and a real doctor. Dr. Fine has moods, a memory, a clipboard, and a cigarette that burns down until she lights the next one. Your x-ray hangs next to her and shows what is broken; the treatment you pick lights up on it.
 - Chrome & Daughters has a workshop: Otto Chrome, Rosie welding in the back, Pip behind the counter, six spare arms on the wall and five eyes in jars that look back.
