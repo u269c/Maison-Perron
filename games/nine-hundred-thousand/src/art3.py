@@ -23,7 +23,7 @@ def figure(pose, t=0.0, s=1, st=HERO, eye=None, raw=False):
     C = int(120 * s); im = Image.new('RGBA', (C, C)); d = ImageDraw.Draw(im); eye = eye or st['eye']; bk = st.get('bulk', 1)
     TH, SH, TO, UA, FA = 17, 18, 23, 12, 12
     _, fF = limb(0, 0, pose['lF'][0], TH, pose['lF'][1], SH); _, fB = limb(0, 0, pose['lB'][0], TH, pose['lB'][1], SH)
-    hx, hy = 58 + pose['dx'], HB - max(fF[1], fB[1]) - 2
+    hx, hy = 58 + pose['dx'], HB - pose.get('H', max(fF[1], fB[1])) - 2
     ln = math.radians(pose['lean']); sx, sy = hx + math.sin(ln) * TO, hy - math.cos(ln) * TO
     hl = ln + math.radians(pose.get('curl', 0)); hdx, hdy = sx + math.sin(hl) * 9 + 1.5, sy - math.cos(hl) * 9
     T = lambda p: (round(p[0] * s), round(p[1] * s))
@@ -35,7 +35,7 @@ def figure(pose, t=0.0, s=1, st=HERO, eye=None, raw=False):
     poly = lambda pts, col: d.polygon([T(p) for p in pts], fill=rgb(col))
     ell = lambda a, b, c, e, col: d.ellipse([round(a * s), round(b * s), round(c * s), round(e * s)], fill=rgb(col))
     STEEL, STEELD, HOT = '#c3d2e2', '#66798e', '#ff8a1e'
-    w1 = math.sin(t); w2 = math.sin(t + 1.3); sp = abs(pose['lF'][0]) / 44.0; tor = st['torso']; W = 8.5 * bk
+    w1 = math.sin(t); w2 = math.sin(t + 1.3); sp = pose.get('sp', abs(pose['lF'][0]) / 44.0); tor = st['torso']; W = 8.5 * bk
     if st['tail'] > 0:
         fl = (6 + 12 * sp) * st['tail']
         poly([(hx - 5, hy - 6), (hx - 8 - fl * 0.5, hy + 4 + 2 * w1), (hx - 12 - fl, hy + 12 + 3 * w2), (hx - 8 - fl * 0.6, hy + 17 + 2 * w1), (hx - 2, hy + 12), (hx + 2, hy)], st['coatd'])
@@ -59,6 +59,13 @@ def figure(pose, t=0.0, s=1, st=HERO, eye=None, raw=False):
         k, f = limb(hx + ox, hy, off[0], TH, off[1], SH)
         seg((hx + ox, hy), k, c1, 7); seg(k, f, c1, 6); seg((k[0] - 1.5, k[1]), (f[0] - 1.5, f[1]), c2, 2)
         if tor == 'armor': ell(k[0] - 3.5, k[1] - 3.5, k[0] + 3.5, k[1] + 3.5, st['coatl']); R(k[0] - 2, k[1] + 4, k[0] + 3, k[1] + 11, st['coat'])
+        pt = pose.get('pB' if ox > 0 else 'pF')
+        if pt is not None:      # a foot that rolls: heel, sole, toe
+            c_, s_ = math.cos(math.radians(pt)), math.sin(math.radians(pt)); F = lambda u, v: (f[0] + u * c_ - v * s_, f[1] + u * s_ + v * c_); bt = st['boot']; lt = mix(bt, '#ffffff', .35)
+            seg(F(0, -3), F(0, 0), bt, 7); seg(F(0, 0), F(5, .5), bt, 5); poly([F(-4, -6), F(4, -6), F(4, -5), F(-4, -5)], lt); poly([F(-4, 2), F(8, 2), F(8, 3), F(-4, 3)], st['sole'])
+            if s >= 2:
+                seg(((hx + ox + k[0]) / 2 + 1.6, (hy + k[1]) / 2), (k[0] + 1.8, k[1] + 1), c2, .5); seg((k[0] + 1.8, k[1] + 2), ((k[0] * .4 + f[0] * .6) + 1.4, k[1] * .4 + f[1] * .6), c2, .5); [seg(F(.7, -3.8 + q * 2), F(3.3, -3.8 + q * 2), mix(bt, '#ffffff', .45), .5) for q in range(2)]; seg(F(5.2, -.6), F(7.2, -.4), mix(bt, '#ffffff', .22), .8)
+            continue
         seg((f[0], f[1] - 3), (f[0], f[1]), st['boot'], 7); seg((f[0], f[1]), (f[0] + 5, f[1] + 0.5), st['boot'], 5); R(f[0] - 4, f[1] - 6, f[0] + 4, f[1] - 5, mix(st['boot'], '#ffffff', 0.35)); R(f[0] - 4, f[1] + 2, f[0] + 8, f[1] + 3, st['sole'])
         if s >= 2:      # what the bigger drawing has room for
             seg(((hx + ox + k[0]) / 2 + 1.6, (hy + k[1]) / 2), (k[0] + 1.8, k[1] + 1), c2, .5); seg((k[0] + 1.8, k[1] + 2), ((k[0] * .4 + f[0] * .6) + 1.4, k[1] * .4 + f[1] * .6), c2, .5); R(k[0] - 2.5, k[1] - .5, k[0] + 2.5, k[1], c2)
@@ -264,6 +271,25 @@ def RUN(t, amp=50, lean=17, arms=True):
 WALK = lambda t: RUN(t, 26, 6)
 def SNEAK(t):
     p = GAIT(t, 36, 0.62, 23.0, 5, 2, 0.8, 24, 6, 60); s = math.sin(t); p['aF'] = (50 + 6 * s, 112); p['aB'] = (30 - 8 * s, 100); return p
+# an ordinary walk. The foot lands on its heel, rolls flat and leaves from the toe; the hip rises over the standing leg;
+# the near arm swings a little late, the far hand stays in its pocket. Every part is a smooth function of ph, so any number of frames will do
+ST_S, ST_D = 36.0, .61
+_sm = lambda u: (lambda v: v * v * v * (v * (6 * v - 15) + 10))(max(0.0, min(1.0, u)))
+def _tread(ph, S=ST_S, D=ST_D):
+    ph %= 1.0; off = .40; hl, tl, sl = 3.0, 6.0, 2.5      # heel and toe as seen from the ankle, and how far the sole is below it
+    flat = lambda q: S / 2 - S * q / D
+    def heel(p_): r = math.radians(-p_); return hl * math.cos(r) - sl * math.sin(r) - hl, -(hl * math.sin(r) + sl * math.cos(r) - sl)
+    def toe(p_): r = math.radians(p_); return tl - (tl * math.cos(r) - sl * math.sin(r)), -(tl * math.sin(r) + sl * math.cos(r) - sl)
+    if ph < .12: p_ = -19 * (1 - _sm(ph / .12)); dx, dy = heel(p_); return flat(ph) + dx, dy, p_
+    if ph < off: return flat(ph), 0.0, 0.0
+    if ph < D: p_ = 42 * ((ph - off) / (D - off)) ** 1.8; dx, dy = toe(p_); return flat(ph) + dx, dy, p_
+    u = (ph - D) / (1 - D); x0, y0 = toe(42); x0 += flat(D); x1, y1 = heel(-19); x1 += S / 2; v0 = (1 - D) * (-S / D) * .35; h = u * u * (3 - 2 * u)
+    x = x0 + (x1 - x0) * h + v0 * u * (1 - u) ** 2; y = y0 + (y1 - y0) * _sm(u * 1.15) - 2.6 * math.sin(math.pi * u) ** 2; return x, y, 42 + (-19 - 42) * _sm(u * 1.02) + 10 * math.sin(math.pi * min(1, u * 2.4)) * (u < .4167)
+def STROLL(ph, arms=None):
+    w = 2 * math.pi; H = 31.9 + 1.05 * math.cos(2 * w * (ph - ST_D / 2)); fx, fy, pf = _tread(ph); bx, by, pb = _tread(ph + .5); sw = math.cos(w * (ph - .05)); lag = math.cos(w * (ph - .11)); up = -17 * sw + 2
+    p = P(lean=2.2 + .7 * math.sin(2 * w * (ph - .1)), lF=_ik(fx, H + fy), lB=_ik(bx, H + by), aF=(up, up + 17 - 9 * lag), aB=(-24 + 2 * sw, -2 + 2 * lag)); p.update(H=H, pF=pf, pB=pb, sp=.36 + .07 * math.cos(2 * w * (ph - .3)), t=2 * w * (ph % 1), curl=-1.5 + 1.2 * math.cos(2 * w * (ph - .36)))
+    if arms: p.update(aF=(arms['aF'][0] + .8 * math.sin(2 * w * ph), arms['aF'][1] + .8 * math.sin(2 * w * ph)), aB=arms['aB'])
+    return p
 cyc = lambda fn, n: [(fn(i / n * 2 * math.pi), {}) for i in range(n)]
 
 CW, CH, GY = 160, 120, 108

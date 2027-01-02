@@ -4,11 +4,11 @@
 
 ![Fifteen short takes: a fist fight on the docks, the temple, a gunfight, x-ray and thermal vision, the arm, the avatar room and both streets of the Network, Six, a very good sale at Kestrel Arms, a conversation, a smoke break at the hospital, a kicked barrel, the raised coat and a punch out of a roll, a new arm at Chrome & Daughters, a new name, and going down](docs/highlights.gif)
 
-**Version 27 · three acts, five endings · in English.** From Les Productions Maison Perron.
+**Version 28 · three acts, five endings · in English.** From Les Productions Maison Perron.
 
 You sat down at a card table with four hundred credits and stood up owing nine hundred thousand. Now everyone calls you Nine. Mister Gray owns the debt, Dolores Quay hands out the work, and nineteen contracts stand between you and the door. Pay off a hundred thousand and you get a new name. Whoever owns you that week will want to celebrate.
 
-The game is one HTML file: [`nine-hundred-thousand.html`](nine-hundred-thousand.html) (16 MB). What changed, version by version: [docs/CHANGELOG.md](docs/CHANGELOG.md).
+The game is one HTML file: [`nine-hundred-thousand.html`](nine-hundred-thousand.html) (17 MB). What changed, version by version: [docs/CHANGELOG.md](docs/CHANGELOG.md).
 
 ## Play
 
@@ -17,6 +17,7 @@ Open it in Chrome, then press a button on the controller. It was made for an Xbo
 | Action | Xbox controller | Keyboard |
 |---|---|---|
 | Move, duck | left stick or d-pad | arrows |
+| Walk, and nobody looks twice | push the left stick a little | hold Shift + ← → |
 | Jump (hold to go higher) | A | Space |
 | Roll | hold down + A | ↓ + Space |
 | Punch, or shoot with the gun out | X | A |
@@ -30,7 +31,7 @@ Open it in Chrome, then press a button on the controller. It was made for an Xbo
 | Block | hold back | hold back |
 | Dodge | forward, twice | forward, twice |
 | Use a booth or a crate | up | ↑ |
-| Eye on or off, change eye | stick click, View | Shift, Tab |
+| Eye on or off, change eye | stick click, View | X or a tap on Shift, Tab |
 | Pause: gear, controls, stats, music | Menu | Esc |
 
 **Wrong buttons?** Some controllers number theirs in their own order. Press C on the main menu to see every button light up, and to teach the game any that are off.
@@ -68,7 +69,8 @@ Open it in Chrome, then press a button on the controller. It was made for an Xbo
 | ![St. Copay General](docs/screenshots/hospital.jpg) | ![Chrome & Daughters](docs/screenshots/workshop.jpg) |
 | ![Going down, in black and white](docs/screenshots/down.jpg) | ![Hiding from a guard at the precinct](docs/screenshots/steal.jpg) |
 | ![Chasing a courier who throws tires and signs](docs/screenshots/chase.jpg) | ![Carrying a cooler through Lantern Bay](docs/screenshots/delivery.jpg) |
-| ![Looking for one man in a crowd, by x-ray](docs/screenshots/crowd.jpg) | |
+| ![Looking for one man in a crowd, by x-ray](docs/screenshots/crowd.jpg) | ![Just walking, past a guard](docs/screenshots/walk.jpg) |
+| ![A round for the house in SALOON.EXE](docs/screenshots/saloon.jpg) | ![A pet, under glass, in the avatar room](docs/screenshots/avatar-pet.jpg) |
 
 ## How it's put together
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## 28 · 2 January 2027
+- **Walking.** Push the stick a little, or hold Shift with an arrow. Forty drawings to one stride, a hand in the pocket, the gun inside the coat. Guards see less far and take much longer to be sure of somebody who is only walking; cameras too. In a crowd, running turns heads and walking does not.
+- The eye is now on X as well, or a tap on Shift.
+- **SALOON.EXE has regulars.** Six of them, four in on any night, each with a face. The first drink buys a tip, the second a present, and from the third they owe you a favour for the next job: blind cameras, a busy telephone line, harder bullets, one forgiven fall, a faster arm, or a padded invoice. One favour at a time. It holds until a job goes right.
+- The cooler in *Cold Chain* hangs from his hand, where coolers belong.
+- In the avatar room, every pet is framed on itself, and the one you choose is shown enlarged.
+
 ## 27 · 1 January 2027
 - Every save has its own city, dealt from a seed: the buildings on each street, the ground, the holes, what is lying about and who is standing there. A second try is the same street. Saves from before get a seed too. It is written on the map and in the stats.
 - In Act 1, four contracts are four different things to do. *Paper Weight*: guards patrol and can see, one blow from behind is enough, the captain carries a key, and you leave the way you came. *Runner*: a real chase, with tires to jump and signs to duck. *Loose End*: an ordinary crowd, three clues, and an x-ray eye. *Cold Chain*: a cooler in one hand, getting warmer, and people who want it.
