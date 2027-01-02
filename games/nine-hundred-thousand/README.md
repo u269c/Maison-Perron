@@ -49,6 +49,7 @@ Open it in Chrome, then press a button on the controller. It was made for an Xbo
 - **Two rewards on every contract.** One for doing it properly, one for a perfect run. Money, tonics, and sometimes a gun, a coat or an eye.
 - **Sixteen more in Acts 2 and 3, each with a rule of its own.** Chimes that ring if you run. A man you find by ringing him up. A cake that minds being shaken. The streets grow as the story does, and so do the rewards.
 - **And three kinds that are all theirs.** Blow something up and outrun it. Bring home a grandmother with a handbag. Follow a man who keeps turning round. Which of them you are offered is different in every save.
+- **Hacking is a place you go to.** Pipes, passwords, labyrinths with dogs in them, a fuse box, a road to cross, a phone line that sings. Your body stays in the street, in a small window in the corner, and the street does not wait.
 - **Nineteen contracts** over three acts, a debt that gets sold, people who remember what you said, and five endings.
 - **Kestrel Arms.** Ines Kestrel has an opinion on all fifty-six things she sells, good days and bad days, and a memory for people who only look.
 - **St. Copay General.** Dr. Fine will fix what hurts, with your x-ray on the light box and a cigarette under the NO SMOKING sign. The receipt is as long as the bill.
@@ -75,6 +76,8 @@ Open it in Chrome, then press a button on the controller. It was made for an Xbo
 | ![Looking for one man in a crowd, by x-ray](docs/screenshots/crowd.jpg) | ![Just walking, past a guard](docs/screenshots/walk.jpg) |
 | ![An accident with a crane](docs/screenshots/crane.jpg) | ![One contract only asks for a nap](docs/screenshots/nap.jpg) |
 | ![Forty dryers, one fuse](docs/screenshots/dark.jpg) | ![It is not a cake](docs/screenshots/cake.jpg) |
+| ![A labyrinth, three keys, and the dogs](docs/screenshots/labyrinth.jpg) | ![Delivering post across the police intranet](docs/screenshots/traffic.jpg) |
+| ![Listening in, while a spotter watches the street](docs/screenshots/wire-tap.jpg) | ![What the post office can do when somebody is inside it](docs/screenshots/parcel.jpg) |
 | ![Outrunning your own fire](docs/screenshots/fire.jpg) | ![Arrows, in the right order](docs/screenshots/code.jpg) |
 | ![Grandmother has a handbag](docs/screenshots/handbag.jpg) | ![Following a man who is shopping for a hat](docs/screenshots/tail.jpg) |
 | ![A data run: one minute, one street, a firewall with one gap](docs/screenshots/data-run.jpg) | ![relay_kid wants a word](docs/screenshots/relay-kid.jpg) |
@@ -98,6 +101,7 @@ python3 src/build.py        # writes nine-hundred-thousand.html. The first time 
 | `src/street.js`, `src/missions.js` | the seed and the streets dealt from it, the four kinds of contract, the rewards |
 | `src/twists.js` | acts 2 and 3: the one rule each contract adds, the longer streets, the small rewards |
 | `src/kinds.js` | sabotage, rescue and tail: three more kinds of contract for acts 2 and 3 |
+| `src/hack.js` | the hack: seven kinds of puzzle, the trace, the window on the street, the spotter |
 | `src/action.js` | movement, fighting, bosses, the street |
 | `src/flow.js`, `src/death.js` | conversations, the story machine, falling and getting up, names |
 | `src/guns.js` | what every gun sounds like, and what the street does with it |
@@ -121,7 +125,7 @@ python3 test/dialogue.py    # every line fits on the screen
 python3 test/pixels.py      # the 1280x720 streets, the coats, the eyes, and slow machines
 python3 test/network.py     # every avatar part, both streets, every door, slow and lost graphics cards
 python3 test/netjobs.py     # every preparation on every job, who sends killers, perfect data runs on any save, every errand
-python3 test/later.py       # acts 2 and 3: every rule, and a bot that plays all twenty-five with nothing but the buttons
+python3 test/later.py       # acts 2 and 3: every rule, and a bot that plays all twenty-nine with nothing but the buttons
 node test/score.js          # every bar of music adds up
 python3 test/places.py      # the shopkeepers, every hole in the road, every subway trip, a calm first act
 python3 test/missions.py    # thousands of dealt streets, the four kinds of contract, the rewards, and a careful bot
