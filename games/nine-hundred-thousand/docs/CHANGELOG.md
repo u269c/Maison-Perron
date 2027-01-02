@@ -1,5 +1,12 @@
 # Changelog
 
+## 27 · 1 January 2027
+- Every save has its own city, dealt from a seed: the buildings on each street, the ground, the holes, what is lying about and who is standing there. A second try is the same street. Saves from before get a seed too. It is written on the map and in the stats.
+- In Act 1, four contracts are four different things to do. *Paper Weight*: guards patrol and can see, one blow from behind is enough, the captain carries a key, and you leave the way you came. *Runner*: a real chase, with tires to jump and signs to duck. *Loose End*: an ordinary crowd, three clues, and an x-ray eye. *Cold Chain*: a cooler in one hand, getting warmer, and people who want it.
+- A mistake never loses one of those contracts. It ends the perfect run, and then you can put it right.
+- Every contract in the game has two rewards, a fair one and a hard one. They are on the map before you choose, in the pause menu, and on the last page.
+- Passers-by, a courier and a noodle cook, all drawn for the occasion, with opinions.
+
 ## 26 · 1 January 2027
 - The map shows how you will really get there. The lines you ride light up, station by station, with the stops and the changes, and the train follows the track. The game remembers which station you are at.
 - Act 1 is calmer: no exploding barrels, generators or gas cages, no rigged crates, no tripwires and no electric gates. They all come back in Act 2.
