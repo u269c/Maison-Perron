@@ -1,5 +1,12 @@
 # Changelog
 
+## 30 · 2 January 2027
+- **Acts 2 and 3 are longer.** Streets grow a block at a time, from four to eight.
+- **Sixteen contracts with a rule of their own.** *Steal*: chimes that ring if you run, lights on cranes, glass shoes, two captains with two keys, a block that goes dark, and three trucks with one key ring between them. *Kill*: a landlord on his round, a target who has to fall in front of a crowd, a man you find by ringing him, a crane with a lever, and one who only needs a nap. *Catch*: three thieves who throw a bell to each other, and a witness you have to walk up to. *Carry*: a cake that hisses, three customs desks, and six cups that want soft landings.
+- **More to win.** Three rewards per contract in Act 2, four in Act 3. Somewhere in every one of those streets there is a lucky cat.
+- You can pick the pocket of a guard who has not seen you.
+- In Acts 2 and 3, Mio is the one in your ear.
+
 ## 29 · 2 January 2027
 - **The Network is for something now.** Three desks prepare your next job, and each sells a different advantage: the police lose files (a safe code, an alibi for two, a password), the Forum knows somebody (no night shift, a power cut), and the Job Exchange puts a temp in their building. Ask out loud for little money, or quietly for twice as much. It works from the booth in the middle of a job, too.
 - **Noise.** Every question you ask out loud is heard by somebody. Get talked about and people from the Forum come and find you, first in the street of the Network, then at work. Mister Gray and the Red Skirts could not care less. The Shrouded can: if they own your debt, they send people after you in the middle of a job, even one of their own.
