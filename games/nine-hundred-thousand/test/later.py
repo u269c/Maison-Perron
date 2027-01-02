@@ -1,0 +1,62 @@
+"""Acts 2 and 3: longer streets, more rewards, and sixteen contracts that each have a rule of their own.
+A bot then plays every one of them with nothing but the buttons. Argument: how many streets of each (default 2)."""
+import os, pathlib, sys
+HERE = pathlib.Path(__file__).resolve().parent; GAME = (HERE.parent / 'nine-hundred-thousand.html').as_uri()
+CHROME = dict(executable_path=os.environ['CHROME']) if os.environ.get('CHROME') else {}
+from playwright.sync_api import sync_playwright
+JOBS = dict(s_quiet=2, s_salt=2, r_glass=2, p_evid=2, d_wash=3, b_tow=3, r_rent=2, r_loud=2, p_ride=2, b_dock=3, t_blood=3, s_bell=2, d_wit=3, r_special=2, t_gift=3, t_tea=3)
+J = '''window.requestAnimationFrame=()=>0;window.__t=last;NOGL=true;drawLevel=()=>{};
+window.T_=s=>{let n=Math.max(1,Math.round(s*60));while(n--){__t+=1000/60;tick(__t)}};
+window.go=(id,act,n)=>{for(const k in K)delete K[k];SV=clean(fresh());Object.assign(SV,{name:'T',look:0,intro:1,n:n==null?3:n,seed:4242,act,sold:'rs'});SV.briefed=Object.keys(JOBS);SV.flags.heard_rs=1;board=[id];slot=2;startJob(id);L.cues=[];L.cat.got=true};
+window.at=x=>{const p=L.p;p.x=x;p.y=L.gy(x)||300;p.vx=p.vy=0;p.on=true;L.cam=Math.max(0,Math.min(L.d.w-640,x-280))};window.key=k=>{K[k]=1;KP[k]=1;T_(.05);delete K[k];T_(.03)};window.alone=()=>{L.goons=L.goons.filter(q=>q.civ||q===L.boss||q.key||q.stage!=null)};'''
+bad, errs = [], []
+with sync_playwright() as p:
+    b = p.chromium.launch(**CHROME, args=['--no-sandbox', '--disable-gpu']); pg = b.new_page(); pg.on('pageerror', lambda e: errs.append(str(e))); pg.goto(GAME); pg.wait_for_function("()=>scene==='title'"); pg.evaluate('()=>{' + J + (HERE / 'brain.js').read_text() + '}')
+    def t(name, js, want=True):
+        try: r = pg.evaluate('()=>{' + js + '}')
+        except Exception as e: r = 'ERR ' + str(e)[:400]
+        ok = r == want; print('ok  ' if ok else 'FAIL', name, '' if ok else r, flush=True); ok or bad.append(name)
+    t('streets grow with the story, and act 1 stays as it was', "const f=(a,n,id)=>{SV=clean(fresh());SV.act=a;SV.n=n;SV.sold='rs';return segsOf(id)};return [[0,2,4,6].map(n=>f(2,n,'r_rent')),[1,4,7].map(n=>f(3,n,'b_dock')),f(1,1,'loose'),f(1,1,'runner')]", [[4, 5, 6, 7], [6, 7, 8], 3, 6])
+    t('a long street never has the same block next door', "const m=[];for(let s=1;s<200;s++){SV=clean(fresh());SV.seed=s;SV.act=3;SV.n=7;SV.sold='rs';const b=streetFor('t_tea').blocks;for(let i=1;i<b.length;i++)if(b[i]===b[i-1])m.push(s)}return m", [])
+    t('two rewards in act 1, three in act 2, four in act 3', "const o=[];for(const[a,ids]of[[1,['cold','loose','runner','paper','c1']],[2,['s_quiet','r_rent','s_dead','tide','o1']],[3,['b_tow','t_tea','d_tap','parley','sign']]]){SV=clean(fresh());SV.act=a;SV.n=3;SV.sold='rs';o.push([...new Set(ids.map(i=>Object.keys(goalsOf(i)).length))])}return o", [[2], [3], [4]])
+    t('no contract asks for the same thing twice', "const m=[];for(let s=1;s<40;s++)for(const id in JOBS){if(id==='cold3')continue;SV=clean(fresh());SV.seed=s;SV.act=3;SV.n=3;SV.sold='rs';const g=Object.values(goalsOf(id)).map(q=>q[0]);if(new Set(g).size!==g.length)m.push(id+s)}return m", [])
+    t('chimes: a run rings them, a walk does not', "const o=[];for(const w of[0,1]){go('s_quiet',2);L.goons=[];const c=L.chimes.find(c=>solid(L,c.x-40)&&L.gy(c.x-60)===L.gy(c.x+30))||L.chimes[0];at(c.x-60);K.ArrowRight=1;if(w)K.ShiftLeft=1;T_(w?2.4:.9);o.push(L.rung)}return o", [1, 0])
+    t('the light finds you, unless you are behind something', "go('s_salt',2);L.goons=[];const c=L.beams[1];c.v=0;at(c.x);T_(1.2);const a=!!L.lit;go('s_salt',2);L.goons=[];const q=L.props.find(q=>q.c.hide&&q.c.w>40),d=L.beams[1];d.v=0;d.x=q.x+q.c.w/2;d.a=0;d.b=1e5;at(d.x);K.ArrowDown=1;T_(1.5);return [a,!!L.lit]", [True, False])
+    t('glass: a roll cracks it, three and it is a mosaic', "go('r_glass',2);L.goons=[];L.got=true;L.p.rollT=.3;T_(.05);const a=L.glass;for(let i=0;i<3;i++){L.p.rollT=0;T_(1.4);L.p.rollT=.3;T_(.05)}return [a,L.glass,goalsOf('r_glass').fair[1](L)]", [2, 0, False])
+    t('two captains, two keys, one tape', "go('p_evid',2);const c=L.goons.filter(q=>q.key);L.goons=c;const o=[c.length];for(const q of c){q.saw=false;q.mind.a=q.mind.b=q.x;q.face=1;q.mind.dir=1;q.mind.t=9;at(q.x-20);key('ArrowUp');o.push(!!L.key)}L.goons=[];at(L.safe.x);key('ArrowUp');return [...o,L.got,goalsOf('p_evid').perf[1](L)]", [2, False, True, True, True])
+    t('in the dark they see a third as far', "go('d_wash',3);L.pw0=9-L.t;T_(.6);return [L.out,L.dim<.4]", [True, True])
+    t('one truck has the keys, and the eye knows which', "go('b_tow',3);L.goons=[];const k=L.trucks.find(t=>t.it);at(k.x);K.ArrowUp=1;T_(1.6);return [L.got,L.tries,L.trucks.filter(t=>t.it).length]", [True, 1, 1])
+    t('the landlord goes in at one door and out of another, for ever', "const m=[];for(const s of[1,2,3,4,5,6]){go('r_rent',2);SV.seed=s;startJob('r_rent');L.goons=[L.boss];at(60);let v=0;for(let i=0;i<220;i++){T_(1);L.p.hp=30;if(scene!=='level')return scene}if(L.visits<8)m.push([s,L.visits])}return m", [])
+    t('they came to see it: witnesses, and nobody else gets hurt', "go('r_loud',2);at(L.boss.x-60);const c=L.goons.find(q=>q.civ);hurtGoon(L,c,2,10);const a=c.alive;T_(.5);hurtGoon(L,L.boss,99,10);T_(.2);return [a,L.saw>=6,goalsOf('r_loud').perf[1](L)]", [True, True, True])
+    t('three calls, and a fourth is one too many', "go('p_ride',2);L.goons=L.goons.filter(q=>q.civ);at(L.phones[0].x);const o=[];for(let i=0;i<4;i++){key('ArrowUp');o.push(!!L.boss.mind.run);T_(6.2)}return [L.rings,...o]", [4, False, False, False, True])
+    t('the eye sees through a truck door, and the truck', "const o=[];for(const e of[0,1]){go('b_tow',3);const k=L.trucks.find(t=>t.it);at(k.x);L.p.xray=!!e;L.p.eye=0;const f=cx.fillRect;let n=0;cx.fillRect=(x,y,w,h)=>{if(cx.fillStyle==='#ffd27a')n++;f.call(cx,x,y,w,h)};TW.b_tow.over(L,L.cam);cx.fillRect=f;o.push(n>3)}return o", [False, True])
+    t('every truck can be the one', "const k=new Set();for(let s=1;s<60;s++){go('b_tow',3);SV.seed=s;startJob('b_tow');k.add(L.trucks.findIndex(t=>t.it))}return [...k].sort()", [0, 1, 2, 3])
+    t('nobody is asked to pick pockets in an open fight', "let n=0;for(let s=1;s<300;s++){SV=clean(fresh());SV.seed=s;SV.act=3;SV.n=3;SV.sold='rs';if(Object.values(microsOf('r_loud')).some(g=>/pocket/.test(g[0])))n++}return n", 0)
+    t('no chime hangs where you have to jump', "let m=0;for(let s=1;s<40;s++){go('s_quiet',2);SV.seed=s;startJob('s_quiet');for(const c of L.chimes)for(let u=-40;u<=40;u+=8)if(L.gy(c.x+u)==null||Math.abs(L.gy(c.x+u)-L.gy(c.x))>6){m++;break}}return m", 0)
+    t('a boss at the door does not spoil what you did before him', "go('b_tow',3);L.goals=Object.assign({},L.goals,{x1:MICRO.calm(),x2:MICRO.whole()});L.ko=0;L.p.hp=30;L.sips=0;L.mini='six';miniStart(L);L.ko=1;L.p.hp=6;const r=settle(L);return [r.x1.ok,r.x2.ok,L.ko,L.p.hp]", [True, True, 1, 6])
+    t('hunters from the Network are not people you hurt', "go('d_wash',3);const q=L.goons[0];q.hk=true;q.alive=true;q.hp=1;hurtGoon(L,q,99,10);return [L.ko,L.hko,MICRO.calm()[1](L)]", [1, 1, True])
+    t('the landlord hears people who run', "const o=[];for(const run of[0,1]){go('r_rent',2);const b=L.boss;L.goons=[b];T_(.3);const d=b.face;at(b.x-d*110);K[d>0?'ArrowRight':'ArrowLeft']=1;if(!run)K.ShiftLeft=1;let t=0;for(let i=0;i<50;i++){T_(1/60);if(b.face!==d)t=1}o.push(t)}return o", [0, 1])
+    t('standing in front of his tea wears him out', "go('t_blood',3);L.goons=[L.boss];const b=L.boss,s=Math.sign(L.cup.x-b.x);at(L.cup.x);for(let i=0;i<600;i++){b.face=s;b.turnT=3;T_(1/60)}return [L.nosy>2,!!L.panic]", [True, True])
+    t('two hits for a cup, and a soft landing counts once per place', "go('t_tea',3);L.goons=[];L.hits++;T_(.1);const a=L.cups;T_(1);L.hits++;T_(.1);const c=L.cups;for(let i=0;i<4;i++){L.p.on=false;L.p.y-=70;L.p.vy=100;K.ArrowDown=1;T_(.9)}return [a,c,L.softs]", [6, 5, 1])
+    t('a copy of one key leaves one captain', "go('p_evid',2);applyPrep(L,'file');const a=[!!L.key,L.goons.filter(q=>q.key&&!q.took).length];return a", [False, 1])
+    t('the Network does not sell what can no longer help', "const o=[];const late=(id,act,f,k)=>{go(id,act);netFrom='level';const a=!!tooLate(id,k);f();o.push([a,!!tooLate(id,k)])};late('b_dock',3,()=>L.loads.forEach(q=>q.st=2),'word');late('t_blood',3,()=>L.tea.got=true,'word');late('p_ride',2,()=>L.boss.mind.run=1,'word');late('t_gift',3,()=>L.desks.forEach(q=>q.st=1),'word');late('d_wit',3,()=>{L.goons.forEach(q=>{if(q.stage===0)q.alive=false})},'word');netFrom=null;return o", [[False, True]] * 5)
+    t('levers are within sight of what they drop', "let m=0;for(let s=1;s<40;s++){go('b_dock',3);SV.seed=s;startJob('b_dock');for(const o of L.loads)if(Math.abs(o.lv-o.x)>260||!solid(L,o.lv))m++}return m", 0)
+    t('the witness gives you a moment after the last of them', "go('d_wit',3);T_(4);for(const q of L.goons)if(q.stage===0)q.alive=false;at(L.runner.x-60);K.ArrowRight=1;T_(.3);return [L.scares,L.runner.sit<1.6]", [0, True])
+    t('every rule is written down', "return Object.keys(TW).filter(k=>!RULE[k])", [])
+    t('the crane does it, and nobody is to blame', "go('b_dock',3);L.goons=[L.boss];const o=L.loads[0];at(o.lv);L.boss.x=o.x;L.boss.y=L.gy(o.x);L.boss.mind.t=9;key('ArrowUp');T_(1.2);return [L.boss.alive,!!L.byload,goalsOf('b_dock').perf[1](L)]", [False, True, True])
+    t('a nap, if he is looking the other way', "go('t_blood',3);L.goons=[L.boss];at(L.tea.x);key('ArrowUp');const a=L.tea.got,s=Math.sign(L.cup.x-L.boss.x);at(L.cup.x);L.boss.face=s;L.boss.mind.t=9;key('ArrowUp');const c=L.cup.t;L.boss.face=-s;L.boss.mind.look=0;L.boss.mind.sus=0;key('ArrowUp');T_(5);return [a,c,L.boss.alive,!!L.slept,goalsOf('t_blood').perf[1](L)]", [True, 0, False, True, True])
+    t('three thieves, one bell', "go('s_bell',2);L.goons=[];L.haz=[];const o=[];for(let i=0;i<3;i++){L.runner.st='run';at(L.runner.x-10);T_(.05);o.push([L.leg,L.runner.caught])}return o", [[2, False], [3, False], [3, True]])
+    t('the witness: run and he runs, walk and he waits', "go('d_wit',3);L.goons=[];T_(2);const s=L.stage;at(L.runner.x-110);K.ArrowRight=1;T_(.4);delete K.ArrowRight;const a=[L.scares,L.stage-s];go('d_wit',3);L.goons=[];T_(2);at(L.runner.x-60);K.ArrowRight=1;K.ShiftLeft=1;T_(.6);delete K.ArrowRight;delete K.ShiftLeft;T_(1.4);return [...a,L.scares,L.stage]", [1, 1, 0, 1])
+    t('the cake hisses if you run and settles if you walk', "go('r_special',2);L.goons=[];L.devs=[];L.shk=40;L.p.vx=150;K.ArrowRight=1;T_(1);const a=L.shk>44;delete K.ArrowRight;T_(.5);const c=L.shk;T_(1);return [a,L.shk<c-15]", [True, True])
+    t('customs: three desks, and you cannot walk round them', "go('t_gift',3);L.goons=[];const k=L.desks[0];at(k.x-60);K.ArrowRight=1;T_(1);delete K.ArrowRight;const a=scene;for(let i=0;i<40&&scene==='dialog';i++){dlg.c=999;dlg.age=9;if(dlg.cur.o){sel=dlg.cur.o.findIndex(o=>o[0].endsWith(CUSTOMS[0].o[0]));K.Enter=1;KP.Enter=1;T_(.05);delete K.Enter}else dlgNext()}return [a,scene,k.st,L.right]", ['dialog', 'level', 1, 1])
+    t('tea: bend your knees', "const o=[];for(const d of[0,1]){go('t_tea',3);L.goons=[];L.p.on=false;L.p.y-=70;L.p.vy=100;if(d)K.ArrowDown=1;T_(.8);o.push(L.cups)}return o", [5, 6])
+    t('the cat is always where a hand can reach it', "const m=[];for(let s=1;s<30;s++)for(const id of['r_rent','d_tap','t_gift','tide']){go(id,id==='tide'||id==='r_rent'?2:3);SV.seed=s;startJob(id);if(!L.cat)m.push(id+s+' none');else{L.cat.got=false;L.goons=[];at(L.cat.x);if(L.gy(L.cat.x)==null)m.push(id+s+' hole');key('ArrowUp');if(!L.cat.got)m.push(id+s)}}return m", [])
+    n = int(sys.argv[1]) if len(sys.argv) > 1 else 2; bot = (HERE / 'later.js').read_text()
+    for id, act in JOBS.items() if n else ():
+        R = []
+        for k in range(n):
+            try: R.append(pg.evaluate(bot, dict(id=id, act=act, n=1 + k * 3 % 6, seed=1000 + k * 77, sold='sh' if id[0] == 's' else 'rs')))
+            except Exception as e: R.append(dict(ok=False, g='ERR', s=k, why=str(e)[:300], log=[], t=0))
+        won = sum(r['ok'] for r in R); ok = won >= max(1, n * .7); print('ok  ' if ok else 'FAIL', f'{id}: finished {won} of {n}, rewards', ' '.join(r['g'] for r in R), [] if ok else [(r['s'], r['why'], r['log'][-3:]) for r in R if not r['ok']], flush=True); ok or bad.append(id)
+    b.close()
+print('page errors', errs[:4]); print('ALL GOOD' if not bad and not errs else f'{len(bad)} WRONG'); sys.exit(bool(bad or errs))

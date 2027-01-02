@@ -4,7 +4,7 @@
 
 ![Fifteen short takes: a fist fight on the docks, the temple, a gunfight, x-ray and thermal vision, the arm, the avatar room and both streets of the Network, Six, a very good sale at Kestrel Arms, a conversation, a smoke break at the hospital, a kicked barrel, the raised coat and a punch out of a roll, a new arm at Chrome & Daughters, a new name, and going down](docs/highlights.gif)
 
-**Version 29 · three acts, five endings · in English.** From Les Productions Maison Perron.
+**Version 30 · three acts, five endings · in English.** From Les Productions Maison Perron.
 
 You sat down at a card table with four hundred credits and stood up owing nine hundred thousand. Now everyone calls you Nine. Mister Gray owns the debt, Dolores Quay hands out the work, and nineteen contracts stand between you and the door. Pay off a hundred thousand and you get a new name. Whoever owns you that week will want to celebrate.
 
@@ -47,6 +47,7 @@ Open it in Chrome, then press a button on the controller. It was made for an Xbo
 - **A city of your own.** Every save has a seed. It decides which buildings stand on a street, where the ground rises and stops, what is lying about, who is waiting, and what you are paid. Try again and it is the same street; start another save and it is another one.
 - **Four different evenings in Act 1.** Steal a ledger past people who can see. Chase a courier who throws the street at you. Find one man in a crowd by what is inside him. Carry a cooler with your one good hand. A mistake never loses the contract: shut up whoever saw you, or take the cooler back from whoever took it.
 - **Two rewards on every contract.** One for doing it properly, one for a perfect run. Money, tonics, and sometimes a gun, a coat or an eye.
+- **Sixteen more in Acts 2 and 3, each with a rule of its own.** Chimes that ring if you run. A man you find by ringing him up. A cake that minds being shaken. The streets grow as the story does, and so do the rewards.
 - **Nineteen contracts** over three acts, a debt that gets sold, people who remember what you said, and five endings.
 - **Kestrel Arms.** Ines Kestrel has an opinion on all fifty-six things she sells, good days and bad days, and a memory for people who only look.
 - **St. Copay General.** Dr. Fine will fix what hurts, with your x-ray on the light box and a cigarette under the NO SMOKING sign. The receipt is as long as the bill.
@@ -71,6 +72,8 @@ Open it in Chrome, then press a button on the controller. It was made for an Xbo
 | ![Going down, in black and white](docs/screenshots/down.jpg) | ![Hiding from a guard at the precinct](docs/screenshots/steal.jpg) |
 | ![Chasing a courier who throws tires and signs](docs/screenshots/chase.jpg) | ![Carrying a cooler through Lantern Bay](docs/screenshots/delivery.jpg) |
 | ![Looking for one man in a crowd, by x-ray](docs/screenshots/crowd.jpg) | ![Just walking, past a guard](docs/screenshots/walk.jpg) |
+| ![An accident with a crane](docs/screenshots/crane.jpg) | ![One contract only asks for a nap](docs/screenshots/nap.jpg) |
+| ![Forty dryers, one fuse](docs/screenshots/dark.jpg) | ![It is not a cake](docs/screenshots/cake.jpg) |
 | ![A data run: one minute, one street, a firewall with one gap](docs/screenshots/data-run.jpg) | ![relay_kid wants a word](docs/screenshots/relay-kid.jpg) |
 | ![A round for the house in SALOON.EXE](docs/screenshots/saloon.jpg) | ![A pet, under glass, in the avatar room](docs/screenshots/avatar-pet.jpg) |
 
@@ -90,6 +93,7 @@ python3 src/build.py        # writes nine-hundred-thousand.html. The first time 
 | `src/pause.js`, `src/bones.js` | the pause terminal, the x-ray skeletons |
 | `src/story.js` | contracts, dialogue, endings |
 | `src/street.js`, `src/missions.js` | the seed and the streets dealt from it, the four kinds of contract, the rewards |
+| `src/twists.js` | acts 2 and 3: the one rule each contract adds, the longer streets, the small rewards |
 | `src/action.js` | movement, fighting, bosses, the street |
 | `src/flow.js`, `src/death.js` | conversations, the story machine, falling and getting up, names |
 | `src/guns.js` | what every gun sounds like, and what the street does with it |
@@ -113,6 +117,7 @@ python3 test/dialogue.py    # every line fits on the screen
 python3 test/pixels.py      # the 1280x720 streets, the coats, the eyes, and slow machines
 python3 test/network.py     # every avatar part, both streets, every door, slow and lost graphics cards
 python3 test/netjobs.py     # every preparation on every job, who sends killers, perfect data runs on any save, every errand
+python3 test/later.py       # acts 2 and 3: every rule, and a bot that plays all sixteen with nothing but the buttons
 node test/score.js          # every bar of music adds up
 python3 test/places.py      # the shopkeepers, every hole in the road, every subway trip, a calm first act
 python3 test/missions.py    # thousands of dealt streets, the four kinds of contract, the rewards, and a careful bot

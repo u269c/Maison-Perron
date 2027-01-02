@@ -14,12 +14,12 @@ function groundFor(R,x0,o){const out=[];let x=0,h=0,pits=0;while(x<1280){let w=r
 function thingsFor(R,prof,names,x1,n){const hat=x=>{for(const s of prof)if(x>=s[0]&&x<s[1])return s[2];return 0},out=[];let x=120;while(x<x1&&out.length<n){const c=rpick(R,names),w=D.cells[c].w,a=hat(x-2);let flat=a!=null;for(let k=x;flat&&k<=x+w+2;k+=6)flat=hat(k)===a;if(!flat||hat(x+w+2)!==a){x+=5;continue}out.push([c,x,a]);x+=w+rint(R,8,34)}
  // water near sparks, so the two can meet
  const hy=D.cells.findIndex(c=>c.n==='Hydrant');let k=0;for(const p of out.slice())if(SPARKY.test(D.cells[p[0]].n)&&++k%2){const hx=p[1]-70;if(hx>200&&hat(hx)===p[2]&&hat(hx+30)===p[2]&&out.every(q=>Math.abs(q[1]+D.cells[q[0]].w/2-hx)>D.cells[q[0]].w/2+14))out.push([hy,hx,p[2]])}return out}
-function streetFor(id){const J=JOBS[id],lv=D.levels[jv(J,'lvl')],seg=Math.min(D.pool[lv.env],{catch:6,carry:5}[kindOf(id)]||lv.seg),wide=seg*1280,o={calm:J.type==='STEAL'?720:0,solid:J.type==='HOLD'?wide-1280:wide-760};
- for(let salt=0;;salt++){const R=rngFor(id,salt||''),blocks=shuf(R,Array.from({length:D.pool[lv.env]},(_,i)=>i)).slice(0,seg),prof=[];for(let s=0;s<seg;s++)prof.push(...groundFor(R,s*1280,o));const holes=prof.filter(s=>s[2]==null);
+function streetFor(id){const J=JOBS[id],lv=D.levels[jv(J,'lvl')],seg=segsOf(id),wide=seg*1280,o={calm:J.type==='STEAL'?720:0,solid:J.type==='HOLD'?wide-1280:wide-760};
+ for(let salt=0;;salt++){const R=rngFor(id,salt||''),blocks=blocksFor(R,D.pool[lv.env],seg),prof=[];for(let s=0;s<seg;s++)prof.push(...groundFor(R,s*1280,o));const holes=prof.filter(s=>s[2]==null);
   // somebody has to be able to fall into something
   if(salt<40&&(holes.length<seg-1||J.type==='KILL'&&!holes.some(s=>s[0]>wide*.36&&s[1]<wide*.8&&prof.some(q=>q[2]!=null&&q[1]-q[0]>96&&(q[1]===s[0]||q[0]===s[1])))))continue;
-  const props=thingsFor(R,prof,lv.names,wide-440,14*seg),goons=[],n=seg>4?seg*4:seg>3?15:11;for(let i=0;i<n;i++)goons.push([R()<.7?lv.gt[Math.min(2,Math.floor(i*3/n))]:rpick(R,lv.gt),520+i*270+rint(R,-40,40)]);
-  return{env:lv.env,w:wide,seg,prof,props,goons,blocks,key:(SV&&SV.seed||1)+'/'+id+'/'+salt}}}
+  const props=thingsFor(R,prof,lv.names,wide-440,14*seg),goons=[],n=seg>5?Math.round(seg*3.6):seg>4?seg*4:seg>3?15:11,gapX=seg>5?(wide-1100)/n:270;for(let i=0;i<n;i++)goons.push([R()<.7?lv.gt[Math.min(2,Math.floor(i*3/n))]:rpick(R,lv.gt),520+Math.round(i*gapX)+rint(R,-40,40)]);
+  return{env:lv.env,w:wide,seg,prof,props,goons,blocks,key:(SV&&SV.seed||1)+'/'+id+'/'+salt+'/'+seg}}}
 // put the painted pieces together: blocks, then holes, then ledges cut to length. Kept until another street is needed
 let painted='';function paintStreet(d){if(painted===d.key)return;painted=d.key;for(const k in PLT)if(!k.startsWith('props'))delete PLT[k];for(const k in EDG)if(k!=='props')delete EDG[k];const K_=I['kit_'+d.env],R=grnd(hashS(d.key));
  for(let s=0;s<d.seg;s++){let c=I['S_'+s],g;if(!c){[c,g]=mkC(1280,360,2);I['S_'+s]=c}else g=c.getContext('2d');g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;g.globalCompositeOperation='source-over';g.clearRect(0,0,2560,720);g.imageSmoothingEnabled=false;g.drawRaw(I['st_'+d.env+'_'+d.blocks[s]],0,0);
