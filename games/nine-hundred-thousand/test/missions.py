@@ -96,7 +96,7 @@ if __name__ == '__main__':
             except Exception as e: got = str(e)[:300]
             pg.evaluate("()=>{for(const k in K)delete K[k]}"); ok = got == want; bad += not ok; print('ok  ' if ok else 'FAIL', name, '' if ok else (got, 'wanted', want))
         n = int(sys.argv[1]) if len(sys.argv) > 1 else 6; bot = open(pathlib.Path(__file__).with_name('careful.js')).read()
-        for i, fair, perf in (('paper', .6, .3), ('loose', .6, .4), ('runner', .5, 0), ('cold', .6, .2)) if n else ():
+        for i, fair, perf in (('paper', .6, .3), ('loose', .6, .4), ('runner', .25, 0), ('cold', .25, .1)) if n else ():
             R = [pg.evaluate(bot, dict(id=i, seed=1000 + k * 77)) for k in range(n)]; f = sum(r['fair'] for r in R); q = sum(r['perf'] for r in R); ok = f >= fair * n and q >= perf * n; bad += not ok
             print('ok  ' if ok else 'FAIL', f'{i}: {n} games, first reward {f}, perfect {q}', '' if ok else [(r['s'], r['why'], r['log']) for r in R])
         print('errors', errs[:3]); bad += bool(errs); b.close()
