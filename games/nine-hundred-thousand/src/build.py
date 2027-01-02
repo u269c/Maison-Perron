@@ -68,11 +68,18 @@ HSEQ = [('idle', frames([(IDLE, 4, None), (I2, 4, None)]), HERO), ('run', [RUN(i
         ('p1', five(WJ, JABX), HERO), ('p2', five(WC, CROSSX), HERO), ('p3', five(WH, HOOKX), HERO), ('p4', [tw(GUARD, UPW, .7), UPW, tw(UPW, UPPER, .5), UPPER, UPPER, tw(UPPER, GUARD, .5)], HERO),
         ('kick', [tw(GUARD, CHX, .6), CHX, tw(CHX, KICKX, .7), KICKX, KICKX, tw(KICKX, GUARD, .55)], HERO), ('unl', [WIND, WIND, WIND, tw(WIND, CROSSX, .6), CROSSX, CROSSX, CROSSX, tw(CROSSX, GUARD, .5)], HERO), ('block', [BLOCK], HERO), ('blockw', [legs_of(i / 12 * 2 * math.pi, BLOCK) for i in range(12)], HERO), ('coat', [COAT], SHL), ('coatw', [legs_of(i / 12 * 2 * math.pi, COAT) for i in range(12)], SHL), ('slip', [tw(GUARD, SL1, .6), SL1, SL2, tw(SL2, GUARD, .35), tw(SL2, GUARD, .75)], HERO), ('aim', [AIM, REC], HERO), ('caim', [CROUCH, CREC], HERO),
         ('hit', [HITP, tw(HITP, GUARD, .5)], HERO), ('down', [DOWN], HERO), ('kneel', [KNEEL], HERO), ('tonic', [BELT, NECKUP, NECK, WINCE, NECK, EXHALE], TON), ('fall', FALLF, 'fall'), ('rise', RISEF, 'fall'), ('rungun', [RUN(i / 12 * 2 * math.pi, 50, 12, False) for i in range(12)], HERO)]
+# the walk: one long stride in forty pictures, five to set off, and a way to stand still again from six places in the stride
+PLAIN = dict(HERO, weapon=None)
+def still(u, ph): p = tw(dict(STROLL(ph)), dict(tw(IDLE, I2, .5), H=0, pF=0, pB=0, sp=.33, curl=0, t=0), u); p.pop('H'); return p
+HSEQ += [('stroll', [STROLL(i / 40) for i in range(40)], PLAIN), ('strgo', [still(1 - (j + 1) / 6, .17 + .15 * j / 5) for j in range(5)], PLAIN), ('strend', [still(u, k / 6) for k in range(6) for u in (.34, .62, .86)], PLAIN), ('strgun', [STROLL(i / 12, AIM) for i in range(12)], HERO)]
+WALK0 = -(-sum(len(f) for _, f, _ in HSEQ[:-4]) // 12) * 12
+def two(name, im): y = WALK0 // 12 * 240; return {name: b64w(im.crop((0, 0, im.width, y))), name + '_w': b64w(im.crop((0, y, im.width, im.height)))}
 def hero_sheet(head='hero'):
-    cols = 12; n = sum(len(f) for _, f, _ in HSEQ); sh = Image.new('RGBA', (cols * 240, ((n + cols - 1) // cols) * 240)); idx = {}; i = 0
+    cols = 12; n = WALK0 + sum(len(f) for _, f, _ in HSEQ[-4:]); sh = Image.new('RGBA', (cols * 240, ((n + cols - 1) // cols) * 240)); idx = {}; i = 0
     for name, fr, st in HSEQ:
+        if name == 'stroll': i = WALK0      # a second sheet: phones have a limit on how big one picture may be
         idx[name] = [i, len(fr)]
-        for j, p in enumerate(fr): sh.alpha_composite((hd.tumble(p[0], p[1], j * 0.7, dict(HERO, head=head, tail=p[2]), dict(HERO, head='bald', tail=p[2])) if st == 'tumble' else hd.planted(p[0], p[1], j * 0.35, dict(HERO, head=head, tail=.34, eye='#123040' if name == 'fall' and (p[2] > .965 or .9 < p[2] and j % 3 == 0) or name == 'rise' and p[2] < .1 else HERO['eye'])) if st == 'fall' else hd.fig(p, j * 0.7, dict(st, head=head), False)), ((i % cols) * 240, (i // cols) * 240)); i += 1
+        for j, p in enumerate(fr): sh.alpha_composite((hd.tumble(p[0], p[1], j * 0.7, dict(HERO, head=head, tail=p[2]), dict(HERO, head='bald', tail=p[2])) if st == 'tumble' else hd.planted(p[0], p[1], j * 0.35, dict(HERO, head=head, tail=.34, eye='#123040' if name == 'fall' and (p[2] > .965 or .9 < p[2] and j % 3 == 0) or name == 'rise' and p[2] < .1 else HERO['eye'])) if st == 'fall' else hd.fig(p, p.get('t', j * 0.7), dict(st, head=head), False)), ((i % cols) * 240, (i // cols) * 240)); i += 1
     return sh, idx, cols
 def shade_sheet(sh):
     # light and shadow for one head, laid over the figure after its jacket, hair and skin have been dyed
@@ -155,9 +162,9 @@ if __name__ == '__main__':
     IMG = {}; DATA = {'levels': {}}
     import numpy as np, assets_more as am, gear
     def heads():
-        hs, hidx, hcols = hero_sheet('bald'); O = {'hero0': b64w(hs), 'sh_bald': b64w(shade_sheet(hs))}; ba = np.array(hs)
+        hs, hidx, hcols = hero_sheet('bald'); O = {**two('hero0', hs), **two('sh_bald', shade_sheet(hs))}; ba = np.array(hs)
         for hd_ in ('hero', 'fringe', 'bob', 'locs', 'tail', 'curls', 'hoodup', 'pomp', 'braid'):     # hair only: what differs from the bald sheet
-            full = hero_sheet(hd_)[0]; O['sh_' + hd_] = b64w(shade_sheet(full)); a = np.array(full); a[(a == ba).all(axis=2)] = 0; O['hair_' + hd_] = b64w(Image.fromarray(a))
+            full = hero_sheet(hd_)[0]; O.update(two('sh_' + hd_, shade_sheet(full))); a = np.array(full); a[(a == ba).all(axis=2)] = 0; O.update(two('hair_' + hd_, Image.fromarray(a)))
         return O, hidx, hcols
     O_, hidx, hcols = memo('heads', MAN, heads); IMG.update(O_)
     gs_ = Image.open('assets/guns2.png').convert('RGBA'); gm = Image.new('RGBA', (620, 576)); thumbs = []
@@ -175,7 +182,7 @@ if __name__ == '__main__':
     for w_ in ('fine', 'chrome'): DATA[w_] = json.load(open(f'assets/{w_}.json')); DATA[w_ + 'T'] = json.load(open(f'assets/{w_}_things.json'))
     DATA['kes'] = json.load(open('assets/kes.json')); DATA['kesT'] = json.load(open('assets/kes_things.json'))
     DATA['hero'] = dict(idx=hidx, cols=hcols)
-    (gs, gk, gsk) = memo('goons', MAN, lambda: (lambda g: (b64w(g[0]), g[1], g[2]))(goon_sheet())); DATA['skel'] = dict(hero=skeleton.hero(HSEQ), goon=gsk); IMG['goon'] = gs; DATA['goonRows'] = gk
+    (gs, gk, gsk) = memo('goons', MAN, lambda: (lambda g: (b64w(g[0]), g[1], g[2]))(goon_sheet())); _sk = skeleton.hero(HSEQ); _n0 = len(_sk) - sum(len(f) for _, f, _ in HSEQ[-4:]); DATA['skel'] = dict(hero=_sk[:_n0] + [_sk[0]] * (WALK0 - _n0) + _sk[_n0:], goon=gsk); IMG['goon'] = gs; DATA['goonRows'] = gk
     at, cells = memo('props', ['art.py', 'props.py', 'hd.py', 'build.py'], lambda: (lambda q: (b64w(q[0]), q[1]))(prop_atlas())); IMG['props'] = at; DATA['cells'] = cells
     done_env = set()
     def street(k):

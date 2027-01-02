@@ -4,7 +4,7 @@ from art3 import figure, FLOOR, HERO, limb, HB
 def joints(pose, st):
     bk = st.get('bulk', 1); W = 8.5 * bk; L = lambda o, a, l1, l2: limb(o[0], o[1], a[0], l1, a[1], l2)
     _, fF = limb(0, 0, pose['lF'][0], 17, pose['lF'][1], 18); _, fB = limb(0, 0, pose['lB'][0], 17, pose['lB'][1], 18)
-    hx, hy = 58 + pose['dx'], HB - max(fF[1], fB[1]) - 2; ln = math.radians(pose['lean']); sx, sy = hx + math.sin(ln) * 23, hy - math.cos(ln) * 23; hl = ln + math.radians(pose.get('curl', 0)); hd = (sx + math.sin(hl) * 9 + 1.5, sy - math.cos(hl) * 9)
+    hx, hy = 58 + pose['dx'], HB - pose.get('H', max(fF[1], fB[1])) - 2; ln = math.radians(pose['lean']); sx, sy = hx + math.sin(ln) * 23, hy - math.cos(ln) * 23; hl = ln + math.radians(pose.get('curl', 0)); hd = (sx + math.sin(hl) * 9 + 1.5, sy - math.cos(hl) * 9)
     pts = [(hx, hy), (sx, sy), hd]
     for o, a, l1, l2 in (((hx - 3.5, hy), pose['lF'], 17, 18), ((hx + 3.5, hy), pose['lB'], 17, 18), ((sx - W + 1.5, sy + 2), pose['aF'], 12, 12), ((sx + W - 1.5, sy + 2), pose['aB'], 12, 12)): e, f = L(o, a, l1, l2); pts += [o, e, f]
     return pts, pose.get('lean', 0) * .5 + pose.get('curl', 0) * .6
